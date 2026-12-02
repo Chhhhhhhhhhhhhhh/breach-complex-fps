@@ -1,0 +1,29 @@
+# License / 许可协议
+
+Copyright (c) 2026 Chhhhhhhhhhhhhhh. All rights reserved except as explicitly granted below.
+
+**Breach Complex (行动代号：破坏工坊)** uses a **dual non-commercial license** separating source code and original game assets. **Commercial use or monetization of this project (including its code, original assets, and compiled builds) is strictly prohibited without prior written permission from the author.**
+
+---
+
+## 1. Source Code — PolyForm Noncommercial License 1.0.0
+
+- **Scope**: All source code, C# scripts (`Assets/TacOps/Scripts/**`), shaders, WebGL templates (`Assets/WebGLTemplates/**`), automation/validation tools (`Tools/**`), and Unity project settings/configuration files.
+- **License**: **PolyForm Noncommercial License 1.0.0** (`SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0`)
+- **Full Legal Text**: See [LICENSE-CODE.txt](LICENSE-CODE.txt) or <https://polyformproject.org/licenses/noncommercial/1.0.0>.
+- **Summary**: Permitted for personal, educational, research, and non-commercial use. Prohibited for any commercial purpose or by commercial organizations.
+
+## 2. Original Game Assets — CC BY-NC-SA 4.0
+
+- **Scope**: All original 3D models (weapons, characters, destructible props, environment modules), rigs, animations, original textures, materials, prefabs, scenes (`BreachHouse.unity`, `Killhouse_Main.unity`), UI sprites, preview screenshots (`docs/previews/**`), and 48kHz audio files created for this project under `Assets/TacOps/**`.
+- **License**: **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International** (`SPDX-License-Identifier: CC-BY-NC-SA-4.0`)
+- **Full Legal Text**: See [LICENSE-ASSETS.txt](LICENSE-ASSETS.txt) or <https://creativecommons.org/licenses/by-nc-sa/4.0/>.
+- **Summary**: You may share and adapt the original assets for non-commercial purposes only, provided you give appropriate attribution and distribute derivative works under the same CC BY-NC-SA 4.0 license.
+
+## 3. Third-Party Open Assets
+
+- Third-party CC0 textures, HDRI skyboxes, and external assets included in this repository remain under their original respective licenses (such as **CC0 1.0 Universal**) as documented in [THIRD_PARTY_ASSETS.md](THIRD_PARTY_ASSETS.md). Nothing in this repository's non-commercial license restricts rights granted by those upstream CC0 licenses.
+
+## 4. Commercial Licensing
+
+- If you wish to use any part of this project, its source code, or its original assets for commercial purposes (including paid distribution, ad-supported releases, or commercial-organization use), you must obtain prior written permission from the author (`Chhhhhhhhhhhhhhh`).

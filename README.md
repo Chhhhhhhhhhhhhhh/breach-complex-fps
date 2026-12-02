@@ -74,3 +74,15 @@
 ## 第三方开源资源说明 / Third-Party Assets
 
 本项目使用的所有 CC0 材质贴图与天空盒来源均记录在 [THIRD_PARTY_ASSETS.md](THIRD_PARTY_ASSETS.md)。
+
+---
+
+## 许可协议 / License（禁止商用）
+
+本项目采用**非商业双许可协议**（详见 [LICENSE](LICENSE)）：
+
+- **源代码**（C# 脚本、Shader、构建与校验工具等）：采用 [**PolyForm Noncommercial License 1.0.0**](LICENSE-CODE.txt) —— 允许个人学习、研究与非商业使用，**禁止任何形式的商业盈利与商业机构使用**。
+- **原创游戏资源**（原创 3D 枪械/角色/建筑模型、动画、原创贴图、关卡场景、UI 与 48kHz 音效等）：采用 [**CC BY-NC-SA 4.0**](LICENSE-ASSETS.txt) —— 需保留署名、**禁止商业用途**，且衍生作品须以相同非商业协议共享。
+- **第三方 CC0 素材**：继续遵循其原有 CC0 1.0 许可（见 [THIRD_PARTY_ASSETS.md](THIRD_PARTY_ASSETS.md)）。
+
+未经作者书面授权，禁止将本项目源码、原创资源或可执行安装包用于任何商业用途、付费分发或盈利性二次打包。
