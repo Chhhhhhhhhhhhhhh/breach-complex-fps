@@ -1,0 +1,875 @@
+{
+  "schema_version": "1.0",
+  "project": "OPERATION: IRON KILLHOUSE",
+  "render_pipeline": "URP 17.6 (Unity 6000.6.6f1)",
+  "coordinate_convention": {
+    "fbx_export": "axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_ALL', bake_space_transform=True",
+    "units": "meters",
+    "pivot": "Bottom-center (Y_min = 0.0m)",
+    "normal_map_format": "OpenGL Y+ (Unity native)",
+    "metallic_smoothness_packing": "R=Metallic, A=Smoothness (1-Roughness) for URP/Lit _MetallicGlossMap"
+  },
+  "skybox_and_ibl": {
+    "hdri_path": "Assets/TacOps/Textures/Arena/Sky_DuskOvercast.hdr",
+    "source_license": "CC0 (Poly Haven overcast_soil_puresky, dusk steel-blue graded)",
+    "unity_import": {
+      "textureShape": "Texture2D (Panoramic) or Cube (Latitude-Longitude)",
+      "sRGB": false,
+      "maxTextureSize": 2048
+    },
+    "skybox_shader": "Skybox/Panoramic",
+    "recommended_exposure": 0.95,
+    "recommended_tint_hex": "#A8BFD8"
+  },
+  "materials": {
+    "M_AsphaltFloor": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_AsphaltFloor_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_AsphaltFloor_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/Arena/T_AsphaltFloor_Normal.png",
+        "ao": "Assets/TacOps/Textures/Arena/T_AsphaltFloor_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "palette_ref": "FloorAsphalt (#2C3138 baked into albedo)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.0,
+      "occlusion_strength": 0.85,
+      "recommended_tiling_per_4m": [
+        1.0,
+        1.0
+      ],
+      "recommended_arena_52x44_tiling": [
+        13.0,
+        11.0
+      ]
+    },
+    "M_WeatheredConcrete": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_WeatheredConcrete_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_WeatheredConcrete_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/Arena/T_WeatheredConcrete_Normal.png",
+        "ao": "Assets/TacOps/Textures/Arena/T_WeatheredConcrete_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "palette_ref": "WallConcrete (#4A5058 baked into albedo)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.0,
+      "occlusion_strength": 0.85
+    },
+    "M_OliveSteel": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_OliveSteel_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_OliveSteel_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/Arena/T_OliveSteel_Normal.png",
+        "ao": "Assets/TacOps/Textures/Arena/T_OliveSteel_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "palette_ref": "CoverOlive (#475245 baked into albedo)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.0,
+      "occlusion_strength": 0.85
+    },
+    "M_RustSteel": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_RustSteel_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_RustSteel_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/Arena/T_RustSteel_Normal.png",
+        "ao": "Assets/TacOps/Textures/Arena/T_RustSteel_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "palette_ref": "CoverRust (#6E3F32 baked into albedo)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.05,
+      "occlusion_strength": 0.85
+    },
+    "M_DarkGunmetal": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_DarkGunmetal_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_DarkGunmetal_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/Arena/T_DarkGunmetal_Normal.png",
+        "ao": "Assets/TacOps/Textures/Arena/T_DarkGunmetal_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "palette_ref": "SteelDark (#1F252D calibrated for metallic reflectance)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.9,
+      "occlusion_strength": 0.8
+    },
+    "M_SteelGrating": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_SteelGrating_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_SteelGrating_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/Arena/T_SteelGrating_Normal.png",
+        "ao": "Assets/TacOps/Textures/Arena/T_SteelGrating_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "palette_ref": "SteelDark diamond walkway grating",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.2,
+      "occlusion_strength": 0.95
+    },
+    "M_SandbagBurlap": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_SandbagBurlap_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_SandbagBurlap_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/Arena/T_SandbagBurlap_Normal.png",
+        "ao": "Assets/TacOps/Textures/Arena/T_SandbagBurlap_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "palette_ref": "Muted khaki-olive woven burlap (#766C58)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.15,
+      "occlusion_strength": 0.9
+    },
+    "M_CratePolymer": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_CratePolymer_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_CratePolymer_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/Arena/T_CratePolymer_Normal.png",
+        "ao": "Assets/TacOps/Textures/Arena/T_CratePolymer_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "palette_ref": "Tactical olive-slate polymer (#3D463D)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.85,
+      "occlusion_strength": 0.85
+    },
+    "M_WoodPlanks": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_WoodPlanks_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_WoodPlanks_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/Arena/T_WoodPlanks_Normal.png",
+        "ao": "Assets/TacOps/Textures/Arena/T_WoodPlanks_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "palette_ref": "Weathered industrial timber (#4D4135)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.05,
+      "occlusion_strength": 0.9
+    },
+    "M_RedHazardDrum": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_RedHazardDrum_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_RedHazardDrum_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/Arena/T_RedHazardDrum_Normal.png",
+        "ao": "Assets/TacOps/Textures/Arena/T_RedHazardDrum_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "palette_ref": "CoverRust/ThreatCrimson (#922B25) + white flammable stencil band",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.0,
+      "occlusion_strength": 0.85
+    },
+    "M_HazardStripe": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_HazardStripe_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_HazardStripe_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/Arena/T_HazardStripe_Normal.png",
+        "ao": "Assets/TacOps/Textures/Arena/T_HazardStripe_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "palette_ref": "AccentAmber (#F59E0B) / ShadowSlate (#121822) worn safety stripes",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.9,
+      "occlusion_strength": 0.85
+    },
+    "M_ResupplyScreen": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_ResupplyScreen_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_ResupplyScreen_MetallicSmoothness.png",
+        "emission": "Assets/TacOps/Textures/Arena/T_ResupplyScreen_Emission.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "emission_enabled": true,
+      "emission_hdr_color": [
+        0.7,
+        2.35,
+        3.1
+      ],
+      "palette_ref": "FriendlyCyan (#38BDF8) HDR Bloom ~2.8x"
+    },
+    "M_FloodlightLens": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_FloodlightLens_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_FloodlightLens_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/Arena/T_FloodlightLens_Normal.png",
+        "emission": "Assets/TacOps/Textures/Arena/T_FloodlightLens_Emission.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.8,
+      "emission_enabled": true,
+      "emission_hdr_color": [
+        4.2,
+        2.95,
+        1.38
+      ],
+      "palette_ref": "FloodlightAmber (#FFB454) HDR Bloom ~4.2x"
+    },
+    "M_WarningBeacon": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/Arena/T_WarningBeacon_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/Arena/T_WarningBeacon_MetallicSmoothness.png",
+        "emission": "Assets/TacOps/Textures/Arena/T_WarningBeacon_Emission.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "emission_enabled": true,
+      "emission_hdr_color": [
+        3.5,
+        1.8,
+        0.25
+      ],
+      "palette_ref": "AccentAmber/ThreatCrimson HDR Bloom ~3.5x"
+    }
+  },
+  "decals": {
+    "Decal_BulletConcrete": {
+      "shader": "Shader Graphs/Decal",
+      "albedo": "Assets/TacOps/Textures/Arena/Decals/Decal_BulletConcrete_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Arena/Decals/Decal_BulletConcrete_Normal.png",
+      "recommended_size_m": [
+        0.16,
+        0.16,
+        0.12
+      ]
+    },
+    "Decal_BulletMetal": {
+      "shader": "Shader Graphs/Decal",
+      "albedo": "Assets/TacOps/Textures/Arena/Decals/Decal_BulletMetal_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Arena/Decals/Decal_BulletMetal_Normal.png",
+      "recommended_size_m": [
+        0.13,
+        0.13,
+        0.1
+      ]
+    },
+    "Decal_ScorchMark": {
+      "shader": "Shader Graphs/Decal",
+      "albedo": "Assets/TacOps/Textures/Arena/Decals/Decal_ScorchMark_Albedo.png",
+      "recommended_size_m": [
+        3.2,
+        3.2,
+        0.45
+      ]
+    },
+    "Decal_TacticalLaneStencil_A": {
+      "shader": "Shader Graphs/Decal",
+      "albedo": "Assets/TacOps/Textures/Arena/Decals/Decal_TacticalLaneStencil_A.png",
+      "recommended_size_m": [
+        2.2,
+        2.2,
+        0.25
+      ]
+    },
+    "Decal_TacticalLaneStencil_B": {
+      "shader": "Shader Graphs/Decal",
+      "albedo": "Assets/TacOps/Textures/Arena/Decals/Decal_TacticalLaneStencil_B.png",
+      "recommended_size_m": [
+        2.2,
+        2.2,
+        0.25
+      ]
+    }
+  },
+  "assets": {
+    "Killhouse_Wall_4m": {
+      "fbx": "Assets/TacOps/Models/Arena/Killhouse_Wall_4m.fbx",
+      "bounds_m": {
+        "width_x": 4.0,
+        "height_y": 4.2,
+        "depth_z": 0.448,
+        "min_unity": [
+          -2.0,
+          0.0,
+          -0.224
+        ],
+        "max_unity": [
+          2.0,
+          4.2,
+          0.224
+        ],
+        "triangles": 15880
+      },
+      "materials": [
+        "M_WeatheredConcrete",
+        "M_DarkGunmetal"
+      ],
+      "child_meshes": [
+        "Killhouse_Wall_4m"
+      ],
+      "grid_snap_m": [
+        4.0,
+        4.2,
+        0.35
+      ],
+      "pivot": "Bottom-center (Y_min=0). Length along Unity X (-2..+2m), thickness along Unity Z.",
+      "role": "Modular perimeter & interior concrete blast wall."
+    },
+    "Killhouse_Wall_Doorway": {
+      "fbx": "Assets/TacOps/Models/Arena/Killhouse_Wall_Doorway.fbx",
+      "bounds_m": {
+        "width_x": 4.0,
+        "height_y": 4.2,
+        "depth_z": 0.448,
+        "min_unity": [
+          -2.0,
+          0.0,
+          -0.224
+        ],
+        "max_unity": [
+          2.0,
+          4.2,
+          0.224
+        ],
+        "triangles": 15824
+      },
+      "materials": [
+        "M_WeatheredConcrete",
+        "M_DarkGunmetal",
+        "M_HazardStripe"
+      ],
+      "child_meshes": [
+        "Killhouse_Wall_Doorway"
+      ],
+      "grid_snap_m": [
+        4.0,
+        4.2,
+        0.35
+      ],
+      "opening_clear_m": {
+        "width_x": 1.6,
+        "height_y": 2.5,
+        "center_x": 0.0
+      },
+      "pivot": "Bottom-center (Y_min=0). Snaps flush beside Killhouse_Wall_4m on 4.0m X intervals.",
+      "role": "Reinforced tactical doorway wall for room/lane entries."
+    },
+    "Killhouse_Wall_Window": {
+      "fbx": "Assets/TacOps/Models/Arena/Killhouse_Wall_Window.fbx",
+      "bounds_m": {
+        "width_x": 4.01,
+        "height_y": 4.2,
+        "depth_z": 0.543,
+        "min_unity": [
+          -2.004,
+          0.0,
+          -0.224
+        ],
+        "max_unity": [
+          2.006,
+          4.2,
+          0.319
+        ],
+        "triangles": 11244
+      },
+      "materials": [
+        "M_WeatheredConcrete",
+        "M_DarkGunmetal"
+      ],
+      "child_meshes": [
+        "Killhouse_Wall_Window"
+      ],
+      "grid_snap_m": [
+        4.0,
+        4.2,
+        0.35
+      ],
+      "opening_clear_m": {
+        "width_x": 1.88,
+        "sill_y": 1.2,
+        "head_y": 2.34,
+        "center_x": 0.0
+      },
+      "pivot": "Bottom-center (Y_min=0). 1.20m firing-port sill for standing overwatch cover.",
+      "role": "Firing-port tactical window wall."
+    },
+    "Killhouse_Pillar": {
+      "fbx": "Assets/TacOps/Models/Arena/Killhouse_Pillar.fbx",
+      "bounds_m": {
+        "width_x": 0.6,
+        "height_y": 4.2,
+        "depth_z": 0.6,
+        "min_unity": [
+          -0.3,
+          0.0,
+          -0.3
+        ],
+        "max_unity": [
+          0.3,
+          4.2,
+          0.3
+        ],
+        "triangles": 4276
+      },
+      "materials": [
+        "M_WeatheredConcrete",
+        "M_DarkGunmetal",
+        "M_HazardStripe"
+      ],
+      "child_meshes": [
+        "Killhouse_Pillar"
+      ],
+      "grid_snap_m": [
+        0.6,
+        4.2,
+        0.6
+      ],
+      "pivot": "Bottom-center (Y_min=0). Place at wall 90-deg corners or 4m wall junctions.",
+      "role": "Structural chamfered corner column / wall cap."
+    },
+    "JerseyBarrier_Concrete": {
+      "fbx": "Assets/TacOps/Models/Arena/JerseyBarrier_Concrete.fbx",
+      "bounds_m": {
+        "width_x": 2.67,
+        "height_y": 1.197,
+        "depth_z": 0.64,
+        "min_unity": [
+          -1.33,
+          0.0,
+          -0.32
+        ],
+        "max_unity": [
+          1.34,
+          1.197,
+          0.32
+        ],
+        "triangles": 2644
+      },
+      "materials": [
+        "M_WeatheredConcrete",
+        "M_HazardStripe",
+        "M_DarkGunmetal"
+      ],
+      "child_meshes": [
+        "JerseyBarrier_Concrete"
+      ],
+      "grid_snap_m": [
+        2.6,
+        1.15,
+        0.64
+      ],
+      "pivot": "Bottom-center (Y_min=0). Length along Unity X, face normal along Unity \u00b1Z.",
+      "role": "Waist/crouch tactical cover (1.15m concrete crest) with worn amber/black hazard stripes."
+    },
+    "SandbagWall_Curved": {
+      "fbx": "Assets/TacOps/Models/Arena/SandbagWall_Curved.fbx",
+      "bounds_m": {
+        "width_x": 2.614,
+        "height_y": 1.151,
+        "depth_z": 0.79,
+        "min_unity": [
+          -1.307,
+          0.0,
+          -0.321
+        ],
+        "max_unity": [
+          1.307,
+          1.151,
+          0.469
+        ],
+        "triangles": 22956
+      },
+      "materials": [
+        "M_SandbagBurlap",
+        "M_WoodPlanks"
+      ],
+      "child_meshes": [
+        "SandbagWall_Curved"
+      ],
+      "grid_snap_m": [
+        2.4,
+        1.15,
+        0.78
+      ],
+      "pivot": "Bottom-center (Y_min=0). Convex outer curve faces Unity -Z (Blender +Y); concave defender side faces Unity +Z.",
+      "role": "Organic curved crouch/peeking firing position."
+    },
+    "Compound_Gate_Arch": {
+      "fbx": "Assets/TacOps/Models/Arena/Compound_Gate_Arch.fbx",
+      "bounds_m": {
+        "width_x": 5.68,
+        "height_y": 4.627,
+        "depth_z": 1.081,
+        "min_unity": [
+          -2.84,
+          0.0,
+          -0.468
+        ],
+        "max_unity": [
+          2.84,
+          4.627,
+          0.614
+        ],
+        "triangles": 8008
+      },
+      "materials": [
+        "M_WeatheredConcrete",
+        "M_DarkGunmetal",
+        "M_HazardStripe",
+        "M_WarningBeacon"
+      ],
+      "child_meshes": [
+        "Compound_Gate_Arch_Frame",
+        "Compound_Gate_BlastShutter"
+      ],
+      "grid_snap_m": [
+        5.6,
+        4.6,
+        0.9
+      ],
+      "opening_clear_m": {
+        "width_x": 3.6,
+        "height_y": 2.65,
+        "max_height_y": 3.4
+      },
+      "pivot": "Bottom-center (Y_min=0). Separate child mesh 'Compound_Gate_BlastShutter' sits raised at Y=2.65m and can be animated vertically.",
+      "role": "East reinforcement breach gate arch for enemy wave entry bays."
+    },
+    "ShippingContainer_20ft": {
+      "fbx": "Assets/TacOps/Models/Arena/ShippingContainer_20ft.fbx",
+      "bounds_m": {
+        "width_x": 6.082,
+        "height_y": 2.59,
+        "depth_z": 2.445,
+        "min_unity": [
+          -3.036,
+          0.0,
+          -1.222
+        ],
+        "max_unity": [
+          3.046,
+          2.59,
+          1.222
+        ],
+        "triangles": 23832
+      },
+      "materials": [
+        "M_OliveSteel",
+        "M_DarkGunmetal"
+      ],
+      "child_meshes": [
+        "ShippingContainer_20ft"
+      ],
+      "grid_snap_m": [
+        6.06,
+        2.59,
+        2.44
+      ],
+      "pivot": "Bottom-center (Y_min=0). Length along Unity X, cargo doors on +X end.",
+      "material_variants": {
+        "Olive": {
+          "M_OliveSteel": "M_OliveSteel"
+        },
+        "Rust": {
+          "M_OliveSteel": "M_RustSteel"
+        }
+      },
+      "role": "Hard sightline blocker & lane divider; instantiate both Olive (#475245) & Rust (#6E3F32) variants."
+    },
+    "ShippingContainer_PassThrough": {
+      "fbx": "Assets/TacOps/Models/Arena/ShippingContainer_PassThrough.fbx",
+      "bounds_m": {
+        "width_x": 6.216,
+        "height_y": 2.59,
+        "depth_z": 2.792,
+        "min_unity": [
+          -3.108,
+          0.0,
+          -1.396
+        ],
+        "max_unity": [
+          3.108,
+          2.59,
+          1.396
+        ],
+        "triangles": 34056
+      },
+      "materials": [
+        "M_RustSteel",
+        "M_DarkGunmetal",
+        "M_WoodPlanks"
+      ],
+      "child_meshes": [
+        "ShippingContainer_PassThrough"
+      ],
+      "grid_snap_m": [
+        6.06,
+        2.59,
+        2.44
+      ],
+      "opening_clear_m": {
+        "width_z": 2.2,
+        "height_y": 2.3,
+        "walk_axis": "Unity X (-3.03..+3.03m)"
+      },
+      "pivot": "Bottom-center (Y_min=0). Open both ends with wood plank interior & entry ramps for NavMesh walk-through.",
+      "material_variants": {
+        "Rust": {
+          "M_RustSteel": "M_RustSteel"
+        },
+        "Olive": {
+          "M_RustSteel": "M_OliveSteel"
+        }
+      },
+      "role": "CQB pass-through flank tunnel for players and rusher AI."
+    },
+    "SteelCatwalk_Platform": {
+      "fbx": "Assets/TacOps/Models/Arena/SteelCatwalk_Platform.fbx",
+      "bounds_m": {
+        "width_x": 4.04,
+        "height_y": 4.323,
+        "depth_z": 4.04,
+        "min_unity": [
+          -2.02,
+          0.0,
+          -2.02
+        ],
+        "max_unity": [
+          2.02,
+          4.323,
+          2.02
+        ],
+        "triangles": 7644
+      },
+      "materials": [
+        "M_DarkGunmetal",
+        "M_SteelGrating",
+        "M_HazardStripe"
+      ],
+      "child_meshes": [
+        "Catwalk_DeckFrame",
+        "Catwalk_SupportLegs",
+        "Guardrail_North",
+        "Guardrail_South",
+        "Guardrail_East",
+        "Guardrail_West"
+      ],
+      "grid_snap_m": [
+        4.0,
+        4.3,
+        4.0
+      ],
+      "walkable_deck_y_m": 3.2,
+      "pivot": "Bottom-center on floor (Y_min=0). Walkable grating deck surface sits at exact Y=3.20m. Toggle modular child guardrails ('Guardrail_North', 'Guardrail_South', 'Guardrail_East', 'Guardrail_West') to open chained edges or stair entries!",
+      "role": "Elevated 3.2m tactical catwalk module (snap side-by-side at 4.0m centers)."
+    },
+    "SteelCatwalk_Stairs": {
+      "fbx": "Assets/TacOps/Models/Arena/SteelCatwalk_Stairs.fbx",
+      "bounds_m": {
+        "width_x": 1.64,
+        "height_y": 4.265,
+        "depth_z": 4.55,
+        "min_unity": [
+          -0.82,
+          0.0,
+          -2.25
+        ],
+        "max_unity": [
+          0.82,
+          4.265,
+          2.3
+        ],
+        "triangles": 5200
+      },
+      "materials": [
+        "M_DarkGunmetal",
+        "M_SteelGrating",
+        "M_HazardStripe"
+      ],
+      "child_meshes": [
+        "SteelCatwalk_Stairs"
+      ],
+      "grid_snap_m": [
+        1.5,
+        3.2,
+        4.4
+      ],
+      "climb_profile": {
+        "bottom_unity_z": 2.2,
+        "top_unity_z": -2.2,
+        "rise_y_m": 3.2,
+        "run_z_m": 4.4,
+        "treads": 16
+      },
+      "pivot": "Bottom-center (Y_min=0). Climbs from Blender -Y (Unity +Z = +2.20m, Y=0) up to Blender +Y (Unity -Z = -2.20m, Y=3.20m) where top landing lip snaps flush against SteelCatwalk_Platform edge!",
+      "role": "3.2m vertical elevation access stairs for North Catwalk + NavMeshLink."
+    },
+    "MilitaryCrate_Stack": {
+      "fbx": "Assets/TacOps/Models/Arena/MilitaryCrate_Stack.fbx",
+      "bounds_m": {
+        "width_x": 1.712,
+        "height_y": 1.125,
+        "depth_z": 1.14,
+        "min_unity": [
+          -0.848,
+          0.0,
+          -0.57
+        ],
+        "max_unity": [
+          0.864,
+          1.125,
+          0.57
+        ],
+        "triangles": 17720
+      },
+      "materials": [
+        "M_CratePolymer",
+        "M_DarkGunmetal",
+        "M_WoodPlanks",
+        "M_HazardStripe"
+      ],
+      "child_meshes": [
+        "MilitaryCrate_Stack"
+      ],
+      "grid_snap_m": [
+        1.72,
+        1.13,
+        1.14
+      ],
+      "pivot": "Bottom-center (Y_min=0). Pallet-grounded waist/chest cover cluster.",
+      "role": "Asymmetric CQB flank alley & staging cover prop."
+    },
+    "AmmoResupplyStation": {
+      "fbx": "Assets/TacOps/Models/Arena/AmmoResupplyStation.fbx",
+      "bounds_m": {
+        "width_x": 1.564,
+        "height_y": 1.693,
+        "depth_z": 0.935,
+        "min_unity": [
+          -0.782,
+          0.0,
+          -0.444
+        ],
+        "max_unity": [
+          0.782,
+          1.693,
+          0.491
+        ],
+        "triangles": 7392
+      },
+      "materials": [
+        "M_OliveSteel",
+        "M_DarkGunmetal",
+        "M_CratePolymer",
+        "M_ResupplyScreen"
+      ],
+      "child_meshes": [
+        "AmmoResupply_Body",
+        "AmmoResupply_Screen",
+        "AmmoResupply_CyanLED"
+      ],
+      "grid_snap_m": [
+        1.56,
+        1.69,
+        0.93
+      ],
+      "pivot": "Bottom-center (Y_min=0). Front interactive side with cyan HUD screen & LED bar faces Blender -Y (Unity +Z).",
+      "role": "West Staging Bay interactive [E] Ammo/Frag/Plate Resupply station (attach friendly cyan point light near Y=1.35m)."
+    },
+    "FloodlightTower": {
+      "fbx": "Assets/TacOps/Models/Arena/FloodlightTower.fbx",
+      "bounds_m": {
+        "width_x": 1.71,
+        "height_y": 6.631,
+        "depth_z": 1.184,
+        "min_unity": [
+          -0.855,
+          0.0,
+          -0.592
+        ],
+        "max_unity": [
+          0.855,
+          6.631,
+          0.592
+        ],
+        "triangles": 11036
+      },
+      "materials": [
+        "M_DarkGunmetal",
+        "M_WeatheredConcrete",
+        "M_HazardStripe",
+        "M_FloodlightLens"
+      ],
+      "child_meshes": [
+        "FloodlightTower_Mast",
+        "FloodlightTower_Lenses"
+      ],
+      "grid_snap_m": [
+        1.71,
+        6.63,
+        1.18
+      ],
+      "lamp_emitter_local_unity": [
+        0.0,
+        6.28,
+        0.25
+      ],
+      "pivot": "Bottom-center (Y_min=0). Dual angled amber floodlights aim toward Blender -Y (Unity +Z) at -30 deg downward pitch.",
+      "role": "6.5m industrial compound sodium floodlight tower (attach warm #FFB454 URP SpotLight at local (0, 6.2, 0.35))."
+    },
+    "ExplosiveBarrel_Red": {
+      "fbx": "Assets/TacOps/Models/Arena/ExplosiveBarrel_Red.fbx",
+      "bounds_m": {
+        "width_x": 0.59,
+        "height_y": 0.92,
+        "depth_z": 0.59,
+        "min_unity": [
+          -0.295,
+          0.0,
+          -0.295
+        ],
+        "max_unity": [
+          0.295,
+          0.92,
+          0.295
+        ],
+        "triangles": 2208
+      },
+      "materials": [
+        "M_RedHazardDrum",
+        "M_DarkGunmetal"
+      ],
+      "child_meshes": [
+        "ExplosiveBarrel_Drum",
+        "ExplosiveBarrel_Plugs"
+      ],
+      "grid_snap_m": [
+        0.59,
+        0.92,
+        0.59
+      ],
+      "pivot": "Bottom-center (Y_min=0). Cylindrical 55-gal fuel drum with white flammable hazard stencil band.",
+      "role": "Destructible chain-explosion combat prop (Layer 11 Destructible + NavMeshObstacle carving=true)."
+    }
+  }
+}

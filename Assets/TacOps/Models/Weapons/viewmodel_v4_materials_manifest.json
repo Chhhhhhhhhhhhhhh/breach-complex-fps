@@ -1,0 +1,396 @@
+{
+  "schema_version": "4.0",
+  "project": "OPERATION: IRON KILLHOUSE",
+  "description": "Phase 7B AAA Cloth-Simulated Multires-L3 Skinned FPS Arms & Unified 53-Bone 60 FPS Viewmodel Rigs",
+  "materials": {
+    "Mat_ArmsV4_Sleeve": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "base_color_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Sleeve_Albedo.png",
+      "normal_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Sleeve_Normal.png",
+      "metallic_gloss_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Sleeve_MetallicSmoothness.png",
+      "occlusion_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Sleeve_AO.png",
+      "emission_tex": null,
+      "detail_albedo_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Detail_Fabric_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Detail_Fabric_Normal.png",
+      "detail_mask_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_DetailMask.png",
+      "detail_tiling": [
+        14.0,
+        14.0
+      ],
+      "detail_albedo_scale": 0.45,
+      "detail_normal_scale": 1.15,
+      "clearcoat": false,
+      "clearcoat_mask": 0.0,
+      "clearcoat_smoothness": 0.0,
+      "metallic": 0.0,
+      "smoothness": 0.1,
+      "bump_scale": 1.05,
+      "occlusion_strength": 0.88,
+      "emission_enabled": false,
+      "emission_color": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emission_intensity": 0.0,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Sleeve_Albedo.png",
+        "normal_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Sleeve_Normal.png",
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Sleeve_MetallicSmoothness.png",
+        "occlusion_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Sleeve_AO.png",
+        "emission_map": null,
+        "detail_albedo_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Detail_Fabric_Albedo.png",
+        "detail_normal_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Detail_Fabric_Normal.png",
+        "detail_mask": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_DetailMask.png"
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 0.0,
+        "_Smoothness": 0.1,
+        "_BumpScale": 1.05,
+        "_OcclusionStrength": 0.88,
+        "_DetailAlbedoMapScale": 0.45,
+        "_DetailNormalMapScale": 1.15,
+        "_DetailTiling": [
+          14.0,
+          14.0
+        ],
+        "_ClearCoat": 0.0,
+        "_ClearCoatMask": 0.0,
+        "_ClearCoatSmoothness": 0.0,
+        "_EmissionEnabled": false,
+        "_EmissionColor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "_EmissionIntensity": 0.0
+      }
+    },
+    "Mat_ArmsV4_Gloves": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "base_color_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Gloves_Albedo.png",
+      "normal_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Gloves_Normal.png",
+      "metallic_gloss_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Gloves_MetallicSmoothness.png",
+      "occlusion_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Gloves_AO.png",
+      "emission_tex": null,
+      "detail_albedo_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Detail_Leather_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Detail_Leather_Normal.png",
+      "detail_mask_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_DetailMask.png",
+      "detail_tiling": [
+        14.0,
+        14.0
+      ],
+      "detail_albedo_scale": 0.38,
+      "detail_normal_scale": 1.05,
+      "clearcoat": false,
+      "clearcoat_mask": 0.0,
+      "clearcoat_smoothness": 0.0,
+      "metallic": 0.0,
+      "smoothness": 0.88,
+      "bump_scale": 1.05,
+      "occlusion_strength": 0.85,
+      "emission_enabled": false,
+      "emission_color": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emission_intensity": 0.0,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Gloves_Albedo.png",
+        "normal_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Gloves_Normal.png",
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Gloves_MetallicSmoothness.png",
+        "occlusion_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Gloves_AO.png",
+        "emission_map": null,
+        "detail_albedo_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Detail_Leather_Albedo.png",
+        "detail_normal_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Detail_Leather_Normal.png",
+        "detail_mask": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_DetailMask.png"
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 0.0,
+        "_Smoothness": 0.88,
+        "_BumpScale": 1.05,
+        "_OcclusionStrength": 0.85,
+        "_DetailAlbedoMapScale": 0.38,
+        "_DetailNormalMapScale": 1.05,
+        "_DetailTiling": [
+          14.0,
+          14.0
+        ],
+        "_ClearCoat": 0.0,
+        "_ClearCoatMask": 0.0,
+        "_ClearCoatSmoothness": 0.0,
+        "_EmissionEnabled": false,
+        "_EmissionColor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "_EmissionIntensity": 0.0
+      }
+    },
+    "Mat_ArmsV4_Hardware": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "base_color_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Hardware_Albedo.png",
+      "normal_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Hardware_Normal.png",
+      "metallic_gloss_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Hardware_MetallicSmoothness.png",
+      "occlusion_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Hardware_AO.png",
+      "emission_tex": null,
+      "detail_albedo_tex": null,
+      "detail_normal_tex": null,
+      "detail_mask_tex": null,
+      "detail_tiling": [
+        1.0,
+        1.0
+      ],
+      "detail_albedo_scale": 0.0,
+      "detail_normal_scale": 0.0,
+      "clearcoat": true,
+      "clearcoat_mask": 0.4,
+      "clearcoat_smoothness": 0.86,
+      "metallic": 1.0,
+      "smoothness": 0.9,
+      "bump_scale": 1.0,
+      "occlusion_strength": 0.82,
+      "emission_enabled": false,
+      "emission_color": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "emission_intensity": 0.0,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Hardware_Albedo.png",
+        "normal_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Hardware_Normal.png",
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Hardware_MetallicSmoothness.png",
+        "occlusion_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_Hardware_AO.png",
+        "emission_map": null,
+        "detail_albedo_map": null,
+        "detail_normal_map": null,
+        "detail_mask": null
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 1.0,
+        "_Smoothness": 0.9,
+        "_BumpScale": 1.0,
+        "_OcclusionStrength": 0.82,
+        "_DetailAlbedoMapScale": 0.0,
+        "_DetailNormalMapScale": 0.0,
+        "_DetailTiling": [
+          1.0,
+          1.0
+        ],
+        "_ClearCoat": 1.0,
+        "_ClearCoatMask": 0.4,
+        "_ClearCoatSmoothness": 0.86,
+        "_EmissionEnabled": false,
+        "_EmissionColor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "_EmissionIntensity": 0.0
+      }
+    },
+    "Mat_ArmsV4_WatchFace": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "base_color_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_WatchFace_Albedo.png",
+      "normal_tex": null,
+      "metallic_gloss_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_WatchFace_MetallicSmoothness.png",
+      "occlusion_tex": null,
+      "emission_tex": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_WatchFace_Emission.png",
+      "detail_albedo_tex": null,
+      "detail_normal_tex": null,
+      "detail_mask_tex": null,
+      "detail_tiling": [
+        1.0,
+        1.0
+      ],
+      "detail_albedo_scale": 0.0,
+      "detail_normal_scale": 0.0,
+      "clearcoat": true,
+      "clearcoat_mask": 0.92,
+      "clearcoat_smoothness": 0.94,
+      "metallic": 0.08,
+      "smoothness": 0.94,
+      "bump_scale": 0.0,
+      "occlusion_strength": 0.0,
+      "emission_enabled": true,
+      "emission_color": [
+        0.28,
+        0.92,
+        0.78
+      ],
+      "emission_intensity": 2.2,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_WatchFace_Albedo.png",
+        "normal_map": null,
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_WatchFace_MetallicSmoothness.png",
+        "occlusion_map": null,
+        "emission_map": "Assets/TacOps/Textures/Weapons/ArmsV4/Tex_ArmsV4_WatchFace_Emission.png",
+        "detail_albedo_map": null,
+        "detail_normal_map": null,
+        "detail_mask": null
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 0.08,
+        "_Smoothness": 0.94,
+        "_BumpScale": 0.0,
+        "_OcclusionStrength": 0.0,
+        "_DetailAlbedoMapScale": 0.0,
+        "_DetailNormalMapScale": 0.0,
+        "_DetailTiling": [
+          1.0,
+          1.0
+        ],
+        "_ClearCoat": 1.0,
+        "_ClearCoatMask": 0.92,
+        "_ClearCoatSmoothness": 0.94,
+        "_EmissionEnabled": true,
+        "_EmissionColor": [
+          0.28,
+          0.92,
+          0.78
+        ],
+        "_EmissionIntensity": 2.2
+      }
+    }
+  },
+  "assets": {
+    "VM_Rig_M4A1": {
+      "fbx_path": "Assets/TacOps/Models/Weapons/VM_Rig_M4A1.fbx",
+      "material_slots": [
+        "Mat_ArmsV4_Sleeve",
+        "Mat_ArmsV4_Gloves",
+        "Mat_ArmsV4_Hardware",
+        "Mat_ArmsV4_WatchFace",
+        "Mat_VM_M4A1_Body",
+        "Mat_Wpn_OpticGlass",
+        "Mat_Wpn_ReticleHolo",
+        "Mat_Wpn_PeqLed"
+      ],
+      "clips": {
+        "Idle_Loop": {
+          "frames": 120,
+          "duration_s": 2.0,
+          "loop": true
+        },
+        "Reload_Tactical": {
+          "frames": 111,
+          "duration_s": 1.85,
+          "loop": false
+        },
+        "Reload_Empty": {
+          "frames": 141,
+          "duration_s": 2.35,
+          "loop": false
+        },
+        "Equip": {
+          "frames": 27,
+          "duration_s": 0.45,
+          "loop": false
+        }
+      }
+    },
+    "VM_Rig_MP7": {
+      "fbx_path": "Assets/TacOps/Models/Weapons/VM_Rig_MP7.fbx",
+      "material_slots": [
+        "Mat_ArmsV4_Sleeve",
+        "Mat_ArmsV4_Gloves",
+        "Mat_ArmsV4_Hardware",
+        "Mat_ArmsV4_WatchFace",
+        "Mat_VM_MP7_Body",
+        "Mat_Wpn_OpticGlass",
+        "Mat_Wpn_ReticleReflex",
+        "Mat_Wpn_PeqLed"
+      ],
+      "clips": {
+        "Idle_Loop": {
+          "frames": 120,
+          "duration_s": 2.0,
+          "loop": true
+        },
+        "Reload_Tactical": {
+          "frames": 99,
+          "duration_s": 1.65,
+          "loop": false
+        },
+        "Reload_Empty": {
+          "frames": 129,
+          "duration_s": 2.15,
+          "loop": false
+        },
+        "Equip": {
+          "frames": 27,
+          "duration_s": 0.45,
+          "loop": false
+        }
+      }
+    },
+    "VM_Rig_M1911": {
+      "fbx_path": "Assets/TacOps/Models/Weapons/VM_Rig_M1911.fbx",
+      "material_slots": [
+        "Mat_ArmsV4_Sleeve",
+        "Mat_ArmsV4_Gloves",
+        "Mat_ArmsV4_Hardware",
+        "Mat_ArmsV4_WatchFace",
+        "Mat_VM_M1911_Body",
+        "Mat_Wpn_Tritium"
+      ],
+      "clips": {
+        "Idle_Loop": {
+          "frames": 120,
+          "duration_s": 2.0,
+          "loop": true
+        },
+        "Reload_Tactical": {
+          "frames": 90,
+          "duration_s": 1.5,
+          "loop": false
+        },
+        "Reload_Empty": {
+          "frames": 117,
+          "duration_s": 1.95,
+          "loop": false
+        },
+        "Equip": {
+          "frames": 27,
+          "duration_s": 0.45,
+          "loop": false
+        }
+      }
+    }
+  }
+}

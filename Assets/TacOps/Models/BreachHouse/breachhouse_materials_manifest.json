@@ -1,0 +1,1172 @@
+{
+  "schema_version": "1.0",
+  "project": "OPERATION: IRON KILLHOUSE \u2014 Phase 9B BreachHouse",
+  "render_pipeline": "URP 17.6 (Unity 6000.6.6f1)",
+  "coordinate_convention": {
+    "fbx_export": "axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_ALL', bake_space_transform=True",
+    "units": "meters",
+    "pivot": "Bottom-center (Y_min=0.0m); Arch_FloorSlab_6x6 top at Y=0.0m; every breakable cell/shard has local origin at geometric centroid",
+    "normal_map_format": "OpenGL Y+ (Unity native)",
+    "metallic_smoothness_packing": "R=Metallic, A=Smoothness (1-Roughness) for URP/Lit _MetallicGlossMap"
+  },
+  "materials": {
+    "Mat_BH_Concrete": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_Concrete_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_Concrete_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_Concrete_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_Concrete_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Indestructible reinforced concrete (#3D434B, matte rough 0.84)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.1,
+      "occlusion_strength": 0.9,
+      "tiling_m": 2.4
+    },
+    "Mat_BH_DarkMetal": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_DarkMetal_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_DarkMetal_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_DarkMetal_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_DarkMetal_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Indestructible structural steel / mullions / frames (#262C34)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.95,
+      "occlusion_strength": 0.85,
+      "tiling_m": 1.6
+    },
+    "Mat_BH_StairGrating": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_StairGrating_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_StairGrating_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_StairGrating_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_StairGrating_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Non-slip industrial diamond-plate steel stair treads",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.2,
+      "occlusion_strength": 0.9,
+      "tiling_m": 1.0
+    },
+    "Mat_BH_Drywall": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_Drywall_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_Drywall_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_Drywall_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_Drywall_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Breachable pale warm plasterboard (#D6CFC2, rough 0.85)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.85,
+      "occlusion_strength": 0.8,
+      "tiling_m": 2.2
+    },
+    "Mat_BH_DrywallEdge": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_DrywallEdge_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_DrywallEdge_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_DrywallEdge_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_DrywallEdge_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Exposed fractured gypsum plaster core (#EAE4D8)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.05,
+      "occlusion_strength": 0.85,
+      "tiling_m": 0.6
+    },
+    "Mat_BH_SoftWood": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_SoftWood_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_SoftWood_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_SoftWood_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_SoftWood_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Breachable warm raw OSB/pine wall planks (#B88B58, rough 0.76)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.15,
+      "occlusion_strength": 0.88,
+      "tiling_m": 1.8
+    },
+    "Mat_BH_TimberStud": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_TimberStud_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_TimberStud_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_TimberStud_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_TimberStud_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Exposed structural timber studs & framing (#8C6239)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.05,
+      "occlusion_strength": 0.88,
+      "tiling_m": 1.4
+    },
+    "Mat_BH_DoorWood": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_DoorWood_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_DoorWood_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_DoorWood_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_DoorWood_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Kickable industrial utility timber door slab (#C28B4E)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.95,
+      "occlusion_strength": 0.85,
+      "tiling_m": 1.6
+    },
+    "Mat_BH_HazardStripe": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_HazardStripe_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_HazardStripe_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_HazardStripe_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_HazardStripe_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "High-contrast Amber (#F59E0B) / Slate safety breach stripes",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.85,
+      "occlusion_strength": 0.85,
+      "tiling_m": 0.9
+    },
+    "Mat_BH_Glass": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Transparent",
+      "double_sided": true,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_Glass_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_Glass_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_Glass_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_Glass_AO.png"
+      },
+      "base_color_hex": "#8ECAE6",
+      "base_color_rgba": [
+        0.56,
+        0.79,
+        0.9,
+        0.3
+      ],
+      "palette_ref": "Anti-glare cool cyan tempered glass (#8ECAE6, alpha 0.30, smooth 0.82)",
+      "metallic": 0.04,
+      "smoothness": 0.82,
+      "normal_scale": 0.25,
+      "occlusion_strength": 0.2,
+      "tiling_m": 1.0,
+      "blend_mode": "Alpha",
+      "z_write": false,
+      "render_queue": 3000,
+      "anti_glare_glass": true,
+      "urp_properties": {
+        "_Surface": 1.0,
+        "_Blend": 0.0,
+        "_ZWrite": 0.0,
+        "_Cull": 0.0,
+        "_BaseColor": [
+          0.56,
+          0.79,
+          0.9,
+          0.3
+        ],
+        "_Metallic": 0.04,
+        "_Smoothness": 0.82
+      }
+    },
+    "Mat_BH_PropaneRed": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_PropaneRed_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_PropaneRed_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_PropaneRed_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_PropaneRed_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Glossy Safety Red (#DC2626) pressurized propane cylinder + stencil",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.75,
+      "occlusion_strength": 0.82,
+      "tiling_m": 1.0
+    },
+    "Mat_BH_HazardYellow": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_HazardYellow_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_HazardYellow_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_HazardYellow_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_HazardYellow_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Safety Yellow (#FACC15) propane collar & industrial accents",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.7,
+      "occlusion_strength": 0.8,
+      "tiling_m": 0.8
+    },
+    "Mat_BH_ExtinguisherRed": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_ExtinguisherRed_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_ExtinguisherRed_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_ExtinguisherRed_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_ExtinguisherRed_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Glossy Fire Crimson (#B91C1C) CO2 fire extinguisher + white label",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.65,
+      "occlusion_strength": 0.8,
+      "tiling_m": 1.0
+    },
+    "Mat_BH_Brass": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_Brass_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_Brass_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_Brass_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_Brass_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Machined brass valves, pressure gauges & door levers (#D4A64A)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.65,
+      "occlusion_strength": 0.8,
+      "tiling_m": 0.5
+    },
+    "Mat_BH_CrateWood": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_CrateWood_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_CrateWood_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_CrateWood_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_CrateWood_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Warm pine slatted supply crate (#C49A6C)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.05,
+      "occlusion_strength": 0.88,
+      "tiling_m": 1.2
+    },
+    "Mat_BH_OfficeSteel": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_OfficeSteel_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_OfficeSteel_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_OfficeSteel_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_OfficeSteel_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Powder-coated slate office desk frame (#4B5563)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.7,
+      "occlusion_strength": 0.82,
+      "tiling_m": 1.4
+    },
+    "Mat_BH_OakTop": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_OakTop_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_OakTop_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_OakTop_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_OakTop_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Warm satin oak office desktop (#9C744A)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.7,
+      "occlusion_strength": 0.82,
+      "tiling_m": 1.5
+    },
+    "Mat_BH_GalvSteel": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_GalvSteel_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_GalvSteel_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_GalvSteel_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_GalvSteel_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Dark galvanized warehouse shelving rack steel (#374151)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.9,
+      "occlusion_strength": 0.85,
+      "tiling_m": 1.4
+    },
+    "Mat_BH_Cardboard": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/BreachHouse/T_BH_Cardboard_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/BreachHouse/T_BH_Cardboard_MetallicSmoothness.png",
+        "normal": "Assets/TacOps/Textures/BreachHouse/T_BH_Cardboard_Normal.png",
+        "ao": "Assets/TacOps/Textures/BreachHouse/T_BH_Cardboard_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "base_color_rgba": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "palette_ref": "Corrugated kraft warehouse cartons (#A88357)",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.85,
+      "occlusion_strength": 0.85,
+      "tiling_m": 0.8
+    }
+  },
+  "assets": {
+    "Env_SoftWall_Drywall": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Env_SoftWall_Drywall.fbx",
+      "bounds_m": {
+        "width_x": 3.0,
+        "height_y": 3.0,
+        "depth_z": 0.16,
+        "min_unity": [
+          -1.5,
+          0.0,
+          -0.08
+        ],
+        "max_unity": [
+          1.5,
+          3.0,
+          0.08
+        ],
+        "triangles": 1688
+      },
+      "materials": [
+        "Mat_BH_TimberStud",
+        "Mat_BH_DarkMetal",
+        "Mat_BH_HazardStripe",
+        "Mat_BH_Drywall",
+        "Mat_BH_DrywallEdge"
+      ],
+      "child_meshes": [
+        "Frame_Outer",
+        "Stud_0",
+        "Stud_1",
+        "Cell_R0C0",
+        "Cell_R0C1",
+        "Cell_R0C2",
+        "Cell_R1C0",
+        "Cell_R1C1",
+        "Cell_R1C2",
+        "Cell_R2C0",
+        "Cell_R2C1",
+        "Cell_R2C2",
+        "Cell_R3C0",
+        "Cell_R3C1",
+        "Cell_R3C2"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        3.0,
+        3.0,
+        0.16
+      ],
+      "pivot": "Root & Frame_Outer bottom-center (Y_min=0); every Cell_R*C* and Stud_0/1 has geometric centroid pivot for natural PhysX tumbling.",
+      "role": "Modular composite 3x4 breachable drywall"
+    },
+    "Env_SoftWall_Wood": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Env_SoftWall_Wood.fbx",
+      "bounds_m": {
+        "width_x": 3.0,
+        "height_y": 3.0,
+        "depth_z": 0.16,
+        "min_unity": [
+          -1.5,
+          0.0,
+          -0.08
+        ],
+        "max_unity": [
+          1.5,
+          3.0,
+          0.08
+        ],
+        "triangles": 2216
+      },
+      "materials": [
+        "Mat_BH_TimberStud",
+        "Mat_BH_DarkMetal",
+        "Mat_BH_HazardStripe",
+        "Mat_BH_SoftWood"
+      ],
+      "child_meshes": [
+        "Frame_Outer",
+        "Stud_0",
+        "Stud_1",
+        "Cell_R0C0",
+        "Cell_R0C1",
+        "Cell_R0C2",
+        "Cell_R1C0",
+        "Cell_R1C1",
+        "Cell_R1C2",
+        "Cell_R2C0",
+        "Cell_R2C1",
+        "Cell_R2C2",
+        "Cell_R3C0",
+        "Cell_R3C1",
+        "Cell_R3C2"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        3.0,
+        3.0,
+        0.16
+      ],
+      "pivot": "Root & Frame_Outer bottom-center (Y_min=0); every Cell_R*C* and Stud_0/1 has geometric centroid pivot for natural PhysX tumbling.",
+      "role": "Modular composite 3x4 breachable wood wall"
+    },
+    "Env_DestructibleDoor": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Env_DestructibleDoor.fbx",
+      "bounds_m": {
+        "width_x": 1.4,
+        "height_y": 2.422,
+        "depth_z": 0.186,
+        "min_unity": [
+          -0.7,
+          0.0,
+          -0.093
+        ],
+        "max_unity": [
+          0.7,
+          2.422,
+          0.093
+        ],
+        "triangles": 2180
+      },
+      "materials": [
+        "Mat_BH_DarkMetal",
+        "Mat_BH_HazardStripe",
+        "Mat_BH_DoorWood",
+        "Mat_BH_PropaneRed",
+        "Mat_BH_Brass",
+        "Mat_BH_TimberStud"
+      ],
+      "child_meshes": [
+        "Door_Frame",
+        "Door_Slab",
+        "Door_Splinter_00",
+        "Door_Splinter_01",
+        "Door_Splinter_02",
+        "Door_Splinter_03",
+        "Door_Splinter_04",
+        "Door_Splinter_05"
+      ],
+      "child_empties": [
+        "Door_HingePivot"
+      ],
+      "opening_clear_m": {
+        "width_x": 1.24,
+        "height_y": 2.3
+      },
+      "pivot": "Door_Frame bottom-center (Y_min=0); Door_HingePivot at Unity (-0.62, 0, 0); Door_Slab & Door_Splinter_00..05 have geometric centroid pivots.",
+      "role": "Kickable & breachable industrial wood door (slots flush into Arch_ConcreteWall_DoorSlot_3m)."
+    },
+    "Env_BreakableGlass": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Env_BreakableGlass.fbx",
+      "bounds_m": {
+        "width_x": 2.4,
+        "height_y": 1.806,
+        "depth_z": 0.08,
+        "min_unity": [
+          -1.2,
+          -0.003,
+          -0.04
+        ],
+        "max_unity": [
+          1.2,
+          1.803,
+          0.04
+        ],
+        "triangles": 428
+      },
+      "materials": [
+        "Mat_BH_DarkMetal",
+        "Mat_BH_Glass"
+      ],
+      "child_meshes": [
+        "Glass_Frame",
+        "Glass_Pane_Intact",
+        "Glass_Shard_00",
+        "Glass_Shard_01",
+        "Glass_Shard_02",
+        "Glass_Shard_03",
+        "Glass_Shard_04",
+        "Glass_Shard_05",
+        "Glass_Shard_06",
+        "Glass_Shard_07"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        2.4,
+        1.8,
+        0.08
+      ],
+      "pivot": "Glass_Frame bottom-center (Y_min=0); Glass_Pane_Intact & Glass_Shard_00..07 have geometric centroid pivots.",
+      "role": "Shatterable anti-glare tempered window / 2F executive office glass partition (slots into Arch_ConcreteWall_WindowSlot_3m at Y=0.90m)."
+    },
+    "Prop_PropaneTank": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Prop_PropaneTank.fbx",
+      "bounds_m": {
+        "width_x": 0.306,
+        "height_y": 0.72,
+        "depth_z": 0.306,
+        "min_unity": [
+          -0.153,
+          0.0,
+          -0.153
+        ],
+        "max_unity": [
+          0.153,
+          0.72,
+          0.153
+        ],
+        "triangles": 1666
+      },
+      "materials": [
+        "Mat_BH_PropaneRed",
+        "Mat_BH_HazardYellow",
+        "Mat_BH_Brass",
+        "Mat_BH_DarkMetal"
+      ],
+      "child_meshes": [
+        "Propane_Body"
+      ],
+      "child_empties": [
+        "NozzleSocket"
+      ],
+      "sockets": {
+        "NozzleSocket": {
+          "unity_pos": [
+            0.0,
+            0.72,
+            0.0
+          ],
+          "unity_axis": "+Y up"
+        }
+      },
+      "pivot": "Bottom-center (Y_min=0). Grabbable & kickable pressurized propane rocket cylinder.",
+      "role": "Interactive physics explosive rocket tank."
+    },
+    "Prop_FireExtinguisher": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Prop_FireExtinguisher.fbx",
+      "bounds_m": {
+        "width_x": 0.164,
+        "height_y": 0.612,
+        "depth_z": 0.184,
+        "min_unity": [
+          -0.082,
+          0.0,
+          -0.092
+        ],
+        "max_unity": [
+          0.082,
+          0.612,
+          0.092
+        ],
+        "triangles": 860
+      },
+      "materials": [
+        "Mat_BH_ExtinguisherRed",
+        "Mat_BH_Brass",
+        "Mat_BH_DarkMetal",
+        "Mat_BH_HazardYellow"
+      ],
+      "child_meshes": [
+        "Extinguisher_Body"
+      ],
+      "child_empties": [
+        "SpraySocket"
+      ],
+      "sockets": {
+        "SpraySocket": {
+          "unity_pos": [
+            0.0,
+            0.56,
+            0.09
+          ],
+          "unity_axis": "+Z forward out of horn"
+        }
+      },
+      "pivot": "Bottom-center (Y_min=0). Grabbable smoke-cloud CO2 fire extinguisher.",
+      "role": "Interactive pressurized smoke canister blocking enemy AI LOS for 10s."
+    },
+    "Prop_WoodCrate": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Prop_WoodCrate.fbx",
+      "bounds_m": {
+        "width_x": 0.756,
+        "height_y": 0.758,
+        "depth_z": 0.756,
+        "min_unity": [
+          -0.378,
+          -0.004,
+          -0.378
+        ],
+        "max_unity": [
+          0.378,
+          0.754,
+          0.378
+        ],
+        "triangles": 1456
+      },
+      "materials": [
+        "Mat_BH_CrateWood",
+        "Mat_BH_TimberStud",
+        "Mat_BH_DarkMetal",
+        "Mat_BH_HazardStripe"
+      ],
+      "child_meshes": [
+        "Crate_Intact",
+        "Crate_Plank_00",
+        "Crate_Plank_01",
+        "Crate_Plank_02",
+        "Crate_Plank_03",
+        "Crate_Plank_04",
+        "Crate_Plank_05"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        0.75,
+        0.75,
+        0.75
+      ],
+      "pivot": "Crate_Intact bottom-center (Y_min=0); Crate_Plank_00..05 have geometric centroid pivots.",
+      "role": "Grabbable, throwable, breakable slatted supply crate."
+    },
+    "Prop_OfficeDesk": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Prop_OfficeDesk.fbx",
+      "bounds_m": {
+        "width_x": 1.6,
+        "height_y": 0.782,
+        "depth_z": 0.8,
+        "min_unity": [
+          -0.8,
+          0.0,
+          -0.4
+        ],
+        "max_unity": [
+          0.8,
+          0.782,
+          0.4
+        ],
+        "triangles": 1408
+      },
+      "materials": [
+        "Mat_BH_OakTop",
+        "Mat_BH_OfficeSteel",
+        "Mat_BH_DarkMetal"
+      ],
+      "child_meshes": [
+        "Desk_Body"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        1.6,
+        0.78,
+        0.8
+      ],
+      "pivot": "Bottom-center (Y_min=0). Pushable/flippable dynamic tactical office cover.",
+      "role": "Interactive movable office desk cover prop."
+    },
+    "Prop_SteelShelf": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Prop_SteelShelf.fbx",
+      "bounds_m": {
+        "width_x": 1.408,
+        "height_y": 1.995,
+        "depth_z": 0.508,
+        "min_unity": [
+          -0.704,
+          0.0,
+          -0.254
+        ],
+        "max_unity": [
+          0.704,
+          1.995,
+          0.254
+        ],
+        "triangles": 1500
+      },
+      "materials": [
+        "Mat_BH_GalvSteel",
+        "Mat_BH_DarkMetal",
+        "Mat_BH_Cardboard",
+        "Mat_BH_HazardStripe"
+      ],
+      "child_meshes": [
+        "Shelf_Body"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        1.4,
+        2.0,
+        0.5
+      ],
+      "pivot": "Bottom-center (Y_min=0). Dynamic toppleable warehouse storage rack.",
+      "role": "Interactive movable/toppleable warehouse steel shelf."
+    },
+    "Arch_ConcreteWall_3m": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Arch_ConcreteWall_3m.fbx",
+      "bounds_m": {
+        "width_x": 3.0,
+        "height_y": 3.3,
+        "depth_z": 0.24,
+        "min_unity": [
+          -1.5,
+          0.0,
+          -0.12
+        ],
+        "max_unity": [
+          1.5,
+          3.3,
+          0.12
+        ],
+        "triangles": 176
+      },
+      "materials": [
+        "Mat_BH_Concrete",
+        "Mat_BH_DarkMetal"
+      ],
+      "child_meshes": [
+        "Wall_Concrete"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        3.0,
+        3.3,
+        0.24
+      ],
+      "pivot": "Bottom-center (Y_min=0). Indestructible reinforced concrete module (Layer 10).",
+      "role": "Modular solid concrete wall bay."
+    },
+    "Arch_ConcreteWall_DoorSlot_3m": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Arch_ConcreteWall_DoorSlot_3m.fbx",
+      "bounds_m": {
+        "width_x": 3.0,
+        "height_y": 3.306,
+        "depth_z": 0.24,
+        "min_unity": [
+          -1.5,
+          0.0,
+          -0.12
+        ],
+        "max_unity": [
+          1.5,
+          3.306,
+          0.12
+        ],
+        "triangles": 308
+      },
+      "materials": [
+        "Mat_BH_Concrete",
+        "Mat_BH_DarkMetal"
+      ],
+      "child_meshes": [
+        "Wall_DoorSlot"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        3.0,
+        3.3,
+        0.24
+      ],
+      "opening_clear_m": {
+        "width_x": 1.4,
+        "height_y": 2.42,
+        "center_x": 0.0
+      },
+      "pivot": "Bottom-center (Y_min=0). Exact 1.40x2.42m slot for Env_DestructibleDoor.fbx.",
+      "role": "Modular concrete wall with centered door cutout."
+    },
+    "Arch_ConcreteWall_WindowSlot_3m": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Arch_ConcreteWall_WindowSlot_3m.fbx",
+      "bounds_m": {
+        "width_x": 3.0,
+        "height_y": 3.31,
+        "depth_z": 0.24,
+        "min_unity": [
+          -1.5,
+          -0.005,
+          -0.12
+        ],
+        "max_unity": [
+          1.5,
+          3.305,
+          0.12
+        ],
+        "triangles": 352
+      },
+      "materials": [
+        "Mat_BH_Concrete",
+        "Mat_BH_DarkMetal"
+      ],
+      "child_meshes": [
+        "Wall_WindowSlot"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        3.0,
+        3.3,
+        0.24
+      ],
+      "opening_clear_m": {
+        "width_x": 2.4,
+        "sill_y": 0.9,
+        "head_y": 2.7,
+        "center_x": 0.0
+      },
+      "pivot": "Bottom-center (Y_min=0). Exact 2.40x1.80m slot at Y=0.90m for Env_BreakableGlass.fbx.",
+      "role": "Modular concrete wall with centered window cutout."
+    },
+    "Arch_ConcretePillar": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Arch_ConcretePillar.fbx",
+      "bounds_m": {
+        "width_x": 0.4,
+        "height_y": 3.3,
+        "depth_z": 0.4,
+        "min_unity": [
+          -0.2,
+          0.0,
+          -0.2
+        ],
+        "max_unity": [
+          0.2,
+          3.3,
+          0.2
+        ],
+        "triangles": 272
+      },
+      "materials": [
+        "Mat_BH_Concrete",
+        "Mat_BH_DarkMetal",
+        "Mat_BH_HazardStripe"
+      ],
+      "child_meshes": [
+        "Pillar_Concrete"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        0.4,
+        3.3,
+        0.4
+      ],
+      "pivot": "Bottom-center (Y_min=0). Structural chamfered column for wall corners & atrium bays.",
+      "role": "Indestructible concrete support pillar."
+    },
+    "Arch_FloorSlab_6x6": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Arch_FloorSlab_6x6.fbx",
+      "bounds_m": {
+        "width_x": 6.009,
+        "height_y": 0.3,
+        "depth_z": 6.0,
+        "min_unity": [
+          -3.005,
+          -0.3,
+          -3.0
+        ],
+        "max_unity": [
+          3.004,
+          0.0,
+          3.0
+        ],
+        "triangles": 308
+      },
+      "materials": [
+        "Mat_BH_Concrete",
+        "Mat_BH_DarkMetal"
+      ],
+      "child_meshes": [
+        "Slab_Concrete"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        6.0,
+        0.3,
+        6.0
+      ],
+      "pivot": "Top-center (Y_max=0.0m, Y_min=-0.30m). Placing at Y=3.30m gives exact 3.00m 1F clear ceiling & 3.30m 2F floor.",
+      "role": "Modular 6x6m 2F structural floor deck."
+    },
+    "Arch_Staircase_330": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Arch_Staircase_330.fbx",
+      "bounds_m": {
+        "width_x": 2.2,
+        "height_y": 4.278,
+        "depth_z": 4.812,
+        "min_unity": [
+          -1.1,
+          0.0,
+          -2.406
+        ],
+        "max_unity": [
+          1.1,
+          4.278,
+          2.406
+        ],
+        "triangles": 944
+      },
+      "materials": [
+        "Mat_BH_DarkMetal",
+        "Mat_BH_StairGrating",
+        "Mat_BH_HazardStripe"
+      ],
+      "child_meshes": [
+        "Stair_Visual",
+        "Stair_RampCollider"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        2.2,
+        3.3,
+        4.8
+      ],
+      "climb_profile": {
+        "bottom_unity_z": -2.4,
+        "top_unity_z": 2.4,
+        "rise_y_m": 3.3,
+        "run_z_m": 4.8,
+        "slope_deg": 34.51,
+        "treads": 16
+      },
+      "pivot": "Bottom-center (Y_min=0). Climbs from Unity Z=-2.40 (Y=0) to Unity Z=+2.40 (Y=3.30). Disable MeshRenderer on Stair_RampCollider and use as smooth MeshCollider for Player & NavMesh!",
+      "role": "2-story industrial staircase (1F Y=0 -> 2F Y=3.30m) with smooth 34.5 deg walkable ramp collider."
+    },
+    "Arch_BalconyRailing_3m": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Arch_BalconyRailing_3m.fbx",
+      "bounds_m": {
+        "width_x": 3.0,
+        "height_y": 1.02,
+        "depth_z": 0.08,
+        "min_unity": [
+          -1.5,
+          0.0,
+          -0.04
+        ],
+        "max_unity": [
+          1.5,
+          1.02,
+          0.04
+        ],
+        "triangles": 188
+      },
+      "materials": [
+        "Mat_BH_DarkMetal",
+        "Mat_BH_HazardStripe"
+      ],
+      "child_meshes": [
+        "Railing_Steel"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        3.0,
+        1.02,
+        0.08
+      ],
+      "pivot": "Bottom-center (Y_min=0). Waist-high 1.02m 2F overlook guardrail.",
+      "role": "Industrial 2F balcony railing you can kick/shotgun enemies straight over into 1F Atrium."
+    },
+    "Arch_RoofTruss_Skylight_6x6": {
+      "fbx": "Assets/TacOps/Models/BreachHouse/Arch_RoofTruss_Skylight_6x6.fbx",
+      "bounds_m": {
+        "width_x": 6.0,
+        "height_y": 0.6,
+        "depth_z": 6.0,
+        "min_unity": [
+          -3.0,
+          0.0,
+          -3.0
+        ],
+        "max_unity": [
+          3.0,
+          0.6,
+          3.0
+        ],
+        "triangles": 360
+      },
+      "materials": [
+        "Mat_BH_DarkMetal"
+      ],
+      "child_meshes": [
+        "Roof_Truss"
+      ],
+      "child_empties": [],
+      "grid_snap_m": [
+        6.0,
+        0.6,
+        6.0
+      ],
+      "pivot": "Bottom-center (Y_min=0, Z=0..0.60m). Place at Y=6.60m above 2F walls.",
+      "role": "Open industrial steel skylight roof bay pouring full daylight into 2F & 1F atrium."
+    }
+  }
+}

@@ -1,0 +1,2335 @@
+{
+  "schema_version": "4.0",
+  "project": "OPERATION: IRON KILLHOUSE",
+  "asset_pack": "Enemy Tactical Operators v4 (Cloth-Simulated BDU + Multires-L3 Sculpt + CC0 2K Photoscanned PBR + Cycles OptiX Contact AO + URP Detail Maps)",
+  "skinned": true,
+  "uniform_skeleton": true,
+  "bone_count": 53,
+  "export_settings": {
+    "blender_version": "5.2.2 LTS",
+    "axis_forward": "-Z",
+    "axis_up": "Y",
+    "apply_scale_options": "FBX_SCALE_ALL",
+    "bake_space_transform": false,
+    "add_leaf_bones": false,
+    "bake_anim": true,
+    "bake_anim_use_all_actions": true,
+    "unity_animation_type": "Generic",
+    "unity_optimize_game_objects": false,
+    "unity_facing": "+Z",
+    "unity_up": "+Y",
+    "unity_right": "+X",
+    "normal_map_format": "OpenGL_YPlus",
+    "metallic_smoothness_packing": "R=Metallic, A=1-Roughness (URP Lit _MetallicGlossMap)",
+    "urp_secondary_detail_maps": true,
+    "cycles_optix_contact_ao": "only_local=False, Distance=0.28m"
+  },
+  "mandatory_hierarchy": [
+    "Armature/Root",
+    "Armature/Root/Hips",
+    "Armature/Root/Hips/Spine",
+    "Armature/Root/Hips/Spine/Chest",
+    "Armature/Root/Hips/Spine/Chest/UpperChest",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Neck",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Neck/Head",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Neck/Head/VisorGlintSocket",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/WeaponMount_R",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/WeaponMount_R/LeftHandGripSocket",
+    "Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/WeaponMount_R/MuzzleSocket",
+    "Armature/Root/Hips/Thigh_L",
+    "Armature/Root/Hips/Thigh_L/Shin_L",
+    "Armature/Root/Hips/Thigh_L/Shin_L/Foot_L",
+    "Armature/Root/Hips/Thigh_L/Shin_L/Foot_L/Toe_L",
+    "Armature/Root/Hips/Thigh_R",
+    "Armature/Root/Hips/Thigh_R/Shin_R",
+    "Armature/Root/Hips/Thigh_R/Shin_R/Foot_R",
+    "Armature/Root/Hips/Thigh_R/Shin_R/Foot_R/Toe_R"
+  ],
+  "animation_clips": [
+    {
+      "name": "Idle_Loop",
+      "fbx_take_name": "Armature|Idle_Loop",
+      "frame_start": 0,
+      "frame_end": 60,
+      "fps": 24,
+      "loop": true,
+      "source": "UAL_CC0"
+    },
+    {
+      "name": "Walk_Loop",
+      "fbx_take_name": "Armature|Walk_Loop",
+      "frame_start": 0,
+      "frame_end": 32,
+      "fps": 24,
+      "loop": true,
+      "source": "UAL_CC0"
+    },
+    {
+      "name": "Jog_Fwd_Loop",
+      "fbx_take_name": "Armature|Jog_Fwd_Loop",
+      "frame_start": 0,
+      "frame_end": 22,
+      "fps": 24,
+      "loop": true,
+      "source": "UAL_CC0"
+    },
+    {
+      "name": "Sprint_Loop",
+      "fbx_take_name": "Armature|Sprint_Loop",
+      "frame_start": 0,
+      "frame_end": 16,
+      "fps": 24,
+      "loop": true,
+      "source": "UAL_CC0"
+    },
+    {
+      "name": "Crouch_Idle_Loop",
+      "fbx_take_name": "Armature|Crouch_Idle_Loop",
+      "frame_start": 0,
+      "frame_end": 70,
+      "fps": 24,
+      "loop": true,
+      "source": "UAL_CC0"
+    },
+    {
+      "name": "Crouch_Fwd_Loop",
+      "fbx_take_name": "Armature|Crouch_Fwd_Loop",
+      "frame_start": 0,
+      "frame_end": 48,
+      "fps": 24,
+      "loop": true,
+      "source": "UAL_CC0"
+    },
+    {
+      "name": "Hit_Chest",
+      "fbx_take_name": "Armature|Hit_Chest",
+      "frame_start": 0,
+      "frame_end": 8,
+      "fps": 24,
+      "loop": false,
+      "source": "UAL_CC0"
+    },
+    {
+      "name": "Hit_Head",
+      "fbx_take_name": "Armature|Hit_Head",
+      "frame_start": 0,
+      "frame_end": 10,
+      "fps": 24,
+      "loop": false,
+      "source": "UAL_CC0"
+    },
+    {
+      "name": "Death01",
+      "fbx_take_name": "Armature|Death01",
+      "frame_start": 0,
+      "frame_end": 57,
+      "fps": 24,
+      "loop": false,
+      "source": "UAL_CC0"
+    },
+    {
+      "name": "A_TPose",
+      "fbx_take_name": "Armature|A_TPose",
+      "frame_start": 0,
+      "frame_end": 4,
+      "fps": 24,
+      "loop": true,
+      "source": "UAL_CC0"
+    },
+    {
+      "name": "Rifle_LowReady_Loop",
+      "fbx_take_name": "Armature|Rifle_LowReady_Loop",
+      "frame_start": 0,
+      "frame_end": 40,
+      "fps": 24,
+      "loop": true,
+      "source": "Authored_Rifle_IK"
+    },
+    {
+      "name": "Rifle_SprintCarry_Loop",
+      "fbx_take_name": "Armature|Rifle_SprintCarry_Loop",
+      "frame_start": 0,
+      "frame_end": 20,
+      "fps": 24,
+      "loop": true,
+      "source": "Authored_Rifle_IK"
+    },
+    {
+      "name": "Rifle_Aim_Loop",
+      "fbx_take_name": "Armature|Rifle_Aim_Loop",
+      "frame_start": 0,
+      "frame_end": 40,
+      "fps": 24,
+      "loop": true,
+      "source": "Authored_Rifle_IK"
+    },
+    {
+      "name": "Rifle_Fire",
+      "fbx_take_name": "Armature|Rifle_Fire",
+      "frame_start": 0,
+      "frame_end": 10,
+      "fps": 24,
+      "loop": false,
+      "source": "Authored_Rifle_IK"
+    },
+    {
+      "name": "Rifle_Reload",
+      "fbx_take_name": "Armature|Rifle_Reload",
+      "frame_start": 0,
+      "frame_end": 48,
+      "fps": 24,
+      "loop": false,
+      "source": "Authored_Rifle_IK"
+    }
+  ],
+  "commander_material_swaps": {
+    "Mat_Enemy_Heavy_Armor": "Mat_Enemy_Commander_Armor",
+    "Mat_Enemy_Heavy_HazardTrim": "Mat_Enemy_Commander_Trim",
+    "Mat_Enemy_Visor_Crimson": "Mat_Enemy_Commander_Visor"
+  },
+  "characters": {
+    "Rifleman": {
+      "archetype": "Rifleman",
+      "fbx_path": "Assets/TacOps/Models/Enemies/Enemy_Rifleman.fbx",
+      "blend_path": "ArtSource/TacOps/Enemies/blend/Enemy_Rifleman_v4.blend",
+      "skinned": true,
+      "bone_count": 53,
+      "animation_clip_count": 15,
+      "animation_clips": [
+        "Idle_Loop",
+        "Walk_Loop",
+        "Jog_Fwd_Loop",
+        "Sprint_Loop",
+        "Crouch_Idle_Loop",
+        "Crouch_Fwd_Loop",
+        "Hit_Chest",
+        "Hit_Head",
+        "Death01",
+        "A_TPose",
+        "Rifle_LowReady_Loop",
+        "Rifle_SprintCarry_Loop",
+        "Rifle_Aim_Loop",
+        "Rifle_Fire",
+        "Rifle_Reload"
+      ],
+      "recommended_unity_model_scale": 1.03,
+      "height_m": 1.885,
+      "ground_min_y_m": 0.0,
+      "shoulder_span_m": 1.8695,
+      "triangle_count": 73414,
+      "materials": [
+        "Mat_Enemy_Boots_Tan",
+        "Mat_Enemy_BrassAmmo",
+        "Mat_Enemy_Helmet_Olive",
+        "Mat_Enemy_Rifleman_Gear",
+        "Mat_Enemy_Rifleman_TacGear",
+        "Mat_Enemy_Rifleman_Uniform",
+        "Mat_Enemy_Skin",
+        "Mat_Enemy_TacGear_Dark",
+        "Mat_Enemy_Visor_Amber",
+        "Mat_Enemy_WeaponMetal"
+      ],
+      "hierarchy_verified": true,
+      "rest_pose": "UAL_TPose_ZeroDrift",
+      "forward_axis_unity": "+Z",
+      "up_axis_unity": "+Y",
+      "right_axis_unity": "+X",
+      "bones": {
+        "Root": {
+          "unity_world_position": [
+            -0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        "Hips": {
+          "unity_world_position": [
+            -0.0,
+            0.9167,
+            -0.0501
+          ],
+          "ragdoll_capsule_radius": 0.1189,
+          "hitbox_capsule_radius": 0.1566
+        },
+        "Spine": {
+          "unity_world_position": [
+            -0.0,
+            1.0505,
+            -0.0156
+          ],
+          "ragdoll_capsule_radius": 0.1148,
+          "hitbox_capsule_radius": 0.1512
+        },
+        "Chest": {
+          "unity_world_position": [
+            -0.0,
+            1.1736,
+            -0.0004
+          ],
+          "ragdoll_capsule_radius": 0.1353,
+          "hitbox_capsule_radius": 0.1782
+        },
+        "UpperChest": {
+          "unity_world_position": [
+            -0.0,
+            1.3148,
+            -0.0049
+          ],
+          "ragdoll_capsule_radius": 0.1378,
+          "hitbox_capsule_radius": 0.1814
+        },
+        "Neck": {
+          "unity_world_position": [
+            0.0,
+            1.4876,
+            -0.0105
+          ]
+        },
+        "Head": {
+          "unity_world_position": [
+            0.0,
+            1.5687,
+            0.0051
+          ],
+          "ragdoll_capsule_radius": 0.0935,
+          "hitbox_capsule_radius": 0.1231
+        },
+        "Shoulder_L": {
+          "unity_world_position": [
+            -0.0188,
+            1.4579,
+            0.0714
+          ]
+        },
+        "UpperArm_L": {
+          "unity_world_position": [
+            -0.1919,
+            1.4408,
+            -0.0654
+          ],
+          "ragdoll_capsule_radius": 0.0426,
+          "hitbox_capsule_radius": 0.0562
+        },
+        "Forearm_L": {
+          "unity_world_position": [
+            -0.4663,
+            1.4408,
+            -0.0701
+          ],
+          "ragdoll_capsule_radius": 0.0361,
+          "hitbox_capsule_radius": 0.0475
+        },
+        "Hand_L": {
+          "unity_world_position": [
+            -0.7389,
+            1.4408,
+            -0.0654
+          ]
+        },
+        "Index_01_L": {
+          "unity_world_position": [
+            -0.8588,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Index_02_L": {
+          "unity_world_position": [
+            -0.8995,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Index_03_L": {
+          "unity_world_position": [
+            -0.9343,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Middle_01_L": {
+          "unity_world_position": [
+            -0.8605,
+            1.4412,
+            -0.0602
+          ]
+        },
+        "Middle_02_L": {
+          "unity_world_position": [
+            -0.9028,
+            1.4412,
+            -0.0622
+          ]
+        },
+        "Middle_03_L": {
+          "unity_world_position": [
+            -0.9367,
+            1.4412,
+            -0.0637
+          ]
+        },
+        "Pinky_01_L": {
+          "unity_world_position": [
+            -0.8466,
+            1.4392,
+            -0.1062
+          ]
+        },
+        "Pinky_02_L": {
+          "unity_world_position": [
+            -0.8868,
+            1.4392,
+            -0.1089
+          ]
+        },
+        "Pinky_03_L": {
+          "unity_world_position": [
+            -0.9144,
+            1.4392,
+            -0.1108
+          ]
+        },
+        "Ring_01_L": {
+          "unity_world_position": [
+            -0.858,
+            1.4409,
+            -0.0825
+          ]
+        },
+        "Ring_02_L": {
+          "unity_world_position": [
+            -0.8973,
+            1.4409,
+            -0.0839
+          ]
+        },
+        "Ring_03_L": {
+          "unity_world_position": [
+            -0.9282,
+            1.4409,
+            -0.085
+          ]
+        },
+        "Thumb_01_L": {
+          "unity_world_position": [
+            -0.7662,
+            1.418,
+            -0.0318
+          ]
+        },
+        "Thumb_02_L": {
+          "unity_world_position": [
+            -0.8004,
+            1.3988,
+            -0.0141
+          ]
+        },
+        "Thumb_03_L": {
+          "unity_world_position": [
+            -0.8394,
+            1.3769,
+            0.0061
+          ]
+        },
+        "Shoulder_R": {
+          "unity_world_position": [
+            0.0188,
+            1.4579,
+            0.0714
+          ]
+        },
+        "UpperArm_R": {
+          "unity_world_position": [
+            0.1919,
+            1.4408,
+            -0.0654
+          ],
+          "ragdoll_capsule_radius": 0.0426,
+          "hitbox_capsule_radius": 0.0562
+        },
+        "Forearm_R": {
+          "unity_world_position": [
+            0.4663,
+            1.4408,
+            -0.0701
+          ],
+          "ragdoll_capsule_radius": 0.0361,
+          "hitbox_capsule_radius": 0.0475
+        },
+        "Hand_R": {
+          "unity_world_position": [
+            0.7389,
+            1.4408,
+            -0.0654
+          ]
+        },
+        "Index_01_R": {
+          "unity_world_position": [
+            0.8588,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Index_02_R": {
+          "unity_world_position": [
+            0.8995,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Index_03_R": {
+          "unity_world_position": [
+            0.9343,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Middle_01_R": {
+          "unity_world_position": [
+            0.8605,
+            1.4412,
+            -0.0602
+          ]
+        },
+        "Middle_02_R": {
+          "unity_world_position": [
+            0.9028,
+            1.4412,
+            -0.0622
+          ]
+        },
+        "Middle_03_R": {
+          "unity_world_position": [
+            0.9367,
+            1.4412,
+            -0.0637
+          ]
+        },
+        "Pinky_01_R": {
+          "unity_world_position": [
+            0.8466,
+            1.4392,
+            -0.1062
+          ]
+        },
+        "Pinky_02_R": {
+          "unity_world_position": [
+            0.8868,
+            1.4392,
+            -0.1089
+          ]
+        },
+        "Pinky_03_R": {
+          "unity_world_position": [
+            0.9144,
+            1.4392,
+            -0.1108
+          ]
+        },
+        "Ring_01_R": {
+          "unity_world_position": [
+            0.858,
+            1.4409,
+            -0.0825
+          ]
+        },
+        "Ring_02_R": {
+          "unity_world_position": [
+            0.8973,
+            1.4409,
+            -0.0839
+          ]
+        },
+        "Ring_03_R": {
+          "unity_world_position": [
+            0.9282,
+            1.4409,
+            -0.085
+          ]
+        },
+        "Thumb_01_R": {
+          "unity_world_position": [
+            0.7662,
+            1.418,
+            -0.0318
+          ]
+        },
+        "Thumb_02_R": {
+          "unity_world_position": [
+            0.8004,
+            1.3988,
+            -0.0141
+          ]
+        },
+        "Thumb_03_R": {
+          "unity_world_position": [
+            0.8394,
+            1.3769,
+            0.0061
+          ]
+        },
+        "Thigh_L": {
+          "unity_world_position": [
+            -0.089,
+            0.9321,
+            0.0014
+          ],
+          "ragdoll_capsule_radius": 0.059,
+          "hitbox_capsule_radius": 0.0778
+        },
+        "Shin_L": {
+          "unity_world_position": [
+            -0.089,
+            0.5318,
+            -0.0014
+          ],
+          "ragdoll_capsule_radius": 0.0476,
+          "hitbox_capsule_radius": 0.0626
+        },
+        "Foot_L": {
+          "unity_world_position": [
+            -0.089,
+            0.1037,
+            -0.0358
+          ]
+        },
+        "Toe_L": {
+          "unity_world_position": [
+            -0.089,
+            0.0152,
+            0.1132
+          ]
+        },
+        "Thigh_R": {
+          "unity_world_position": [
+            0.089,
+            0.9321,
+            0.0014
+          ],
+          "ragdoll_capsule_radius": 0.059,
+          "hitbox_capsule_radius": 0.0778
+        },
+        "Shin_R": {
+          "unity_world_position": [
+            0.089,
+            0.5318,
+            -0.0014
+          ],
+          "ragdoll_capsule_radius": 0.0476,
+          "hitbox_capsule_radius": 0.0626
+        },
+        "Foot_R": {
+          "unity_world_position": [
+            0.089,
+            0.1037,
+            -0.0358
+          ]
+        },
+        "Toe_R": {
+          "unity_world_position": [
+            0.089,
+            0.0152,
+            0.1132
+          ]
+        },
+        "VisorGlintSocket": {
+          "unity_world_position": [
+            -0.0,
+            1.7069,
+            0.1746
+          ]
+        },
+        "WeaponMount_R": {
+          "unity_world_position": [
+            0.8109,
+            1.4168,
+            -0.0614
+          ]
+        },
+        "LeftHandGripSocket": {
+          "unity_world_position": [
+            1.1023,
+            1.4168,
+            -0.0947
+          ]
+        },
+        "MuzzleSocket": {
+          "unity_world_position": [
+            1.4014,
+            1.4168,
+            -0.097
+          ]
+        }
+      }
+    },
+    "Rusher": {
+      "archetype": "Rusher",
+      "fbx_path": "Assets/TacOps/Models/Enemies/Enemy_Rusher.fbx",
+      "blend_path": "ArtSource/TacOps/Enemies/blend/Enemy_Rusher_v4.blend",
+      "skinned": true,
+      "bone_count": 53,
+      "animation_clip_count": 15,
+      "animation_clips": [
+        "Idle_Loop",
+        "Walk_Loop",
+        "Jog_Fwd_Loop",
+        "Sprint_Loop",
+        "Crouch_Idle_Loop",
+        "Crouch_Fwd_Loop",
+        "Hit_Chest",
+        "Hit_Head",
+        "Death01",
+        "A_TPose",
+        "Rifle_LowReady_Loop",
+        "Rifle_SprintCarry_Loop",
+        "Rifle_Aim_Loop",
+        "Rifle_Fire",
+        "Rifle_Reload"
+      ],
+      "recommended_unity_model_scale": 1.0,
+      "height_m": 1.863,
+      "ground_min_y_m": 0.0,
+      "shoulder_span_m": 1.8695,
+      "triangle_count": 64180,
+      "materials": [
+        "Mat_Enemy_Helmet_Slate",
+        "Mat_Enemy_Rusher_CrimsonTrim",
+        "Mat_Enemy_Rusher_Gear",
+        "Mat_Enemy_Rusher_TacGear",
+        "Mat_Enemy_Rusher_Uniform",
+        "Mat_Enemy_Skin",
+        "Mat_Enemy_TacGear_Dark",
+        "Mat_Enemy_Visor_Crimson",
+        "Mat_Enemy_WeaponMetal"
+      ],
+      "hierarchy_verified": true,
+      "rest_pose": "UAL_TPose_ZeroDrift",
+      "forward_axis_unity": "+Z",
+      "up_axis_unity": "+Y",
+      "right_axis_unity": "+X",
+      "bones": {
+        "Root": {
+          "unity_world_position": [
+            -0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        "Hips": {
+          "unity_world_position": [
+            -0.0,
+            0.9167,
+            -0.0501
+          ],
+          "ragdoll_capsule_radius": 0.1094,
+          "hitbox_capsule_radius": 0.1441
+        },
+        "Spine": {
+          "unity_world_position": [
+            -0.0,
+            1.0505,
+            -0.0156
+          ],
+          "ragdoll_capsule_radius": 0.1033,
+          "hitbox_capsule_radius": 0.1361
+        },
+        "Chest": {
+          "unity_world_position": [
+            -0.0,
+            1.1736,
+            -0.0004
+          ],
+          "ragdoll_capsule_radius": 0.1191,
+          "hitbox_capsule_radius": 0.1568
+        },
+        "UpperChest": {
+          "unity_world_position": [
+            -0.0,
+            1.3148,
+            -0.0049
+          ],
+          "ragdoll_capsule_radius": 0.1212,
+          "hitbox_capsule_radius": 0.1597
+        },
+        "Neck": {
+          "unity_world_position": [
+            0.0,
+            1.4876,
+            -0.0105
+          ]
+        },
+        "Head": {
+          "unity_world_position": [
+            0.0,
+            1.5687,
+            0.0051
+          ],
+          "ragdoll_capsule_radius": 0.0886,
+          "hitbox_capsule_radius": 0.1166
+        },
+        "Shoulder_L": {
+          "unity_world_position": [
+            -0.0188,
+            1.4579,
+            0.0714
+          ]
+        },
+        "UpperArm_L": {
+          "unity_world_position": [
+            -0.1919,
+            1.4408,
+            -0.0654
+          ],
+          "ragdoll_capsule_radius": 0.0384,
+          "hitbox_capsule_radius": 0.0505
+        },
+        "Forearm_L": {
+          "unity_world_position": [
+            -0.4663,
+            1.4408,
+            -0.0701
+          ],
+          "ragdoll_capsule_radius": 0.0325,
+          "hitbox_capsule_radius": 0.0428
+        },
+        "Hand_L": {
+          "unity_world_position": [
+            -0.7389,
+            1.4408,
+            -0.0654
+          ]
+        },
+        "Index_01_L": {
+          "unity_world_position": [
+            -0.8588,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Index_02_L": {
+          "unity_world_position": [
+            -0.8995,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Index_03_L": {
+          "unity_world_position": [
+            -0.9343,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Middle_01_L": {
+          "unity_world_position": [
+            -0.8605,
+            1.4412,
+            -0.0602
+          ]
+        },
+        "Middle_02_L": {
+          "unity_world_position": [
+            -0.9028,
+            1.4412,
+            -0.0622
+          ]
+        },
+        "Middle_03_L": {
+          "unity_world_position": [
+            -0.9367,
+            1.4412,
+            -0.0637
+          ]
+        },
+        "Pinky_01_L": {
+          "unity_world_position": [
+            -0.8466,
+            1.4392,
+            -0.1062
+          ]
+        },
+        "Pinky_02_L": {
+          "unity_world_position": [
+            -0.8868,
+            1.4392,
+            -0.1089
+          ]
+        },
+        "Pinky_03_L": {
+          "unity_world_position": [
+            -0.9144,
+            1.4392,
+            -0.1108
+          ]
+        },
+        "Ring_01_L": {
+          "unity_world_position": [
+            -0.858,
+            1.4409,
+            -0.0825
+          ]
+        },
+        "Ring_02_L": {
+          "unity_world_position": [
+            -0.8973,
+            1.4409,
+            -0.0839
+          ]
+        },
+        "Ring_03_L": {
+          "unity_world_position": [
+            -0.9282,
+            1.4409,
+            -0.085
+          ]
+        },
+        "Thumb_01_L": {
+          "unity_world_position": [
+            -0.7662,
+            1.418,
+            -0.0318
+          ]
+        },
+        "Thumb_02_L": {
+          "unity_world_position": [
+            -0.8004,
+            1.3988,
+            -0.0141
+          ]
+        },
+        "Thumb_03_L": {
+          "unity_world_position": [
+            -0.8394,
+            1.3769,
+            0.0061
+          ]
+        },
+        "Shoulder_R": {
+          "unity_world_position": [
+            0.0188,
+            1.4579,
+            0.0714
+          ]
+        },
+        "UpperArm_R": {
+          "unity_world_position": [
+            0.1919,
+            1.4408,
+            -0.0654
+          ],
+          "ragdoll_capsule_radius": 0.0384,
+          "hitbox_capsule_radius": 0.0505
+        },
+        "Forearm_R": {
+          "unity_world_position": [
+            0.4663,
+            1.4408,
+            -0.0701
+          ],
+          "ragdoll_capsule_radius": 0.0325,
+          "hitbox_capsule_radius": 0.0428
+        },
+        "Hand_R": {
+          "unity_world_position": [
+            0.7389,
+            1.4408,
+            -0.0654
+          ]
+        },
+        "Index_01_R": {
+          "unity_world_position": [
+            0.8588,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Index_02_R": {
+          "unity_world_position": [
+            0.8995,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Index_03_R": {
+          "unity_world_position": [
+            0.9343,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Middle_01_R": {
+          "unity_world_position": [
+            0.8605,
+            1.4412,
+            -0.0602
+          ]
+        },
+        "Middle_02_R": {
+          "unity_world_position": [
+            0.9028,
+            1.4412,
+            -0.0622
+          ]
+        },
+        "Middle_03_R": {
+          "unity_world_position": [
+            0.9367,
+            1.4412,
+            -0.0637
+          ]
+        },
+        "Pinky_01_R": {
+          "unity_world_position": [
+            0.8466,
+            1.4392,
+            -0.1062
+          ]
+        },
+        "Pinky_02_R": {
+          "unity_world_position": [
+            0.8868,
+            1.4392,
+            -0.1089
+          ]
+        },
+        "Pinky_03_R": {
+          "unity_world_position": [
+            0.9144,
+            1.4392,
+            -0.1108
+          ]
+        },
+        "Ring_01_R": {
+          "unity_world_position": [
+            0.858,
+            1.4409,
+            -0.0825
+          ]
+        },
+        "Ring_02_R": {
+          "unity_world_position": [
+            0.8973,
+            1.4409,
+            -0.0839
+          ]
+        },
+        "Ring_03_R": {
+          "unity_world_position": [
+            0.9282,
+            1.4409,
+            -0.085
+          ]
+        },
+        "Thumb_01_R": {
+          "unity_world_position": [
+            0.7662,
+            1.418,
+            -0.0318
+          ]
+        },
+        "Thumb_02_R": {
+          "unity_world_position": [
+            0.8004,
+            1.3988,
+            -0.0141
+          ]
+        },
+        "Thumb_03_R": {
+          "unity_world_position": [
+            0.8394,
+            1.3769,
+            0.0061
+          ]
+        },
+        "Thigh_L": {
+          "unity_world_position": [
+            -0.089,
+            0.9321,
+            0.0014
+          ],
+          "ragdoll_capsule_radius": 0.0543,
+          "hitbox_capsule_radius": 0.0715
+        },
+        "Shin_L": {
+          "unity_world_position": [
+            -0.089,
+            0.5318,
+            -0.0014
+          ],
+          "ragdoll_capsule_radius": 0.0438,
+          "hitbox_capsule_radius": 0.0576
+        },
+        "Foot_L": {
+          "unity_world_position": [
+            -0.089,
+            0.1037,
+            -0.0358
+          ]
+        },
+        "Toe_L": {
+          "unity_world_position": [
+            -0.089,
+            0.0152,
+            0.1132
+          ]
+        },
+        "Thigh_R": {
+          "unity_world_position": [
+            0.089,
+            0.9321,
+            0.0014
+          ],
+          "ragdoll_capsule_radius": 0.0543,
+          "hitbox_capsule_radius": 0.0715
+        },
+        "Shin_R": {
+          "unity_world_position": [
+            0.089,
+            0.5318,
+            -0.0014
+          ],
+          "ragdoll_capsule_radius": 0.0438,
+          "hitbox_capsule_radius": 0.0576
+        },
+        "Foot_R": {
+          "unity_world_position": [
+            0.089,
+            0.1037,
+            -0.0358
+          ]
+        },
+        "Toe_R": {
+          "unity_world_position": [
+            0.089,
+            0.0152,
+            0.1132
+          ]
+        },
+        "VisorGlintSocket": {
+          "unity_world_position": [
+            -0.0,
+            1.7069,
+            0.1746
+          ]
+        },
+        "WeaponMount_R": {
+          "unity_world_position": [
+            0.8109,
+            1.4168,
+            -0.0614
+          ]
+        },
+        "LeftHandGripSocket": {
+          "unity_world_position": [
+            0.9861,
+            1.4168,
+            -0.0741
+          ]
+        },
+        "MuzzleSocket": {
+          "unity_world_position": [
+            1.2202,
+            1.4168,
+            -0.0789
+          ]
+        }
+      }
+    },
+    "HeavyGunner": {
+      "archetype": "HeavyGunner",
+      "fbx_path": "Assets/TacOps/Models/Enemies/Enemy_HeavyGunner.fbx",
+      "blend_path": "ArtSource/TacOps/Enemies/blend/Enemy_HeavyGunner_v4.blend",
+      "skinned": true,
+      "bone_count": 53,
+      "animation_clip_count": 15,
+      "animation_clips": [
+        "Idle_Loop",
+        "Walk_Loop",
+        "Jog_Fwd_Loop",
+        "Sprint_Loop",
+        "Crouch_Idle_Loop",
+        "Crouch_Fwd_Loop",
+        "Hit_Chest",
+        "Hit_Head",
+        "Death01",
+        "A_TPose",
+        "Rifle_LowReady_Loop",
+        "Rifle_SprintCarry_Loop",
+        "Rifle_Aim_Loop",
+        "Rifle_Fire",
+        "Rifle_Reload"
+      ],
+      "recommended_unity_model_scale": 1.08,
+      "height_m": 1.8706,
+      "ground_min_y_m": 0.0,
+      "shoulder_span_m": 1.8695,
+      "triangle_count": 86926,
+      "materials": [
+        "Mat_Enemy_BrassAmmo",
+        "Mat_Enemy_Heavy_Armor",
+        "Mat_Enemy_Heavy_Gear",
+        "Mat_Enemy_Heavy_HazardTrim",
+        "Mat_Enemy_Heavy_TacGear",
+        "Mat_Enemy_Heavy_UnderSuit",
+        "Mat_Enemy_Skin",
+        "Mat_Enemy_TacGear_Dark",
+        "Mat_Enemy_Visor_Crimson",
+        "Mat_Enemy_WeaponMetal"
+      ],
+      "hierarchy_verified": true,
+      "rest_pose": "UAL_TPose_ZeroDrift",
+      "forward_axis_unity": "+Z",
+      "up_axis_unity": "+Y",
+      "right_axis_unity": "+X",
+      "bones": {
+        "Root": {
+          "unity_world_position": [
+            -0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        "Hips": {
+          "unity_world_position": [
+            -0.0,
+            0.9167,
+            -0.0501
+          ],
+          "ragdoll_capsule_radius": 0.1403,
+          "hitbox_capsule_radius": 0.1848
+        },
+        "Spine": {
+          "unity_world_position": [
+            -0.0,
+            1.0505,
+            -0.0156
+          ],
+          "ragdoll_capsule_radius": 0.1401,
+          "hitbox_capsule_radius": 0.1845
+        },
+        "Chest": {
+          "unity_world_position": [
+            -0.0,
+            1.1736,
+            -0.0004
+          ],
+          "ragdoll_capsule_radius": 0.1691,
+          "hitbox_capsule_radius": 0.2228
+        },
+        "UpperChest": {
+          "unity_world_position": [
+            -0.0,
+            1.3148,
+            -0.0049
+          ],
+          "ragdoll_capsule_radius": 0.1722,
+          "hitbox_capsule_radius": 0.2268
+        },
+        "Neck": {
+          "unity_world_position": [
+            0.0,
+            1.4876,
+            -0.0105
+          ]
+        },
+        "Head": {
+          "unity_world_position": [
+            0.0,
+            1.5687,
+            0.0051
+          ],
+          "ragdoll_capsule_radius": 0.105,
+          "hitbox_capsule_radius": 0.1382
+        },
+        "Shoulder_L": {
+          "unity_world_position": [
+            -0.0188,
+            1.4579,
+            0.0714
+          ]
+        },
+        "UpperArm_L": {
+          "unity_world_position": [
+            -0.1919,
+            1.4408,
+            -0.0654
+          ],
+          "ragdoll_capsule_radius": 0.052,
+          "hitbox_capsule_radius": 0.0685
+        },
+        "Forearm_L": {
+          "unity_world_position": [
+            -0.4663,
+            1.4408,
+            -0.0701
+          ],
+          "ragdoll_capsule_radius": 0.044,
+          "hitbox_capsule_radius": 0.058
+        },
+        "Hand_L": {
+          "unity_world_position": [
+            -0.7389,
+            1.4408,
+            -0.0654
+          ]
+        },
+        "Index_01_L": {
+          "unity_world_position": [
+            -0.8588,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Index_02_L": {
+          "unity_world_position": [
+            -0.8995,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Index_03_L": {
+          "unity_world_position": [
+            -0.9343,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Middle_01_L": {
+          "unity_world_position": [
+            -0.8605,
+            1.4412,
+            -0.0602
+          ]
+        },
+        "Middle_02_L": {
+          "unity_world_position": [
+            -0.9028,
+            1.4412,
+            -0.0622
+          ]
+        },
+        "Middle_03_L": {
+          "unity_world_position": [
+            -0.9367,
+            1.4412,
+            -0.0637
+          ]
+        },
+        "Pinky_01_L": {
+          "unity_world_position": [
+            -0.8466,
+            1.4392,
+            -0.1062
+          ]
+        },
+        "Pinky_02_L": {
+          "unity_world_position": [
+            -0.8868,
+            1.4392,
+            -0.1089
+          ]
+        },
+        "Pinky_03_L": {
+          "unity_world_position": [
+            -0.9144,
+            1.4392,
+            -0.1108
+          ]
+        },
+        "Ring_01_L": {
+          "unity_world_position": [
+            -0.858,
+            1.4409,
+            -0.0825
+          ]
+        },
+        "Ring_02_L": {
+          "unity_world_position": [
+            -0.8973,
+            1.4409,
+            -0.0839
+          ]
+        },
+        "Ring_03_L": {
+          "unity_world_position": [
+            -0.9282,
+            1.4409,
+            -0.085
+          ]
+        },
+        "Thumb_01_L": {
+          "unity_world_position": [
+            -0.7662,
+            1.418,
+            -0.0318
+          ]
+        },
+        "Thumb_02_L": {
+          "unity_world_position": [
+            -0.8004,
+            1.3988,
+            -0.0141
+          ]
+        },
+        "Thumb_03_L": {
+          "unity_world_position": [
+            -0.8394,
+            1.3769,
+            0.0061
+          ]
+        },
+        "Shoulder_R": {
+          "unity_world_position": [
+            0.0188,
+            1.4579,
+            0.0714
+          ]
+        },
+        "UpperArm_R": {
+          "unity_world_position": [
+            0.1919,
+            1.4408,
+            -0.0654
+          ],
+          "ragdoll_capsule_radius": 0.052,
+          "hitbox_capsule_radius": 0.0685
+        },
+        "Forearm_R": {
+          "unity_world_position": [
+            0.4663,
+            1.4408,
+            -0.0701
+          ],
+          "ragdoll_capsule_radius": 0.044,
+          "hitbox_capsule_radius": 0.058
+        },
+        "Hand_R": {
+          "unity_world_position": [
+            0.7389,
+            1.4408,
+            -0.0654
+          ]
+        },
+        "Index_01_R": {
+          "unity_world_position": [
+            0.8588,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Index_02_R": {
+          "unity_world_position": [
+            0.8995,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Index_03_R": {
+          "unity_world_position": [
+            0.9343,
+            1.4388,
+            -0.0345
+          ]
+        },
+        "Middle_01_R": {
+          "unity_world_position": [
+            0.8605,
+            1.4412,
+            -0.0602
+          ]
+        },
+        "Middle_02_R": {
+          "unity_world_position": [
+            0.9028,
+            1.4412,
+            -0.0622
+          ]
+        },
+        "Middle_03_R": {
+          "unity_world_position": [
+            0.9367,
+            1.4412,
+            -0.0637
+          ]
+        },
+        "Pinky_01_R": {
+          "unity_world_position": [
+            0.8466,
+            1.4392,
+            -0.1062
+          ]
+        },
+        "Pinky_02_R": {
+          "unity_world_position": [
+            0.8868,
+            1.4392,
+            -0.1089
+          ]
+        },
+        "Pinky_03_R": {
+          "unity_world_position": [
+            0.9144,
+            1.4392,
+            -0.1108
+          ]
+        },
+        "Ring_01_R": {
+          "unity_world_position": [
+            0.858,
+            1.4409,
+            -0.0825
+          ]
+        },
+        "Ring_02_R": {
+          "unity_world_position": [
+            0.8973,
+            1.4409,
+            -0.0839
+          ]
+        },
+        "Ring_03_R": {
+          "unity_world_position": [
+            0.9282,
+            1.4409,
+            -0.085
+          ]
+        },
+        "Thumb_01_R": {
+          "unity_world_position": [
+            0.7662,
+            1.418,
+            -0.0318
+          ]
+        },
+        "Thumb_02_R": {
+          "unity_world_position": [
+            0.8004,
+            1.3988,
+            -0.0141
+          ]
+        },
+        "Thumb_03_R": {
+          "unity_world_position": [
+            0.8394,
+            1.3769,
+            0.0061
+          ]
+        },
+        "Thigh_L": {
+          "unity_world_position": [
+            -0.089,
+            0.9321,
+            0.0014
+          ],
+          "ragdoll_capsule_radius": 0.0697,
+          "hitbox_capsule_radius": 0.0918
+        },
+        "Shin_L": {
+          "unity_world_position": [
+            -0.089,
+            0.5318,
+            -0.0014
+          ],
+          "ragdoll_capsule_radius": 0.0561,
+          "hitbox_capsule_radius": 0.0739
+        },
+        "Foot_L": {
+          "unity_world_position": [
+            -0.089,
+            0.1037,
+            -0.0358
+          ]
+        },
+        "Toe_L": {
+          "unity_world_position": [
+            -0.089,
+            0.0152,
+            0.1132
+          ]
+        },
+        "Thigh_R": {
+          "unity_world_position": [
+            0.089,
+            0.9321,
+            0.0014
+          ],
+          "ragdoll_capsule_radius": 0.0697,
+          "hitbox_capsule_radius": 0.0918
+        },
+        "Shin_R": {
+          "unity_world_position": [
+            0.089,
+            0.5318,
+            -0.0014
+          ],
+          "ragdoll_capsule_radius": 0.0561,
+          "hitbox_capsule_radius": 0.0739
+        },
+        "Foot_R": {
+          "unity_world_position": [
+            0.089,
+            0.1037,
+            -0.0358
+          ]
+        },
+        "Toe_R": {
+          "unity_world_position": [
+            0.089,
+            0.0152,
+            0.1132
+          ]
+        },
+        "VisorGlintSocket": {
+          "unity_world_position": [
+            -0.0,
+            1.7069,
+            0.1946
+          ]
+        },
+        "WeaponMount_R": {
+          "unity_world_position": [
+            0.8109,
+            1.4168,
+            -0.0614
+          ]
+        },
+        "LeftHandGripSocket": {
+          "unity_world_position": [
+            1.1644,
+            1.4168,
+            -0.1059
+          ]
+        },
+        "MuzzleSocket": {
+          "unity_world_position": [
+            1.5641,
+            1.4168,
+            -0.1254
+          ]
+        }
+      }
+    }
+  },
+  "materials": {
+    "Mat_Enemy_Rifleman_Uniform": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Rifleman_Uniform_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Rifleman_Uniform_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Rifleman_Uniform_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Rifleman_Uniform_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.1,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K Cycles OptiX baked cloth-sim BDU uniform (Poly Haven denim_fabric_04, Contact AO, boot dust, matte dielectric M=0 R=0.89-0.95) + 14x URP Detail Fabric",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Fabric_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Fabric_Normal.png",
+      "detail_tiling": [
+        14.0,
+        14.0
+      ],
+      "detail_albedo_scale": 0.42,
+      "detail_normal_scale": 0.95
+    },
+    "Mat_Enemy_Rifleman_Gear": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Rifleman_Gear_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Rifleman_Gear_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Rifleman_Gear_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Rifleman_Gear_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.15,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K Cycles OptiX baked tactical plate carrier/pouches/pack (Poly Haven rough_linen 1000D ballistic nylon, inter-object Contact AO, edge fray) + 12x URP Detail Nylon Weave",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Cordura_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Cordura_Normal.png",
+      "detail_tiling": [
+        12.0,
+        12.0
+      ],
+      "detail_albedo_scale": 0.45,
+      "detail_normal_scale": 1.05
+    },
+    "Mat_Enemy_Helmet_Olive": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Helmet_Olive_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Helmet_Olive_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Helmet_Olive_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Helmet_Olive_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.0,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "Cycles OptiX baked matte powder-coated olive high-cut aramid tactical helmet (Metal027 + Contact AO under rails/NVG shroud + chipped bevels)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Metal_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Metal_Normal.png",
+      "detail_tiling": [
+        10.0,
+        10.0
+      ],
+      "detail_albedo_scale": 0.35,
+      "detail_normal_scale": 0.8
+    },
+    "Mat_Enemy_Boots_Tan": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Boots_Tan_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Boots_Tan_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Boots_Tan_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Boots_Tan_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.1,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "Cycles OptiX baked coyote-tan suede tactical combat boots (Poly Haven scuba_suede + Contact AO under laces + sole dust)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Leather_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Leather_Normal.png",
+      "detail_tiling": [
+        10.0,
+        10.0
+      ],
+      "detail_albedo_scale": 0.4,
+      "detail_normal_scale": 0.9
+    },
+    "Mat_Enemy_Rifleman_TacGear": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Rifleman_TacGear_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Rifleman_TacGear_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Rifleman_TacGear_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Rifleman_TacGear_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.05,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K Cycles OptiX baked Rifleman gloves/comms ear-pro/NVG housings/side helmet rails/boot soles (Poly Haven fabric_leather_02 + Contact AO + dust)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Leather_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Leather_Normal.png",
+      "detail_tiling": [
+        12.0,
+        12.0
+      ],
+      "detail_albedo_scale": 0.38,
+      "detail_normal_scale": 0.85
+    },
+    "Mat_Enemy_Rusher_Uniform": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_Uniform_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_Uniform_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_Uniform_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_Uniform_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.1,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K Cycles OptiX baked cloth-sim Rusher stealth BDU w/ rolled cuffs (Poly Haven denim_fabric_06, Contact AO, matte dielectric M=0 R=0.89-0.95)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Fabric_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Fabric_Normal.png",
+      "detail_tiling": [
+        14.0,
+        14.0
+      ],
+      "detail_albedo_scale": 0.42,
+      "detail_normal_scale": 0.95
+    },
+    "Mat_Enemy_Rusher_Gear": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_Gear_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_Gear_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_Gear_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_Gear_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.15,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K Cycles OptiX baked charcoal 1000D ballistic nylon micro chest rig & X-harness (Poly Haven rough_linen + full Contact AO)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Cordura_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Cordura_Normal.png",
+      "detail_tiling": [
+        12.0,
+        12.0
+      ],
+      "detail_albedo_scale": 0.44,
+      "detail_normal_scale": 1.0
+    },
+    "Mat_Enemy_Helmet_Slate": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Helmet_Slate_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Helmet_Slate_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Helmet_Slate_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Helmet_Slate_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.0,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "Cycles OptiX baked matte powder-coated slate CQB aramid helmet (Metal027 + Contact AO under goggle strap/rails)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Metal_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Metal_Normal.png",
+      "detail_tiling": [
+        10.0,
+        10.0
+      ],
+      "detail_albedo_scale": 0.35,
+      "detail_normal_scale": 0.8
+    },
+    "Mat_Enemy_Rusher_CrimsonTrim": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_CrimsonTrim_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_CrimsonTrim_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_CrimsonTrim_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_CrimsonTrim_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.0,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "Cycles OptiX baked embroidered crimson 3D shoulder chevrons & MP7 accent (rough_linen + Contact AO)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Cordura_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Cordura_Normal.png",
+      "detail_tiling": [
+        10.0,
+        10.0
+      ],
+      "detail_albedo_scale": 0.35,
+      "detail_normal_scale": 0.8
+    },
+    "Mat_Enemy_Rusher_TacGear": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_TacGear_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_TacGear_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_TacGear_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Rusher_TacGear_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.05,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K Cycles OptiX baked Rusher respirator/goggles frame/gloves/balaclava/boots (fabric_leather_02 + Contact AO + boot dust)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Leather_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Leather_Normal.png",
+      "detail_tiling": [
+        12.0,
+        12.0
+      ],
+      "detail_albedo_scale": 0.38,
+      "detail_normal_scale": 0.85
+    },
+    "Mat_Enemy_Heavy_UnderSuit": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_UnderSuit_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_UnderSuit_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_UnderSuit_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_UnderSuit_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.15,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K Cycles OptiX baked cloth-sim Heavy padded ballistic undersuit & quilted deltoid/collar/groin pads (denim_fabric_06 + Contact AO + dust)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Fabric_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Fabric_Normal.png",
+      "detail_tiling": [
+        14.0,
+        14.0
+      ],
+      "detail_albedo_scale": 0.44,
+      "detail_normal_scale": 1.0
+    },
+    "Mat_Enemy_Heavy_Armor": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_Armor_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_Armor_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_Armor_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_Armor_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.15,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K Cycles OptiX baked matte powder-coated ballistic ceramic/steel (Metal027 M=0.07 R=0.72-0.82) w/ bare steel (M=0.85 R=0.32) ONLY on Pointiness chipped bevels + Contact AO + shin dust (Commander-swappable!)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Metal_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Metal_Normal.png",
+      "detail_tiling": [
+        12.0,
+        12.0
+      ],
+      "detail_albedo_scale": 0.4,
+      "detail_normal_scale": 0.92
+    },
+    "Mat_Enemy_Heavy_Gear": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_Gear_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_Gear_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_Gear_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_Gear_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.15,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K Cycles OptiX baked olive-sage 1000D ballistic nylon cuirass/pouches/groin flap/twin canisters (rough_linen + Contact AO + wear)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Cordura_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Cordura_Normal.png",
+      "detail_tiling": [
+        12.0,
+        12.0
+      ],
+      "detail_albedo_scale": 0.45,
+      "detail_normal_scale": 1.02
+    },
+    "Mat_Enemy_Heavy_HazardTrim": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_HazardTrim_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_HazardTrim_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_HazardTrim_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_HazardTrim_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 0.95,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "Cycles OptiX baked matte weathered crimson-black diagonal hazard stripe w/ chipped edges & Contact AO (Commander-swappable!)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Metal_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Metal_Normal.png",
+      "detail_tiling": [
+        10.0,
+        10.0
+      ],
+      "detail_albedo_scale": 0.35,
+      "detail_normal_scale": 0.75
+    },
+    "Mat_Enemy_Heavy_TacGear": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_TacGear_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_TacGear_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_TacGear_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Heavy_TacGear_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.05,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K Cycles OptiX baked Heavy gloves/hoses/belt/breacher boots (fabric_leather_02 + Contact AO + heavy sole dust)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Leather_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Leather_Normal.png",
+      "detail_tiling": [
+        12.0,
+        12.0
+      ],
+      "detail_albedo_scale": 0.38,
+      "detail_normal_scale": 0.85
+    },
+    "Mat_Enemy_Skin": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Skin_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Skin_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Skin_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Skin_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.05,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K Multires-L3 (677,440 quads!) sculpted anatomical human skin (Rifleman face U=0..0.5 + Rusher forearms U=0.5..1.0) w/ Contact AO + 14x micro-pore Detail Normal",
+      "detail_albedo_tex": null,
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Skin_Normal.png",
+      "detail_tiling": [
+        14.0,
+        14.0
+      ],
+      "detail_albedo_scale": 0.0,
+      "detail_normal_scale": 0.28
+    },
+    "Mat_Enemy_TacGear_Dark": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_TacGear_Dark_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_TacGear_Dark_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_TacGear_Dark_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_TacGear_Dark_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.0,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        3.5,
+        3.5
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K photoscanned matte tactical weapon polymer & vulcanized grip rubber (ambientCG Rubber004)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Leather_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Leather_Normal.png",
+      "detail_tiling": [
+        8.0,
+        8.0
+      ],
+      "detail_albedo_scale": 0.32,
+      "detail_normal_scale": 0.75
+    },
+    "Mat_Enemy_WeaponMetal": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_WeaponMetal_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_WeaponMetal_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_WeaponMetal_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_WeaponMetal_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.05,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        3.0,
+        3.0
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K photoscanned parkerized brushed dark gunmetal steel (ambientCG Metal038 + Metal027)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Metal_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Metal_Normal.png",
+      "detail_tiling": [
+        8.0,
+        8.0
+      ],
+      "detail_albedo_scale": 0.35,
+      "detail_normal_scale": 0.8
+    },
+    "Mat_Enemy_BrassAmmo": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_BrassAmmo_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_BrassAmmo_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_BrassAmmo_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_BrassAmmo_AO.png",
+      "emission": null,
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 1.05,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        3.5,
+        3.5
+      ],
+      "emission_color_hex": null,
+      "emission_color_rgb": null,
+      "emission_intensity": 0.0,
+      "notes": "2K photoscanned burnished metallic brass cartridge belt links (ambientCG Metal038)",
+      "detail_albedo_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Metal_Albedo.png",
+      "detail_normal_tex": "Assets/TacOps/Textures/Enemies/Tex_Enemy_Detail_Metal_Normal.png",
+      "detail_tiling": [
+        8.0,
+        8.0
+      ],
+      "detail_albedo_scale": 0.3,
+      "detail_normal_scale": 0.65
+    },
+    "Mat_Enemy_Visor_Amber": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Visor_Amber_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Visor_Amber_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Visor_Amber_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Visor_Amber_AO.png",
+      "emission": "Assets/TacOps/Textures/Enemies/Enemy_Visor_Amber_Emission.png",
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 0.25,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": "#F59E0B",
+      "emission_color_rgb": [
+        0.961,
+        0.62,
+        0.043
+      ],
+      "emission_intensity": 1.25,
+      "notes": "ClearCoat reflective amber ballistic shooting glasses & dual-tube NVG objective lenses",
+      "clearcoat": true,
+      "clearcoat_mask": 1.0,
+      "clearcoat_smoothness": 0.94
+    },
+    "Mat_Enemy_Visor_Crimson": {
+      "shader": "Universal Render Pipeline/Lit",
+      "albedo": "Assets/TacOps/Textures/Enemies/Enemy_Visor_Crimson_Albedo.png",
+      "normal": "Assets/TacOps/Textures/Enemies/Enemy_Visor_Crimson_Normal.png",
+      "metallic_smoothness": "Assets/TacOps/Textures/Enemies/Enemy_Visor_Crimson_MetallicSmoothness.png",
+      "ao": "Assets/TacOps/Textures/Enemies/Enemy_Visor_Crimson_AO.png",
+      "emission": "Assets/TacOps/Textures/Enemies/Enemy_Visor_Crimson_Emission.png",
+      "base_color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "bump_scale": 0.25,
+      "occlusion_strength": 1.0,
+      "tiling": [
+        1.0,
+        1.0
+      ],
+      "emission_color_hex": "#E53935",
+      "emission_color_rgb": [
+        0.898,
+        0.224,
+        0.208
+      ],
+      "emission_intensity": 2.15,
+      "notes": "ClearCoat glowing crimson polycarbonate goggles & heavy armored visor slit weakpoint (Commander-swappable!)",
+      "clearcoat": true,
+      "clearcoat_mask": 1.0,
+      "clearcoat_smoothness": 0.94
+    }
+  }
+}

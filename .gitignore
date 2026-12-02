@@ -1,0 +1,97 @@
+# Unity generated directories
+Library/
+Temp/
+Obj/
+Logs/
+UserSettings/
+MemoryCaptures/
+Recordings/
+UnityLockfile
+
+# Standalone & WebGL builds, Burst temp output & QA captures
+Build/
+Builds/
+Build_*/
+Build_TacOps/
+Build_WebGL/
+Build_WebGL_Itch/
+Data/
+QA/
+Assets/Captures/
+Assets/Captures.meta
+Screenshots/
+AgentScripts/
+*.apk
+*.aab
+*.unitypackage
+
+# Logs, crash dumps & temporary backups (may embed local paths / hardware info)
+*.log
+*.tmp
+*.bak
+*.orig
+*.dmp
+*.stackdump
+crashlogs/
+sysinfo.txt
+*sysinfo*
+*dxdiag*
+
+# IDE, editor & C# project files
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.vs/
+.vscode/
+.idea/
+.rider/
+
+# Local agent, environment & privacy configs
+.env
+.env.*
+.venv/
+venv/
+.cursor/
+.claude/
+.codex/
+.gemini/
+.antigravity/
+.hygiene-local-deny.txt
+*.local
+*.local.*
+
+# OS junk
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Python & Blender build caches / temp files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.blend1
+*.blend2
+*.blend@
+*_tmp/
+ArtSource/TacOps/Textures_CC0_*/
+ArtSource/TacOps/Enemies/bake_cache_v4/
+ArtSource/TacOps/Enemies/renders/_v3_tmp/
+ArtSource/TacOps/Enemies/renders_v4/_tmp/
+
+# Raw Blender/CC0 source intermediates (kept outside public Git repo)
+ArtSource/
+

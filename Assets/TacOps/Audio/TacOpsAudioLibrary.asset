@@ -1,0 +1,956 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 918a08c4dcf1548409bfed831a2f4671, type: 3}
+  m_Name: TacOpsAudioLibrary
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Audio.TacOpsAudioLibrarySO
+  Events:
+  - EventId: 1
+    Clips:
+    - {fileID: 8300000, guid: ab5b10f71c04311429f0898302734cac, type: 3}
+    - {fileID: 8300000, guid: 821a61f6cbfc3c74787cd47bda429b27, type: 3}
+    - {fileID: 8300000, guid: 660210a1f82cf9943a6a2ed2eb674a81, type: 3}
+    - {fileID: 8300000, guid: 64870c447b9f2e04da97e04a78d2f98c, type: 3}
+    Bus: 0
+    Volume: 0.94
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0.25
+    MinDistance: 2
+    MaxDistance: 85
+    Priority: 16
+    DuckStrength: 0.55
+    DuckDuration: 0.24
+  - EventId: 2
+    Clips:
+    - {fileID: 8300000, guid: 3150beebb95dd3345a74f974414298a2, type: 3}
+    - {fileID: 8300000, guid: c6a4a6fabe0fb3b47937d92a97ddf5b0, type: 3}
+    - {fileID: 8300000, guid: c652f0ae8f5091f4ca3133e489fdc76f, type: 3}
+    - {fileID: 8300000, guid: 67f29601891ebcd4bb6c9c14bdded108, type: 3}
+    Bus: 0
+    Volume: 0.88
+    PitchMin: 0.97
+    PitchMax: 1.04
+    SpatialBlend: 0.25
+    MinDistance: 2
+    MaxDistance: 55
+    Priority: 18
+    DuckStrength: 0.32
+    DuckDuration: 0.16
+  - EventId: 3
+    Clips:
+    - {fileID: 8300000, guid: 800015cc7369b0e4cad43e3d4ee5f88d, type: 3}
+    - {fileID: 8300000, guid: ccdf8f01fc9be9749a7462800efe2dc4, type: 3}
+    - {fileID: 8300000, guid: f169c9fa968a7eb4f90ec86f384c9227, type: 3}
+    - {fileID: 8300000, guid: ffaf76763b70b8a4e9e016ff89750434, type: 3}
+    Bus: 0
+    Volume: 0.92
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0.25
+    MinDistance: 2
+    MaxDistance: 75
+    Priority: 18
+    DuckStrength: 0.45
+    DuckDuration: 0.2
+  - EventId: 4
+    Clips:
+    - {fileID: 8300000, guid: 5346926adbaf6fa49afb7a719f243878, type: 3}
+    - {fileID: 8300000, guid: f266a3ce324bbd3459e1a3980c49c4ad, type: 3}
+    - {fileID: 8300000, guid: 9d11e6ffcc0039d4fbe23e9ba783ba22, type: 3}
+    - {fileID: 8300000, guid: c17a8538bf4d3df488f29a0cc0f24581, type: 3}
+    Bus: 0
+    Volume: 0.84
+    PitchMin: 0.95
+    PitchMax: 1.05
+    SpatialBlend: 1
+    MinDistance: 3.5
+    MaxDistance: 75
+    Priority: 48
+    DuckStrength: 0.18
+    DuckDuration: 0.15
+  - EventId: 5
+    Clips:
+    - {fileID: 8300000, guid: 5c2ea2c7e42f6d44a90c9751a87fb426, type: 3}
+    - {fileID: 8300000, guid: ada71c6c5bccb89418e65ef211260047, type: 3}
+    - {fileID: 8300000, guid: c5079f2294d9e634085810d666990965, type: 3}
+    - {fileID: 8300000, guid: b476075d75c545e49aae6c53c367bf6e, type: 3}
+    Bus: 0
+    Volume: 0.78
+    PitchMin: 0.95
+    PitchMax: 1.06
+    SpatialBlend: 1
+    MinDistance: 3
+    MaxDistance: 62
+    Priority: 52
+    DuckStrength: 0.12
+    DuckDuration: 0.12
+  - EventId: 6
+    Clips:
+    - {fileID: 8300000, guid: 7fa3d80342e82374c9edb36b114368bc, type: 3}
+    - {fileID: 8300000, guid: 16d911401341089459cc1945b4e818d8, type: 3}
+    - {fileID: 8300000, guid: e63b60b87a9761d44b5e17e4ecd6d70b, type: 3}
+    - {fileID: 8300000, guid: ac065ed8ba8831141a6cf1b1936f581e, type: 3}
+    Bus: 0
+    Volume: 0.9
+    PitchMin: 0.94
+    PitchMax: 1.04
+    SpatialBlend: 1
+    MinDistance: 4
+    MaxDistance: 90
+    Priority: 40
+    DuckStrength: 0.28
+    DuckDuration: 0.2
+  - EventId: 7
+    Clips:
+    - {fileID: 8300000, guid: d3f2f4a117e059e469fa44df066bdf35, type: 3}
+    - {fileID: 8300000, guid: a0f761a62f0ee894a930f572cc162551, type: 3}
+    Bus: 0
+    Volume: 0.72
+    PitchMin: 0.96
+    PitchMax: 1.04
+    SpatialBlend: 0.15
+    MinDistance: 1
+    MaxDistance: 15
+    Priority: 64
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 8
+    Clips:
+    - {fileID: 8300000, guid: 3260c7a6c1c8b3540b339270960a3de5, type: 3}
+    - {fileID: 8300000, guid: 90526d69e9ef8af4abef74d3955275a8, type: 3}
+    Bus: 0
+    Volume: 0.76
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0.15
+    MinDistance: 1
+    MaxDistance: 18
+    Priority: 60
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 9
+    Clips:
+    - {fileID: 8300000, guid: 1d334852ade8f064ba8ec493556eccf2, type: 3}
+    - {fileID: 8300000, guid: 6084e9eaa50a93f4ca73ba53b19d4eaa, type: 3}
+    Bus: 0
+    Volume: 0.82
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0.15
+    MinDistance: 1
+    MaxDistance: 18
+    Priority: 58
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 10
+    Clips:
+    - {fileID: 8300000, guid: 94b83bbfa551c4946b73ca4ed5bd8299, type: 3}
+    - {fileID: 8300000, guid: 1cd2dcd6028342443bee74e92eedf9af, type: 3}
+    Bus: 0
+    Volume: 0.84
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0.15
+    MinDistance: 1
+    MaxDistance: 20
+    Priority: 56
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 11
+    Clips:
+    - {fileID: 8300000, guid: 567b5904ed043bf45ae81eae7e3ae5bc, type: 3}
+    - {fileID: 8300000, guid: 8075e6f1c4f56404d9387a09e5df3462, type: 3}
+    Bus: 0
+    Volume: 0.64
+    PitchMin: 0.96
+    PitchMax: 1.04
+    SpatialBlend: 0.1
+    MinDistance: 1
+    MaxDistance: 12
+    Priority: 72
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 12
+    Clips:
+    - {fileID: 8300000, guid: f5403d0d6c5467c418f4fdbc1f3f2042, type: 3}
+    - {fileID: 8300000, guid: 563cc63b9fd434b4c82ae554ff4ab6ab, type: 3}
+    Bus: 0
+    Volume: 0.36
+    PitchMin: 0.96
+    PitchMax: 1.05
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 96
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 13
+    Clips:
+    - {fileID: 8300000, guid: 8d7c6513b4c0f5b4182c5023db839502, type: 3}
+    - {fileID: 8300000, guid: 8ae186434a283624288ff2c3f6587aa4, type: 3}
+    Bus: 1
+    Volume: 0.88
+    PitchMin: 0.97
+    PitchMax: 1.04
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 8
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 14
+    Clips:
+    - {fileID: 8300000, guid: 46633736f23fafa4ba29ede338c2b2bc, type: 3}
+    - {fileID: 8300000, guid: 8aa229f46898ce142baba0f682568e9f, type: 3}
+    Bus: 1
+    Volume: 0.96
+    PitchMin: 0.98
+    PitchMax: 1.03
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 6
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 15
+    Clips:
+    - {fileID: 8300000, guid: 95054cba1a530394fad8bd30ad326c79, type: 3}
+    - {fileID: 8300000, guid: fd03662278b38a4479b5ca301253a153, type: 3}
+    Bus: 1
+    Volume: 0.92
+    PitchMin: 0.98
+    PitchMax: 1.02
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 6
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 16
+    Clips:
+    - {fileID: 8300000, guid: 3a075766b3b565d45b44e95351fa1322, type: 3}
+    - {fileID: 8300000, guid: b8718932ec971d546a5365ffeb271d4c, type: 3}
+    - {fileID: 8300000, guid: 06118e2a0d2222447a0de34fe4096ec2, type: 3}
+    - {fileID: 8300000, guid: efa9629830fc2b74a8f62ba1e0062f74, type: 3}
+    Bus: 0
+    Volume: 0.48
+    PitchMin: 0.92
+    PitchMax: 1.08
+    SpatialBlend: 1
+    MinDistance: 1.2
+    MaxDistance: 24
+    Priority: 104
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 17
+    Clips:
+    - {fileID: 8300000, guid: f216859f7462a5446abe28a9e4212353, type: 3}
+    - {fileID: 8300000, guid: d4dbf33d5903cc440aadd368ec0ff701, type: 3}
+    - {fileID: 8300000, guid: eb09600d22d47e24c959efb70b9b6b79, type: 3}
+    - {fileID: 8300000, guid: 6688420a45ae08d4693b12e00bc6e9e9, type: 3}
+    Bus: 0
+    Volume: 0.56
+    PitchMin: 0.93
+    PitchMax: 1.07
+    SpatialBlend: 1
+    MinDistance: 1.5
+    MaxDistance: 28
+    Priority: 100
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 18
+    Clips:
+    - {fileID: 8300000, guid: e97cc65279218db4896dcf7dcdceb145, type: 3}
+    - {fileID: 8300000, guid: 0a104d68814d5ef489e408d2d7a65331, type: 3}
+    - {fileID: 8300000, guid: 1e660443586fc2d409c3175b745c4c23, type: 3}
+    - {fileID: 8300000, guid: e359f18b4940cda4ba65ace2905dde45, type: 3}
+    Bus: 0
+    Volume: 0.46
+    PitchMin: 0.92
+    PitchMax: 1.08
+    SpatialBlend: 1
+    MinDistance: 1.2
+    MaxDistance: 22
+    Priority: 104
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 19
+    Clips:
+    - {fileID: 8300000, guid: de616e1487ea79b4a943bf6f447c4786, type: 3}
+    - {fileID: 8300000, guid: be9864c3068177b4e8d47850aa86ca1b, type: 3}
+    Bus: 0
+    Volume: 0.52
+    PitchMin: 0.95
+    PitchMax: 1.05
+    SpatialBlend: 0.35
+    MinDistance: 1
+    MaxDistance: 18
+    Priority: 92
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 20
+    Clips:
+    - {fileID: 8300000, guid: 1ced12184bb1a6a4ba389cf80180897a, type: 3}
+    - {fileID: 8300000, guid: 94f88c8f3af46df49b15d76ffb2cba55, type: 3}
+    Bus: 0
+    Volume: 0.72
+    PitchMin: 0.94
+    PitchMax: 1.06
+    SpatialBlend: 0.5
+    MinDistance: 1.2
+    MaxDistance: 24
+    Priority: 80
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 21
+    Clips:
+    - {fileID: 8300000, guid: 28f4b52a5d9c39940b20df7140d6ae67, type: 3}
+    - {fileID: 8300000, guid: ec6423887493d1242a3a6a09064ba2d3, type: 3}
+    Bus: 0
+    Volume: 0.7
+    PitchMin: 0.95
+    PitchMax: 1.05
+    SpatialBlend: 0.4
+    MinDistance: 1.2
+    MaxDistance: 24
+    Priority: 76
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 22
+    Clips:
+    - {fileID: 8300000, guid: 0ee37962873a76547ba7bceca8da6233, type: 3}
+    - {fileID: 8300000, guid: 2cdcf7f5136f2dd42b30a2cedb41ff79, type: 3}
+    Bus: 0
+    Volume: 0.74
+    PitchMin: 0.95
+    PitchMax: 1.06
+    SpatialBlend: 0.25
+    MinDistance: 1
+    MaxDistance: 16
+    Priority: 64
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 23
+    Clips:
+    - {fileID: 8300000, guid: a411a4a98ab868446ad43f932a25f210, type: 3}
+    - {fileID: 8300000, guid: d609104d4d26dce4484c274f1cefbdd2, type: 3}
+    Bus: 0
+    Volume: 0.9
+    PitchMin: 0.95
+    PitchMax: 1.05
+    SpatialBlend: 0.5
+    MinDistance: 1.5
+    MaxDistance: 26
+    Priority: 32
+    DuckStrength: 0.25
+    DuckDuration: 0.18
+  - EventId: 24
+    Clips:
+    - {fileID: 8300000, guid: 48ee8565d7a01574c802e3b2b45288bc, type: 3}
+    - {fileID: 8300000, guid: 3a1269f8b8242de45bcb0b251303d845, type: 3}
+    Bus: 0
+    Volume: 0.78
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0.2
+    MinDistance: 1
+    MaxDistance: 18
+    Priority: 56
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 25
+    Clips:
+    - {fileID: 8300000, guid: d83c6eb8762407747bbe3440f0474417, type: 3}
+    - {fileID: 8300000, guid: bc333ddf28aa7c749b24d3f7e6ff0b4b, type: 3}
+    - {fileID: 8300000, guid: aefa11ea19ececf468c35310b5caae7f, type: 3}
+    Bus: 0
+    Volume: 0.76
+    PitchMin: 0.92
+    PitchMax: 1.1
+    SpatialBlend: 1
+    MinDistance: 1.5
+    MaxDistance: 32
+    Priority: 72
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 26
+    Clips:
+    - {fileID: 8300000, guid: a7f139dfc6a371340b7e6fcdb806ea46, type: 3}
+    - {fileID: 8300000, guid: d20b3d4390999aa4aa704144ea748b17, type: 3}
+    - {fileID: 8300000, guid: 992b365736b64bb44adfc2497962c13c, type: 3}
+    Bus: 0
+    Volume: 1
+    PitchMin: 0.94
+    PitchMax: 1.04
+    SpatialBlend: 0.85
+    MinDistance: 6
+    MaxDistance: 115
+    Priority: 4
+    DuckStrength: 0.95
+    DuckDuration: 0.55
+  - EventId: 27
+    Clips:
+    - {fileID: 8300000, guid: 09d792bae456f8d46ba4e5a97361ab14, type: 3}
+    - {fileID: 8300000, guid: 205b3dd8087e95546866512eb05c4329, type: 3}
+    Bus: 0
+    Volume: 1
+    PitchMin: 0.93
+    PitchMax: 1.03
+    SpatialBlend: 0.85
+    MinDistance: 7
+    MaxDistance: 125
+    Priority: 2
+    DuckStrength: 1
+    DuckDuration: 0.65
+  - EventId: 28
+    Clips:
+    - {fileID: 8300000, guid: 09171c19bc5c98840861b458140e5bc1, type: 3}
+    - {fileID: 8300000, guid: 27aabc6e8dbfb7b49a983c63f71dc023, type: 3}
+    - {fileID: 8300000, guid: 9687d3d1545a3c747849f4ae6817cd2d, type: 3}
+    Bus: 1
+    Volume: 0.86
+    PitchMin: 0.95
+    PitchMax: 1.05
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 12
+    DuckStrength: 0.35
+    DuckDuration: 0.22
+  - EventId: 29
+    Clips:
+    - {fileID: 8300000, guid: bb8a1a0ec28c7e141a899230514c76dc, type: 3}
+    Bus: 1
+    Volume: 0.52
+    PitchMin: 0.99
+    PitchMax: 1.01
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 64
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 30
+    Clips:
+    - {fileID: 8300000, guid: b4a7c70ed7f3b4e4793abf488c1e72b9, type: 3}
+    - {fileID: 8300000, guid: ee35ad92e7cafe94ab0f33bc5174f074, type: 3}
+    Bus: 1
+    Volume: 0.82
+    PitchMin: 0.98
+    PitchMax: 1.02
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 24
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 31
+    Clips:
+    - {fileID: 8300000, guid: e950fc5ee061e7342b8bbcef6fe2fcac, type: 3}
+    Bus: 2
+    Volume: 0.84
+    PitchMin: 1
+    PitchMax: 1
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 14
+    DuckStrength: 0.25
+    DuckDuration: 0.4
+  - EventId: 32
+    Clips:
+    - {fileID: 8300000, guid: 3e6ebbe4e84abf141a474bb0a8a29d9f, type: 3}
+    Bus: 2
+    Volume: 0.84
+    PitchMin: 1
+    PitchMax: 1
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 14
+    DuckStrength: 0.2
+    DuckDuration: 0.35
+  - EventId: 33
+    Clips:
+    - {fileID: 8300000, guid: d487f2204516f014b8f988afdf098f8c, type: 3}
+    Bus: 2
+    Volume: 0.88
+    PitchMin: 1
+    PitchMax: 1
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 10
+    DuckStrength: 0.5
+    DuckDuration: 0.8
+  - EventId: 34
+    Clips:
+    - {fileID: 8300000, guid: 6980c2156552fd549ae1a53f39cb33e9, type: 3}
+    Bus: 2
+    Volume: 0.88
+    PitchMin: 1
+    PitchMax: 1
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 10
+    DuckStrength: 0.5
+    DuckDuration: 0.8
+  - EventId: 35
+    Clips:
+    - {fileID: 8300000, guid: c817fbaeed5e8624683bcd0d5ec3adaa, type: 3}
+    Bus: 2
+    Volume: 0.42
+    PitchMin: 0.98
+    PitchMax: 1.03
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 80
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 36
+    Clips:
+    - {fileID: 8300000, guid: a8199e596aeea044eaea5f1dc06e38d7, type: 3}
+    Bus: 2
+    Volume: 0.68
+    PitchMin: 0.98
+    PitchMax: 1.02
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 72
+    DuckStrength: 0
+    DuckDuration: 0
+  - EventId: 37
+    Clips:
+    - {fileID: 8300000, guid: 4ac7199a0616f354f934f91be75e9726, type: 3}
+    Bus: 2
+    Volume: 0.86
+    PitchMin: 1
+    PitchMax: 1
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 12
+    DuckStrength: 0.3
+    DuckDuration: 0.35
+  - EventId: 38
+    Clips:
+    - {fileID: 8300000, guid: df7cece09b951414fa8b7d0920e03dec, type: 3}
+    Bus: 0
+    Volume: 0.64
+    PitchMin: 0.96
+    PitchMax: 1.04
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 80
+    DuckStrength: 0
+    DuckDuration: 0
+  SurfaceImpacts:
+  - Surface: 0
+    Clips:
+    - {fileID: 8300000, guid: 6a43d152e900a054ea007ea69bff3562, type: 3}
+    - {fileID: 8300000, guid: 750c7e4759963d94cb5c451d8ec26236, type: 3}
+    - {fileID: 8300000, guid: c20fc49a95ecdda4eb6b3e48392f67a3, type: 3}
+    Volume: 0.7
+    PitchMin: 0.92
+    PitchMax: 1.1
+    MinDistance: 1.5
+    MaxDistance: 42
+  - Surface: 1
+    Clips:
+    - {fileID: 8300000, guid: 39be3d3166de49a44a46d86834e5593f, type: 3}
+    - {fileID: 8300000, guid: 754c19a49e6166840ac52e6c437a77e5, type: 3}
+    - {fileID: 8300000, guid: 5ef5d20a99b3e81438a1a4751d1849ec, type: 3}
+    Volume: 0.78
+    PitchMin: 0.92
+    PitchMax: 1.1
+    MinDistance: 2
+    MaxDistance: 52
+  - Surface: 2
+    Clips:
+    - {fileID: 8300000, guid: 4c4844333998f384b815734b008923bd, type: 3}
+    - {fileID: 8300000, guid: b796e11c971f91f4ca4abcd61b1506b7, type: 3}
+    - {fileID: 8300000, guid: 47f99c8afd337a442baec21a49ab001c, type: 3}
+    Volume: 0.72
+    PitchMin: 0.92
+    PitchMax: 1.08
+    MinDistance: 1.5
+    MaxDistance: 40
+  - Surface: 3
+    Clips:
+    - {fileID: 8300000, guid: 72f146f642a563146896afca3536b28d, type: 3}
+    - {fileID: 8300000, guid: 23a6b889fb7825a43887aedec6194975, type: 3}
+    - {fileID: 8300000, guid: f82f2e132eacc6f478057b1dd812c8c0, type: 3}
+    Volume: 0.68
+    PitchMin: 0.92
+    PitchMax: 1.08
+    MinDistance: 1.5
+    MaxDistance: 36
+  - Surface: 4
+    Clips:
+    - {fileID: 8300000, guid: 3423c37e25a3eb947a79bf6b0a80f596, type: 3}
+    - {fileID: 8300000, guid: 3dd861007a59c8949ab3d7d88b92d572, type: 3}
+    Volume: 0.76
+    PitchMin: 0.94
+    PitchMax: 1.08
+    MinDistance: 1.5
+    MaxDistance: 44
+  - Surface: 5
+    Clips:
+    - {fileID: 8300000, guid: 984ec3fc468a77c4b91f2b88e8feab4b, type: 3}
+    - {fileID: 8300000, guid: 0e7458198ec990548be056a5449ccb2f, type: 3}
+    - {fileID: 8300000, guid: 2615c17bd229cff4599bd716c701fc1e, type: 3}
+    Volume: 0.72
+    PitchMin: 0.93
+    PitchMax: 1.07
+    MinDistance: 1.2
+    MaxDistance: 32
+  - Surface: 6
+    Clips:
+    - {fileID: 8300000, guid: 39be3d3166de49a44a46d86834e5593f, type: 3}
+    - {fileID: 8300000, guid: 754c19a49e6166840ac52e6c437a77e5, type: 3}
+    - {fileID: 8300000, guid: 5ef5d20a99b3e81438a1a4751d1849ec, type: 3}
+    Volume: 0.8
+    PitchMin: 0.88
+    PitchMax: 1.02
+    MinDistance: 2
+    MaxDistance: 52
+  ReloadSlideRelease:
+    EventId: 10
+    Clips:
+    - {fileID: 8300000, guid: 4d9a28ec1511c574c811489cf5fbe242, type: 3}
+    - {fileID: 8300000, guid: f7f6769835fd93344afff969b5572325, type: 3}
+    Bus: 0
+    Volume: 0.82
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0.15
+    MinDistance: 1
+    MaxDistance: 18
+    Priority: 56
+    DuckStrength: 0
+    DuckDuration: 0.22
+  HitmarkerArmorVisor:
+    EventId: 14
+    Clips:
+    - {fileID: 8300000, guid: 2868fa35ce142b9459ab4fc605d73d08, type: 3}
+    - {fileID: 8300000, guid: bf27a774b31768440a37ba6e9df02e59, type: 3}
+    Bus: 1
+    Volume: 0.95
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0
+    MinDistance: 1.5
+    MaxDistance: 60
+    Priority: 6
+    DuckStrength: 0
+    DuckDuration: 0.22
+  ShellCasing:
+    EventId: 0
+    Clips:
+    - {fileID: 8300000, guid: 1fdb88d5527689241b7f4333cc93cc4e, type: 3}
+    - {fileID: 8300000, guid: d1b333ee56f91564ebbda2b02d70c96c, type: 3}
+    - {fileID: 8300000, guid: c0c76bb6623a2124390bb433937e8443, type: 3}
+    - {fileID: 8300000, guid: 6187096ff5b48284386ca078b4a79ae9, type: 3}
+    Bus: 0
+    Volume: 0.34
+    PitchMin: 0.9
+    PitchMax: 1.12
+    SpatialBlend: 0.85
+    MinDistance: 0.8
+    MaxDistance: 14
+    Priority: 112
+    DuckStrength: 0
+    DuckDuration: 0.22
+  AmbienceLoop: {fileID: 8300000, guid: f594a58e1574d6948a72255557eaa842, type: 3}
+  AmbienceBaseVolume: 0.42
+  CombatMusicLoop: {fileID: 8300000, guid: f40815bdfd35476439bf056e034972c1, type: 3}
+  CombatMusicBaseVolume: 0.56
+  TensionMusicLoop: {fileID: 8300000, guid: 35c2da53b3056134c9356efc17410c75, type: 3}
+  TensionMusicBaseVolume: 0.46
+  HeartbeatLoop: {fileID: 8300000, guid: 859fc9755bfc8364e8e31f7e5ab260f4, type: 3}
+  HeartbeatBaseVolume: 0.72
+  WeaponBanks:
+  - WeaponCode: VX4
+    FireClips:
+    - {fileID: 8300000, guid: ab5b10f71c04311429f0898302734cac, type: 3}
+    - {fileID: 8300000, guid: 821a61f6cbfc3c74787cd47bda429b27, type: 3}
+    - {fileID: 8300000, guid: 660210a1f82cf9943a6a2ed2eb674a81, type: 3}
+    - {fileID: 8300000, guid: 64870c447b9f2e04da97e04a78d2f98c, type: 3}
+    FireTailClips: []
+    ReloadMagOutClips:
+    - {fileID: 8300000, guid: 3260c7a6c1c8b3540b339270960a3de5, type: 3}
+    - {fileID: 8300000, guid: 90526d69e9ef8af4abef74d3955275a8, type: 3}
+    ReloadMagInClips:
+    - {fileID: 8300000, guid: 1d334852ade8f064ba8ec493556eccf2, type: 3}
+    - {fileID: 8300000, guid: 6084e9eaa50a93f4ca73ba53b19d4eaa, type: 3}
+    ReloadBoltClips:
+    - {fileID: 8300000, guid: 94b83bbfa551c4946b73ca4ed5bd8299, type: 3}
+    - {fileID: 8300000, guid: 1cd2dcd6028342443bee74e92eedf9af, type: 3}
+    EquipClips:
+    - {fileID: 8300000, guid: 567b5904ed043bf45ae81eae7e3ae5bc, type: 3}
+    - {fileID: 8300000, guid: 8075e6f1c4f56404d9387a09e5df3462, type: 3}
+    FireVolume: 0.96
+    FireTailVolume: 0
+    EnemyFireVolumeScale: 0.86
+    ReloadVolume: 0.86
+    EquipVolume: 0.84
+    PitchMin: 0.97
+    PitchMax: 1.03
+    PlayerSpatialBlend: 0.12
+    EnemySpatialBlend: 1
+    MinDistance: 2
+    MaxDistance: 88
+    Priority: 6
+    DuckStrength: 0.55
+    DuckDuration: 0.24
+    CombatHeatDelta: 0.16
+    ShellCasingDelay: 0.31
+    EmitShellCasingEcho: 1
+  - WeaponCode: PDW7
+    FireClips:
+    - {fileID: 8300000, guid: 3150beebb95dd3345a74f974414298a2, type: 3}
+    - {fileID: 8300000, guid: c6a4a6fabe0fb3b47937d92a97ddf5b0, type: 3}
+    - {fileID: 8300000, guid: c652f0ae8f5091f4ca3133e489fdc76f, type: 3}
+    - {fileID: 8300000, guid: 67f29601891ebcd4bb6c9c14bdded108, type: 3}
+    FireTailClips: []
+    ReloadMagOutClips:
+    - {fileID: 8300000, guid: 3260c7a6c1c8b3540b339270960a3de5, type: 3}
+    - {fileID: 8300000, guid: 90526d69e9ef8af4abef74d3955275a8, type: 3}
+    ReloadMagInClips:
+    - {fileID: 8300000, guid: 1d334852ade8f064ba8ec493556eccf2, type: 3}
+    - {fileID: 8300000, guid: 6084e9eaa50a93f4ca73ba53b19d4eaa, type: 3}
+    ReloadBoltClips:
+    - {fileID: 8300000, guid: 94b83bbfa551c4946b73ca4ed5bd8299, type: 3}
+    - {fileID: 8300000, guid: 1cd2dcd6028342443bee74e92eedf9af, type: 3}
+    EquipClips:
+    - {fileID: 8300000, guid: 567b5904ed043bf45ae81eae7e3ae5bc, type: 3}
+    - {fileID: 8300000, guid: 8075e6f1c4f56404d9387a09e5df3462, type: 3}
+    FireVolume: 0.9
+    FireTailVolume: 0
+    EnemyFireVolumeScale: 0.84
+    ReloadVolume: 0.84
+    EquipVolume: 0.82
+    PitchMin: 0.97
+    PitchMax: 1.04
+    PlayerSpatialBlend: 0.12
+    EnemySpatialBlend: 1
+    MinDistance: 2
+    MaxDistance: 62
+    Priority: 8
+    DuckStrength: 0.35
+    DuckDuration: 0.16
+    CombatHeatDelta: 0.13
+    ShellCasingDelay: 0.28
+    EmitShellCasingEcho: 1
+  - WeaponCode: B12
+    FireClips:
+    - {fileID: 8300000, guid: 4b4e24f88695aa24798ede9475a7d124, type: 3}
+    - {fileID: 8300000, guid: 4f130958c814a3641b97ccaa55c30648, type: 3}
+    - {fileID: 8300000, guid: 41dd2dd803340b64ea7374618d09e023, type: 3}
+    FireTailClips: []
+    ReloadMagOutClips:
+    - {fileID: 8300000, guid: 225153e47dcd4e74384c43544149477d, type: 3}
+    - {fileID: 8300000, guid: b6e82b1b461b9f441baaac47007c44e9, type: 3}
+    ReloadMagInClips:
+    - {fileID: 8300000, guid: 225153e47dcd4e74384c43544149477d, type: 3}
+    - {fileID: 8300000, guid: b6e82b1b461b9f441baaac47007c44e9, type: 3}
+    ReloadBoltClips:
+    - {fileID: 8300000, guid: 09f2d6b8060c16d48909c273db0bf17d, type: 3}
+    - {fileID: 8300000, guid: 89c6b8c84641a094b8f3c256d530e008, type: 3}
+    EquipClips:
+    - {fileID: 8300000, guid: 567b5904ed043bf45ae81eae7e3ae5bc, type: 3}
+    - {fileID: 8300000, guid: 8075e6f1c4f56404d9387a09e5df3462, type: 3}
+    FireVolume: 1.12
+    FireTailVolume: 0
+    EnemyFireVolumeScale: 0.9
+    ReloadVolume: 0.9
+    EquipVolume: 0.84
+    PitchMin: 0.97
+    PitchMax: 1.03
+    PlayerSpatialBlend: 0.1
+    EnemySpatialBlend: 1
+    MinDistance: 2.5
+    MaxDistance: 98
+    Priority: 2
+    DuckStrength: 0.82
+    DuckDuration: 0.34
+    CombatHeatDelta: 0.22
+    ShellCasingDelay: 0.38
+    EmitShellCasingEcho: 0
+  - WeaponCode: P45
+    FireClips:
+    - {fileID: 8300000, guid: 800015cc7369b0e4cad43e3d4ee5f88d, type: 3}
+    - {fileID: 8300000, guid: ccdf8f01fc9be9749a7462800efe2dc4, type: 3}
+    - {fileID: 8300000, guid: f169c9fa968a7eb4f90ec86f384c9227, type: 3}
+    - {fileID: 8300000, guid: ffaf76763b70b8a4e9e016ff89750434, type: 3}
+    FireTailClips: []
+    ReloadMagOutClips:
+    - {fileID: 8300000, guid: 3260c7a6c1c8b3540b339270960a3de5, type: 3}
+    - {fileID: 8300000, guid: 90526d69e9ef8af4abef74d3955275a8, type: 3}
+    ReloadMagInClips:
+    - {fileID: 8300000, guid: 1d334852ade8f064ba8ec493556eccf2, type: 3}
+    - {fileID: 8300000, guid: 6084e9eaa50a93f4ca73ba53b19d4eaa, type: 3}
+    ReloadBoltClips:
+    - {fileID: 8300000, guid: 4d9a28ec1511c574c811489cf5fbe242, type: 3}
+    - {fileID: 8300000, guid: f7f6769835fd93344afff969b5572325, type: 3}
+    EquipClips:
+    - {fileID: 8300000, guid: 567b5904ed043bf45ae81eae7e3ae5bc, type: 3}
+    - {fileID: 8300000, guid: 8075e6f1c4f56404d9387a09e5df3462, type: 3}
+    FireVolume: 0.92
+    FireTailVolume: 0
+    EnemyFireVolumeScale: 0.82
+    ReloadVolume: 0.86
+    EquipVolume: 0.82
+    PitchMin: 0.97
+    PitchMax: 1.03
+    PlayerSpatialBlend: 0.12
+    EnemySpatialBlend: 1
+    MinDistance: 2
+    MaxDistance: 74
+    Priority: 8
+    DuckStrength: 0.44
+    DuckDuration: 0.2
+    CombatHeatDelta: 0.14
+    ShellCasingDelay: 0.36
+    EmitShellCasingEcho: 1
+  - WeaponCode: KR76
+    FireClips:
+    - {fileID: 8300000, guid: 2729bae8053824d4a9b1290aedcc0a52, type: 3}
+    - {fileID: 8300000, guid: ac3d39da3ce87294fb08ccd33e18f4b2, type: 3}
+    - {fileID: 8300000, guid: 7b628945bdf9cd349a4fef8d6fa69be2, type: 3}
+    FireTailClips:
+    - {fileID: 8300000, guid: 6a8d217621b9d0948a40666d23ec46ca, type: 3}
+    ReloadMagOutClips:
+    - {fileID: 8300000, guid: 8b4b993e58ac4c74189dbdd6e88281e1, type: 3}
+    ReloadMagInClips:
+    - {fileID: 8300000, guid: 6694367af849fab438f74e8fc9a3c8c0, type: 3}
+    ReloadBoltClips:
+    - {fileID: 8300000, guid: 3b0b1f55db66dd849b5e4c6d604f72a9, type: 3}
+    EquipClips:
+    - {fileID: 8300000, guid: 94cd71b08e1003047b5ed74c76bf625f, type: 3}
+    FireVolume: 1.02
+    FireTailVolume: 0.52
+    EnemyFireVolumeScale: 0.88
+    ReloadVolume: 0.9
+    EquipVolume: 0.86
+    PitchMin: 0.97
+    PitchMax: 1.03
+    PlayerSpatialBlend: 0.12
+    EnemySpatialBlend: 1
+    MinDistance: 2.2
+    MaxDistance: 96
+    Priority: 5
+    DuckStrength: 0.62
+    DuckDuration: 0.26
+    CombatHeatDelta: 0.18
+    ShellCasingDelay: 0.33
+    EmitShellCasingEcho: 1
+  - WeaponCode: MG55
+    FireClips:
+    - {fileID: 8300000, guid: aba8aa59f45a71f4dacf20e3f852bb38, type: 3}
+    - {fileID: 8300000, guid: cfdb8f75a1bc7254197f345d999d186e, type: 3}
+    - {fileID: 8300000, guid: 3ff7e3603d219ef499571ff48649f951, type: 3}
+    FireTailClips:
+    - {fileID: 8300000, guid: fcbed1dcaa9255e4cb2ab5942737b27e, type: 3}
+    ReloadMagOutClips:
+    - {fileID: 8300000, guid: 13c5eaf6fc85bd0428c847017c5f7044, type: 3}
+    ReloadMagInClips:
+    - {fileID: 8300000, guid: baae098d7011886419cb62b20b6ab433, type: 3}
+    ReloadBoltClips:
+    - {fileID: 8300000, guid: 72835460b53ad38498ac597c31db7071, type: 3}
+    EquipClips:
+    - {fileID: 8300000, guid: eeb980e615e042d4296f9ab5e9cb20f5, type: 3}
+    FireVolume: 1.04
+    FireTailVolume: 0.5
+    EnemyFireVolumeScale: 0.9
+    ReloadVolume: 0.92
+    EquipVolume: 0.88
+    PitchMin: 0.96
+    PitchMax: 1.04
+    PlayerSpatialBlend: 0.12
+    EnemySpatialBlend: 1
+    MinDistance: 2.5
+    MaxDistance: 112
+    Priority: 4
+    DuckStrength: 0.66
+    DuckDuration: 0.26
+    CombatHeatDelta: 0.2
+    ShellCasingDelay: 0.27
+    EmitShellCasingEcho: 1
+  - WeaponCode: SR7
+    FireClips:
+    - {fileID: 8300000, guid: 4ad1f405d37877041ad20d988387e468, type: 3}
+    - {fileID: 8300000, guid: f4e327842d36b544e971887680b56f3f, type: 3}
+    - {fileID: 8300000, guid: 40b020b86726828458617183f2a87434, type: 3}
+    FireTailClips:
+    - {fileID: 8300000, guid: dc9725eed996ffc4680489d695a3681b, type: 3}
+    ReloadMagOutClips:
+    - {fileID: 8300000, guid: 6eda22ecf0c57f646947292b7a62bbf1, type: 3}
+    ReloadMagInClips:
+    - {fileID: 8300000, guid: 207c4e55e8241f2468dbaf87f9235968, type: 3}
+    ReloadBoltClips:
+    - {fileID: 8300000, guid: ca58ae4b45a015245b61b3421692b060, type: 3}
+    EquipClips:
+    - {fileID: 8300000, guid: 019d3d2ebcc585342826716b036160ec, type: 3}
+    FireVolume: 1.1
+    FireTailVolume: 0.74
+    EnemyFireVolumeScale: 0.94
+    ReloadVolume: 0.9
+    EquipVolume: 0.85
+    PitchMin: 0.97
+    PitchMax: 1.03
+    PlayerSpatialBlend: 0.1
+    EnemySpatialBlend: 1
+    MinDistance: 3
+    MaxDistance: 135
+    Priority: 2
+    DuckStrength: 0.84
+    DuckDuration: 0.36
+    CombatHeatDelta: 0.24
+    ShellCasingDelay: 0.44
+    EmitShellCasingEcho: 1
+  - WeaponCode: HC50
+    FireClips:
+    - {fileID: 8300000, guid: d64e5c158ea3ba34fad9208884bd15a1, type: 3}
+    - {fileID: 8300000, guid: 7bfa7ad8028d68246b7982ae94005bce, type: 3}
+    - {fileID: 8300000, guid: b3675125f41a39142960070bc57c44ee, type: 3}
+    FireTailClips:
+    - {fileID: 8300000, guid: 0809581fb4fd0a240aeb7eba50b445ff, type: 3}
+    ReloadMagOutClips:
+    - {fileID: 8300000, guid: 0deb76fbda73b2a418c2fa999ec34bc3, type: 3}
+    ReloadMagInClips:
+    - {fileID: 8300000, guid: 41959165209e59f41b467b532c69c8b3, type: 3}
+    ReloadBoltClips:
+    - {fileID: 8300000, guid: b2199268afa59234eb8ca52371606f83, type: 3}
+    EquipClips:
+    - {fileID: 8300000, guid: 4d1239f4a9c3bcd41908f731397cbb14, type: 3}
+    FireVolume: 1.08
+    FireTailVolume: 0.68
+    EnemyFireVolumeScale: 0.92
+    ReloadVolume: 0.92
+    EquipVolume: 0.86
+    PitchMin: 0.97
+    PitchMax: 1.03
+    PlayerSpatialBlend: 0.1
+    EnemySpatialBlend: 1
+    MinDistance: 2.5
+    MaxDistance: 115
+    Priority: 3
+    DuckStrength: 0.78
+    DuckDuration: 0.32
+    CombatHeatDelta: 0.22
+    ShellCasingDelay: 0.4
+    EmitShellCasingEcho: 1

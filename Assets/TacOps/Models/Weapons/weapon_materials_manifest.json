@@ -1,0 +1,628 @@
+{
+  "schema_version": "1.0",
+  "project": "OPERATION: IRON KILLHOUSE",
+  "axis_convention": {
+    "blender_export": "axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_ALL' (pre-baked Y-up across all nested hierarchy levels, verified 0-deg Lcl Rotation on every node)",
+    "unity_forward": "+Z",
+    "unity_up": "+Y",
+    "unity_right": "+X",
+    "unity_units": "meters (1.0 = 1m)",
+    "baked_zero_rotation": true,
+    "notes": "All weapon meshes and child sockets import into Unity with localRotation=(0,0,0), localScale=(1,1,1), muzzle/sight pointing along +Z, top rail along +Y, ejection port on +X. VM_FPSArms_Tactical LeftArm and RightArm have origins at their palm-grip centers, pre-aligned to M4A1 grip sockets so ProceduralWeaponRig can snap LeftArm/RightArm directly to any weapon's LeftHandGripSocket / RightHandGripSocket with identity rotation and zero wrist-twist artifacts."
+  },
+  "urp_texture_packing": {
+    "normal_map_space": "OpenGL Y+ (Unity URP native _BumpMap)",
+    "metallic_gloss_map_channels": "R=Metallic, G=Metallic, B=Metallic, A=Smoothness (1-Roughness), sRGB=false",
+    "occlusion_map_channels": "R=AO, sRGB=false"
+  },
+  "materials": {
+    "Mat_VM_M4A1_Body": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "is_transparent_lens": false,
+      "reticle_tintable": false,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/VM_M4A1_Albedo.png",
+        "normal_map": "Assets/TacOps/Textures/Weapons/VM_M4A1_Normal.png",
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/VM_M4A1_MetallicSmoothness.png",
+        "occlusion_map": "Assets/TacOps/Textures/Weapons/VM_M4A1_AO.png",
+        "emission_map": null
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 1.0,
+        "_Smoothness": 1.0,
+        "_BumpScale": 1.0,
+        "_OcclusionStrength": 0.72,
+        "_EmissionEnabled": false,
+        "_EmissionColor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "_EmissionIntensity": 0.0
+      }
+    },
+    "Mat_VM_MP7_Body": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "is_transparent_lens": false,
+      "reticle_tintable": false,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/VM_MP7_Albedo.png",
+        "normal_map": "Assets/TacOps/Textures/Weapons/VM_MP7_Normal.png",
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/VM_MP7_MetallicSmoothness.png",
+        "occlusion_map": "Assets/TacOps/Textures/Weapons/VM_MP7_AO.png",
+        "emission_map": null
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 1.0,
+        "_Smoothness": 1.0,
+        "_BumpScale": 1.0,
+        "_OcclusionStrength": 0.72,
+        "_EmissionEnabled": false,
+        "_EmissionColor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "_EmissionIntensity": 0.0
+      }
+    },
+    "Mat_VM_M1911_Body": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "is_transparent_lens": false,
+      "reticle_tintable": false,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/VM_M1911_Albedo.png",
+        "normal_map": "Assets/TacOps/Textures/Weapons/VM_M1911_Normal.png",
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/VM_M1911_MetallicSmoothness.png",
+        "occlusion_map": "Assets/TacOps/Textures/Weapons/VM_M1911_AO.png",
+        "emission_map": null
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 1.0,
+        "_Smoothness": 1.0,
+        "_BumpScale": 1.0,
+        "_OcclusionStrength": 0.72,
+        "_EmissionEnabled": false,
+        "_EmissionColor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "_EmissionIntensity": 0.0
+      }
+    },
+    "Mat_VM_M67_Body": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "is_transparent_lens": false,
+      "reticle_tintable": false,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/VM_M67_Albedo.png",
+        "normal_map": "Assets/TacOps/Textures/Weapons/VM_M67_Normal.png",
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/VM_M67_MetallicSmoothness.png",
+        "occlusion_map": "Assets/TacOps/Textures/Weapons/VM_M67_AO.png",
+        "emission_map": null
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 1.0,
+        "_Smoothness": 1.0,
+        "_BumpScale": 1.0,
+        "_OcclusionStrength": 0.72,
+        "_EmissionEnabled": false,
+        "_EmissionColor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "_EmissionIntensity": 0.0
+      }
+    },
+    "Mat_VM_FPSArms_Body": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "is_transparent_lens": false,
+      "reticle_tintable": false,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/VM_FPSArms_Albedo.png",
+        "normal_map": "Assets/TacOps/Textures/Weapons/VM_FPSArms_Normal.png",
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/VM_FPSArms_MetallicSmoothness.png",
+        "occlusion_map": "Assets/TacOps/Textures/Weapons/VM_FPSArms_AO.png",
+        "emission_map": null
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 1.0,
+        "_Smoothness": 1.0,
+        "_BumpScale": 1.0,
+        "_OcclusionStrength": 0.72,
+        "_EmissionEnabled": false,
+        "_EmissionColor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "_EmissionIntensity": 0.0
+      }
+    },
+    "Mat_Wpn_OpticGlass": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Transparent",
+      "blend_mode": "Alpha",
+      "double_sided": true,
+      "is_transparent_lens": true,
+      "reticle_tintable": false,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/Wpn_OpticGlass_Albedo.png",
+        "normal_map": null,
+        "metallic_gloss_map": null,
+        "occlusion_map": null,
+        "emission_map": null
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          0.784,
+          0.902,
+          0.961,
+          0.03
+        ],
+        "_Metallic": 0.0,
+        "_Smoothness": 0.02,
+        "_SpecularHighlights": 0.0,
+        "_EnvironmentReflections": 0.0,
+        "_BlendModePreserveSpecular": 0.0,
+        "_ReceiveShadows": 0.0,
+        "_BumpScale": 0.0,
+        "_OcclusionStrength": 0.0,
+        "_EmissionEnabled": false,
+        "_EmissionColor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "_EmissionIntensity": 0.0,
+        "_ZWrite": 0
+      }
+    },
+    "Mat_Wpn_ReticleHolo": {
+      "shader": "Universal Render Pipeline/Unlit",
+      "surface": "Transparent",
+      "blend_mode": "Additive",
+      "double_sided": true,
+      "is_transparent_lens": false,
+      "reticle_tintable": true,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/Wpn_ReticleHolo_Albedo.png",
+        "normal_map": null,
+        "metallic_gloss_map": null,
+        "occlusion_map": null,
+        "emission_map": "Assets/TacOps/Textures/Weapons/Wpn_ReticleHolo_Emission.png"
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          0.961,
+          0.62,
+          0.043,
+          1.0
+        ],
+        "_EmissionEnabled": true,
+        "_EmissionColor": [
+          0.961,
+          0.62,
+          0.043
+        ],
+        "_EmissionIntensity": 3.8,
+        "_ZWrite": 0
+      }
+    },
+    "Mat_Wpn_ReticleReflex": {
+      "shader": "Universal Render Pipeline/Unlit",
+      "surface": "Transparent",
+      "blend_mode": "Additive",
+      "double_sided": true,
+      "is_transparent_lens": false,
+      "reticle_tintable": true,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/Wpn_ReticleReflex_Albedo.png",
+        "normal_map": null,
+        "metallic_gloss_map": null,
+        "occlusion_map": null,
+        "emission_map": "Assets/TacOps/Textures/Weapons/Wpn_ReticleReflex_Emission.png"
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          0.937,
+          0.267,
+          0.267,
+          1.0
+        ],
+        "_EmissionEnabled": true,
+        "_EmissionColor": [
+          0.937,
+          0.267,
+          0.267
+        ],
+        "_EmissionIntensity": 4.0,
+        "_ZWrite": 0
+      }
+    },
+    "Mat_Wpn_PeqLed": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "is_transparent_lens": false,
+      "reticle_tintable": false,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/Wpn_PeqLed_Albedo.png",
+        "normal_map": null,
+        "metallic_gloss_map": null,
+        "occlusion_map": null,
+        "emission_map": "Assets/TacOps/Textures/Weapons/Wpn_PeqLed_Emission.png"
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          0.68,
+          0.12,
+          1.0
+        ],
+        "_Metallic": 0.05,
+        "_Smoothness": 0.85,
+        "_EmissionEnabled": true,
+        "_EmissionColor": [
+          0.961,
+          0.62,
+          0.043
+        ],
+        "_EmissionIntensity": 3.2
+      }
+    },
+    "Mat_Wpn_Tritium": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "is_transparent_lens": false,
+      "reticle_tintable": false,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/Wpn_Tritium_Albedo.png",
+        "normal_map": null,
+        "metallic_gloss_map": null,
+        "occlusion_map": null,
+        "emission_map": "Assets/TacOps/Textures/Weapons/Wpn_Tritium_Emission.png"
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          0.133,
+          0.773,
+          0.369,
+          1.0
+        ],
+        "_Metallic": 0.05,
+        "_Smoothness": 0.88,
+        "_EmissionEnabled": true,
+        "_EmissionColor": [
+          0.133,
+          0.773,
+          0.369
+        ],
+        "_EmissionIntensity": 4.2
+      }
+    },
+    "Mat_Wpn_WatchFace": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "is_transparent_lens": false,
+      "reticle_tintable": false,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/Wpn_WatchFace_Albedo.png",
+        "normal_map": null,
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/Wpn_WatchFace_MetallicSmoothness.png",
+        "occlusion_map": null,
+        "emission_map": "Assets/TacOps/Textures/Weapons/Wpn_WatchFace_Emission.png"
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 1.0,
+        "_Smoothness": 1.0,
+        "_EmissionEnabled": true,
+        "_EmissionColor": [
+          0.22,
+          0.741,
+          0.973
+        ],
+        "_EmissionIntensity": 2.4
+      }
+    }
+  },
+  "assets": {
+    "VM_M4A1_Tactical": {
+      "fbx_path": "Assets/TacOps/Models/Weapons/VM_M4A1_Tactical.fbx",
+      "triangles": 18710,
+      "size_kb": 1161.8,
+      "material_slots": [
+        "Mat_VM_M4A1_Body",
+        "Mat_Wpn_OpticGlass",
+        "Mat_Wpn_ReticleHolo",
+        "Mat_Wpn_PeqLed"
+      ],
+      "sockets_unity_local": {
+        "MuzzleSocket": [
+          0.0,
+          0.019,
+          0.516
+        ],
+        "EjectSocket": [
+          0.022,
+          0.022,
+          0.032
+        ],
+        "OpticSightAnchor": [
+          0.0,
+          0.093,
+          0.018
+        ],
+        "LeftHandGripSocket": [
+          -0.012,
+          -0.038,
+          0.256
+        ],
+        "RightHandGripSocket": [
+          0.006,
+          -0.072,
+          -0.056
+        ]
+      },
+      "moving_parts": {
+        "bolt": "BoltCarrier",
+        "magazine": "Magazine",
+        "trigger": "Trigger"
+      },
+      "hierarchy": [
+        "Root",
+        "Root/Receiver"
+      ]
+    },
+    "VM_MP7_CQB": {
+      "fbx_path": "Assets/TacOps/Models/Weapons/VM_MP7_CQB.fbx",
+      "triangles": 11582,
+      "size_kb": 740.7,
+      "material_slots": [
+        "Mat_VM_MP7_Body",
+        "Mat_Wpn_OpticGlass",
+        "Mat_Wpn_ReticleReflex",
+        "Mat_Wpn_PeqLed"
+      ],
+      "sockets_unity_local": {
+        "MuzzleSocket": [
+          0.0,
+          0.014,
+          0.385
+        ],
+        "EjectSocket": [
+          0.022,
+          0.019,
+          0.022
+        ],
+        "OpticSightAnchor": [
+          0.0,
+          0.088,
+          0.018
+        ],
+        "LeftHandGripSocket": [
+          -0.008,
+          -0.072,
+          0.156
+        ],
+        "RightHandGripSocket": [
+          0.006,
+          -0.068,
+          -0.046
+        ]
+      },
+      "moving_parts": {
+        "bolt": "BoltCarrier",
+        "magazine": "Magazine",
+        "trigger": "Trigger"
+      },
+      "hierarchy": [
+        "Root",
+        "Root/Receiver"
+      ]
+    },
+    "VM_M1911_Tac": {
+      "fbx_path": "Assets/TacOps/Models/Weapons/VM_M1911_Tac.fbx",
+      "triangles": 7854,
+      "size_kb": 477.8,
+      "material_slots": [
+        "Mat_VM_M1911_Body",
+        "Mat_Wpn_Tritium"
+      ],
+      "sockets_unity_local": {
+        "MuzzleSocket": [
+          0.0,
+          0.0265,
+          0.195
+        ],
+        "EjectSocket": [
+          0.014,
+          0.032,
+          0.072
+        ],
+        "OpticSightAnchor": [
+          0.0,
+          0.048,
+          0.062
+        ],
+        "LeftHandGripSocket": [
+          -0.02,
+          -0.052,
+          -0.008
+        ],
+        "RightHandGripSocket": [
+          0.006,
+          -0.054,
+          -0.018
+        ]
+      },
+      "moving_parts": {
+        "slide": "Slide",
+        "bolt": "Slide",
+        "magazine": "Magazine",
+        "trigger": "Trigger"
+      },
+      "hierarchy": [
+        "Root",
+        "Root/Receiver"
+      ]
+    },
+    "VM_FragGrenade_M67": {
+      "fbx_path": "Assets/TacOps/Models/Weapons/VM_FragGrenade_M67.fbx",
+      "triangles": 4140,
+      "size_kb": 240.2,
+      "material_slots": [
+        "Mat_VM_M67_Body"
+      ],
+      "sockets_unity_local": {
+        "FuseSocket": [
+          0.0,
+          0.055,
+          0.0
+        ],
+        "LeftHandGripSocket": [
+          -0.032,
+          0.04,
+          0.0
+        ],
+        "RightHandGripSocket": [
+          0.006,
+          -0.004,
+          0.0
+        ]
+      },
+      "moving_parts": {
+        "spoon": "SafetySpoon",
+        "pin": "PullRing"
+      },
+      "hierarchy": [
+        "Root",
+        "Root/Receiver"
+      ]
+    },
+    "VM_FPSArms_Tactical": {
+      "fbx_path": "Assets/TacOps/Models/Weapons/VM_FPSArms_Tactical.fbx",
+      "triangles": 22794,
+      "size_kb": 1318.0,
+      "material_slots": [
+        "Mat_VM_FPSArms_Body",
+        "Mat_Wpn_WatchFace"
+      ],
+      "sockets_unity_local": {
+        "LeftArm": [
+          -0.012,
+          -0.038,
+          0.256
+        ],
+        "RightArm": [
+          0.006,
+          -0.072,
+          -0.056
+        ]
+      },
+      "left_hand_anatomical_basis_unity": {
+        "forward_axis": [
+          0.64,
+          0.06,
+          0.766
+        ],
+        "palm_normal": [
+          0.2136,
+          0.9438,
+          -0.2523
+        ],
+        "finger_curl_axis": [
+          -0.7381,
+          0.3251,
+          0.5912
+        ]
+      },
+      "moving_parts": {
+        "left_wrist": "LeftWrist",
+        "left_palm": "LeftPalm",
+        "left_thumb_base": "LeftThumbBase",
+        "left_thumb_tip": "LeftThumbTip",
+        "left_index_base": "LeftIndexBase",
+        "left_index_tip": "LeftIndexTip",
+        "left_fingers_base": "LeftFingersBase",
+        "left_fingers_tip": "LeftFingersTip",
+        "right_wrist": "RightWrist",
+        "right_palm": "RightPalm",
+        "right_thumb": "RightThumb",
+        "right_index": "RightIndex",
+        "right_fingers": "RightFingers"
+      },
+      "hierarchy": [
+        "ArmRoot",
+        "ArmRoot/LeftArm",
+        "ArmRoot/LeftArm/LeftForearmMesh",
+        "ArmRoot/LeftArm/LeftForearmMesh/WatchDial",
+        "ArmRoot/LeftArm/LeftWrist",
+        "ArmRoot/LeftArm/LeftWrist/LeftPalm",
+        "ArmRoot/LeftArm/LeftWrist/LeftPalm/LeftThumbBase",
+        "ArmRoot/LeftArm/LeftWrist/LeftPalm/LeftThumbBase/LeftThumbTip",
+        "ArmRoot/LeftArm/LeftWrist/LeftPalm/LeftIndexBase",
+        "ArmRoot/LeftArm/LeftWrist/LeftPalm/LeftIndexBase/LeftIndexTip",
+        "ArmRoot/LeftArm/LeftWrist/LeftPalm/LeftFingersBase",
+        "ArmRoot/LeftArm/LeftWrist/LeftPalm/LeftFingersBase/LeftFingersTip",
+        "ArmRoot/RightArm",
+        "ArmRoot/RightArm/RightForearmMesh",
+        "ArmRoot/RightArm/RightWrist",
+        "ArmRoot/RightArm/RightWrist/RightPalm",
+        "ArmRoot/RightArm/RightWrist/RightPalm/RightThumb",
+        "ArmRoot/RightArm/RightWrist/RightPalm/RightIndex",
+        "ArmRoot/RightArm/RightWrist/RightPalm/RightFingers"
+      ]
+    }
+  }
+}

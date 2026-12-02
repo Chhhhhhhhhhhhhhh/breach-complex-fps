@@ -1,0 +1,255 @@
+{
+  "schema_version": "4.0",
+  "project": "OPERATION: IRON KILLHOUSE",
+  "description": "SR-7 7.62/.308 Precision Tactical Sniper Rifle Unified 53-Bone 60 FPS Viewmodel Rig & 2K PBR Textures",
+  "axis_convention": {
+    "blender_export": "axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_ALL', bake_space_transform=False, add_leaf_bones=False, bake_anim_step=1.0, bake_anim_simplify_factor=0.0, fps=60",
+    "unity_forward": "+Z",
+    "unity_up": "+Y",
+    "unity_right": "+X",
+    "unity_units": "meters"
+  },
+  "urp_texture_packing": {
+    "normal_map_space": "OpenGL Y+ (Unity URP native _BumpMap)",
+    "metallic_gloss_map_channels": "R=Metallic, G=Metallic, B=Metallic, A=Smoothness (1-Roughness), sRGB=false",
+    "occlusion_map_channels": "R=AO, sRGB=false"
+  },
+  "materials": {
+    "Mat_VM_SR7_Body": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "is_transparent_lens": false,
+      "reticle_tintable": false,
+      "base_color_tex": "Assets/TacOps/Textures/Weapons/SR7/Tex_SR7_Body_Albedo.png",
+      "normal_tex": "Assets/TacOps/Textures/Weapons/SR7/Tex_SR7_Body_Normal.png",
+      "metallic_gloss_tex": "Assets/TacOps/Textures/Weapons/SR7/Tex_SR7_Body_MetallicSmoothness.png",
+      "occlusion_tex": "Assets/TacOps/Textures/Weapons/SR7/Tex_SR7_Body_AO.png",
+      "emission_tex": null,
+      "metallic": 1.0,
+      "smoothness": 0.85,
+      "bump_scale": 1.0,
+      "occlusion_strength": 0.74,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/SR7/Tex_SR7_Body_Albedo.png",
+        "normal_map": "Assets/TacOps/Textures/Weapons/SR7/Tex_SR7_Body_Normal.png",
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/SR7/Tex_SR7_Body_MetallicSmoothness.png",
+        "occlusion_map": "Assets/TacOps/Textures/Weapons/SR7/Tex_SR7_Body_AO.png",
+        "emission_map": null
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 1.0,
+        "_Smoothness": 0.85,
+        "_BumpScale": 1.0,
+        "_OcclusionStrength": 0.74,
+        "_EmissionEnabled": false,
+        "_EmissionColor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "_EmissionIntensity": 0.0
+      }
+    },
+    "Mat_Wpn_ReticleScope": {
+      "shader": "Universal Render Pipeline/Unlit",
+      "surface": "Transparent",
+      "blend_mode": "Additive",
+      "double_sided": true,
+      "is_transparent_lens": false,
+      "reticle_tintable": true,
+      "base_color_tex": "Assets/TacOps/Textures/Weapons/SR7/Wpn_ReticleScope_Albedo.png",
+      "emission_tex": "Assets/TacOps/Textures/Weapons/SR7/Wpn_ReticleScope_Emission.png",
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/SR7/Wpn_ReticleScope_Albedo.png",
+        "normal_map": null,
+        "metallic_gloss_map": null,
+        "occlusion_map": null,
+        "emission_map": "Assets/TacOps/Textures/Weapons/SR7/Wpn_ReticleScope_Emission.png"
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          0.95,
+          0.24,
+          0.2,
+          1.0
+        ],
+        "_EmissionEnabled": true,
+        "_EmissionColor": [
+          0.95,
+          0.24,
+          0.2
+        ],
+        "_EmissionIntensity": 3.8,
+        "_ZWrite": 0
+      }
+    }
+  },
+  "shared_materials_referenced": [
+    "Mat_ArmsV4_Sleeve",
+    "Mat_ArmsV4_Gloves",
+    "Mat_ArmsV4_Hardware",
+    "Mat_ArmsV4_WatchFace",
+    "Mat_Wpn_OpticGlass",
+    "Mat_Wpn_PeqLed"
+  ],
+  "assets": {
+    "VM_Rig_SR7": {
+      "fbx_path": "Assets/TacOps/Models/Weapons/VM_Rig_SR7.fbx",
+      "size_kb": 8377.9,
+      "bones": 53,
+      "gun_triangles": 17190,
+      "arms_triangles": 66966,
+      "total_triangles": 84156,
+      "fps": 60,
+      "material_slots": [
+        "Mat_ArmsV4_Sleeve",
+        "Mat_ArmsV4_WatchFace",
+        "Mat_ArmsV4_Hardware",
+        "Mat_ArmsV4_Gloves",
+        "Mat_VM_SR7_Body",
+        "Mat_Wpn_OpticGlass",
+        "Mat_Wpn_ReticleScope",
+        "Mat_Wpn_PeqLed"
+      ],
+      "sockets_unity_local": {
+        "MuzzleSocket": [
+          0.0,
+          0.02,
+          0.696
+        ],
+        "EjectSocket": [
+          0.024,
+          0.024,
+          0.038
+        ],
+        "OpticSightAnchor": [
+          0.0,
+          0.091,
+          -0.05
+        ],
+        "LaserEmitter": [
+          0.033,
+          0.02,
+          0.406
+        ],
+        "LeftHandGripSocket": [
+          -0.012,
+          -0.026,
+          0.248
+        ],
+        "RightHandGripSocket": [
+          0.015,
+          -0.068,
+          -0.066
+        ]
+      },
+      "moving_parts": {
+        "bolt": "BoltCarrier",
+        "charging_handle": "ChargingHandle",
+        "magazine": "Magazine",
+        "bolt_catch": "BoltCatch",
+        "trigger": "Trigger"
+      },
+      "clips": {
+        "Idle_Loop": {
+          "frames": 120,
+          "duration_s": 2.0,
+          "loop": true
+        },
+        "Fire": {
+          "frames": 42,
+          "duration_s": 0.7,
+          "loop": false
+        },
+        "Reload_Tactical": {
+          "frames": 126,
+          "duration_s": 2.1,
+          "loop": false
+        },
+        "Reload_Empty": {
+          "frames": 162,
+          "duration_s": 2.7,
+          "loop": false
+        },
+        "Equip": {
+          "frames": 36,
+          "duration_s": 0.6,
+          "loop": false
+        },
+        "Sprint_Loop": {
+          "frames": 48,
+          "duration_s": 0.8,
+          "loop": true
+        },
+        "ADS_Idle_Loop": {
+          "frames": 120,
+          "duration_s": 2.0,
+          "loop": true
+        }
+      },
+      "recommended_anim_events": {
+        "Fire": [
+          {
+            "frame": 17,
+            "normalized_time": 0.4048,
+            "function": "OnReloadFoley",
+            "param": "BoltSlap"
+          }
+        ],
+        "Reload_Tactical": [
+          {
+            "frame": 16,
+            "normalized_time": 0.127,
+            "function": "OnReloadFoley",
+            "param": "MagOut"
+          },
+          {
+            "frame": 68,
+            "normalized_time": 0.5397,
+            "function": "OnReloadFoley",
+            "param": "MagIn"
+          },
+          {
+            "frame": 74,
+            "normalized_time": 0.5873,
+            "function": "OnReloadAmmoCommitted",
+            "param": ""
+          }
+        ],
+        "Reload_Empty": [
+          {
+            "frame": 16,
+            "normalized_time": 0.0988,
+            "function": "OnReloadFoley",
+            "param": "MagOut"
+          },
+          {
+            "frame": 68,
+            "normalized_time": 0.4198,
+            "function": "OnReloadFoley",
+            "param": "MagIn"
+          },
+          {
+            "frame": 122,
+            "normalized_time": 0.7531,
+            "function": "OnReloadFoley",
+            "param": "BoltSlap"
+          },
+          {
+            "frame": 128,
+            "normalized_time": 0.7901,
+            "function": "OnReloadAmmoCommitted",
+            "param": ""
+          }
+        ]
+      }
+    }
+  }
+}

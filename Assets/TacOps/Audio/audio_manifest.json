@@ -1,0 +1,2611 @@
+{
+  "schemaVersion": "1.0",
+  "project": "OPERATION: IRON KILLHOUSE",
+  "sampleRate": 48000,
+  "bitDepth": 16,
+  "targetLibraryAssetPath": "Assets/TacOps/Audio/TacOpsAudioLibrary.asset",
+  "libraryScriptType": "TacOps.Audio.TacOpsAudioLibrarySO",
+  "managerScriptType": "TacOps.Audio.TacOpsAudioManager",
+  "mixerParameters": {
+    "optionalMixerAsset": "Assets/TacOps/Audio/TacOpsMixer.mixer",
+    "masterParam": "MasterVol",
+    "sfxParam": "SFXVol",
+    "musicParam": "MusicVol",
+    "groups": [
+      "Master",
+      "SFX",
+      "Feedback",
+      "UI",
+      "Ambience",
+      "Music"
+    ]
+  },
+  "events": [
+    {
+      "soundEventId": "ShotM4A1",
+      "enumValue": 1,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_M4A1_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_M4A1_02.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_M4A1_03.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_M4A1_04.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.94,
+      "pitchMin": 0.97,
+      "pitchMax": 1.03,
+      "spatialBlend": 0.25,
+      "minDistance": 2.0,
+      "maxDistance": 85.0,
+      "priority": 16,
+      "duckStrength": 0.55,
+      "duckDuration": 0.24,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "ShotMP7",
+      "enumValue": 2,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_MP7_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_MP7_02.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_MP7_03.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_MP7_04.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.88,
+      "pitchMin": 0.97,
+      "pitchMax": 1.04,
+      "spatialBlend": 0.25,
+      "minDistance": 2.0,
+      "maxDistance": 55.0,
+      "priority": 18,
+      "duckStrength": 0.32,
+      "duckDuration": 0.16,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "ShotM1911",
+      "enumValue": 3,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_M1911_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_M1911_02.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_M1911_03.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_M1911_04.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.92,
+      "pitchMin": 0.97,
+      "pitchMax": 1.03,
+      "spatialBlend": 0.25,
+      "minDistance": 2.0,
+      "maxDistance": 75.0,
+      "priority": 18,
+      "duckStrength": 0.45,
+      "duckDuration": 0.2,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "ShotEnemyRifle",
+      "enumValue": 4,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyRifle_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyRifle_02.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyRifle_03.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyRifle_04.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.84,
+      "pitchMin": 0.95,
+      "pitchMax": 1.05,
+      "spatialBlend": 1.0,
+      "minDistance": 3.5,
+      "maxDistance": 75.0,
+      "priority": 48,
+      "duckStrength": 0.18,
+      "duckDuration": 0.15,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "ShotEnemySMG",
+      "enumValue": 5,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemySMG_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemySMG_02.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemySMG_03.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemySMG_04.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.78,
+      "pitchMin": 0.95,
+      "pitchMax": 1.06,
+      "spatialBlend": 1.0,
+      "minDistance": 3.0,
+      "maxDistance": 62.0,
+      "priority": 52,
+      "duckStrength": 0.12,
+      "duckDuration": 0.12,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "ShotEnemyLMG",
+      "enumValue": 6,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyLMG_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyLMG_02.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyLMG_03.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyLMG_04.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.9,
+      "pitchMin": 0.94,
+      "pitchMax": 1.04,
+      "spatialBlend": 1.0,
+      "minDistance": 4.0,
+      "maxDistance": 90.0,
+      "priority": 40,
+      "duckStrength": 0.28,
+      "duckDuration": 0.2,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "DryFire",
+      "enumValue": 7,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_DryFire_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_DryFire_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.72,
+      "pitchMin": 0.96,
+      "pitchMax": 1.04,
+      "spatialBlend": 0.15,
+      "minDistance": 1.0,
+      "maxDistance": 15.0,
+      "priority": 64,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "ReloadMagOut",
+      "enumValue": 8,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Reload_MagOut_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Reload_MagOut_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.76,
+      "pitchMin": 0.97,
+      "pitchMax": 1.03,
+      "spatialBlend": 0.15,
+      "minDistance": 1.0,
+      "maxDistance": 18.0,
+      "priority": 60,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "ReloadMagIn",
+      "enumValue": 9,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Reload_MagIn_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Reload_MagIn_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.82,
+      "pitchMin": 0.97,
+      "pitchMax": 1.03,
+      "spatialBlend": 0.15,
+      "minDistance": 1.0,
+      "maxDistance": 18.0,
+      "priority": 58,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "ReloadBoltRack",
+      "enumValue": 10,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Reload_BoltRack_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Reload_BoltRack_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.84,
+      "pitchMin": 0.97,
+      "pitchMax": 1.03,
+      "spatialBlend": 0.15,
+      "minDistance": 1.0,
+      "maxDistance": 20.0,
+      "priority": 56,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "WeaponEquip",
+      "enumValue": 11,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Weapon_Equip_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Weapon_Equip_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.64,
+      "pitchMin": 0.96,
+      "pitchMax": 1.04,
+      "spatialBlend": 0.1,
+      "minDistance": 1.0,
+      "maxDistance": 12.0,
+      "priority": 72,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "AdsToggle",
+      "enumValue": 12,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Weapon_AdsToggle_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Weapon_AdsToggle_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.36,
+      "pitchMin": 0.96,
+      "pitchMax": 1.05,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 96,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "HitmarkerBody",
+      "enumValue": 13,
+      "clips": [
+        "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_Body_01.wav",
+        "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_Body_02.wav"
+      ],
+      "bus": "Feedback",
+      "volume": 0.88,
+      "pitchMin": 0.97,
+      "pitchMax": 1.04,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 8,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "HitmarkerHeadshot",
+      "enumValue": 14,
+      "clips": [
+        "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_Headshot_01.wav",
+        "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_Headshot_02.wav"
+      ],
+      "bus": "Feedback",
+      "volume": 0.96,
+      "pitchMin": 0.98,
+      "pitchMax": 1.03,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 6,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "KillConfirm",
+      "enumValue": 15,
+      "clips": [
+        "Assets/TacOps/Audio/Feedback/SFX_KillConfirm_01.wav",
+        "Assets/TacOps/Audio/Feedback/SFX_KillConfirm_02.wav"
+      ],
+      "bus": "Feedback",
+      "volume": 0.92,
+      "pitchMin": 0.98,
+      "pitchMax": 1.02,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 6,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "FootstepConcrete",
+      "enumValue": 16,
+      "clips": [
+        "Assets/TacOps/Audio/Movement/SFX_Footstep_Concrete_01.wav",
+        "Assets/TacOps/Audio/Movement/SFX_Footstep_Concrete_02.wav",
+        "Assets/TacOps/Audio/Movement/SFX_Footstep_Concrete_03.wav",
+        "Assets/TacOps/Audio/Movement/SFX_Footstep_Concrete_04.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.48,
+      "pitchMin": 0.92,
+      "pitchMax": 1.08,
+      "spatialBlend": 1.0,
+      "minDistance": 1.2,
+      "maxDistance": 24.0,
+      "priority": 104,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "FootstepMetal",
+      "enumValue": 17,
+      "clips": [
+        "Assets/TacOps/Audio/Movement/SFX_Footstep_Metal_01.wav",
+        "Assets/TacOps/Audio/Movement/SFX_Footstep_Metal_02.wav",
+        "Assets/TacOps/Audio/Movement/SFX_Footstep_Metal_03.wav",
+        "Assets/TacOps/Audio/Movement/SFX_Footstep_Metal_04.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.56,
+      "pitchMin": 0.93,
+      "pitchMax": 1.07,
+      "spatialBlend": 1.0,
+      "minDistance": 1.5,
+      "maxDistance": 28.0,
+      "priority": 100,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "FootstepDirt",
+      "enumValue": 18,
+      "clips": [
+        "Assets/TacOps/Audio/Movement/SFX_Footstep_Dirt_01.wav",
+        "Assets/TacOps/Audio/Movement/SFX_Footstep_Dirt_02.wav",
+        "Assets/TacOps/Audio/Movement/SFX_Footstep_Dirt_03.wav",
+        "Assets/TacOps/Audio/Movement/SFX_Footstep_Dirt_04.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.46,
+      "pitchMin": 0.92,
+      "pitchMax": 1.08,
+      "spatialBlend": 1.0,
+      "minDistance": 1.2,
+      "maxDistance": 22.0,
+      "priority": 104,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "Jump",
+      "enumValue": 19,
+      "clips": [
+        "Assets/TacOps/Audio/Movement/SFX_Move_Jump_01.wav",
+        "Assets/TacOps/Audio/Movement/SFX_Move_Jump_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.52,
+      "pitchMin": 0.95,
+      "pitchMax": 1.05,
+      "spatialBlend": 0.35,
+      "minDistance": 1.0,
+      "maxDistance": 18.0,
+      "priority": 92,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "Land",
+      "enumValue": 20,
+      "clips": [
+        "Assets/TacOps/Audio/Movement/SFX_Move_Land_01.wav",
+        "Assets/TacOps/Audio/Movement/SFX_Move_Land_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.72,
+      "pitchMin": 0.94,
+      "pitchMax": 1.06,
+      "spatialBlend": 0.5,
+      "minDistance": 1.2,
+      "maxDistance": 24.0,
+      "priority": 80,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "Slide",
+      "enumValue": 21,
+      "clips": [
+        "Assets/TacOps/Audio/Movement/SFX_Move_Slide_01.wav",
+        "Assets/TacOps/Audio/Movement/SFX_Move_Slide_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.7,
+      "pitchMin": 0.95,
+      "pitchMax": 1.05,
+      "spatialBlend": 0.4,
+      "minDistance": 1.2,
+      "maxDistance": 24.0,
+      "priority": 76,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "MeleeSwing",
+      "enumValue": 22,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Melee_Swing_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Melee_Swing_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.74,
+      "pitchMin": 0.95,
+      "pitchMax": 1.06,
+      "spatialBlend": 0.25,
+      "minDistance": 1.0,
+      "maxDistance": 16.0,
+      "priority": 64,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "MeleeHit",
+      "enumValue": 23,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Melee_Hit_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Melee_Hit_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.9,
+      "pitchMin": 0.95,
+      "pitchMax": 1.05,
+      "spatialBlend": 0.5,
+      "minDistance": 1.5,
+      "maxDistance": 26.0,
+      "priority": 32,
+      "duckStrength": 0.25,
+      "duckDuration": 0.18,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "GrenadePin",
+      "enumValue": 24,
+      "clips": [
+        "Assets/TacOps/Audio/Explosives/SFX_Grenade_Pin_01.wav",
+        "Assets/TacOps/Audio/Explosives/SFX_Grenade_Pin_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.78,
+      "pitchMin": 0.97,
+      "pitchMax": 1.03,
+      "spatialBlend": 0.2,
+      "minDistance": 1.0,
+      "maxDistance": 18.0,
+      "priority": 56,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "GrenadeBounce",
+      "enumValue": 25,
+      "clips": [
+        "Assets/TacOps/Audio/Explosives/SFX_Grenade_Bounce_01.wav",
+        "Assets/TacOps/Audio/Explosives/SFX_Grenade_Bounce_02.wav",
+        "Assets/TacOps/Audio/Explosives/SFX_Grenade_Bounce_03.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.76,
+      "pitchMin": 0.92,
+      "pitchMax": 1.1,
+      "spatialBlend": 1.0,
+      "minDistance": 1.5,
+      "maxDistance": 32.0,
+      "priority": 72,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "ExplosionFrag",
+      "enumValue": 26,
+      "clips": [
+        "Assets/TacOps/Audio/Explosives/SFX_Explosion_Frag_01.wav",
+        "Assets/TacOps/Audio/Explosives/SFX_Explosion_Frag_02.wav",
+        "Assets/TacOps/Audio/Explosives/SFX_Explosion_Frag_03.wav"
+      ],
+      "bus": "SFX",
+      "volume": 1.0,
+      "pitchMin": 0.94,
+      "pitchMax": 1.04,
+      "spatialBlend": 0.85,
+      "minDistance": 6.0,
+      "maxDistance": 115.0,
+      "priority": 4,
+      "duckStrength": 0.95,
+      "duckDuration": 0.55,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "Vorbis",
+        "quality": 0.85,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "ExplosionBarrel",
+      "enumValue": 27,
+      "clips": [
+        "Assets/TacOps/Audio/Explosives/SFX_Explosion_Barrel_01.wav",
+        "Assets/TacOps/Audio/Explosives/SFX_Explosion_Barrel_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 1.0,
+      "pitchMin": 0.93,
+      "pitchMax": 1.03,
+      "spatialBlend": 0.85,
+      "minDistance": 7.0,
+      "maxDistance": 125.0,
+      "priority": 2,
+      "duckStrength": 1.0,
+      "duckDuration": 0.65,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "Vorbis",
+        "quality": 0.85,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "PlayerHurt",
+      "enumValue": 28,
+      "clips": [
+        "Assets/TacOps/Audio/Feedback/SFX_Player_Hurt_01.wav",
+        "Assets/TacOps/Audio/Feedback/SFX_Player_Hurt_02.wav",
+        "Assets/TacOps/Audio/Feedback/SFX_Player_Hurt_03.wav"
+      ],
+      "bus": "Feedback",
+      "volume": 0.86,
+      "pitchMin": 0.95,
+      "pitchMax": 1.05,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 12,
+      "duckStrength": 0.35,
+      "duckDuration": 0.22,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "HealthRegen",
+      "enumValue": 29,
+      "clips": [
+        "Assets/TacOps/Audio/Feedback/SFX_Player_HealthRegen_01.wav"
+      ],
+      "bus": "Feedback",
+      "volume": 0.52,
+      "pitchMin": 0.99,
+      "pitchMax": 1.01,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 64,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "CompressedInMemory",
+        "compressionFormat": "Vorbis",
+        "quality": 0.8,
+        "preloadAudioData": true,
+        "loadInBackground": true,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "ResupplyPickup",
+      "enumValue": 30,
+      "clips": [
+        "Assets/TacOps/Audio/Feedback/SFX_Resupply_Pickup_01.wav",
+        "Assets/TacOps/Audio/Feedback/SFX_Resupply_Pickup_02.wav"
+      ],
+      "bus": "Feedback",
+      "volume": 0.82,
+      "pitchMin": 0.98,
+      "pitchMax": 1.02,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 24,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "WaveStart",
+      "enumValue": 31,
+      "clips": [
+        "Assets/TacOps/Audio/UI/UI_WaveStart_01.wav"
+      ],
+      "bus": "UI",
+      "volume": 0.84,
+      "pitchMin": 1.0,
+      "pitchMax": 1.0,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 14,
+      "duckStrength": 0.25,
+      "duckDuration": 0.4,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "CompressedInMemory",
+        "compressionFormat": "Vorbis",
+        "quality": 0.85,
+        "preloadAudioData": true,
+        "loadInBackground": true,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "WaveClear",
+      "enumValue": 32,
+      "clips": [
+        "Assets/TacOps/Audio/UI/UI_WaveClear_01.wav"
+      ],
+      "bus": "UI",
+      "volume": 0.84,
+      "pitchMin": 1.0,
+      "pitchMax": 1.0,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 14,
+      "duckStrength": 0.2,
+      "duckDuration": 0.35,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "CompressedInMemory",
+        "compressionFormat": "Vorbis",
+        "quality": 0.85,
+        "preloadAudioData": true,
+        "loadInBackground": true,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "VictorySting",
+      "enumValue": 33,
+      "clips": [
+        "Assets/TacOps/Audio/UI/UI_VictorySting_01.wav"
+      ],
+      "bus": "UI",
+      "volume": 0.88,
+      "pitchMin": 1.0,
+      "pitchMax": 1.0,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 10,
+      "duckStrength": 0.5,
+      "duckDuration": 0.8,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "CompressedInMemory",
+        "compressionFormat": "Vorbis",
+        "quality": 0.88,
+        "preloadAudioData": true,
+        "loadInBackground": true,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "DefeatSting",
+      "enumValue": 34,
+      "clips": [
+        "Assets/TacOps/Audio/UI/UI_DefeatSting_01.wav"
+      ],
+      "bus": "UI",
+      "volume": 0.88,
+      "pitchMin": 1.0,
+      "pitchMax": 1.0,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 10,
+      "duckStrength": 0.5,
+      "duckDuration": 0.8,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "CompressedInMemory",
+        "compressionFormat": "Vorbis",
+        "quality": 0.88,
+        "preloadAudioData": true,
+        "loadInBackground": true,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "UiHover",
+      "enumValue": 35,
+      "clips": [
+        "Assets/TacOps/Audio/UI/UI_Hover_01.wav"
+      ],
+      "bus": "UI",
+      "volume": 0.42,
+      "pitchMin": 0.98,
+      "pitchMax": 1.03,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 80,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "UiClick",
+      "enumValue": 36,
+      "clips": [
+        "Assets/TacOps/Audio/UI/UI_Click_01.wav"
+      ],
+      "bus": "UI",
+      "volume": 0.68,
+      "pitchMin": 0.98,
+      "pitchMax": 1.02,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 72,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "UiDeploy",
+      "enumValue": 37,
+      "clips": [
+        "Assets/TacOps/Audio/UI/UI_Deploy_01.wav"
+      ],
+      "bus": "UI",
+      "volume": 0.86,
+      "pitchMin": 1.0,
+      "pitchMax": 1.0,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 12,
+      "duckStrength": 0.3,
+      "duckDuration": 0.35,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "CompressedInMemory",
+        "compressionFormat": "Vorbis",
+        "quality": 0.85,
+        "preloadAudioData": true,
+        "loadInBackground": true,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "LaserToggle",
+      "enumValue": 38,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_LaserToggle.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.64,
+      "pitchMin": 0.96,
+      "pitchMax": 1.04,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 80,
+      "duckStrength": 0.0,
+      "duckDuration": 0.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    }
+  ],
+  "surfaceImpacts": [
+    {
+      "surfaceType": "Concrete",
+      "clips": [
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Concrete_01.wav",
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Concrete_02.wav",
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Concrete_03.wav"
+      ],
+      "volume": 0.7,
+      "pitchMin": 0.92,
+      "pitchMax": 1.1,
+      "minDistance": 1.5,
+      "maxDistance": 42.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false
+      }
+    },
+    {
+      "surfaceType": "Metal",
+      "clips": [
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Metal_01.wav",
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Metal_02.wav",
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Metal_03.wav"
+      ],
+      "volume": 0.78,
+      "pitchMin": 0.92,
+      "pitchMax": 1.1,
+      "minDistance": 2.0,
+      "maxDistance": 52.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false
+      }
+    },
+    {
+      "surfaceType": "Wood",
+      "clips": [
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Wood_01.wav",
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Wood_02.wav",
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Wood_03.wav"
+      ],
+      "volume": 0.72,
+      "pitchMin": 0.92,
+      "pitchMax": 1.08,
+      "minDistance": 1.5,
+      "maxDistance": 40.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false
+      }
+    },
+    {
+      "surfaceType": "Dirt",
+      "clips": [
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Dirt_01.wav",
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Dirt_02.wav",
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Dirt_03.wav"
+      ],
+      "volume": 0.68,
+      "pitchMin": 0.92,
+      "pitchMax": 1.08,
+      "minDistance": 1.5,
+      "maxDistance": 36.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false
+      }
+    },
+    {
+      "surfaceType": "Glass",
+      "clips": [
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Glass_01.wav",
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Glass_02.wav"
+      ],
+      "volume": 0.76,
+      "pitchMin": 0.94,
+      "pitchMax": 1.08,
+      "minDistance": 1.5,
+      "maxDistance": 44.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false
+      }
+    },
+    {
+      "surfaceType": "Flesh",
+      "clips": [
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Flesh_01.wav",
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Flesh_02.wav",
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Flesh_03.wav"
+      ],
+      "volume": 0.72,
+      "pitchMin": 0.93,
+      "pitchMax": 1.07,
+      "minDistance": 1.2,
+      "maxDistance": 32.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false
+      }
+    },
+    {
+      "surfaceType": "Explosive",
+      "clips": [
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Metal_01.wav",
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Metal_02.wav",
+        "Assets/TacOps/Audio/Impacts/SFX_Impact_Metal_03.wav"
+      ],
+      "volume": 0.8,
+      "pitchMin": 0.88,
+      "pitchMax": 1.02,
+      "minDistance": 2.0,
+      "maxDistance": 52.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false
+      }
+    }
+  ],
+  "extras": {
+    "reloadSlideRelease": {
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Reload_SlideRelease_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Reload_SlideRelease_02.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.82,
+      "pitchMin": 0.97,
+      "pitchMax": 1.03,
+      "spatialBlend": 0.15,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false
+      }
+    },
+    "hitmarkerArmorVisor": {
+      "clips": [
+        "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_ArmorVisor_01.wav",
+        "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_ArmorVisor_02.wav"
+      ],
+      "bus": "Feedback",
+      "volume": 0.95,
+      "pitchMin": 0.97,
+      "pitchMax": 1.03,
+      "spatialBlend": 0.0,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false
+      }
+    },
+    "shellCasing": {
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_ShellCasing_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_ShellCasing_02.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_ShellCasing_03.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_ShellCasing_04.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.34,
+      "pitchMin": 0.9,
+      "pitchMax": 1.12,
+      "spatialBlend": 0.85,
+      "minDistance": 0.8,
+      "maxDistance": 14.0,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false
+      }
+    }
+  },
+  "loops": {
+    "ambienceKillhouseDusk": {
+      "clip": "Assets/TacOps/Audio/Loops/Ambience_KillhouseDusk_Loop.wav",
+      "bus": "Ambience",
+      "baseVolume": 0.42,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "Streaming",
+        "compressionFormat": "Vorbis",
+        "quality": 0.78,
+        "preloadAudioData": false,
+        "loadInBackground": false
+      }
+    },
+    "musicCombatPulse": {
+      "clip": "Assets/TacOps/Audio/Loops/Music_CombatPulse_Loop.wav",
+      "bus": "Music",
+      "baseVolume": 0.56,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "Streaming",
+        "compressionFormat": "Vorbis",
+        "quality": 0.82,
+        "preloadAudioData": false,
+        "loadInBackground": false
+      }
+    },
+    "musicTensionBed": {
+      "clip": "Assets/TacOps/Audio/Loops/Music_TensionBed_Loop.wav",
+      "bus": "Music",
+      "baseVolume": 0.46,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "Streaming",
+        "compressionFormat": "Vorbis",
+        "quality": 0.8,
+        "preloadAudioData": false,
+        "loadInBackground": false
+      }
+    },
+    "playerHeartbeat": {
+      "clip": "Assets/TacOps/Audio/Feedback/SFX_Player_Heartbeat_Loop.wav",
+      "bus": "Feedback",
+      "baseVolume": 0.72,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false
+      }
+    }
+  },
+  "verification": {
+    "totalWavs": 116,
+    "monoCount": 91,
+    "stereoCount": 25,
+    "files": [
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_M4A1_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 1.18,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -18.34,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_M4A1_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 1.18,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -18.65,
+        "dcOffset": 0.0,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_M4A1_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 1.18,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -19.51,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_M4A1_04.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 1.18,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -19.63,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_MP7_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.45,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -17.16,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_MP7_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.45,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -17.03,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_MP7_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.45,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -17.04,
+        "dcOffset": 2e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_MP7_04.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.45,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -17.25,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_M1911_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.92,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.19,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_M1911_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.92,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.53,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_M1911_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.92,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -18.6,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_M1911_04.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.92,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -18.29,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyRifle_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 1.05,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -23.07,
+        "dcOffset": 3e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyRifle_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 1.05,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -24.68,
+        "dcOffset": 3e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyRifle_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 1.05,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -25.09,
+        "dcOffset": 2e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyRifle_04.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 1.05,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -24.66,
+        "dcOffset": 3e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemySMG_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.62,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -19.01,
+        "dcOffset": 5e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemySMG_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.62,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -19.28,
+        "dcOffset": 5e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemySMG_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.62,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -24.97,
+        "dcOffset": 3e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemySMG_04.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.62,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -24.75,
+        "dcOffset": 3e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyLMG_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 1.28,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -18.39,
+        "dcOffset": 0.0,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyLMG_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 1.28,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -18.57,
+        "dcOffset": 0.0,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyLMG_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 1.28,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -19.3,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyLMG_04.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 1.28,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -19.39,
+        "dcOffset": 0.0,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_DryFire_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.11,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.53,
+        "dcOffset": 7e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_DryFire_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.11,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.71,
+        "dcOffset": 1.2e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Reload_MagOut_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.32,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.2,
+        "dcOffset": 2e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Reload_MagOut_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.32,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -14.47,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Reload_MagIn_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.34,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -18.77,
+        "dcOffset": 2e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Reload_MagIn_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.34,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -19.08,
+        "dcOffset": 0.0,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Reload_BoltRack_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.46,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -18.77,
+        "dcOffset": 0.0,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Reload_BoltRack_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.46,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -22.1,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Reload_SlideRelease_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.24,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -20.09,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Reload_SlideRelease_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.24,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -17.83,
+        "dcOffset": 2e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Weapon_Equip_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.32,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -13.43,
+        "dcOffset": 3e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Weapon_Equip_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.32,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -14.52,
+        "dcOffset": 3e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Weapon_AdsToggle_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.17,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -12.15,
+        "dcOffset": 5e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Weapon_AdsToggle_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.17,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -12.02,
+        "dcOffset": 3e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Melee_Swing_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.28,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -13.25,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Melee_Swing_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.28,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -14.03,
+        "dcOffset": 4e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Melee_Hit_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.28,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -13.24,
+        "dcOffset": 1.5e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_Melee_Hit_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.28,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -12.78,
+        "dcOffset": 8e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_ShellCasing_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.46,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -21.89,
+        "dcOffset": 0.0,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_ShellCasing_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.46,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -21.09,
+        "dcOffset": 0.0,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_ShellCasing_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.46,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -21.08,
+        "dcOffset": 0.0,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Weapons/SFX_ShellCasing_04.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.46,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -20.28,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_Body_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.042,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -17.11,
+        "dcOffset": 0.000612,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_Body_02.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.042,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -17.66,
+        "dcOffset": 0.0005,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_Headshot_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.24,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.96,
+        "dcOffset": 5.1e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_Headshot_02.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.24,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.3,
+        "dcOffset": 5.9e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_ArmorVisor_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.26,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -18.86,
+        "dcOffset": 6.2e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_ArmorVisor_02.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.26,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -19.99,
+        "dcOffset": 4.6e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_KillConfirm_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.34,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -14.09,
+        "dcOffset": 1e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_KillConfirm_02.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.34,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -14.1,
+        "dcOffset": 6e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_Player_Hurt_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.34,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -10.24,
+        "dcOffset": 1.6e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_Player_Hurt_02.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.34,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -10.76,
+        "dcOffset": 1.2e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_Player_Hurt_03.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.34,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -10.82,
+        "dcOffset": 1.4e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_Player_HealthRegen_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.82,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -11.55,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_Player_Heartbeat_Loop.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 1.6,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -14.87,
+        "dcOffset": 6e-06,
+        "isLoop": true,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_Resupply_Pickup_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.62,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -13.98,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Feedback/SFX_Resupply_Pickup_02.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.62,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -14.2,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Concrete_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.36,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -22.21,
+        "dcOffset": 2e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Concrete_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.36,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -22.94,
+        "dcOffset": 6e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Concrete_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.36,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -24.73,
+        "dcOffset": 3e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Metal_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.4,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -17.46,
+        "dcOffset": 5.1e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Metal_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.4,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.97,
+        "dcOffset": 4.3e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Metal_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.4,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -18.29,
+        "dcOffset": 4.5e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Wood_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.28,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -21.63,
+        "dcOffset": 2.4e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Wood_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.28,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -20.57,
+        "dcOffset": 1.4e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Wood_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.28,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -19.95,
+        "dcOffset": 2e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Dirt_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.3,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.62,
+        "dcOffset": 2.5e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Dirt_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.3,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.94,
+        "dcOffset": 2.2e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Dirt_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.3,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.73,
+        "dcOffset": 2.7e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Flesh_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.18,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.17,
+        "dcOffset": 9.2e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Flesh_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.18,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -17.25,
+        "dcOffset": 2.3e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Flesh_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.18,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -14.7,
+        "dcOffset": 0.000133,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Glass_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.45,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -20.04,
+        "dcOffset": 3e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Impacts/SFX_Impact_Glass_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.45,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -22.38,
+        "dcOffset": 4e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Footstep_Concrete_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.16,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.46,
+        "dcOffset": 0.000135,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Footstep_Concrete_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.16,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.79,
+        "dcOffset": 0.000171,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Footstep_Concrete_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.16,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.64,
+        "dcOffset": 0.000165,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Footstep_Concrete_04.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.16,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.82,
+        "dcOffset": 0.000128,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Footstep_Metal_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.24,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.63,
+        "dcOffset": 8e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Footstep_Metal_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.24,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.68,
+        "dcOffset": 1.3e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Footstep_Metal_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.24,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.65,
+        "dcOffset": 1.4e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Footstep_Metal_04.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.24,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -17.35,
+        "dcOffset": 4e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Footstep_Dirt_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.2,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.93,
+        "dcOffset": 8.6e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Footstep_Dirt_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.2,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.76,
+        "dcOffset": 6.2e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Footstep_Dirt_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.2,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.93,
+        "dcOffset": 7.5e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Footstep_Dirt_04.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.2,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.28,
+        "dcOffset": 9.2e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Move_Jump_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.25,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -12.37,
+        "dcOffset": 2.6e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Move_Jump_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.25,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -12.13,
+        "dcOffset": 2.7e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Move_Land_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.3,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -13.94,
+        "dcOffset": 3.6e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Move_Land_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.3,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.08,
+        "dcOffset": 4.5e-05,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Move_Slide_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.68,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.62,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Movement/SFX_Move_Slide_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.68,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -14.21,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Explosives/SFX_Grenade_Pin_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.28,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -13.95,
+        "dcOffset": 0.0,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Explosives/SFX_Grenade_Pin_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.28,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -13.14,
+        "dcOffset": 3e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Explosives/SFX_Grenade_Bounce_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.24,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -18.4,
+        "dcOffset": 0.000101,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Explosives/SFX_Grenade_Bounce_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.24,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -17.53,
+        "dcOffset": 0.000125,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Explosives/SFX_Grenade_Bounce_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 0.24,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -17.04,
+        "dcOffset": 0.000135,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Explosives/SFX_Explosion_Frag_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 2.15,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -13.22,
+        "dcOffset": 4e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Explosives/SFX_Explosion_Frag_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 2.15,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -13.47,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Explosives/SFX_Explosion_Frag_03.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 2.15,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -13.47,
+        "dcOffset": 8e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Explosives/SFX_Explosion_Barrel_01.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 2.45,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -11.5,
+        "dcOffset": 6e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Explosives/SFX_Explosion_Barrel_02.wav",
+        "channels": 1,
+        "sampleRate": 48000,
+        "durationSec": 2.45,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -11.23,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/UI/UI_Hover_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.036,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.66,
+        "dcOffset": 0.000759,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/UI/UI_Click_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 0.075,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -14.76,
+        "dcOffset": 0.000402,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/UI/UI_Deploy_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 1.05,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.12,
+        "dcOffset": 0.0,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/UI/UI_WaveStart_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 1.75,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -16.0,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/UI/UI_WaveClear_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 1.65,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -15.9,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/UI/UI_VictorySting_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 3.2,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -14.57,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/UI/UI_DefeatSting_01.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 3.2,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -12.49,
+        "dcOffset": 1e-06,
+        "isLoop": false,
+        "loopBoundaryDelta": 0.0
+      },
+      {
+        "path": "Assets/TacOps/Audio/Loops/Ambience_KillhouseDusk_Loop.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 16.0,
+        "peakDbfs": -1.2,
+        "rmsDbfs": -14.37,
+        "dcOffset": 0.0,
+        "isLoop": true,
+        "loopBoundaryDelta": 0.01151
+      },
+      {
+        "path": "Assets/TacOps/Audio/Loops/Music_CombatPulse_Loop.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 16.0,
+        "peakDbfs": -1.0,
+        "rmsDbfs": -13.03,
+        "dcOffset": 0.0,
+        "isLoop": true,
+        "loopBoundaryDelta": 0.01169
+      },
+      {
+        "path": "Assets/TacOps/Audio/Loops/Music_TensionBed_Loop.wav",
+        "channels": 2,
+        "sampleRate": 48000,
+        "durationSec": 16.0,
+        "peakDbfs": -1.2,
+        "rmsDbfs": -11.35,
+        "dcOffset": 0.0,
+        "isLoop": true,
+        "loopBoundaryDelta": 0.01566
+      }
+    ]
+  }
+}

@@ -1,0 +1,215 @@
+{
+  "schema_version": "4.0",
+  "project": "OPERATION: IRON KILLHOUSE",
+  "description": "KR-76 7.62mm Heavy Tactical Assault Rifle Unified 53-Bone 60 FPS Viewmodel Rig & 2K PBR Textures",
+  "axis_convention": {
+    "blender_export": "axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_ALL', bake_space_transform=False, add_leaf_bones=False, bake_anim_step=1.0, bake_anim_simplify_factor=0.0, fps=60",
+    "unity_forward": "+Z",
+    "unity_up": "+Y",
+    "unity_right": "+X",
+    "unity_units": "meters"
+  },
+  "urp_texture_packing": {
+    "normal_map_space": "OpenGL Y+ (Unity URP native _BumpMap)",
+    "metallic_gloss_map_channels": "R=Metallic, G=Metallic, B=Metallic, A=Smoothness (1-Roughness), sRGB=false",
+    "occlusion_map_channels": "R=AO, sRGB=false"
+  },
+  "materials": {
+    "Mat_VM_KR76_Body": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "is_transparent_lens": false,
+      "reticle_tintable": false,
+      "base_color_tex": "Assets/TacOps/Textures/Weapons/KR76/Tex_KR76_Body_Albedo.png",
+      "normal_tex": "Assets/TacOps/Textures/Weapons/KR76/Tex_KR76_Body_Normal.png",
+      "metallic_gloss_tex": "Assets/TacOps/Textures/Weapons/KR76/Tex_KR76_Body_MetallicSmoothness.png",
+      "occlusion_tex": "Assets/TacOps/Textures/Weapons/KR76/Tex_KR76_Body_AO.png",
+      "emission_tex": null,
+      "metallic": 1.0,
+      "smoothness": 0.84,
+      "bump_scale": 1.0,
+      "occlusion_strength": 0.74,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/KR76/Tex_KR76_Body_Albedo.png",
+        "normal_map": "Assets/TacOps/Textures/Weapons/KR76/Tex_KR76_Body_Normal.png",
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/KR76/Tex_KR76_Body_MetallicSmoothness.png",
+        "occlusion_map": "Assets/TacOps/Textures/Weapons/KR76/Tex_KR76_Body_AO.png",
+        "emission_map": null
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 1.0,
+        "_Smoothness": 0.84,
+        "_BumpScale": 1.0,
+        "_OcclusionStrength": 0.74,
+        "_EmissionEnabled": false,
+        "_EmissionColor": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "_EmissionIntensity": 0.0
+      }
+    }
+  },
+  "shared_materials_referenced": [
+    "Mat_ArmsV4_Sleeve",
+    "Mat_ArmsV4_Gloves",
+    "Mat_ArmsV4_Hardware",
+    "Mat_ArmsV4_WatchFace",
+    "Mat_Wpn_OpticGlass",
+    "Mat_Wpn_ReticleReflex",
+    "Mat_Wpn_PeqLed"
+  ],
+  "assets": {
+    "VM_Rig_KR76": {
+      "fbx_path": "Assets/TacOps/Models/Weapons/VM_Rig_KR76.fbx",
+      "size_kb": 8080.3,
+      "bones": 53,
+      "gun_triangles": 12978,
+      "arms_triangles": 66966,
+      "total_triangles": 79944,
+      "fps": 60,
+      "material_slots": [
+        "Mat_ArmsV4_Sleeve",
+        "Mat_ArmsV4_WatchFace",
+        "Mat_ArmsV4_Hardware",
+        "Mat_ArmsV4_Gloves",
+        "Mat_VM_KR76_Body",
+        "Mat_Wpn_OpticGlass",
+        "Mat_Wpn_ReticleReflex",
+        "Mat_Wpn_PeqLed"
+      ],
+      "sockets_unity_local": {
+        "MuzzleSocket": [
+          0.0,
+          0.015,
+          0.526
+        ],
+        "EjectSocket": [
+          0.024,
+          0.025,
+          0.044
+        ],
+        "OpticSightAnchor": [
+          0.0,
+          0.084,
+          0.018
+        ],
+        "LaserEmitter": [
+          0.032,
+          0.014,
+          0.308
+        ],
+        "LeftHandGripSocket": [
+          -0.012,
+          -0.024,
+          0.214
+        ],
+        "RightHandGripSocket": [
+          0.015,
+          -0.068,
+          -0.064
+        ]
+      },
+      "moving_parts": {
+        "bolt": "BoltCarrier",
+        "charging_handle": "ChargingHandle",
+        "magazine": "Magazine",
+        "selector": "BoltCatch",
+        "trigger": "Trigger"
+      },
+      "clips": {
+        "Idle_Loop": {
+          "frames": 120,
+          "duration_s": 2.0,
+          "loop": true
+        },
+        "Fire": {
+          "frames": 18,
+          "duration_s": 0.3,
+          "loop": false
+        },
+        "Reload_Tactical": {
+          "frames": 120,
+          "duration_s": 2.0,
+          "loop": false
+        },
+        "Reload_Empty": {
+          "frames": 156,
+          "duration_s": 2.6,
+          "loop": false
+        },
+        "Equip": {
+          "frames": 30,
+          "duration_s": 0.5,
+          "loop": false
+        },
+        "Sprint_Loop": {
+          "frames": 48,
+          "duration_s": 0.8,
+          "loop": true
+        },
+        "ADS_Idle_Loop": {
+          "frames": 120,
+          "duration_s": 2.0,
+          "loop": true
+        }
+      },
+      "recommended_anim_events": {
+        "Reload_Tactical": [
+          {
+            "frame": 16,
+            "normalized_time": 0.1333,
+            "function": "OnReloadFoley",
+            "param": "MagOut"
+          },
+          {
+            "frame": 64,
+            "normalized_time": 0.5333,
+            "function": "OnReloadFoley",
+            "param": "MagIn"
+          },
+          {
+            "frame": 70,
+            "normalized_time": 0.5833,
+            "function": "OnReloadAmmoCommitted",
+            "param": ""
+          }
+        ],
+        "Reload_Empty": [
+          {
+            "frame": 16,
+            "normalized_time": 0.1026,
+            "function": "OnReloadFoley",
+            "param": "MagOut"
+          },
+          {
+            "frame": 64,
+            "normalized_time": 0.4103,
+            "function": "OnReloadFoley",
+            "param": "MagIn"
+          },
+          {
+            "frame": 108,
+            "normalized_time": 0.6923,
+            "function": "OnReloadFoley",
+            "param": "BoltSlap"
+          },
+          {
+            "frame": 113,
+            "normalized_time": 0.7244,
+            "function": "OnReloadAmmoCommitted",
+            "param": ""
+          }
+        ]
+      }
+    }
+  }
+}

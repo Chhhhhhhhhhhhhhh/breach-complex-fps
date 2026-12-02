@@ -1,0 +1,259 @@
+{
+  "schema_version": "4.0",
+  "project": "OPERATION: IRON KILLHOUSE",
+  "description": "Batch 2 Hero MG-55 Squad Automatic Belt-Fed LMG Unified 53-Bone 60 FPS Viewmodel Rig & 2K PBR Textures",
+  "axis_convention": {
+    "blender_export": "axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_ALL', bake_space_transform=False, add_leaf_bones=False, bake_anim_step=1.0, bake_anim_simplify_factor=0.0, fps=60",
+    "unity_forward": "+Z",
+    "unity_up": "+Y",
+    "unity_right": "+X",
+    "unity_units": "meters"
+  },
+  "urp_texture_packing": {
+    "normal_map_space": "OpenGL Y+ (Unity URP native _BumpMap)",
+    "metallic_gloss_map_channels": "R=Metallic, G=Metallic, B=Metallic, A=Smoothness (1-Roughness), sRGB=false",
+    "occlusion_map_channels": "R=AO, sRGB=false"
+  },
+  "materials": {
+    "Mat_VM_MG55_Body": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "is_transparent_lens": false,
+      "reticle_tintable": false,
+      "base_color_tex": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Body_Albedo.png",
+      "normal_tex": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Body_Normal.png",
+      "metallic_gloss_tex": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Body_MetallicSmoothness.png",
+      "occlusion_tex": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Body_AO.png",
+      "emission_tex": null,
+      "clearcoat": false,
+      "metallic": 1.0,
+      "smoothness": 0.85,
+      "bump_scale": 1.0,
+      "occlusion_strength": 0.72,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Body_Albedo.png",
+        "normal_map": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Body_Normal.png",
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Body_MetallicSmoothness.png",
+        "occlusion_map": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Body_AO.png",
+        "emission_map": null
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 1.0,
+        "_Smoothness": 0.85,
+        "_BumpScale": 1.0,
+        "_OcclusionStrength": 0.72
+      }
+    },
+    "Mat_VM_MG55_Belt": {
+      "shader": "Universal Render Pipeline/Lit",
+      "surface": "Opaque",
+      "double_sided": false,
+      "is_transparent_lens": false,
+      "reticle_tintable": false,
+      "base_color_tex": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Belt_Albedo.png",
+      "normal_tex": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Belt_Normal.png",
+      "metallic_gloss_tex": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Belt_MetallicSmoothness.png",
+      "occlusion_tex": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Belt_AO.png",
+      "emission_tex": null,
+      "clearcoat": false,
+      "metallic": 1.0,
+      "smoothness": 0.95,
+      "bump_scale": 1.0,
+      "occlusion_strength": 0.65,
+      "textures": {
+        "base_map": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Belt_Albedo.png",
+        "normal_map": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Belt_Normal.png",
+        "metallic_gloss_map": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Belt_MetallicSmoothness.png",
+        "occlusion_map": "Assets/TacOps/Textures/Weapons/MG55/Tex_MG55_Belt_AO.png",
+        "emission_map": null
+      },
+      "urp_properties": {
+        "_BaseColor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "_Metallic": 1.0,
+        "_Smoothness": 0.95,
+        "_BumpScale": 1.0,
+        "_OcclusionStrength": 0.65
+      }
+    }
+  },
+  "shared_materials_referenced": [
+    "Mat_ArmsV4_Sleeve",
+    "Mat_ArmsV4_Gloves",
+    "Mat_ArmsV4_Hardware",
+    "Mat_ArmsV4_WatchFace",
+    "Mat_Wpn_OpticGlass",
+    "Mat_Wpn_ReticleReflex",
+    "Mat_Wpn_PeqLed"
+  ],
+  "assets": {
+    "VM_Rig_MG55": {
+      "fbx_path": "Assets/TacOps/Models/Weapons/VM_Rig_MG55.fbx",
+      "size_kb": 9290.2,
+      "bones": 53,
+      "gun_triangles": 32298,
+      "arms_triangles": 66966,
+      "total_triangles": 99264,
+      "fps": 60,
+      "material_slots": [
+        "Mat_ArmsV4_Sleeve",
+        "Mat_ArmsV4_WatchFace",
+        "Mat_ArmsV4_Hardware",
+        "Mat_ArmsV4_Gloves",
+        "Mat_VM_MG55_Body",
+        "Mat_VM_MG55_Belt",
+        "Mat_Wpn_OpticGlass",
+        "Mat_Wpn_ReticleReflex",
+        "Mat_Wpn_PeqLed"
+      ],
+      "sockets_unity_local": {
+        "MuzzleSocket": [
+          0.0,
+          0.024,
+          0.625
+        ],
+        "EjectSocket": [
+          0.03,
+          0.018,
+          0.048
+        ],
+        "OpticSightAnchor": [
+          0.0,
+          0.09,
+          0.018
+        ],
+        "LaserEmitter": [
+          -0.04,
+          0.014,
+          0.348
+        ],
+        "LeftHandGripSocket": [
+          -0.012,
+          -0.054,
+          0.268
+        ],
+        "RightHandGripSocket": [
+          0.016,
+          -0.072,
+          -0.084
+        ]
+      },
+      "hip_local_offset": [
+        0.172,
+        -0.168,
+        0.375
+      ],
+      "recommended_ads_eye_relief_z": 0.205,
+      "moving_parts": {
+        "magazine": "Magazine",
+        "belt": "Magazine_Extra",
+        "bolt": "BoltCarrier",
+        "charging_handle": "ChargingHandle",
+        "feed_cover": "BoltCatch",
+        "trigger": "Trigger"
+      },
+      "clips": {
+        "Idle_Loop": {
+          "frames": 120,
+          "duration_s": 2.0,
+          "loop": true
+        },
+        "Fire": {
+          "frames": 18,
+          "duration_s": 0.3,
+          "loop": false
+        },
+        "Reload_Tactical": {
+          "frames": 156,
+          "duration_s": 2.6,
+          "loop": false
+        },
+        "Reload_Empty": {
+          "frames": 192,
+          "duration_s": 3.2,
+          "loop": false
+        },
+        "Equip": {
+          "frames": 36,
+          "duration_s": 0.6,
+          "loop": false
+        },
+        "Sprint_Loop": {
+          "frames": 48,
+          "duration_s": 0.8,
+          "loop": true
+        },
+        "ADS_Loop": {
+          "frames": 90,
+          "duration_s": 1.5,
+          "loop": true
+        }
+      },
+      "recommended_anim_events": {
+        "Reload_Tactical": [
+          {
+            "frame": 42,
+            "normalized_time": 0.2692,
+            "function": "OnReloadFoley",
+            "param": "MagOut"
+          },
+          {
+            "frame": 82,
+            "normalized_time": 0.5256,
+            "function": "OnReloadFoley",
+            "param": "MagIn"
+          },
+          {
+            "frame": 126,
+            "normalized_time": 0.8077,
+            "function": "OnReloadFoley",
+            "param": "BoltSlap"
+          },
+          {
+            "frame": 130,
+            "normalized_time": 0.8333,
+            "function": "OnReloadAmmoCommitted",
+            "param": ""
+          }
+        ],
+        "Reload_Empty": [
+          {
+            "frame": 42,
+            "normalized_time": 0.2188,
+            "function": "OnReloadFoley",
+            "param": "MagOut"
+          },
+          {
+            "frame": 82,
+            "normalized_time": 0.4271,
+            "function": "OnReloadFoley",
+            "param": "MagIn"
+          },
+          {
+            "frame": 156,
+            "normalized_time": 0.8125,
+            "function": "OnReloadFoley",
+            "param": "BoltSlap"
+          },
+          {
+            "frame": 162,
+            "normalized_time": 0.8438,
+            "function": "OnReloadAmmoCommitted",
+            "param": ""
+          }
+        ]
+      }
+    }
+  }
+}

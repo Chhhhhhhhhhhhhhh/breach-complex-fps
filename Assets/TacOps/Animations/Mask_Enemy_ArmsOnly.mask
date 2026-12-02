@@ -1,0 +1,135 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!319 &31900000
+AvatarMask:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mask_Enemy_ArmsOnly
+  m_Mask: 00000000000000000000000000000000000000000100000001000000010000000100000000000000000000000000000000000000u
+  m_Elements:
+  - m_Path: Armature
+    m_Weight: 0
+  - m_Path: Armature/Root
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Spine
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Spine/Chest
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Neck
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Neck/Head
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Neck/Head/VisorGlintSocket
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Index_01_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Index_01_L/Index_02_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Index_01_L/Index_02_L/Index_03_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Middle_01_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Middle_01_L/Middle_02_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Middle_01_L/Middle_02_L/Middle_03_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Pinky_01_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Pinky_01_L/Pinky_02_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Pinky_01_L/Pinky_02_L/Pinky_03_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Ring_01_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Ring_01_L/Ring_02_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Ring_01_L/Ring_02_L/Ring_03_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Thumb_01_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Thumb_01_L/Thumb_02_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_L/UpperArm_L/Forearm_L/Hand_L/Thumb_01_L/Thumb_02_L/Thumb_03_L
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Index_01_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Index_01_R/Index_02_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Index_01_R/Index_02_R/Index_03_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Middle_01_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Middle_01_R/Middle_02_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Middle_01_R/Middle_02_R/Middle_03_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Pinky_01_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Pinky_01_R/Pinky_02_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Pinky_01_R/Pinky_02_R/Pinky_03_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Ring_01_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Ring_01_R/Ring_02_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Ring_01_R/Ring_02_R/Ring_03_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Thumb_01_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Thumb_01_R/Thumb_02_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/Thumb_01_R/Thumb_02_R/Thumb_03_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/WeaponMount_R
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/WeaponMount_R/LeftHandGripSocket
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/WeaponMount_R/MuzzleSocket
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Spine/Chest/UpperChest/Shoulder_R/UpperArm_R/Forearm_R/Hand_R/WeaponMount_R/Weapon_Carbine
+    m_Weight: 1
+  - m_Path: Armature/Root/Hips/Thigh_L
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Thigh_L/Shin_L
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Thigh_L/Shin_L/Foot_L
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Thigh_L/Shin_L/Foot_L/Toe_L
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Thigh_R
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Thigh_R/Shin_R
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Thigh_R/Shin_R/Foot_R
+    m_Weight: 0
+  - m_Path: Armature/Root/Hips/Thigh_R/Shin_R/Foot_R/Toe_R
+    m_Weight: 0
+  - m_Path: Body_Rifleman
+    m_Weight: 0
+  - m_Path: Gear_Rifleman
+    m_Weight: 0
+  - m_Path: Uniform_Rifleman
+    m_Weight: 0
