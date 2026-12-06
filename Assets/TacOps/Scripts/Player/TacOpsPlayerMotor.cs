@@ -1,5 +1,7 @@
 using UnityEngine;
+using TacOps.Audio;
 using TacOps.Contracts;
+using TacOps.VFX;
 
 namespace TacOps.Player
 {
@@ -39,12 +41,14 @@ namespace TacOps.Player
         [SerializeField] private float sprintCombatSuppressDuration = 0.22f;
 
         [Header("Tactical Slide")]
-        [SerializeField] private float slideDuration = 0.65f;
-        [SerializeField] private float slideInitialSpeed = 10.2f;
+        [SerializeField] private float slideDuration = 0.92f;
+        [SerializeField] private float slideInitialSpeed = 12.3f;
+        [SerializeField] private float slideTacSprintInitialSpeed = 13.4f;
         [SerializeField] private float slideEndSpeed = 2.6f;
-        [SerializeField] private float slideMinTriggerSpeed = 5.0f;
-        [SerializeField] private float slideCooldown = 0.35f;
-        [SerializeField] private float slideRollDegrees = -6.0f;
+        [SerializeField] private float slideMinTriggerSpeed = 4.6f;
+        [SerializeField] private float slideCooldown = 0.32f;
+        [SerializeField] private float slideRollDegrees = 4.2f;
+        [SerializeField] private float slideScuffInterval = 0.11f;
 
         [Header("Capsule & Eye Heights")]
         [SerializeField] private float standCapsuleHeight = 1.82f;
@@ -61,6 +65,17 @@ namespace TacOps.Player
         [SerializeField] private float groundedStickVelocity = -3.0f;
         [SerializeField] private float coyoteTimeSeconds = 0.10f;
         [SerializeField] private float jumpBufferSeconds = 0.12f;
+
+        [Header("Tactical Vault / Mantle")]
+        [SerializeField] private float vaultDuration = 0.34f;
+        [SerializeField] private float vaultMinHeight = 0.55f;
+        [SerializeField] private float vaultMaxHeight = 1.35f;
+        [SerializeField] private float vaultProbeDistance = 1.12f;
+        [SerializeField] private float vaultMinExitSpeed = 4.85f;
+        [SerializeField] private float vaultCooldown = 0.28f;
+        [SerializeField] private float vaultOverExtraDistance = 0.92f;
+        [SerializeField] private float vaultCameraRollDegrees = 2.8f;
+        [SerializeField] private float vaultCameraDipMeters = 0.14f;
 
         [Header("Lean, Strafe Roll & Headbob")]
         [SerializeField] private float maxLeanOffset = 0.35f;
@@ -95,12 +110,30 @@ namespace TacOps.Player
 
         // Stances & tactical states
         private bool _isCrouching;
+        private bool _slideConsumedCrouchHold;
         private bool _isSprinting;
         private bool _isTacSprinting;
         private bool _isSliding;
+        private bool _isVaulting;
+        private float _vaultTimer;
+        private float _vaultCooldownTimer;
+        private float _vaultObstacleHeight;
+        private float _vaultExitSpeed;
+        private float _vaultRollSign = 1f;
+        private bool _vaultIsOverMantle;
+        private Vector3 _vaultStartPos;
+        private Vector3 _vaultApexPos;
+        private Vector3 _vaultEndPos;
+        private Vector3 _vaultDirection;
         private bool _pendingAutoStandAfterSlide;
         private float _slideTimer;
         private float _slideCooldownTimer;
+        private float _activeSlideStartSpeed = 12.3f;
+        private float _slideRollSign = -1f;
+        private float _slideScuffTimer;
+        private bool _slideJumpMomentumActive;
+        private Vector3 _slideStartPosition;
+        private float _lastSlideDistanceMeters;
         private Vector3 _slideDirection;
         private float _tacSprintStamina = 1f;
         private float _tacSprintRegenDelayTimer;
@@ -141,6 +174,16 @@ namespace TacOps.Player
         public bool IsSprinting => _isSprinting;
         public bool IsTacticalSprinting => _isTacSprinting;
         public bool IsSliding => _isSliding;
+        public bool IsVaulting => _isVaulting;
+        public float VaultNormalizedTime => _isVaulting ? Mathf.Clamp01(_vaultTimer / Mathf.Max(0.05f, vaultDuration)) : 0f;
+        public float VaultDurationSeconds => vaultDuration;
+        public float VaultHeightMeters => _vaultObstacleHeight;
+        public bool VaultClearsOverObstacle => _vaultIsOverMantle;
+        public float SlideNormalizedTime => _isSliding ? Mathf.Clamp01(_slideTimer / Mathf.Max(0.1f, slideDuration)) : 0f;
+        public float SlideSpeedRatio => _isSliding ? EvaluateSlideSpeedFactor(SlideNormalizedTime) : 0f;
+        public float SlideDurationSeconds => slideDuration;
+        public float LastSlideDistanceMeters => _lastSlideDistanceMeters;
+        public float SlideRollSign => _slideRollSign;
         public bool IsAiming => _isAiming;
         public float LeanNormalized => _leanCurrent;
         public float StaminaNormalized => _tacSprintStamina;
@@ -181,6 +224,16 @@ namespace TacOps.Player
                     playerHealth = gameObject.AddComponent<TacOpsPlayerHealth>();
                 }
             }
+
+            // Auto-upgrade legacy short slide parameters serialized in existing prefabs/scenes (~2.93m -> ~7.72-8.32m)
+            if (slideDuration < 0.82f) slideDuration = 0.92f;
+            if (slideInitialSpeed < 11.8f) slideInitialSpeed = 12.3f;
+            if (slideTacSprintInitialSpeed < 12.8f) slideTacSprintInitialSpeed = 13.4f;
+            if (slideEndSpeed < 2.2f || slideEndSpeed > 4.0f) slideEndSpeed = 2.6f;
+            if (slideMinTriggerSpeed > 4.7f) slideMinTriggerSpeed = 4.6f;
+            if (slideCooldown > 0.33f && slideCooldown < 0.37f) slideCooldown = 0.32f;
+            if (Mathf.Abs(Mathf.Abs(slideRollDegrees) - 6.0f) < 0.08f) slideRollDegrees = 4.2f;
+            if (slideScuffInterval < 0.05f) slideScuffInterval = 0.11f;
 
             _currentHealth = maxHealth;
             _isAlive = true;
@@ -232,7 +285,12 @@ namespace TacOps.Player
                 _isTacSprinting = false;
                 if (_isSliding)
                 {
-                    ExitSlideToStand();
+                    ExitSlideToStand(stopAudioEarly: true, isJumpCancel: false);
+                }
+                if (_isVaulting)
+                {
+                    _isVaulting = false;
+                    _vaultTimer = 0f;
                 }
                 return;
             }
@@ -261,6 +319,15 @@ namespace TacOps.Player
             _isSprinting = false;
             _isTacSprinting = false;
             _sprintSuppressTimer = Mathf.Max(_sprintSuppressTimer, sprintCombatSuppressDuration);
+        }
+
+        /// <summary>
+        /// Clears any lingering post-shot sprint lockout when reload starts so players can
+        /// immediately sprint or maintain full tactical sprint while reloading.
+        /// </summary>
+        public void AllowSprintDuringReload()
+        {
+            _sprintSuppressTimer = 0f;
         }
 
         /// <summary>
@@ -352,12 +419,23 @@ namespace TacOps.Player
             _peakFallSpeed = 0f;
 
             _isCrouching = false;
+            _slideConsumedCrouchHold = false;
             _isSprinting = false;
             _isTacSprinting = false;
             _isSliding = false;
+            _isVaulting = false;
+            _vaultTimer = 0f;
+            _vaultCooldownTimer = 0f;
+            _vaultObstacleHeight = 0f;
+            _vaultIsOverMantle = false;
             _pendingAutoStandAfterSlide = false;
+            playerInput?.ResetToggles();
             _slideTimer = 0f;
             _slideCooldownTimer = 0f;
+            _slideScuffTimer = 0f;
+            _slideJumpMomentumActive = false;
+            _activeSlideStartSpeed = slideInitialSpeed;
+            _slideRollSign = -1f;
             _tacSprintStamina = 1f;
             _tacSprintRegenDelayTimer = 0f;
             _tacSprintExhausted = false;
@@ -447,15 +525,38 @@ namespace TacOps.Player
                 cameraRig.TriggerDamagePunch(damageSource, Mathf.Max(4f, perceivedImpact));
             }
 
+            TacOpsAudioManager audioMgr = (TacOpsServices.Audio as TacOpsAudioManager) ?? TacOpsAudioManager.Instance;
             if (absorbedByHelmet)
             {
-                TacOpsServices.Audio?.PlayOneShot(SoundEventId.HitmarkerHeadshot, transform.position, 0.92f, Random.Range(1.12f, 1.24f));
-                TacOpsServices.Audio?.PlayOneShot(SoundEventId.PlayerHurt, transform.position, 0.42f, Random.Range(0.95f, 1.05f));
+                if (audioMgr != null)
+                {
+                    audioMgr.PlayPlayerHelmetAbsorb();
+                }
+                else
+                {
+                    TacOpsServices.Audio?.PlayOneShot(SoundEventId.PlayerHurt, transform.position, 0.72f, Random.Range(1.06f, 1.15f));
+                }
+
+                if (dealt > 0.5f)
+                {
+                    TacOpsServices.Audio?.PlayOneShot(SoundEventId.PlayerHurt, transform.position, 0.32f, Random.Range(0.95f, 1.05f));
+                }
             }
             else if (absorbedByBodyArmor)
             {
-                TacOpsServices.Audio?.PlayOneShot(SoundEventId.PropImpact, transform.position, 0.72f, Random.Range(1.22f, 1.38f));
-                TacOpsServices.Audio?.PlayOneShot(SoundEventId.PlayerHurt, transform.position, 0.48f, Random.Range(0.95f, 1.05f));
+                if (audioMgr != null)
+                {
+                    audioMgr.PlayPlayerBodyArmorHit();
+                }
+                else
+                {
+                    TacOpsServices.Audio?.PlayOneShot(SoundEventId.PropImpact, transform.position, 0.68f, Random.Range(1.12f, 1.26f));
+                }
+
+                if (dealt > 0.5f)
+                {
+                    TacOpsServices.Audio?.PlayOneShot(SoundEventId.PlayerHurt, transform.position, 0.36f, Random.Range(0.95f, 1.05f));
+                }
             }
             else
             {
@@ -477,7 +578,12 @@ namespace TacOps.Player
                 _isSprinting = false;
                 _isTacSprinting = false;
                 _isSliding = false;
+                _isVaulting = false;
+                _vaultTimer = 0f;
                 _pendingAutoStandAfterSlide = false;
+                _slideConsumedCrouchHold = false;
+                _slideJumpMomentumActive = false;
+                StopSlideAudioEarly(0.10f);
                 TacOpsServices.Audio?.SetLowHealthFactor(0f);
                 TacOpsEvents.RaisePlayerDied();
                 TacOpsServices.GameLoop?.NotifyPlayerDied();
@@ -502,6 +608,7 @@ namespace TacOps.Player
         private void UpdateTimers(float dt)
         {
             if (_slideCooldownTimer > 0f) _slideCooldownTimer = Mathf.Max(0f, _slideCooldownTimer - dt);
+            if (_vaultCooldownTimer > 0f) _vaultCooldownTimer = Mathf.Max(0f, _vaultCooldownTimer - dt);
             if (_sprintSuppressTimer > 0f) _sprintSuppressTimer = Mathf.Max(0f, _sprintSuppressTimer - dt);
             if (_jumpBufferTimer > 0f) _jumpBufferTimer = Mathf.Max(0f, _jumpBufferTimer - dt);
             if (_footstepMinIntervalTimer > 0f) _footstepMinIntervalTimer = Mathf.Max(0f, _footstepMinIntervalTimer - dt);
@@ -514,10 +621,23 @@ namespace TacOps.Player
 
         private void UpdateStanceAndMovement(float dt)
         {
+            if (_isVaulting)
+            {
+                TickActiveVault(dt);
+                return;
+            }
+
             Vector2 moveInput = playerInput != null ? playerInput.Move : Vector2.zero;
             bool sprintHeld = playerInput != null && playerInput.SprintHeld;
             bool sprintPressed = playerInput != null && playerInput.SprintPressedThisFrame;
             bool crouchPressed = playerInput != null && playerInput.CrouchPressedThisFrame;
+            bool rawCrouchHeld = playerInput != null && playerInput.RawCrouchHeld;
+            bool useToggleCrouch = playerInput != null && playerInput.IsToggleCrouchEnabled;
+
+            if (!rawCrouchHeld)
+            {
+                _slideConsumedCrouchHold = false;
+            }
 
             if (sprintPressed)
             {
@@ -538,7 +658,7 @@ namespace TacOps.Player
 
             bool movingForward = moveInput.y > 0.55f;
 
-            // Automatically stand back up the instant overhead headroom clears after an obstructed slide
+            // Automatically stand back up the instant overhead headroom clears after an obstructed slide or crouch release
             if (_pendingAutoStandAfterSlide && !_isSliding)
             {
                 if (!_isCrouching)
@@ -549,53 +669,94 @@ namespace TacOps.Player
                 {
                     _isCrouching = false;
                     _pendingAutoStandAfterSlide = false;
+                    playerInput?.SetCrouchToggleState(false);
                 }
             }
 
-            // --- Crouch / Tactical Slide Toggle ---
+            // --- Crouch (Hold by default, optional Toggle) & Tactical Slide ---
             if (crouchPressed && _isGrounded)
             {
                 if (_isSliding)
                 {
                     // Pressing Ctrl/Crouch mid-slide (past brief trigger guard) cancels cleanly back to standing
-                    if (_slideTimer >= 0.12f)
+                    if (_slideTimer >= 0.14f)
                     {
-                        ExitSlideToStand();
+                        _slideConsumedCrouchHold = true;
+                        ExitSlideToStand(stopAudioEarly: true, isJumpCancel: false);
                     }
                 }
-                else if ((_isSprinting || _isTacSprinting) && _planarVelocity.magnitude >= slideMinTriggerSpeed && _slideCooldownTimer <= 0f)
+                else if ((_isSprinting || _isTacSprinting || (sprintHeld && movingForward))
+                    && _planarVelocity.magnitude >= slideMinTriggerSpeed
+                    && _slideCooldownTimer <= 0f)
                 {
                     // Consumes the Ctrl/Crouch press exclusively to launch Slide (never latches _isCrouching)
-                    StartTacticalSlide();
+                    _slideConsumedCrouchHold = true;
+                    playerInput?.ClearCrouchToggle();
+                    StartTacticalSlide(moveInput.x);
                 }
-                else if (_isCrouching)
+                else if (useToggleCrouch)
                 {
-                    if (HasStandingCeilingClearance())
+                    if (_isCrouching)
                     {
-                        _isCrouching = false;
+                        if (HasStandingCeilingClearance())
+                        {
+                            _isCrouching = false;
+                            _pendingAutoStandAfterSlide = false;
+                            playerInput?.SetCrouchToggleState(false);
+                        }
+                        else
+                        {
+                            _pendingAutoStandAfterSlide = true;
+                            playerInput?.SetCrouchToggleState(true);
+                        }
+                    }
+                    else
+                    {
+                        _isCrouching = true;
                         _pendingAutoStandAfterSlide = false;
+                        _isSprinting = false;
+                        _isTacSprinting = false;
+                        playerInput?.SetCrouchToggleState(true);
                     }
                 }
-                else
+            }
+
+            if (!useToggleCrouch && !_isSliding)
+            {
+                bool wantsHoldCrouch = rawCrouchHeld && !_slideConsumedCrouchHold;
+                if (wantsHoldCrouch && _isGrounded)
                 {
                     _isCrouching = true;
                     _pendingAutoStandAfterSlide = false;
                     _isSprinting = false;
                     _isTacSprinting = false;
                 }
+                else if (!wantsHoldCrouch && _isCrouching)
+                {
+                    if (HasStandingCeilingClearance())
+                    {
+                        _isCrouching = false;
+                        _pendingAutoStandAfterSlide = false;
+                    }
+                    else
+                    {
+                        _pendingAutoStandAfterSlide = true;
+                    }
+                }
             }
 
             // Tapping Sprint mid-slide cancels cleanly into standing (and resumes sprint immediately if headroom permits)
-            if (_isSliding && sprintPressed && movingForward && _slideTimer >= 0.12f)
+            if (_isSliding && sprintPressed && movingForward && _slideTimer >= 0.16f)
             {
-                ExitSlideToStand();
+                ExitSlideToStand(stopAudioEarly: true, isJumpCancel: false);
             }
 
             // Pressing Sprint while crouched stands up if headroom permits
-            if (sprintHeld && movingForward && _isCrouching && !_isSliding && _isGrounded && HasStandingCeilingClearance())
+            if (sprintHeld && movingForward && _isCrouching && !_isSliding && _isGrounded && HasStandingCeilingClearance() && (useToggleCrouch || !rawCrouchHeld))
             {
                 _isCrouching = false;
                 _pendingAutoStandAfterSlide = false;
+                playerInput?.SetCrouchToggleState(false);
             }
 
             // --- Sprint & Tactical Sprint State ---
@@ -664,33 +825,52 @@ namespace TacOps.Player
                 }
             }
 
+            // --- Waist-High Obstacle Vault / Mantle (0.55m-1.35m barriers, crates, 1F windowsills, sandbags) ---
+            if (_jumpBufferTimer > 0f && _vaultCooldownTimer <= 0f && (_isGrounded || _timeSinceGrounded <= 0.35f))
+            {
+                if (TryStartVault(wishDir, moveInput))
+                {
+                    return;
+                }
+            }
+
             // --- Coyote Time & Jump (including Jump-Cancel from Tactical Slide!) ---
             bool canJumpFromGround = _isGrounded || _timeSinceGrounded <= coyoteTimeSeconds;
             if (_jumpBufferTimer > 0f && canJumpFromGround)
             {
+                bool launchedFromSlide = false;
                 if (_isSliding)
                 {
-                    // Jump-cancelable Tactical Slide stands up cleanly (ceiling-safe) & preserves forward momentum burst
-                    ExitSlideToStand();
+                    // Jump-cancelable Tactical Slide stands up cleanly (ceiling-safe) & preserves athletic forward pop!
+                    launchedFromSlide = true;
+                    float preCancelSpeed = _planarVelocity.magnitude;
+                    ExitSlideToStand(stopAudioEarly: true, isJumpCancel: true);
+                    float boostSpeed = Mathf.Clamp(
+                        Mathf.Max(preCancelSpeed * 0.96f, sprintSpeed * 1.12f),
+                        sprintSpeed * 1.12f,
+                        tacSprintSpeed * 1.18f);
+                    _planarVelocity = (_slideDirection * boostSpeed) + (transform.right * (moveInput.x * 1.25f));
                 }
                 else if (_isCrouching && HasStandingCeilingClearance())
                 {
                     _isCrouching = false;
                     _pendingAutoStandAfterSlide = false;
+                    playerInput?.SetCrouchToggleState(false);
                 }
 
                 if (!_isCrouching || HasStandingCeilingClearance())
                 {
                     _verticalVelocity = Mathf.Sqrt(2f * Mathf.Abs(gravity) * jumpHeight);
                     _isGrounded = false;
+                    _slideJumpMomentumActive = launchedFromSlide;
                     _timeSinceGrounded = coyoteTimeSeconds + 0.1f;
                     _jumpBufferTimer = 0f;
 
                     TacOpsServices.Audio?.PlayOneShot(
                         SoundEventId.Jump,
                         transform.position,
-                        0.75f,
-                        Random.Range(0.96f, 1.05f));
+                        launchedFromSlide ? 0.86f : 0.75f,
+                        launchedFromSlide ? Random.Range(1.03f, 1.11f) : Random.Range(0.96f, 1.05f));
                 }
             }
 
@@ -699,17 +879,26 @@ namespace TacOps.Player
             {
                 _slideTimer += dt;
                 float t = Mathf.Clamp01(_slideTimer / Mathf.Max(0.1f, slideDuration));
-                // EaseOutCubic decay: rapid responsive burst that smoothly decelerates before auto-standing
-                float easeOutCubic = 1f - Mathf.Pow(1f - t, 3f);
-                float currentSlideSpeed = Mathf.Lerp(slideInitialSpeed, slideEndSpeed, easeOutCubic);
+                // Two-phase C1 ease-out friction curve: holds high speed through first 55%, then smoothly
+                // decelerates into crouch/stand (~7.72m Sprint / ~8.32m TacSprint flat glide distance).
+                float speedFactor = EvaluateSlideSpeedFactor(t);
+                float currentSlideSpeed = Mathf.Lerp(slideEndSpeed, _activeSlideStartSpeed, speedFactor);
 
-                // Subtle lateral steer during slide without breaking slide direction
-                Vector3 steer = transform.right * (moveInput.x * 1.4f);
-                _planarVelocity = (_slideDirection * currentSlideSpeed) + steer * (1f - t);
+                // Smooth lateral carve steering during slide without breaking committed slide vector
+                Vector3 steer = transform.right * (moveInput.x * 1.75f);
+                _planarVelocity = (_slideDirection * currentSlideSpeed) + steer * Mathf.Lerp(0.30f, 1.0f, speedFactor);
+
+                // Periodic low ground dust / spark scuff bursts while gliding fast
+                _slideScuffTimer -= dt;
+                if (_slideScuffTimer <= 0f && currentSlideSpeed >= 4.6f && _isGrounded)
+                {
+                    _slideScuffTimer = slideScuffInterval;
+                    EmitSlideGroundScuff(currentSlideSpeed);
+                }
 
                 if (t >= 1f || !_isGrounded)
                 {
-                    ExitSlideToStand();
+                    ExitSlideToStand(stopAudioEarly: !_isGrounded, isJumpCancel: false);
                 }
             }
             else
@@ -719,11 +908,29 @@ namespace TacOps.Player
                 float accelRate;
                 if (_isGrounded)
                 {
+                    _slideJumpMomentumActive = false;
                     accelRate = wishDir.sqrMagnitude > 0.001f ? groundAcceleration : groundDeceleration;
                 }
                 else
                 {
-                    accelRate = wishDir.sqrMagnitude > 0.001f ? airAcceleration : 1.5f;
+                    float currentSpeed = _planarVelocity.magnitude;
+                    bool preservingSlideHop = _slideJumpMomentumActive
+                        && wishDir.sqrMagnitude > 0.01f
+                        && currentSpeed > targetMaxSpeed + 0.35f
+                        && Vector3.Dot(_planarVelocity / Mathf.Max(0.001f, currentSpeed), wishDir.normalized) > 0.35f;
+
+                    if (preservingSlideHop)
+                    {
+                        // Gentle air drag preserves athletic slide-jump cancel carry while still letting player steer
+                        Vector3 steeredTarget = wishDir.normalized * currentSpeed;
+                        float steerBlend = 1f - Mathf.Exp(-2.4f * dt);
+                        _planarVelocity = Vector3.Lerp(_planarVelocity, steeredTarget, steerBlend);
+                        accelRate = 1.45f;
+                    }
+                    else
+                    {
+                        accelRate = wishDir.sqrMagnitude > 0.001f ? airAcceleration : 1.5f;
+                    }
                 }
 
                 float blend = 1f - Mathf.Exp(-accelRate * dt);
@@ -765,9 +972,9 @@ namespace TacOps.Player
                 Vector3 actualPlanarDelta = transform.position - prevPosition;
                 actualPlanarDelta.y = 0f;
                 float actualPlanarSpeed = actualPlanarDelta.magnitude / dt;
-                if (!_isGrounded || (_slideTimer >= 0.14f && actualPlanarSpeed < slideEndSpeed * 0.55f))
+                if (!_isGrounded || (_slideTimer >= 0.16f && actualPlanarSpeed < slideEndSpeed * 0.50f))
                 {
-                    ExitSlideToStand();
+                    ExitSlideToStand(stopAudioEarly: true, isJumpCancel: false);
                 }
             }
 
@@ -796,42 +1003,391 @@ namespace TacOps.Player
             UpdateFootstepsAndBobPhase(dt);
         }
 
-        private void StartTacticalSlide()
+        private bool TryStartVault(Vector3 wishDir, Vector2 moveInput)
         {
+            if (controller == null)
+            {
+                return false;
+            }
+
+            // Require player to be pushing into the obstacle (never trigger vault while standing still or backing up)
+            Vector3 probeDir = wishDir;
+            probeDir.y = 0f;
+            if (probeDir.sqrMagnitude < 0.08f)
+            {
+                if (moveInput.y <= 0.25f)
+                {
+                    return false;
+                }
+                probeDir = transform.forward;
+                probeDir.y = 0f;
+            }
+            if (probeDir.sqrMagnitude < 0.01f)
+            {
+                return false;
+            }
+            probeDir.Normalize();
+
+            int envMask = TacOpsLayers.WorldGeometryMask & ~TacOpsLayers.PlayerMask;
+            float feetY = transform.position.y;
+            float probeDist = Mathf.Max(0.85f, vaultProbeDistance);
+
+            // Low-to-mid horizontal obstacle probe (catches barriers, crates, Hesco walls, sandbags, and windowsills)
+            RaycastHit wallHit = default;
+            bool hitObstacle = false;
+            float[] probeHeights = { 0.56f, 0.88f, 0.38f };
+            for (int i = 0; i < probeHeights.Length; i++)
+            {
+                Vector3 origin = transform.position + Vector3.up * probeHeights[i];
+                if (Physics.SphereCast(origin, 0.22f, probeDir, out RaycastHit h, probeDist, envMask, QueryTriggerInteraction.Ignore))
+                {
+                    if (h.collider != null && h.normal.y <= 0.52f)
+                    {
+                        wallHit = h;
+                        hitObstacle = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!hitObstacle)
+            {
+                return false;
+            }
+
+            Vector3 wallNormalFlat = new Vector3(wallHit.normal.x, 0f, wallHit.normal.z);
+            if (wallNormalFlat.sqrMagnitude < 0.01f)
+            {
+                return false;
+            }
+            wallNormalFlat.Normalize();
+
+            Vector3 intoWall = -wallNormalFlat;
+            if (Vector3.Dot(probeDir, intoWall) < 0.42f)
+            {
+                return false;
+            }
+
+            // Downward ledge-top discovery slightly inside the struck obstacle face
+            float topCastStartY = feetY + vaultMaxHeight + 0.28f;
+            float topCastLen = (vaultMaxHeight - vaultMinHeight) + 0.42f;
+            float baseHorizDist = Mathf.Max(0.28f, wallHit.distance + 0.30f);
+
+            RaycastHit topHit = default;
+            bool foundLedgeTop = false;
+            float[] inwardOffsets = { 0.0f, 0.22f };
+            for (int i = 0; i < inwardOffsets.Length; i++)
+            {
+                Vector3 topOrigin = new Vector3(
+                    transform.position.x + intoWall.x * (baseHorizDist + inwardOffsets[i]),
+                    topCastStartY,
+                    transform.position.z + intoWall.z * (baseHorizDist + inwardOffsets[i]));
+
+                if (Physics.Raycast(topOrigin, Vector3.down, out RaycastHit th, topCastLen, envMask, QueryTriggerInteraction.Ignore))
+                {
+                    float hDiff = th.point.y - feetY;
+                    if (th.normal.y >= 0.65f && hDiff >= vaultMinHeight && hDiff <= vaultMaxHeight)
+                    {
+                        topHit = th;
+                        foundLedgeTop = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!foundLedgeTop)
+            {
+                return false;
+            }
+
+            float obstacleHeight = topHit.point.y - feetY;
+            float checkRadius = Mathf.Max(0.24f, controller.radius - 0.08f);
+            Vector3 ledgeStandPos = new Vector3(topHit.point.x, topHit.point.y + 0.04f, topHit.point.z) + intoWall * 0.16f;
+
+            // Check whether the obstacle is a thin waist-high barrier / 1F windowsill we can vault straight OVER
+            bool canVaultOver = false;
+            Vector3 overEndPos = ledgeStandPos;
+            bool passThroughClear = HasCapsuleClearanceAt(ledgeStandPos, crouchCapsuleHeight - 0.04f, checkRadius, envMask);
+            if (passThroughClear)
+            {
+                Vector3 farProbeTop = new Vector3(
+                    topHit.point.x + intoWall.x * vaultOverExtraDistance,
+                    topHit.point.y + 0.45f,
+                    topHit.point.z + intoWall.z * vaultOverExtraDistance);
+
+                if (Physics.Raycast(farProbeTop, Vector3.down, out RaycastHit farFloorHit, obstacleHeight + 1.25f, envMask, QueryTriggerInteraction.Ignore))
+                {
+                    float dropBelowLedge = topHit.point.y - farFloorHit.point.y;
+                    if (dropBelowLedge >= 0.38f && farFloorHit.normal.y >= 0.62f)
+                    {
+                        Vector3 farStandCandidate = new Vector3(farFloorHit.point.x, Mathf.Max(farFloorHit.point.y + 0.04f, topHit.point.y - 0.15f), farFloorHit.point.z);
+                        if (HasCapsuleClearanceAt(farFloorHit.point + Vector3.up * 0.04f, standCapsuleHeight - 0.06f, checkRadius, envMask))
+                        {
+                            canVaultOver = true;
+                            overEndPos = farStandCandidate;
+                        }
+                    }
+                }
+            }
+
+            bool canMantleOnto = HasCapsuleClearanceAt(ledgeStandPos, standCapsuleHeight - 0.06f, checkRadius, envMask);
+            if (!canVaultOver && !canMantleOnto)
+            {
+                return false;
+            }
+
+            // Ensure upward lift right above the player is clear of low overhangs
+            if (!HasCapsuleClearanceAt(transform.position + Vector3.up * Mathf.Min(0.45f, obstacleHeight * 0.65f), crouchCapsuleHeight, checkRadius, envMask))
+            {
+                return false;
+            }
+
+            if (_isSliding)
+            {
+                ExitSlideToStand(stopAudioEarly: true, isJumpCancel: true);
+            }
+
+            _isVaulting = true;
+            _isCrouching = false;
+            _pendingAutoStandAfterSlide = false;
+            _slideConsumedCrouchHold = false;
+            _isSprinting = false;
+            _isTacSprinting = false;
+            _isGrounded = false;
+            _slideJumpMomentumActive = false;
+            _jumpBufferTimer = 0f;
+            _timeSinceGrounded = coyoteTimeSeconds + 0.1f;
+            playerInput?.ClearCrouchToggle();
+
+            _vaultTimer = 0f;
+            _vaultObstacleHeight = obstacleHeight;
+            _vaultIsOverMantle = canVaultOver;
+            _vaultDirection = Vector3.Slerp(intoWall, probeDir, 0.25f);
+            _vaultDirection.y = 0f;
+            _vaultDirection = _vaultDirection.sqrMagnitude > 0.001f ? _vaultDirection.normalized : intoWall;
+            _vaultStartPos = transform.position;
+            _vaultApexPos = new Vector3(
+                Mathf.Lerp(_vaultStartPos.x, ledgeStandPos.x, 0.72f),
+                topHit.point.y + 0.07f,
+                Mathf.Lerp(_vaultStartPos.z, ledgeStandPos.z, 0.72f));
+            _vaultEndPos = canVaultOver ? overEndPos : ledgeStandPos;
+
+            float carriedSpeed = Mathf.Max(_planarVelocity.magnitude, vaultMinExitSpeed, 4.65f);
+            _vaultExitSpeed = Mathf.Clamp(carriedSpeed, 4.65f, tacSprintSpeed * 0.96f);
+            _vaultRollSign = Mathf.Abs(moveInput.x) > 0.12f ? (moveInput.x > 0f ? -1f : 1f) : -1f;
+            _verticalVelocity = 0f;
+
+            TacOpsAudioManager audioMgr = (TacOpsServices.Audio as TacOpsAudioManager) ?? TacOpsAudioManager.Instance;
+            if (audioMgr != null)
+            {
+                audioMgr.PlayVaultFoley(topHit.point);
+            }
+            else
+            {
+                TacOpsServices.Audio?.PlayOneShot(SoundEventId.Jump, topHit.point, 0.85f, Random.Range(0.92f, 1.02f));
+            }
+
+            return true;
+        }
+
+        private void TickActiveVault(float dt)
+        {
+            float dur = Mathf.Max(0.18f, vaultDuration);
+            _vaultTimer += dt;
+            float t = Mathf.Clamp01(_vaultTimer / dur);
+
+            // Smooth C1 cubic Hermite lift + carry (avoids any GLSL-order SmoothStep ambiguity)
+            Vector3 desiredPos;
+            const float apexSplit = 0.54f;
+            if (t <= apexSplit)
+            {
+                float u = t / apexSplit;
+                float uY = 1f - (1f - u) * (1f - u);
+                float uH = u * u * (3f - 2f * u);
+                desiredPos = new Vector3(
+                    Mathf.Lerp(_vaultStartPos.x, _vaultApexPos.x, uH),
+                    Mathf.Lerp(_vaultStartPos.y, _vaultApexPos.y, uY),
+                    Mathf.Lerp(_vaultStartPos.z, _vaultApexPos.z, uH));
+            }
+            else
+            {
+                float u = (t - apexSplit) / (1f - apexSplit);
+                float uSmooth = u * u * (3f - 2f * u);
+                desiredPos = new Vector3(
+                    Mathf.Lerp(_vaultApexPos.x, _vaultEndPos.x, uSmooth),
+                    Mathf.Lerp(_vaultApexPos.y, _vaultEndPos.y, u * u),
+                    Mathf.Lerp(_vaultApexPos.z, _vaultEndPos.z, uSmooth));
+            }
+
+            Vector3 prevPos = transform.position;
+            Vector3 step = desiredPos - prevPos;
+            controller.Move(step);
+
+            _planarVelocity = _vaultDirection * _vaultExitSpeed;
+            _verticalVelocity = _vaultIsOverMantle && t > apexSplit ? -1.8f : 0f;
+
+            // Abort safely if unexpected dynamic geometry completely stops the mantle mid-arc
+            if (t >= 0.25f && step.sqrMagnitude > 0.01f && (transform.position - prevPos).sqrMagnitude < 0.0001f)
+            {
+                FinishVault(aborted: true);
+                return;
+            }
+
+            if (t >= 1f)
+            {
+                FinishVault(aborted: false);
+            }
+        }
+
+        private void FinishVault(bool aborted)
+        {
+            _isVaulting = false;
+            _vaultTimer = 0f;
+            _vaultCooldownTimer = vaultCooldown;
+            _peakFallSpeed = 0f;
+            _planarVelocity = _vaultDirection * (aborted ? Mathf.Max(3.2f, _vaultExitSpeed * 0.72f) : Mathf.Max(4.65f, _vaultExitSpeed));
+            _verticalVelocity = _vaultIsOverMantle ? -2.2f : groundedStickVelocity;
+            _isGrounded = !_vaultIsOverMantle && !aborted;
+            _wasGrounded = _isGrounded;
+            _timeSinceGrounded = _isGrounded ? 0f : 0.04f;
+        }
+
+        private static bool HasCapsuleClearanceAt(Vector3 feetPos, float height, float radius, int mask)
+        {
+            float safeRadius = Mathf.Max(0.16f, radius);
+            float bottomY = safeRadius + 0.05f;
+            float topY = Mathf.Max(bottomY + 0.02f, height - safeRadius);
+            return !Physics.CheckCapsule(
+                feetPos + Vector3.up * bottomY,
+                feetPos + Vector3.up * topY,
+                safeRadius,
+                mask,
+                QueryTriggerInteraction.Ignore);
+        }
+
+        private void StartTacticalSlide(float strafeInputX = 0f)
+        {
+            bool wasTacSprinting = _isTacSprinting;
             _isSliding = true;
             _isCrouching = false;
             _pendingAutoStandAfterSlide = false;
             _isSprinting = false;
             _isTacSprinting = false;
+            _slideJumpMomentumActive = false;
             _slideTimer = 0f;
+            _slideScuffTimer = slideScuffInterval * 0.7f;
+            _slideStartPosition = transform.position;
+
+            // Bias slide camera roll (+/-4.2 deg) cleanly toward strafe direction (default right-knee drop = -1)
+            if (Mathf.Abs(strafeInputX) > 0.12f)
+            {
+                _slideRollSign = strafeInputX > 0f ? -1f : 1f;
+            }
+            else
+            {
+                _slideRollSign = -1f;
+            }
 
             Vector3 dir = _planarVelocity;
             dir.y = 0f;
             _slideDirection = dir.sqrMagnitude > 0.01f ? dir.normalized : transform.forward;
-            _planarVelocity = _slideDirection * slideInitialSpeed;
+            _activeSlideStartSpeed = wasTacSprinting ? slideTacSprintInitialSpeed : slideInitialSpeed;
+            _planarVelocity = _slideDirection * _activeSlideStartSpeed;
 
-            TacOpsServices.Audio?.PlayOneShot(
-                SoundEventId.Slide,
-                transform.position,
-                0.9f,
-                Random.Range(0.95f, 1.05f));
+            // Crisp opening knee-pad ground scuff / spark burst
+            EmitSlideGroundScuff(_activeSlideStartSpeed);
+
+            // Extended ~0.95s V10 tactical slide scrape + cloth whoosh (with clean legacy fallback)
+            TacOpsAudioManager audioMgr = (TacOpsServices.Audio as TacOpsAudioManager) ?? TacOpsAudioManager.Instance;
+            if (audioMgr != null)
+            {
+                audioMgr.PlaySlideWhooshV10(transform.position);
+            }
+            else
+            {
+                TacOpsServices.Audio?.PlayOneShot(
+                    SoundEventId.Slide,
+                    transform.position,
+                    0.92f,
+                    Random.Range(0.95f, 1.05f));
+            }
         }
 
-        private void ExitSlideToStand()
+        private void ExitSlideToStand(bool stopAudioEarly = false, bool isJumpCancel = false)
         {
+            if (_isSliding)
+            {
+                Vector3 glideDelta = transform.position - _slideStartPosition;
+                glideDelta.y = 0f;
+                _lastSlideDistanceMeters = glideDelta.magnitude;
+            }
+
             _isSliding = false;
-            _slideCooldownTimer = slideCooldown;
+            _slideCooldownTimer = isJumpCancel ? slideCooldown * 0.85f : slideCooldown;
+
+            if (stopAudioEarly)
+            {
+                StopSlideAudioEarly(isJumpCancel ? 0.10f : 0.14f);
+            }
 
             if (HasStandingCeilingClearance())
             {
                 _isCrouching = false;
                 _pendingAutoStandAfterSlide = false;
+                playerInput?.SetCrouchToggleState(false);
             }
             else
             {
                 // Low obstacle overhead: stay crouched ONLY while obstructed, then auto-stand once headroom clears
                 _isCrouching = true;
                 _pendingAutoStandAfterSlide = true;
+                playerInput?.SetCrouchToggleState(true);
+            }
+        }
+
+        private static void StopSlideAudioEarly(float fadeSeconds)
+        {
+            TacOpsAudioManager audioMgr = (TacOpsServices.Audio as TacOpsAudioManager) ?? TacOpsAudioManager.Instance;
+            if (audioMgr != null)
+            {
+                audioMgr.StopSlideWhooshV10(fadeSeconds);
+            }
+        }
+
+        /// <summary>
+        /// C1-continuous two-phase slide friction curve:
+        /// - [0.00..0.55]: holds 100% -> 62% of velocity boost for thrilling extended glide momentum
+        /// - [0.55..1.00]: smooth cubic Hermite deceleration down to 0% with zero jerk at stand-up
+        /// Normalized integral = 0.5965 -> Sprint (12.3->2.6 m/s, 0.92s) = 7.72m; TacSprint (13.4->2.6 m/s, 0.92s) = 8.32m.
+        /// </summary>
+        public static float EvaluateSlideSpeedFactor(float normalizedTime)
+        {
+            const float holdSplit = 0.55f;
+            const float splitFactor = 0.62f;
+
+            float t = Mathf.Clamp01(normalizedTime);
+            if (t <= holdSplit)
+            {
+                float u = t / holdSplit;
+                return 1f - (1f - splitFactor) * (u * u);
+            }
+
+            float u2 = Mathf.InverseLerp(holdSplit, 1f, t);
+            float m0 = (-2f * (1f - splitFactor) / holdSplit) * (1f - holdSplit);
+            float sq = u2 * u2;
+            float cu = sq * u2;
+            float val = (2f * cu - 3f * sq + 1f) * splitFactor + (cu - 2f * sq + u2) * m0;
+            return Mathf.Clamp01(val);
+        }
+
+        private void EmitSlideGroundScuff(float slideSpeed)
+        {
+            if (TacOpsServices.Vfx is TacOpsVfxManager vfxMgr)
+            {
+                SurfaceType surf = ResolveFootstepSurfaceType();
+                float intensity = Mathf.InverseLerp(3.5f, slideTacSprintInitialSpeed, slideSpeed);
+                Vector3 scuffPos = transform.position + _slideDirection * 0.24f + Vector3.up * 0.04f;
+                vfxMgr.SpawnSlideScuff(scuffPos, _slideDirection, surf, Mathf.Clamp(intensity, 0.35f, 1.0f));
             }
         }
 
@@ -863,11 +1419,14 @@ namespace TacOps.Player
 
         private void UpdateCapsuleHeight(float dt)
         {
-            float targetHeight = _isSliding
-                ? slideCapsuleHeight
-                : (_isCrouching ? crouchCapsuleHeight : standCapsuleHeight);
+            float targetHeight = _isVaulting
+                ? crouchCapsuleHeight
+                : (_isSliding
+                    ? slideCapsuleHeight
+                    : (_isCrouching ? crouchCapsuleHeight : standCapsuleHeight));
 
-            float lerp = 1f - Mathf.Exp(-capsuleTransitionSpeed * dt);
+            float heightSpeed = _isVaulting ? capsuleTransitionSpeed * 2.4f : capsuleTransitionSpeed;
+            float lerp = 1f - Mathf.Exp(-heightSpeed * dt);
             float newHeight = Mathf.Lerp(controller.height, targetHeight, lerp);
             controller.height = newHeight;
             controller.center = new Vector3(0f, newHeight * 0.5f, 0f);
@@ -953,6 +1512,17 @@ namespace TacOps.Player
 
         private SoundEventId ResolveFootstepSurfaceEvent()
         {
+            SurfaceType surface = ResolveFootstepSurfaceType();
+            switch (surface)
+            {
+                case SurfaceType.Metal: return SoundEventId.FootstepMetal;
+                case SurfaceType.Dirt:  return SoundEventId.FootstepDirt;
+                default:                return SoundEventId.FootstepConcrete;
+            }
+        }
+
+        private SurfaceType ResolveFootstepSurfaceType()
+        {
             Vector3 origin = transform.position + Vector3.up * 0.25f;
             if (Physics.Raycast(
                 origin,
@@ -968,16 +1538,21 @@ namespace TacOps.Player
 
                 if (ContainsAnyIgnoreCase(surfaceName, matName, "metal", "steel", "catwalk", "container", "grate", "stair", "iron"))
                 {
-                    return SoundEventId.FootstepMetal;
+                    return SurfaceType.Metal;
                 }
 
                 if (ContainsAnyIgnoreCase(surfaceName, matName, "dirt", "sand", "gravel", "earth", "mud", "sandbag"))
                 {
-                    return SoundEventId.FootstepDirt;
+                    return SurfaceType.Dirt;
+                }
+
+                if (ContainsAnyIgnoreCase(surfaceName, matName, "wood", "plank", "pallet", "crate", "plywood"))
+                {
+                    return SurfaceType.Wood;
                 }
             }
 
-            return SoundEventId.FootstepConcrete;
+            return SurfaceType.Concrete;
         }
 
         private void UpdateLeanAndCameraFeedback(float dt)
@@ -991,9 +1566,9 @@ namespace TacOps.Player
                 ? slideEyeHeight
                 : (_isCrouching ? crouchEyeHeight : standEyeHeight);
 
-            // Q/E Tactical Lean (auto-neutralized during sprint/tac-sprint/slide)
+            // Q/E Tactical Lean (auto-neutralized during sprint/tac-sprint/slide/vault)
             float rawLeanInput = 0f;
-            if (playerInput != null && !_isSprinting && !_isTacSprinting && !_isSliding)
+            if (playerInput != null && !_isSprinting && !_isTacSprinting && !_isSliding && !_isVaulting)
             {
                 if (playerInput.LeanLeftHeld) rawLeanInput -= 1f;
                 if (playerInput.LeanRightHeld) rawLeanInput += 1f;
@@ -1028,12 +1603,32 @@ namespace TacOps.Player
             float strafeNorm = Mathf.Clamp(lateralLocalSpeed / Mathf.Max(1f, walkSpeed), -1f, 1f);
             float strafeRoll = -strafeNorm * maxStrafeRollDegrees * (1f - _adsBlend * 0.65f);
             float leanRoll = -_leanCurrent * maxLeanRollDegrees;
-            float slideRoll = _isSliding ? slideRollDegrees : 0f;
-            float totalRoll = leanRoll + strafeRoll + slideRoll;
+            float slideRoll = 0f;
+            float slideFovWeight = 0f;
+            if (_isSliding)
+            {
+                float st = SlideNormalizedTime;
+                float entryRamp = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.11f, st));
+                float exitEase = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.72f, 1.0f, st));
+                float rollMag = Mathf.Abs(slideRollDegrees);
+                float adsLeveling = 1f - _adsBlend * 0.85f;
+                slideRoll = _slideRollSign * rollMag * entryRamp * exitEase * adsLeveling;
+                slideFovWeight = Mathf.Lerp(0.28f, 1.0f, EvaluateSlideSpeedFactor(st)) * entryRamp;
+            }
+            float vaultRoll = 0f;
+            float vaultEyeOffset = 0f;
+            if (_isVaulting)
+            {
+                float vt = VaultNormalizedTime;
+                float arch = Mathf.Sin(vt * Mathf.PI);
+                vaultRoll = _vaultRollSign * vaultCameraRollDegrees * arch;
+                vaultEyeOffset = -vaultCameraDipMeters * arch;
+            }
+            float totalRoll = leanRoll + strafeRoll + slideRoll + vaultRoll;
 
             // Movement headbob attenuated 85% while ADS
             Vector3 bobOffset = Vector3.zero;
-            if (_isGrounded && !_isSliding && _planarVelocity.magnitude > 0.35f)
+            if (_isGrounded && !_isSliding && !_isVaulting && _planarVelocity.magnitude > 0.35f)
             {
                 float speedWeight = Mathf.Clamp01(_planarVelocity.magnitude / sprintSpeed);
                 float adsScale = Mathf.Lerp(1f, headbobAdsAttenuation, _adsBlend);
@@ -1045,13 +1640,14 @@ namespace TacOps.Player
             }
 
             cameraRig.SetMotorCameraState(
-                targetEye,
+                targetEye + vaultEyeOffset,
                 _leanCurrent * maxLeanOffset,
                 totalRoll,
                 bobOffset,
                 _isSprinting,
                 _isTacSprinting,
-                _isSliding);
+                _isSliding,
+                slideFovWeight);
         }
 
         private void UpdateInteractQuery()
@@ -1133,6 +1729,8 @@ namespace TacOps.Player
                 IsTacticalSprinting = _isTacSprinting,
                 IsCrouching = _isCrouching,
                 IsSliding = _isSliding,
+                IsVaulting = _isVaulting,
+                VaultNormalizedTime = VaultNormalizedTime,
                 IsGrounded = _isGrounded,
                 IsAiming = _isAiming,
                 LeanAmount = _leanCurrent,

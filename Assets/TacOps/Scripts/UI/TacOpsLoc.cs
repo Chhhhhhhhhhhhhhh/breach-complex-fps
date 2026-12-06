@@ -333,7 +333,73 @@ namespace TacOps.UI
         SlotLabelMg55,
         SlotLabelSr7,
         FireModeToggleHintFormat,
-        OpticZoomBadgeFormat
+        OpticZoomBadgeFormat,
+        ScopeHoldBreathPrompt,
+        ScopeHoldingBreath,
+        ScopeBreathRecovering,
+
+        // V10: Armor-Break, Kill Confirm Banner & Multi-Kill Callouts
+        DmgPopupArmorBreak,
+        KillBannerElimFormat,
+        KillBannerHeadshotFormat,
+        KillBannerArmorBreakFormat,
+        KillBannerBlastFormat,
+        KillBannerMeleeFormat,
+        MultiKillDouble,
+        MultiKillTriple,
+        MultiKillQuad,
+        MultiKillPenta,
+        MultiKillGodlike,
+
+        // V13: 3rd Map (HarborDepot), Match Limits, Armory Polish, [Tab] Scoreboard & Expanded Settings
+        TitleSectorTagHarbor,
+        TitleMainHarbor,
+        TitleSubtitleHarbor,
+        MapHarborDepotName,
+        MapHarborDepotTag,
+        MatchKillTargetHeader,
+        MatchTimeLimitHeader,
+        MatchOptionEndless,
+        MatchMinutesOptionFormat,
+        ArmoryStarterBadge,
+        ArmoryFreeUnlockHeader,
+        ArmoryUnlockAllFreeTag,
+        ScoreboardTitle,
+        ScoreboardGoalKillsFormat,
+        ScoreboardGoalEndless,
+        ScoreboardTimeLeftFormat,
+        ScoreboardPlayerRankFormat,
+        ScoreboardColRank,
+        ScoreboardColCallsign,
+        ScoreboardColWeapon,
+        ScoreboardColKills,
+        ScoreboardColDeaths,
+        ScoreboardColKd,
+        ScoreboardColScore,
+        ScoreboardPlayerYouTag,
+        ScoreboardFooterHint,
+        SettingsSecGeneral,
+        SettingsSecControls,
+        SettingsSecReticle,
+        SettingsSecAudio,
+        SettingToggleAds,
+        SettingToggleCrouch,
+        SettingToggleLean,
+        InputModeHold,
+        InputModeToggle,
+        SettingCrosshairStyle,
+        CrosshairStyleClassic,
+        CrosshairStyleDot,
+        CrosshairStyleCompact,
+        SettingCrosshairThickness,
+        SettingCrosshairOpacity,
+        SettingShowDamageNumbers,
+        SettingShowRadialReload,
+        AarVerdictFfaVictory,
+        AarVerdictFfaDefeat,
+        AarSubFfaKillTargetFormat,
+        AarSubFfaTimeLimitFormat,
+        AarFfaRankStripFormat
     }
 
     /// <summary>
@@ -370,7 +436,7 @@ namespace TacOps.UI
             { LocKey.BestGradeCap,          new Entry("评级", "GRADE") },
             { LocKey.BestTimeCap,           new Entry("用时", "CLEAR TIME") },
             { LocKey.NoRecord,              new Entry("暂无记录", "NO RECORD") },
-            { LocKey.ControlsLegend,        new Entry("[1-8] 切枪 · [Q] 快速切回 · [B] 切射模式 · [F] 军械库购枪/踹门 · [G] 手雷", "[1-8] WEAPONS · [Q] LAST GUN · [B] FIRE MODE · [F] ARMORY/KICK · [G] FRAG") },
+            { LocKey.ControlsLegend,        new Entry("[1-8] 切枪 · [Q/E] 探头 · [B] 切射/变倍 · [F] 军械库 · [Tab] 战绩榜 · [G] 手雷", "[1-8] GUNS · [Q/E] LEAN · [B] MODE/ZOOM · [F] ARMORY · [Tab] BOARD · [G] FRAG") },
 
             // --- Loadout Screen ---
             { LocKey.LoadoutTitle,          new Entry("武器配装", "TACTICAL LOADOUT") },
@@ -487,7 +553,7 @@ namespace TacOps.UI
             { LocKey.NoAmmoPrompt,    new Entry("弹药耗尽 — 按 [F] 补给", "NO AMMO — RESUPPLY [F]") },
             { LocKey.LaserOnBadge,    new Entry("[L] 战术激光 开", "[L] TAC LASER ON") },
             { LocKey.LaserOffBadge,   new Entry("[L] 战术激光 关", "[L] TAC LASER OFF") },
-            { LocKey.HudSlotKeyHints, new Entry("[1-8] 切枪  [Q] 上一把  [B] 全自动/半自动  [F] 军械库/踹门  [G] 手雷", "[1-8] WEAPONS  [Q] LAST  [B] FIRE MODE  [F] ARMORY/KICK  [G] FRAG") },
+            { LocKey.HudSlotKeyHints, new Entry("[1-8] 切枪  [Q/E] 探头  [B] 切射/变倍  [F] 军械库  [Tab] 战绩榜  [G] 手雷", "[1-8] GUNS  [Q/E] LEAN  [B] MODE/ZOOM  [F] ARMORY  [Tab] BOARD  [G] FRAG") },
 
             // --- HUD Kill Feed & Banners ---
             { LocKey.EnemyRifleman,         new Entry("突击兵", "RIFLEMAN") },
@@ -528,7 +594,7 @@ namespace TacOps.UI
             { LocKey.TitleMainBreach,        new Entry("破坏工坊", "BREACH HOUSE") },
             { LocKey.TitleSubtitleBreach,    new Entry("全员大乱斗 · 物理破坏 · 军械补给", "FFA BRAWL · PHYSICS BREACH · ARMORY") },
             { LocKey.MapSelectorHeader,      new Entry("作战地图选择", "OPERATION MAP") },
-            { LocKey.MapBreachHouseName,     new Entry("破坏工坊 [大型乱斗]", "BREACH HOUSE [FFA BRAWL]") },
+            { LocKey.MapBreachHouseName,     new Entry("破坏工坊 [双层破墙]", "BREACH HOUSE [2F BREACH]") },
             { LocKey.MapBreachHouseTag,      new Entry("全员混战 · 可拆软墙 · 补给站购枪", "FFA BRAWL · SOFT WALLS · ARMORY SHOP") },
             { LocKey.MapKillhouseName,       new Entry("钢铁杀戮屋 [经典靶场]", "IRON KILLHOUSE [CLASSIC]") },
             { LocKey.MapKillhouseTag,        new Entry("经典日间靶场 · 自由乱斗演习", "CLASSIC DAYLIGHT RANGE · FFA SIM") },
@@ -579,7 +645,7 @@ namespace TacOps.UI
             { LocKey.DmgPopupHeadshotFormat,     new Entry("爆头 -{0}", "HEADSHOT -{0}") },
             { LocKey.DmgPopupKill,               new Entry("击杀!", "KILL!") },
             { LocKey.ArmoryTitle,                new Entry("战术军械补给站", "TACTICAL ARMORY") },
-            { LocKey.ArmorySubtitle,             new Entry("按枪种选购 8 枪军火库与护甲 · 点击购买 · [F]/[ESC] 关闭", "8-GUN ARSENAL & ARMOR BY CATEGORY · CLICK TO BUY · [F]/[ESC] CLOSE") },
+            { LocKey.ArmorySubtitle,             new Entry("8 枪军火库（7 款待购）· [2-8] 快捷购枪 · [1] 弹药补满 · [F]/[ESC] 关闭", "8-GUN ARSENAL (7 FOR PURCHASE) · [2-8] QUICK BUY · [1] AMMO · [F]/[ESC] CLOSE") },
             { LocKey.ArmoryCreditsLabelFormat,   new Entry("可用积分: ${0}", "CREDITS: ${0}") },
             { LocKey.ArmoryCloseBtn,             new Entry("关闭 [F / ESC]", "CLOSE [F / ESC]") },
             { LocKey.ArmoryOwnedTag,             new Entry("已拥有", "OWNED") },
@@ -633,11 +699,11 @@ namespace TacOps.UI
             { LocKey.MatchWeaponModeHeader,      new Entry("武器模式", "WEAPON MODE") },
             { LocKey.WeaponModeEconomy,          new Entry("经济购买(手枪开局)", "ECONOMY (PISTOL)") },
             { LocKey.WeaponModeFullArsenal,      new Entry("全军火库解锁(8枪全开)", "FULL ARSENAL (8 GUNS)") },
-            { LocKey.ArmoryUnlockAllBtn,         new Entry("一键解锁全军火库 (8枪全开)", "UNLOCK FULL ARSENAL (ALL 8)") },
-            { LocKey.ArmoryUnlockAllActive,      new Entry("全军火库模式已开启 (8/8)", "FULL ARSENAL ACTIVE (8/8)") },
+            { LocKey.ArmoryUnlockAllBtn,         new Entry("一键解锁全军火库 (免费)", "UNLOCK FULL ARSENAL (FREE)") },
+            { LocKey.ArmoryUnlockAllActive,      new Entry("全军火库已解锁 (8/8 · 免费)", "FULL ARSENAL ACTIVE (8/8)") },
             { LocKey.PauseToggleWeaponMode,      new Entry("武器模式：经济购买 → 解锁全8枪", "MODE: ECONOMY -> UNLOCK ALL 8") },
             { LocKey.PauseFullArsenalActive,     new Entry("武器模式：全军火库已解锁 (8/8)", "MODE: FULL ARSENAL (8/8)") },
-            { LocKey.ArmoryWeaponsSection,       new Entry("武器军火库 (8枪分类选购)", "ARSENAL FIREARMS") },
+            { LocKey.ArmoryWeaponsSection,       new Entry("8 枪军火库（7 款待购）", "8-GUN ARSENAL (7 FOR PURCHASE)") },
             { LocKey.ArmoryGearSection,          new Entry("战术补给与护甲", "SUPPLY & ARMOR") },
             { LocKey.ArmoryItemHc50Name,         new Entry("HC-50 重型手枪", "HC-50 HAND CANNON") },
             { LocKey.ArmoryItemHc50Desc,         new Entry(".50大口径手炮 · 7发 · 68伤害 · 2.2倍一枪爆头", ".50 HAND CANNON · 7 RD · 68 DMG · 2.2X HS") },
@@ -646,13 +712,79 @@ namespace TacOps.UI
             { LocKey.ArmoryItemMg55Name,         new Entry("MG-55 班用轻机枪", "MG-55 SQUAD LMG") },
             { LocKey.ArmoryItemMg55Desc,         new Entry("75发大弹箱 · 720 RPM · 持续压制拆墙火力", "75 RD BOX MAG · 720 RPM · WALL SHREDDER") },
             { LocKey.ArmoryItemSr7Name,          new Entry("SR-7 精确狙击步枪", "SR-7 PRECISION SNIPER") },
-            { LocKey.ArmoryItemSr7Desc,          new Entry("10发精确狙击 · 92伤害 · 2.6倍高倍镜穿头一击必杀", "10 RD SNIPER · 92 DMG · 2.6X SCOPE ONE-TAP") },
+            { LocKey.ArmoryItemSr7Desc,          new Entry("10发精确狙击 · 92伤害 · 4X/8X光学狙击镜穿头必杀", "10 RD SNIPER · 92 DMG · 4X/8X OPTICAL SCOPE") },
             { LocKey.SlotLabelHc50,              new Entry("[2] HC-50", "[2] HC-50") },
             { LocKey.SlotLabelKr76,              new Entry("[6] KR-76", "[6] KR-76") },
             { LocKey.SlotLabelMg55,              new Entry("[7] MG-55", "[7] MG-55") },
             { LocKey.SlotLabelSr7,               new Entry("[8] SR-7", "[8] SR-7") },
             { LocKey.FireModeToggleHintFormat,   new Entry("{0} [B]", "{0} [B]") },
-            { LocKey.OpticZoomBadgeFormat,       new Entry("{0:0.0}X 瞄镜", "{0:0.0}X OPTIC") }
+            { LocKey.OpticZoomBadgeFormat,       new Entry("{0:0.0}X 瞄镜", "{0:0.0}X OPTIC") },
+            { LocKey.ScopeHoldBreathPrompt,      new Entry("[Shift] 屏息稳镜", "[Shift] HOLD BREATH") },
+            { LocKey.ScopeHoldingBreath,         new Entry("屏息稳镜中", "STEADY") },
+            { LocKey.ScopeBreathRecovering,      new Entry("换气恢复中", "RECOVERING") },
+
+            // --- V10: Armor-Break, Kill Confirm Banner & Multi-Kill Callouts ---
+            { LocKey.DmgPopupArmorBreak,         new Entry("破甲!", "ARMOR BREAK!") },
+            { LocKey.KillBannerElimFormat,       new Entry("击杀 +{0}", "KILL +{0}") },
+            { LocKey.KillBannerHeadshotFormat,   new Entry("爆头击杀 +{0}", "HEADSHOT +{0}") },
+            { LocKey.KillBannerArmorBreakFormat, new Entry("破甲 +{0}", "ARMOR BREAK +{0}") },
+            { LocKey.KillBannerBlastFormat,      new Entry("爆破击杀 +{0}", "BLAST KILL +{0}") },
+            { LocKey.KillBannerMeleeFormat,      new Entry("近战击杀 +{0}", "MELEE KILL +{0}") },
+            { LocKey.MultiKillDouble,            new Entry("双杀", "DOUBLE KILL") },
+            { LocKey.MultiKillTriple,            new Entry("三杀", "TRIPLE KILL") },
+            { LocKey.MultiKillQuad,              new Entry("四杀", "QUAD KILL") },
+            { LocKey.MultiKillPenta,             new Entry("五杀", "PENTA KILL") },
+            { LocKey.MultiKillGodlike,           new Entry("超神连杀", "UNSTOPPABLE") },
+
+            // --- V13: 3rd Map (HarborDepot), Match Limits, Armory Polish, [Tab] Scoreboard & Expanded Settings ---
+            { LocKey.TitleSectorTagHarbor,       new Entry("07号港务 // 大型三线工业货场", "SECTOR 07 // 3-LANE PORT ARENA") },
+            { LocKey.TitleMainHarbor,            new Entry("7号港务货场", "HARBOR DEPOT") },
+            { LocKey.TitleSubtitleHarbor,        new Entry("大型三线混战 · 集装箱港湾 · 军械补给", "3-LANE FFA · PORT COMPLEX · ARMORY") },
+            { LocKey.MapHarborDepotName,         new Entry("7号港务货场 [大型三线]", "HARBOR DEPOT [3-LANE FFA]") },
+            { LocKey.MapHarborDepotTag,          new Entry("三线混战 · 集装箱卡车 · 瞭望狙击塔", "3-LANE FFA · CARGO YARD · GUARD TOWERS") },
+            { LocKey.MatchKillTargetHeader,      new Entry("击杀目标", "KILL TARGET") },
+            { LocKey.MatchTimeLimitHeader,       new Entry("时间上限", "TIME LIMIT") },
+            { LocKey.MatchOptionEndless,         new Entry("无尽", "ENDLESS") },
+            { LocKey.MatchMinutesOptionFormat,   new Entry("{0}分", "{0}M") },
+            { LocKey.ArmoryStarterBadge,         new Entry("P45 已配备", "P45 EQUIPPED") },
+            { LocKey.ArmoryFreeUnlockHeader,     new Entry("沙盒畅玩 · 免费解锁", "SANDBOX · FREE UNLOCK") },
+            { LocKey.ArmoryUnlockAllFreeTag,     new Entry("免费", "FREE") },
+            { LocKey.ScoreboardTitle,            new Entry("实时战绩榜", "LIVE SCOREBOARD") },
+            { LocKey.ScoreboardGoalKillsFormat,  new Entry("目标 {0} 击杀", "GOAL {0} KILLS") },
+            { LocKey.ScoreboardGoalEndless,      new Entry("无尽模式", "ENDLESS") },
+            { LocKey.ScoreboardTimeLeftFormat,   new Entry("剩余 {0}", "TIME {0}") },
+            { LocKey.ScoreboardPlayerRankFormat, new Entry("当前排名 #{0}/{1}", "RANK #{0}/{1}") },
+            { LocKey.ScoreboardColRank,          new Entry("排名", "RANK") },
+            { LocKey.ScoreboardColCallsign,      new Entry("代号", "CALLSIGN") },
+            { LocKey.ScoreboardColWeapon,        new Entry("主武器", "WEAPON") },
+            { LocKey.ScoreboardColKills,         new Entry("击杀", "KILLS") },
+            { LocKey.ScoreboardColDeaths,        new Entry("阵亡", "DEATHS") },
+            { LocKey.ScoreboardColKd,            new Entry("K/D", "K/D") },
+            { LocKey.ScoreboardColScore,         new Entry("积分", "SCORE") },
+            { LocKey.ScoreboardPlayerYouTag,     new Entry("你", "YOU") },
+            { LocKey.ScoreboardFooterHint,       new Entry("按住 [TAB] 查看实时战绩 · 先达击杀目标或时间结束领先者获胜", "HOLD [TAB] FOR LIVE STANDINGS · FIRST TO KILL TARGET OR LEADER AT TIME WINS") },
+            { LocKey.SettingsSecGeneral,         new Entry("常规与视角", "GENERAL & CAMERA") },
+            { LocKey.SettingsSecControls,        new Entry("操控方式（按住 / 切换）", "INPUT MODE (HOLD / TOGGLE)") },
+            { LocKey.SettingsSecReticle,         new Entry("准星与战斗显示", "RETICLE & COMBAT HUD") },
+            { LocKey.SettingsSecAudio,           new Entry("音频混音", "AUDIO MIX") },
+            { LocKey.SettingToggleAds,           new Entry("开镜方式", "AIM DOWN SIGHTS") },
+            { LocKey.SettingToggleCrouch,        new Entry("下蹲方式", "CROUCH MODE") },
+            { LocKey.SettingToggleLean,          new Entry("探头方式 [Q/E]", "LEAN MODE [Q/E]") },
+            { LocKey.InputModeHold,              new Entry("按住", "HOLD") },
+            { LocKey.InputModeToggle,            new Entry("切换", "TOGGLE") },
+            { LocKey.SettingCrosshairStyle,      new Entry("准星样式", "CROSSHAIR STYLE") },
+            { LocKey.CrosshairStyleClassic,      new Entry("经典", "CLASSIC") },
+            { LocKey.CrosshairStyleDot,          new Entry("中心点", "DOT") },
+            { LocKey.CrosshairStyleCompact,      new Entry("紧凑", "COMPACT") },
+            { LocKey.SettingCrosshairThickness,  new Entry("准星粗细", "CROSSHAIR THICKNESS") },
+            { LocKey.SettingCrosshairOpacity,    new Entry("准星透明度", "CROSSHAIR OPACITY") },
+            { LocKey.SettingShowDamageNumbers,   new Entry("伤害数字显示", "DAMAGE NUMBERS") },
+            { LocKey.SettingShowRadialReload,    new Entry("近准星环形换弹", "RADIAL RELOAD ARC") },
+            { LocKey.AarVerdictFfaVictory,       new Entry("大乱斗冠军", "FFA CHAMPION") },
+            { LocKey.AarVerdictFfaDefeat,        new Entry("对局结束", "MATCH COMPLETE") },
+            { LocKey.AarSubFfaKillTargetFormat,  new Entry("优胜者：{0} ({1} 击杀) · 你的排名 #{2}/{3}", "WINNER: {0} ({1} KILLS) · RANK #{2}/{3}") },
+            { LocKey.AarSubFfaTimeLimitFormat,   new Entry("时间结束 // 优胜者：{0} ({1} 击杀) · 你的排名 #{2}/{3}", "TIME UP // WINNER: {0} ({1} KILLS) · RANK #{2}/{3}") },
+            { LocKey.AarFfaRankStripFormat,      new Entry("最终排名：#{0} / {1}  ·  阵亡 {2}  ·  K/D {3:0.00}", "FINAL RANK: #{0} / {1}  ·  DEATHS {2}  ·  K/D {3:0.00}") }
         };
 
         private static GameLanguage s_CurrentLanguage = GameLanguage.ZhCn;
@@ -821,6 +953,30 @@ namespace TacOps.UI
                 case ReticleColorOption.Amber:
                 default:                         return Get(LocKey.ReticleAmber);
             }
+        }
+
+        public static string GetCrosshairStyleName(int style)
+        {
+            switch (style)
+            {
+                case UserSettingsData.CrosshairStyleDot:     return Get(LocKey.CrosshairStyleDot);
+                case UserSettingsData.CrosshairStyleCompact: return Get(LocKey.CrosshairStyleCompact);
+                case UserSettingsData.CrosshairStyleClassic:
+                default:                                     return Get(LocKey.CrosshairStyleClassic);
+            }
+        }
+
+        public static string GetMapDisplayName(string sceneName)
+        {
+            if (TacOpsMapCatalog.IsHarborDepot(sceneName))
+            {
+                return Get(LocKey.TitleMainHarbor);
+            }
+            if (TacOpsMapCatalog.IsBreachHouse(sceneName))
+            {
+                return Get(LocKey.TitleMainBreach);
+            }
+            return Get(LocKey.TitleMain);
         }
 
         public static string GetCompassCardinal(int normDeg)

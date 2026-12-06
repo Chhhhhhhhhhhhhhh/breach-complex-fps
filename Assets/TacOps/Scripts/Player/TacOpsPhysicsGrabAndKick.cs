@@ -259,7 +259,11 @@ namespace TacOps.Player
             // 2. Check if aiming at a Resupply Station (IInteractable) — defer [F] cleanly to TacOpsPlayerMotor!
             bool aimingAtInteractable = IsAimingAtReadyInteractable(eye);
 
-            // 3. Query contextual Grabbable or Kickable target under crosshair
+            // 3. Query contextual Grabbable or Kickable target under crosshair.
+            // While actively ADSing or leaning/jiggle-peeking, never let a nearby prop hijack [E] LeanRight!
+            bool allowPropGrab = (playerMotor == null || (!playerMotor.IsAiming && Mathf.Abs(playerMotor.LeanNormalized) <= 0.12f))
+                && !playerInput.LeanLeftHeld;
+
             ITacOpsGrabbable hoveredGrabbable = null;
             bool hoveredDoor = false;
             bool hoveredGlass = false;
@@ -267,8 +271,9 @@ namespace TacOps.Player
             if (!aimingAtInteractable &&
                 Physics.Raycast(eye.position, eye.forward, out RaycastHit lookHit, grabRange, TacOpsLayers.GrabQueryMask, QueryTriggerInteraction.Ignore))
             {
-                ITacOpsGrabbable candidate = lookHit.collider.GetComponent<ITacOpsGrabbable>()
-                    ?? lookHit.collider.GetComponentInParent<ITacOpsGrabbable>();
+                ITacOpsGrabbable candidate = allowPropGrab
+                    ? (lookHit.collider.GetComponent<ITacOpsGrabbable>() ?? lookHit.collider.GetComponentInParent<ITacOpsGrabbable>())
+                    : null;
 
                 if (candidate != null && candidate.CanGrab && candidate.Body != null)
                 {
@@ -294,7 +299,8 @@ namespace TacOps.Player
                 }
             }
 
-            // Suppress LeanRight while looking straight at a grabbable prop so tapping [E] grabs with zero camera lean twitch
+            // Suppress LeanRight ONLY when deliberately targeting a grabbable prop in neutral stance so tapping [E]
+            // grabs with zero camera twitch while preserving 100% instant Q/E leaning everywhere else.
             playerInput.SetGrabPromptSuppressesLeanRight(hoveredGrabbable != null);
 
             if (aimingAtInteractable)

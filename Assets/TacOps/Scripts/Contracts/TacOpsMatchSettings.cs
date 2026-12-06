@@ -18,13 +18,23 @@ namespace TacOps.Contracts
 #endif
         public const BotDifficulty DefaultDifficulty = BotDifficulty.Veteran;
         public const WeaponProgressionMode DefaultWeaponMode = WeaponProgressionMode.EconomyBuy;
+        public const int DefaultFfaKillTarget = 25;
+        public const int DefaultFfaTimeLimitSeconds = 300;
         public const float DefaultRespawnSeconds = 3.0f;
         public const float DefaultPlayerSpawnInvulnSeconds = 3.0f;
         public const float DefaultBotSpawnInvulnSeconds = 2.5f;
 
+        /// <summary>Supported FFA kill-target presets (0 = endless).</summary>
+        public static readonly int[] KillTargetOptions = { 15, 25, 50, 0 };
+
+        /// <summary>Supported FFA match time-limit presets in seconds (0 = endless).</summary>
+        public static readonly int[] TimeLimitOptionsSeconds = { 180, 300, 600, 0 };
+
         private static int s_BotCount = DefaultBotCount;
         private static BotDifficulty s_Difficulty = DefaultDifficulty;
         private static WeaponProgressionMode s_WeaponMode = DefaultWeaponMode;
+        private static int s_FfaKillTarget = DefaultFfaKillTarget;
+        private static int s_FfaTimeLimitSeconds = DefaultFfaTimeLimitSeconds;
         private static float s_RespawnSeconds = DefaultRespawnSeconds;
         private static float s_PlayerSpawnInvulnSeconds = DefaultPlayerSpawnInvulnSeconds;
         private static float s_BotSpawnInvulnSeconds = DefaultBotSpawnInvulnSeconds;
@@ -73,6 +83,39 @@ namespace TacOps.Contracts
 
         public static bool IsFullArsenalUnlocked => s_WeaponMode == WeaponProgressionMode.FullArsenalUnlocked;
 
+        /// <summary>Kills required for a participant (player or bot) to win the FFA match; 0 = endless.</summary>
+        public static int FfaKillTarget
+        {
+            get => s_FfaKillTarget;
+            set
+            {
+                int sanitized = value <= 0 ? 0 : Mathf.Clamp(value, 1, 500);
+                if (s_FfaKillTarget != sanitized)
+                {
+                    s_FfaKillTarget = sanitized;
+                    OnMatchSettingsChanged?.Invoke();
+                }
+            }
+        }
+
+        /// <summary>FFA match time limit in seconds (180 / 300 / 600); 0 = endless.</summary>
+        public static int FfaTimeLimitSeconds
+        {
+            get => s_FfaTimeLimitSeconds;
+            set
+            {
+                int sanitized = value <= 0 ? 0 : Mathf.Clamp(value, 30, 3600);
+                if (s_FfaTimeLimitSeconds != sanitized)
+                {
+                    s_FfaTimeLimitSeconds = sanitized;
+                    OnMatchSettingsChanged?.Invoke();
+                }
+            }
+        }
+
+        public static bool IsEndlessKills => s_FfaKillTarget <= 0;
+        public static bool IsEndlessTime => s_FfaTimeLimitSeconds <= 0;
+
         public static float RespawnSeconds
         {
             get => s_RespawnSeconds;
@@ -111,12 +154,42 @@ namespace TacOps.Contracts
             WeaponMode = mode;
         }
 
+        public static void SetFfaKillTarget(int target)
+        {
+            FfaKillTarget = target;
+        }
+
+        public static void SetFfaTimeLimitSeconds(int seconds)
+        {
+            FfaTimeLimitSeconds = seconds;
+        }
+
+        public static void CycleFfaKillTarget(int delta = 1)
+        {
+            int idx = Array.IndexOf(KillTargetOptions, s_FfaKillTarget);
+            if (idx < 0) idx = 1;
+            int len = KillTargetOptions.Length;
+            int next = ((idx + delta) % len + len) % len;
+            FfaKillTarget = KillTargetOptions[next];
+        }
+
+        public static void CycleFfaTimeLimit(int delta = 1)
+        {
+            int idx = Array.IndexOf(TimeLimitOptionsSeconds, s_FfaTimeLimitSeconds);
+            if (idx < 0) idx = 1;
+            int len = TimeLimitOptionsSeconds.Length;
+            int next = ((idx + delta) % len + len) % len;
+            FfaTimeLimitSeconds = TimeLimitOptionsSeconds[next];
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ResetDefaults()
         {
             s_BotCount = DefaultBotCount;
             s_Difficulty = DefaultDifficulty;
             s_WeaponMode = DefaultWeaponMode;
+            s_FfaKillTarget = DefaultFfaKillTarget;
+            s_FfaTimeLimitSeconds = DefaultFfaTimeLimitSeconds;
             s_RespawnSeconds = DefaultRespawnSeconds;
             s_PlayerSpawnInvulnSeconds = DefaultPlayerSpawnInvulnSeconds;
             s_BotSpawnInvulnSeconds = DefaultBotSpawnInvulnSeconds;

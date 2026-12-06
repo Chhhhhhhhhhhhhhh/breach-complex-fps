@@ -207,12 +207,68 @@ namespace TacOps.Contracts
     public struct PlayerDeathEvent
     {
         public string KillerName;
+        public int KillerSlotId;
         public Vector3 KillerWorldPosition;
         public bool HasKillerPosition;
         public Vector3 LethalHitDirection;
         public bool KilledByHeadshot;
         public bool KilledByExplosion;
         public WeaponId KillerWeaponId;
+    }
+
+    public enum FfaMatchEndReason
+    {
+        None = 0,
+        KillTargetReached = 1,
+        TimeLimitExpired = 2
+    }
+
+    [Serializable]
+    public struct FfaStandingEntry
+    {
+        public int SlotId;
+        public string Callsign;
+        public bool IsPlayer;
+        public bool IsAlive;
+        public EnemyRole Role;
+        public WeaponId CurrentWeaponId;
+        public int Kills;
+        public int Deaths;
+        public int Score;
+        public int Rank;
+
+        public float KdRatio => Deaths > 0 ? (float)Kills / Deaths : Kills;
+    }
+
+    [Serializable]
+    public struct FfaMatchCompletedEvent
+    {
+        public FfaMatchEndReason EndReason;
+        public bool PlayerWon;
+        public int PlayerRank;
+        public int TotalParticipants;
+        public string WinnerCallsign;
+        public int WinnerKills;
+        public int WinnerScore;
+        public int KillTarget;
+        public int TimeLimitSeconds;
+        public float ElapsedSeconds;
+        public string RatingGrade;
+        public bool IsNewBestScore;
+        public MatchStats PlayerStats;
+    }
+
+    [Serializable]
+    public struct MapPersonalBest
+    {
+        public string SceneName;
+        public int BestScore;
+        public int BestKills;
+        public float BestTimeSeconds;
+        public int BestRank;
+        public string BestGrade;
+
+        public bool HasRecord => BestScore > 0 || BestKills > 0;
     }
 
     [Serializable]
@@ -241,6 +297,13 @@ namespace TacOps.Contracts
         public bool HasKillerPosition;
         public Vector3 LethalHitDirection;
         public bool KilledByHeadshot;
+        public int PlayerRank;
+        public int TotalParticipants;
+        public int LeaderKills;
+        public string LeaderCallsign;
+        public int KillTarget;
+        public int TimeLimitSeconds;
+        public float MatchTimeRemainingSeconds;
 
         public bool IsWeaponOwned(WeaponId weaponId)
         {
@@ -290,6 +353,7 @@ namespace TacOps.Contracts
         public Vector3 SourcePosition;
         public GameObject Attacker;
         public string AttackerCallsign;
+        public int AttackerSlotId;
         public bool IsPlayerSource;
         public bool IsExplosive;
         public bool IsMelee;
@@ -347,6 +411,8 @@ namespace TacOps.Contracts
         public bool IsTacticalSprinting;
         public bool IsCrouching;
         public bool IsSliding;
+        public bool IsVaulting;
+        public float VaultNormalizedTime;
         public bool IsGrounded;
         public bool IsAiming;
         public float LeanAmount;
@@ -389,6 +455,10 @@ namespace TacOps.Contracts
         public int WavesCleared;
         public int TotalWaves;
         public bool Victory;
+        public int Deaths;
+        public int FinalRank;
+        public int TotalParticipants;
+        public FfaMatchEndReason EndReason;
 
         public float AccuracyPercent => ShotsFired > 0 ? Mathf.Clamp((ShotsHit * 100f) / ShotsFired, 0f, 100f) : 0f;
     }
@@ -399,6 +469,8 @@ namespace TacOps.Contracts
         public int Id;
         public string KillerName;
         public string VictimName;
+        public int KillerSlotId;
+        public int VictimSlotId;
         public string WeaponName;
         public WeaponId WeaponId;
         public bool IsHeadshot;
@@ -424,6 +496,10 @@ namespace TacOps.Contracts
     [Serializable]
     public struct UserSettingsData
     {
+        public const int CrosshairStyleClassic = 0;
+        public const int CrosshairStyleDot = 1;
+        public const int CrosshairStyleCompact = 2;
+
         public float MouseSensitivity;
         public float AdsSensitivityMultiplier;
         public float FieldOfView;
@@ -434,6 +510,14 @@ namespace TacOps.Contracts
         public ReticleColorOption ReticleColor;
         public GameLanguage Language;
         public bool AutoReload;
+        public bool ToggleAds;
+        public bool ToggleCrouch;
+        public bool ToggleLean;
+        public bool ShowDamageNumbers;
+        public bool ShowRadialReloadArc;
+        public int CrosshairStyle;
+        public float CrosshairThickness;
+        public float CrosshairOpacity;
 
         public static UserSettingsData Default => new UserSettingsData
         {
@@ -446,7 +530,15 @@ namespace TacOps.Contracts
             MusicVolume = 0.65f,
             ReticleColor = ReticleColorOption.Crimson,
             Language = GameLanguage.ZhCn,
-            AutoReload = true
+            AutoReload = true,
+            ToggleAds = false,
+            ToggleCrouch = false,
+            ToggleLean = false,
+            ShowDamageNumbers = true,
+            ShowRadialReloadArc = true,
+            CrosshairStyle = CrosshairStyleClassic,
+            CrosshairThickness = 1.0f,
+            CrosshairOpacity = 0.90f
         };
     }
 

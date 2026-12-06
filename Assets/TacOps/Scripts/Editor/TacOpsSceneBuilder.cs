@@ -265,6 +265,9 @@ namespace TacOps.Editor
             GameObject playerPrefab = BuildPlayerPrefab(weaponPrefabs, weaponDataAssets, stats);
             AssetDatabase.SaveAssets();
 
+            // 7b. Ensure Phase 17 HarborDepot shared kit materials & FBX remaps when present (subtle skyline + vault props)
+            HarborDepotMaterialLibrary.EnsureMaterialsAndRemapModels(out _, out _, out _, out _, out _);
+
             // 8. Assemble Killhouse_Main.unity Scene (52m x 44m 3-Lane Iron Killhouse + Lighting + UI + Managers + NavMesh)
             BuildKillhouseScene(
                 arenaMaterials,
@@ -279,22 +282,8 @@ namespace TacOps.Editor
                 enemyPrefabs,
                 stats);
 
-            // 9. Update EditorBuildSettings.asset: keep BreachHouse.unity (0) + Killhouse_Main.unity (1) when BreachHouse exists
-            if (File.Exists(Path.GetFullPath(BreachHouseScenePath)))
-            {
-                EditorBuildSettings.scenes = new[]
-                {
-                    new EditorBuildSettingsScene(BreachHouseScenePath, true),
-                    new EditorBuildSettingsScene(ScenePath, true)
-                };
-            }
-            else
-            {
-                EditorBuildSettings.scenes = new[]
-                {
-                    new EditorBuildSettingsScene(ScenePath, true)
-                };
-            }
+            // 9. Update EditorBuildSettings.asset in canonical order [BreachHouse.unity, HarborDepot.unity, Killhouse_Main.unity]
+            HarborDepotMaterialLibrary.RegisterAllBuildSettingsScenes(ScenePath);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
@@ -368,6 +357,9 @@ namespace TacOps.Editor
                     bool dirty = false;
                     string fileName = Path.GetFileName(path);
 
+                    bool isHarborKitTex = path.IndexOf("/HarborDepot/", StringComparison.OrdinalIgnoreCase) >= 0;
+                    int targetMaxSize = isHarborKitTex ? 1024 : 2048;
+
                     if (path.EndsWith(".hdr", StringComparison.OrdinalIgnoreCase))
                     {
                         if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
@@ -381,7 +373,7 @@ namespace TacOps.Editor
                     {
                         if (importer.textureType != TextureImporterType.NormalMap) { importer.textureType = TextureImporterType.NormalMap; dirty = true; }
                         if (importer.sRGBTexture) { importer.sRGBTexture = false; dirty = true; }
-                        if (importer.maxTextureSize != 2048) { importer.maxTextureSize = 2048; dirty = true; }
+                        if (importer.maxTextureSize != targetMaxSize) { importer.maxTextureSize = targetMaxSize; dirty = true; }
                         if (IsTileableDetailFileName(fileName) && importer.wrapMode != TextureWrapMode.Repeat)
                         {
                             importer.wrapMode = TextureWrapMode.Repeat;
@@ -393,7 +385,7 @@ namespace TacOps.Editor
                         if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
                         if (importer.sRGBTexture) { importer.sRGBTexture = false; dirty = true; }
                         if (importer.alphaIsTransparency) { importer.alphaIsTransparency = false; dirty = true; }
-                        if (importer.maxTextureSize != 2048) { importer.maxTextureSize = 2048; dirty = true; }
+                        if (importer.maxTextureSize != targetMaxSize) { importer.maxTextureSize = targetMaxSize; dirty = true; }
                         if (IsTileableDetailFileName(fileName) && importer.wrapMode != TextureWrapMode.Repeat)
                         {
                             importer.wrapMode = TextureWrapMode.Repeat;
@@ -404,9 +396,10 @@ namespace TacOps.Editor
                     {
                         if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
                         if (!importer.sRGBTexture) { importer.sRGBTexture = true; dirty = true; }
-                        if (importer.maxTextureSize != 2048) { importer.maxTextureSize = 2048; dirty = true; }
+                        if (importer.maxTextureSize != targetMaxSize) { importer.maxTextureSize = targetMaxSize; dirty = true; }
 
                         bool isAlphaOverlay = path.IndexOf("/Decals/", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                              fileName.StartsWith("Decal_", StringComparison.OrdinalIgnoreCase) ||
                                               fileName.IndexOf("Reticle", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                               fileName.IndexOf("OpticGlass", StringComparison.OrdinalIgnoreCase) >= 0;
                         if (isAlphaOverlay)
@@ -459,8 +452,8 @@ namespace TacOps.Editor
 
         /// <summary>
         /// Idempotently polishes TacOps_PC_Renderer.asset's ScreenSpaceAmbientOcclusion feature via SerializedObject
-        /// (Samples = High, Intensity = 0.38, DirectLightingStrength = 0.12, Radius = 0.26, Falloff = 80)
-        /// for crisp architectural grounding without crushing interior shadows or enemy readability.
+        /// (Samples = High, Intensity = 0.56, DirectLightingStrength = 0.07, Radius = 0.38, Falloff = 80)
+        /// for balanced architectural grounding alongside baked GI crevice AO and contact shadows.
         /// </summary>
         private static void ApplyRendererSsaoPolish(BuildStats stats)
         {
@@ -513,23 +506,23 @@ namespace TacOps.Editor
             }
 
             SerializedProperty intensityProp = settings.FindPropertyRelative("Intensity");
-            if (intensityProp != null && Mathf.Abs(intensityProp.floatValue - 0.38f) > 0.001f)
+            if (intensityProp != null && Mathf.Abs(intensityProp.floatValue - 0.56f) > 0.001f)
             {
-                intensityProp.floatValue = 0.38f;
+                intensityProp.floatValue = 0.56f;
                 dirty = true;
             }
 
             SerializedProperty directProp = settings.FindPropertyRelative("DirectLightingStrength");
-            if (directProp != null && Mathf.Abs(directProp.floatValue - 0.12f) > 0.001f)
+            if (directProp != null && Mathf.Abs(directProp.floatValue - 0.07f) > 0.001f)
             {
-                directProp.floatValue = 0.12f;
+                directProp.floatValue = 0.07f;
                 dirty = true;
             }
 
             SerializedProperty radiusProp = settings.FindPropertyRelative("Radius");
-            if (radiusProp != null && Mathf.Abs(radiusProp.floatValue - 0.26f) > 0.001f)
+            if (radiusProp != null && Mathf.Abs(radiusProp.floatValue - 0.38f) > 0.001f)
             {
-                radiusProp.floatValue = 0.26f;
+                radiusProp.floatValue = 0.38f;
                 dirty = true;
             }
 
@@ -945,59 +938,59 @@ namespace TacOps.Editor
                         ? new Vector2(14f, 12f)
                         : Vector2.one;
 
-                    // Daylight PBR balance: lift overly dark linear floor/concrete/steel albedos into realistic
-                    // outdoor tactical reflectance while preserving gritty contrast (never chalky, never black).
+                    // Physically energy-conserving daylight PBR tints (<= 1.0) so sunlit concrete stays crisp
+                    // without chalky blowout while 3-bounce GPU baked GI fills shadowed lanes naturally.
                     if (string.Equals(matName, "M_AsphaltFloor", StringComparison.Ordinal))
                     {
-                        baseColor *= new Color(1.26f, 1.28f, 1.32f, 1f);
-                        smoothness = Mathf.Min(smoothness, 0.74f);
-                        occStrength = 0.68f;
+                        baseColor *= new Color(0.96f, 0.97f, 1.00f, 1f);
+                        smoothness = Mathf.Min(smoothness, 0.68f);
+                        occStrength = 0.72f;
                     }
                     else if (string.Equals(matName, "M_WeatheredConcrete", StringComparison.Ordinal))
                     {
-                        baseColor *= new Color(1.14f, 1.15f, 1.16f, 1f);
-                        smoothness = Mathf.Min(smoothness, 0.82f);
+                        baseColor *= new Color(0.94f, 0.95f, 0.96f, 1f);
+                        smoothness = Mathf.Min(smoothness, 0.74f);
                         normalScale = Mathf.Max(normalScale, 1.05f);
-                        occStrength = 0.68f;
+                        occStrength = 0.72f;
                     }
                     else if (string.Equals(matName, "M_OliveSteel", StringComparison.Ordinal))
                     {
-                        baseColor *= new Color(1.08f, 1.10f, 1.06f, 1f);
-                        smoothness = Mathf.Min(smoothness, 0.84f);
-                        occStrength = 0.68f;
+                        baseColor *= new Color(0.96f, 0.98f, 0.94f, 1f);
+                        smoothness = Mathf.Min(smoothness, 0.80f);
+                        occStrength = 0.72f;
                     }
                     else if (string.Equals(matName, "M_RustSteel", StringComparison.Ordinal))
                     {
-                        baseColor *= new Color(1.10f, 1.08f, 1.06f, 1f);
-                        smoothness = Mathf.Min(smoothness, 0.84f);
-                        occStrength = 0.68f;
+                        baseColor *= new Color(0.97f, 0.95f, 0.93f, 1f);
+                        smoothness = Mathf.Min(smoothness, 0.80f);
+                        occStrength = 0.72f;
                     }
                     else if (string.Equals(matName, "M_SandbagBurlap", StringComparison.Ordinal))
                     {
-                        baseColor *= new Color(0.98f, 0.97f, 0.94f, 1f);
-                        occStrength = 0.72f;
+                        baseColor *= new Color(0.91f, 0.90f, 0.87f, 1f);
+                        occStrength = 0.74f;
                     }
                     else if (string.Equals(matName, "M_DarkGunmetal", StringComparison.Ordinal))
                     {
-                        baseColor *= new Color(1.20f, 1.22f, 1.26f, 1f);
-                        smoothness = Mathf.Min(smoothness, 0.85f);
-                        occStrength = 0.62f;
+                        baseColor *= new Color(0.96f, 0.97f, 1.00f, 1f);
+                        smoothness = Mathf.Min(smoothness, 0.82f);
+                        occStrength = 0.68f;
                     }
                     else if (string.Equals(matName, "M_SteelGrating", StringComparison.Ordinal))
                     {
-                        baseColor *= new Color(1.26f, 1.28f, 1.32f, 1f);
-                        smoothness = Mathf.Min(smoothness, 0.85f);
-                        occStrength = 0.55f;
+                        baseColor *= new Color(0.96f, 0.98f, 1.00f, 1f);
+                        smoothness = Mathf.Min(smoothness, 0.82f);
+                        occStrength = 0.64f;
                     }
                     else if (string.Equals(matName, "M_CratePolymer", StringComparison.Ordinal))
                     {
-                        baseColor *= new Color(1.12f, 1.14f, 1.10f, 1f);
-                        occStrength = 0.68f;
+                        baseColor *= new Color(0.95f, 0.97f, 0.93f, 1f);
+                        occStrength = 0.72f;
                     }
                     else if (string.Equals(matName, "M_WoodPlanks", StringComparison.Ordinal))
                     {
-                        baseColor *= new Color(1.12f, 1.10f, 1.06f, 1f);
-                        occStrength = 0.68f;
+                        baseColor *= new Color(0.96f, 0.94f, 0.91f, 1f);
+                        occStrength = 0.72f;
                     }
                     else if (string.Equals(matName, "M_FloodlightLens", StringComparison.Ordinal))
                     {
@@ -1012,6 +1005,12 @@ namespace TacOps.Editor
                     {
                         emissionHdr *= 0.95f;
                     }
+
+                    baseColor = new Color(
+                        Mathf.Min(baseColor.r, 1.0f),
+                        Mathf.Min(baseColor.g, 1.0f),
+                        Mathf.Min(baseColor.b, 1.0f),
+                        baseColor.a);
 
                     ConfigureUrpLit(
                         mat,
@@ -1085,7 +1084,9 @@ namespace TacOps.Editor
             // Skybox/Cubemap multiplies by unity_ColorSpaceDouble (~4.59x linear), so ~0.51 sRGB keeps crisp rich blue daylight sky
             skyboxMat.SetColor("_Tint", new Color(0.505f, 0.508f, 0.514f, 1f));
             skyboxMat.SetFloat("_Exposure", 1.16f);
-            skyboxMat.SetFloat("_Rotation", 198f);
+            // Skybox/Cubemap rotation = 174 deg locks HDRI sun disc centroid (u = 214.32 deg, elev = 47.74 deg)
+            // directly to DirectionalKeyLight_DaySun Euler(47.74, 40.32, 0) for dramatic 3/4 cross-lighting.
+            skyboxMat.SetFloat("_Rotation", TacOpsLightingOverhaulV14.SkyboxRotationDeg);
             EditorUtility.SetDirty(skyboxMat);
             stats.MaterialsCreatedOrUpdated++;
 
@@ -1246,10 +1247,10 @@ namespace TacOps.Editor
                     GetMatTex(visorSourceKey, MetallicGlossMapId, "Assets/TacOps/Textures/Enemies/Enemy_Visor_Amber_MetallicSmoothness.png"),
                     GetMatTex(visorSourceKey, OcclusionMapId, "Assets/TacOps/Textures/Enemies/Enemy_Visor_Amber_AO.png"),
                     GetMatTex(visorSourceKey, EmissionMapId, "Assets/TacOps/Textures/Enemies/Enemy_Visor_Amber_Emission.png"),
-                    new Color(1.0f, 0.56f, 0.22f, 1f),
-                    1f, 1f, 0.4f, 0.25f,
+                    new Color(1.00f, 0.56f, 0.22f, 1f),
+                    1f, 1f, 0.4f, 0.38f,
                     emissionEnabled: true,
-                    emissionHdr: new Color(1.0f, 0.42f, 0.10f) * 4.5f,
+                    emissionHdr: new Color(1.0f, 0.42f, 0.10f) * 2.20f,
                     tiling: GetMatTiling(visorSourceKey, new Vector2(2f, 2f)),
                     isTransparent: false,
                     doubleSided: false,
@@ -1273,11 +1274,11 @@ namespace TacOps.Editor
                     GetMatTex(heavyBaseMatKey, BumpMapId, "Assets/TacOps/Textures/Enemies/Enemy_Heavy_Armor_Normal.png"),
                     GetMatTex(heavyBaseMatKey, MetallicGlossMapId, "Assets/TacOps/Textures/Enemies/Enemy_Heavy_Armor_MetallicSmoothness.png"),
                     GetMatTex(heavyBaseMatKey, OcclusionMapId, "Assets/TacOps/Textures/Enemies/Enemy_Heavy_Armor_AO.png"),
-                    cmdArmorAlbedo,
-                    new Color(1.34f, 1.42f, 1.56f, 1f),
-                    1f, 1f, 1.15f, 0.35f,
-                    emissionEnabled: true,
-                    emissionHdr: new Color(0.14f, 0.16f, 0.20f),
+                    null,
+                    new Color(0.95f, 0.98f, 1.00f, 1f),
+                    1f, 1f, 1.15f, 0.40f,
+                    emissionEnabled: false,
+                    emissionHdr: Color.black,
                     tiling: GetMatTiling(heavyBaseMatKey, Vector2.one),
                     isTransparent: false,
                     doubleSided: false,
@@ -1302,10 +1303,10 @@ namespace TacOps.Editor
                     GetMatTex(trimSourceKey, MetallicGlossMapId, "Assets/TacOps/Textures/Enemies/Enemy_Heavy_HazardTrim_MetallicSmoothness.png"),
                     GetMatTex(trimSourceKey, OcclusionMapId, "Assets/TacOps/Textures/Enemies/Enemy_Heavy_HazardTrim_AO.png"),
                     GetMatTex(visorSourceKey, EmissionMapId, "Assets/TacOps/Textures/Enemies/Enemy_Visor_Amber_Emission.png"),
-                    new Color(1.35f, 0.92f, 0.24f, 1f),
-                    1f, 1f, 0.9f, 0.22f,
+                    new Color(1.00f, 0.74f, 0.24f, 1f),
+                    1f, 1f, 0.9f, 0.38f,
                     emissionEnabled: true,
-                    emissionHdr: new Color(1.0f, 0.58f, 0.10f) * 1.65f,
+                    emissionHdr: new Color(0.55f, 0.32f, 0.06f),
                     tiling: GetMatTiling(trimSourceKey, new Vector2(3f, 3f)),
                     isTransparent: false,
                     doubleSided: false,
@@ -1339,8 +1340,9 @@ namespace TacOps.Editor
         /// <summary>
         /// Calibrates enemy tactical materials for crisp 5m-60m silhouette readability in both daylight and
         /// shaded interiors: reduces overly heavy baked contact AO, lifts near-black cloth/armor albedos into
-        /// grounded military hues, accentuates visor optics &amp; shoulder/collar markings, and adds a subtle
-        /// non-blooming ambient visibility floor so operators never vanish into shadowed walls.
+        /// Restores physically grounded, energy-conserving enemy operator albedos (&lt;= 1.0) with balanced
+        /// occlusion (0.48-0.58) and zero unlit flat uniform emission floor so operators catch real warm-sun,
+        /// cool-sky IBL, and dense 3D LightProbe indirect GI while retaining crisp visor/role optics.
         /// </summary>
         private static void ApplyEnemyReadabilityOverrides(
             string matName,
@@ -1354,142 +1356,166 @@ namespace TacOps.Editor
             switch (matName)
             {
                 case "Mat_Enemy_Rifleman_Uniform":
-                    baseColor = new Color(1.30f, 1.34f, 1.28f, 1f);
-                    occStrength = 0.35f;
-                    emissionEnabled = albedoTex != null;
-                    emissionTex = albedoTex;
-                    emissionHdr = new Color(0.12f, 0.13f, 0.12f);
+                    baseColor = new Color(0.97f, 1.00f, 0.95f, 1f);
+                    occStrength = 0.40f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_Rifleman_Gear":
-                    baseColor = new Color(1.18f, 1.18f, 1.06f, 1f);
-                    occStrength = 0.35f;
-                    emissionEnabled = albedoTex != null;
-                    emissionTex = albedoTex;
-                    emissionHdr = new Color(0.12f, 0.13f, 0.10f);
+                    baseColor = new Color(0.97f, 0.96f, 0.91f, 1f);
+                    occStrength = 0.40f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_Helmet_Olive":
-                    baseColor = new Color(1.22f, 1.26f, 1.12f, 1f);
-                    occStrength = 0.34f;
-                    emissionEnabled = albedoTex != null;
-                    emissionTex = albedoTex;
-                    emissionHdr = new Color(0.14f, 0.16f, 0.12f);
+                    baseColor = new Color(0.96f, 0.99f, 0.92f, 1f);
+                    occStrength = 0.38f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_Rifleman_TacGear":
-                    baseColor = new Color(1.30f, 1.28f, 1.24f, 1f);
-                    occStrength = 0.36f;
+                    baseColor = new Color(0.98f, 0.97f, 0.95f, 1f);
+                    occStrength = 0.42f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_Boots_Tan":
-                    baseColor = new Color(1.10f, 1.08f, 1.04f, 1f);
-                    occStrength = 0.36f;
+                    baseColor = new Color(0.95f, 0.93f, 0.90f, 1f);
+                    occStrength = 0.42f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_Rusher_Uniform":
-                    baseColor = new Color(1.40f, 1.44f, 1.50f, 1f);
-                    occStrength = 0.34f;
-                    emissionEnabled = albedoTex != null;
-                    emissionTex = albedoTex;
-                    emissionHdr = new Color(0.16f, 0.17f, 0.20f);
+                    baseColor = new Color(0.96f, 0.98f, 1.00f, 1f);
+                    occStrength = 0.38f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_Rusher_Gear":
-                    baseColor = new Color(1.36f, 1.34f, 1.32f, 1f);
-                    occStrength = 0.34f;
-                    emissionEnabled = albedoTex != null;
-                    emissionTex = albedoTex;
-                    emissionHdr = new Color(0.15f, 0.15f, 0.16f);
+                    baseColor = new Color(0.98f, 0.98f, 1.00f, 1f);
+                    occStrength = 0.40f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_Helmet_Slate":
-                    baseColor = new Color(1.36f, 1.40f, 1.46f, 1f);
-                    occStrength = 0.32f;
-                    emissionEnabled = albedoTex != null;
-                    emissionTex = albedoTex;
-                    emissionHdr = new Color(0.16f, 0.17f, 0.20f);
+                    baseColor = new Color(0.96f, 0.98f, 1.00f, 1f);
+                    occStrength = 0.38f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_Rusher_TacGear":
-                    baseColor = new Color(1.34f, 1.34f, 1.36f, 1f);
-                    occStrength = 0.35f;
+                    baseColor = new Color(0.98f, 0.98f, 1.00f, 1f);
+                    occStrength = 0.40f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_Rusher_CrimsonTrim":
-                    baseColor = new Color(1.34f, 1.12f, 1.10f, 1f);
-                    occStrength = 0.24f;
+                    baseColor = new Color(1.00f, 0.86f, 0.84f, 1f);
+                    occStrength = 0.38f;
                     emissionEnabled = albedoTex != null;
                     emissionTex = albedoTex;
-                    emissionHdr = new Color(1.15f, 0.22f, 0.18f);
+                    emissionHdr = new Color(0.42f, 0.08f, 0.07f);
                     break;
 
                 case "Mat_Enemy_Heavy_UnderSuit":
-                    baseColor = new Color(1.36f, 1.38f, 1.34f, 1f);
-                    occStrength = 0.34f;
-                    emissionEnabled = albedoTex != null;
-                    emissionTex = albedoTex;
-                    emissionHdr = new Color(0.14f, 0.15f, 0.15f);
+                    baseColor = new Color(0.97f, 0.99f, 0.96f, 1f);
+                    occStrength = 0.40f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_Heavy_Armor":
-                    baseColor = new Color(1.32f, 1.34f, 1.38f, 1f);
-                    occStrength = 0.35f;
-                    emissionEnabled = albedoTex != null;
-                    emissionTex = albedoTex;
-                    emissionHdr = new Color(0.14f, 0.15f, 0.16f);
+                    baseColor = new Color(0.96f, 0.98f, 1.00f, 1f);
+                    occStrength = 0.42f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_Heavy_Gear":
-                    baseColor = new Color(1.18f, 1.20f, 1.12f, 1f);
-                    occStrength = 0.35f;
-                    emissionEnabled = albedoTex != null;
-                    emissionTex = albedoTex;
-                    emissionHdr = new Color(0.12f, 0.13f, 0.11f);
+                    baseColor = new Color(0.97f, 0.98f, 0.93f, 1f);
+                    occStrength = 0.42f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_Heavy_TacGear":
-                    baseColor = new Color(1.30f, 1.28f, 1.26f, 1f);
-                    occStrength = 0.36f;
+                    baseColor = new Color(0.98f, 0.97f, 0.96f, 1f);
+                    occStrength = 0.42f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_Heavy_HazardTrim":
-                    baseColor = new Color(1.36f, 1.18f, 1.14f, 1f);
-                    occStrength = 0.24f;
+                    baseColor = new Color(1.00f, 0.88f, 0.84f, 1f);
+                    occStrength = 0.38f;
                     emissionEnabled = albedoTex != null;
                     emissionTex = albedoTex;
-                    emissionHdr = new Color(1.20f, 0.26f, 0.18f);
+                    emissionHdr = new Color(0.45f, 0.10f, 0.07f);
                     break;
 
                 case "Mat_Enemy_Skin":
-                    baseColor = new Color(1.04f, 1.02f, 1.00f, 1f);
-                    occStrength = 0.30f;
+                    baseColor = new Color(0.98f, 0.96f, 0.94f, 1f);
+                    occStrength = 0.38f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_TacGear_Dark":
-                    baseColor = new Color(1.32f, 1.33f, 1.35f, 1f);
-                    occStrength = 0.50f;
+                    baseColor = new Color(0.97f, 0.98f, 1.00f, 1f);
+                    occStrength = 0.43f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_WeaponMetal":
-                    baseColor = new Color(1.26f, 1.28f, 1.32f, 1f);
-                    occStrength = 0.50f;
+                    baseColor = new Color(0.96f, 0.98f, 1.00f, 1f);
+                    occStrength = 0.44f;
+                    emissionEnabled = false;
+                    emissionTex = null;
+                    emissionHdr = Color.black;
                     break;
 
                 case "Mat_Enemy_BrassAmmo":
-                    occStrength = 0.50f;
+                    baseColor = new Color(1.00f, 0.98f, 0.94f, 1f);
+                    occStrength = 0.42f;
                     break;
 
                 case "Mat_Enemy_Visor_Amber":
-                    occStrength = 0.25f;
+                    baseColor = new Color(1.00f, 0.98f, 0.94f, 1f);
+                    occStrength = 0.38f;
                     emissionEnabled = true;
-                    emissionHdr = new Color(1.0f, 0.68f, 0.08f) * 2.20f;
+                    emissionHdr = new Color(1.0f, 0.68f, 0.08f) * 1.40f;
                     break;
 
                 case "Mat_Enemy_Visor_Crimson":
-                    occStrength = 0.25f;
+                    baseColor = new Color(1.00f, 0.94f, 0.94f, 1f);
+                    occStrength = 0.38f;
                     emissionEnabled = true;
-                    emissionHdr = new Color(1.0f, 0.24f, 0.18f) * 2.90f;
+                    emissionHdr = new Color(1.0f, 0.24f, 0.18f) * 1.65f;
                     break;
             }
         }
@@ -3296,7 +3322,7 @@ namespace TacOps.Editor
             Camera mainCam = mainCamGo.AddComponent<Camera>();
             mainCam.fieldOfView = 78f;
             mainCam.nearClipPlane = 0.08f;
-            mainCam.farClipPlane = 260f;
+            mainCam.farClipPlane = HarborDepotMaterialLibrary.DefaultCameraFarClip;
             mainCam.cullingMask = TacOpsLayers.MainCameraCullingMask;
             mainCam.allowHDR = true;
             mainCam.allowMSAA = true;
@@ -3733,14 +3759,14 @@ namespace TacOps.Editor
             {
                 float gz = gateZs[i];
                 GameObject arch = PlaceArenaPiece(fbxGateArch, $"East_BreachGate_{i + 1}", perimeterGroup, new Vector3(25.7f, 0f, gz), -90f, arenaMaterials);
-                // Crisp neutral-daylight bounce inside the shaded East Breach Vestibule (non-shadow-casting)
+                // Subtle Mixed practical bounce inside the shaded East Breach Vestibule (occluded indirect GI in lightmaps)
                 CreatePracticalPointLight(
                     $"EastVestibule_DaylightFill_{i + 1}",
                     lightingRoot.transform,
                     new Vector3(28.4f, 3.0f, gz),
                     daylightInteriorFill,
-                    19.0f,
-                    14.0f);
+                    9.8f,
+                    12.0f);
                 // Frame arch sides with structural pillars
                 PlaceArenaPiece(fbxPillar, $"EastGate_PillarN_{i + 1}", perimeterGroup, new Vector3(25.7f, 0f, gz + 2.95f), 0f, arenaMaterials);
                 PlaceArenaPiece(fbxPillar, $"EastGate_PillarS_{i + 1}", perimeterGroup, new Vector3(25.7f, 0f, gz - 2.95f), 0f, arenaMaterials);
@@ -3804,10 +3830,10 @@ namespace TacOps.Editor
 
             PlaceArenaPiece(fbxCrates, "Staging_Crates_SW", stagingGroup, new Vector3(-23.2f, 0f, -5.2f), 18f, arenaMaterials);
             PlaceArenaPiece(fbxCrates, "Staging_Crates_NW", stagingGroup, new Vector3(-23.5f, 0f, 11.8f), -12f, arenaMaterials);
-            // Soft neutral-daylight fill lights across the West Staging Bay so covered/walled staging stays cleanly readable
-            CreatePracticalPointLight("Staging_DaylightFill_Center", lightingRoot.transform, new Vector3(-20.2f, 3.0f, 0.0f), daylightInteriorFill, 19.0f, 15.0f);
-            CreatePracticalPointLight("Staging_DaylightFill_North", lightingRoot.transform, new Vector3(-19.5f, 2.9f, 8.5f), warmInteriorFill, 16.0f, 14.0f);
-            CreatePracticalPointLight("Staging_DaylightFill_South", lightingRoot.transform, new Vector3(-19.5f, 2.9f, -8.5f), warmInteriorFill, 16.0f, 14.0f);
+            // Subtle Mixed practical fill across West Staging Bay (baked multi-bounce GI preserves crisp shadow depth)
+            CreatePracticalPointLight("Staging_DaylightFill_Center", lightingRoot.transform, new Vector3(-20.2f, 3.0f, 0.0f), daylightInteriorFill, 8.8f, 12.0f);
+            CreatePracticalPointLight("Staging_DaylightFill_North", lightingRoot.transform, new Vector3(-19.5f, 2.9f, 8.5f), warmInteriorFill, 7.6f, 11.0f);
+            CreatePracticalPointLight("Staging_DaylightFill_South", lightingRoot.transform, new Vector3(-19.5f, 2.9f, -8.5f), warmInteriorFill, 7.6f, 11.0f);
 
             // -----------------------------------------------------------------
             // D. Center Killbox Courtyard (Angled Containers, Jersey Barriers, Sandbags, Barrels, Floodlights)
@@ -3879,19 +3905,21 @@ namespace TacOps.Editor
 
                 Light spot = spotGo.AddComponent<Light>();
                 spot.type = LightType.Spot;
+                spot.lightmapBakeType = LightmapBakeType.Mixed;
                 spot.color = TacOpsPalette.FloodlightAmber;
-                spot.intensity = 38f;
-                spot.range = 34f;
-                spot.spotAngle = 88f;
-                spot.innerSpotAngle = 44f;
+                spot.intensity = 14f;
+                spot.bounceIntensity = 1.15f;
+                spot.range = 28f;
+                spot.spotAngle = 84f;
+                spot.innerSpotAngle = 42f;
                 spot.shadows = LightShadows.None;
 
                 stats.FloodlightTowersPlaced++;
             }
 
-            // Soft courtyard bounce fills between angled shipping containers so shaded lane pockets never turn black
-            CreatePracticalPointLight("Killbox_ContainerBounce_West", lightingRoot.transform, new Vector3(-2.5f, 3.4f, 1.0f), daylightInteriorFill, 14.0f, 16.0f);
-            CreatePracticalPointLight("Killbox_ContainerBounce_East", lightingRoot.transform, new Vector3(10.5f, 3.4f, 0.5f), warmInteriorFill, 14.0f, 16.0f);
+            // Gentle Mixed bounce accents between angled shipping containers (real skybox SH + 3-bounce GI carry shadow fill)
+            CreatePracticalPointLight("Killbox_ContainerBounce_West", lightingRoot.transform, new Vector3(-2.5f, 3.4f, 1.0f), daylightInteriorFill, 4.8f, 10.5f);
+            CreatePracticalPointLight("Killbox_ContainerBounce_East", lightingRoot.transform, new Vector3(10.5f, 3.4f, 0.5f), warmInteriorFill, 4.8f, 10.5f);
 
             // -----------------------------------------------------------------
             // E. North 3.2m Elevated Steel Catwalk (3 connected 4m platforms + dual snapped stairs + NavMeshLinks)
@@ -3923,18 +3951,18 @@ namespace TacOps.Editor
             // North lane ground cover + crisp neutral-daylight fill under the catwalk deck & both steel staircases
             PlaceArenaPiece(fbxCrates, "NorthLane_Crates_West", northGroup, new Vector3(-6.2f, 0f, 11.4f), -16f, arenaMaterials);
             PlaceArenaPiece(fbxJersey, "NorthLane_Barrier_East", northGroup, new Vector3(14.5f, 0f, 14.2f), 82f, arenaMaterials);
-            CreatePracticalPointLight("NorthCatwalk_UnderDaylightFill", lightingRoot.transform, new Vector3(0.0f, 2.35f, catwalkZ), daylightInteriorFill, 18.0f, 14.0f);
-            CreatePracticalPointLight("NorthCatwalk_UnderFill_West", lightingRoot.transform, new Vector3(-6.5f, 2.35f, catwalkZ), warmInteriorFill, 14.0f, 12.0f);
-            CreatePracticalPointLight("NorthCatwalk_UnderFill_East", lightingRoot.transform, new Vector3(+6.5f, 2.35f, catwalkZ), warmInteriorFill, 14.0f, 12.0f);
+            CreatePracticalPointLight("NorthCatwalk_UnderDaylightFill", lightingRoot.transform, new Vector3(0.0f, 2.35f, catwalkZ), daylightInteriorFill, 9.8f, 12.0f);
+            CreatePracticalPointLight("NorthCatwalk_UnderFill_West", lightingRoot.transform, new Vector3(-6.5f, 2.35f, catwalkZ), warmInteriorFill, 7.6f, 11.0f);
+            CreatePracticalPointLight("NorthCatwalk_UnderFill_East", lightingRoot.transform, new Vector3(+6.5f, 2.35f, catwalkZ), warmInteriorFill, 7.6f, 11.0f);
 
             // -----------------------------------------------------------------
             // F. South CQB Flank Alley (Pass-Through Container + Crate Stacks + Cover)
             // -----------------------------------------------------------------
             Transform southGroup = CreateGroup(envRoot.transform, "South_CQB_Flank_Alley");
             PlaceArenaPiece(fbxPassThrough, "Container_SouthPassThrough", southGroup, new Vector3(-2.4f, 0f, -16.2f), 0f, arenaMaterials);
-            CreatePracticalPointLight("SouthTunnel_DaylightFill", lightingRoot.transform, new Vector3(-2.4f, 1.95f, -16.2f), warmInteriorFill, 19.0f, 10.5f);
-            CreatePracticalPointLight("SouthAlley_DaylightFill_West", lightingRoot.transform, new Vector3(-10.0f, 2.8f, -16.0f), daylightInteriorFill, 15.0f, 14.0f);
-            CreatePracticalPointLight("SouthAlley_DaylightFill_East", lightingRoot.transform, new Vector3(+9.5f, 2.8f, -16.0f), daylightInteriorFill, 15.0f, 14.0f);
+            CreatePracticalPointLight("SouthTunnel_DaylightFill", lightingRoot.transform, new Vector3(-2.4f, 1.95f, -16.2f), warmInteriorFill, 12.0f, 10.5f);
+            CreatePracticalPointLight("SouthAlley_DaylightFill_West", lightingRoot.transform, new Vector3(-10.0f, 2.8f, -16.0f), daylightInteriorFill, 5.2f, 10.5f);
+            CreatePracticalPointLight("SouthAlley_DaylightFill_East", lightingRoot.transform, new Vector3(+9.5f, 2.8f, -16.0f), daylightInteriorFill, 5.2f, 10.5f);
 
             PlaceArenaPiece(fbxCrates, "SouthAlley_Crates_West", southGroup, new Vector3(-11.4f, 0f, -15.4f), 20f, arenaMaterials);
             PlaceArenaPiece(fbxCrates, "SouthAlley_Crates_MidEast", southGroup, new Vector3(4.8f, 0f, -17.8f), -14f, arenaMaterials);
@@ -3951,6 +3979,28 @@ namespace TacOps.Editor
             PlaceFloorDecal("Decal_LaneB_East", decalsGroup, new Vector3(20.6f, 0.08f, -12.0f), -90f, new Vector3(2.4f, 2.4f, 0.5f), decalMaterials["Decal_TacticalLaneStencil_B"]);
             PlaceFloorDecal("Decal_CourtyardScorch_1", decalsGroup, new Vector3(-1.8f, 0.08f, 0.4f), 22f, new Vector3(3.4f, 3.4f, 0.5f), decalMaterials["Decal_ScorchMark"]);
             PlaceFloorDecal("Decal_CourtyardScorch_2", decalsGroup, new Vector3(11.4f, 0.08f, -2.2f), 115f, new Vector3(3.0f, 3.0f, 0.5f), decalMaterials["Decal_ScorchMark"]);
+
+            // -----------------------------------------------------------------
+            // G2. Phase 17 Subtle Distant Skyline & 2 Outer-Apron Waist-High Vault Hesco Barriers
+            //     (Preserves classic Killhouse sightlines, all spawns, and all 3 ReflectionProbes!)
+            // -----------------------------------------------------------------
+            if (HarborDepotMaterialLibrary.HasManifest())
+            {
+                Dictionary<string, Material> hdMats = HarborDepotMaterialLibrary.ReloadFreshMaterials();
+                Transform vaultApronGrp = CreateGroup(envRoot.transform, "OuterApron_Vault_Barriers");
+                HarborDepotMaterialLibrary.PlaceHdHescoBarrier("Killhouse_Hesco_WestStagingSouth", vaultApronGrp, new Vector3(-20.8f, 0f, -10.4f), 6f, hdMats);
+                HarborDepotMaterialLibrary.PlaceHdHescoBarrier("Killhouse_Hesco_NorthEastApron", vaultApronGrp, new Vector3(+16.2f, 0f, +19.0f), 86f, hdMats);
+
+                GameObject skylineRoot = new GameObject("Killhouse_Distant_Skyline_L0");
+                skylineRoot.layer = TacOpsLayers.Default;
+                (string name, Vector3 pos, float yaw)[] khWarehouses =
+                {
+                    ("KH_Skyline_Warehouse_NW", new Vector3(-68f, 0f, +36f),  78f),
+                    ("KH_Skyline_Warehouse_SE", new Vector3(+76f, 0f, -30f), -84f)
+                };
+                HarborDepotMaterialLibrary.PlaceExteriorSkylineRing(
+                    skylineRoot.transform, hdMats, includeHarborWater: false, cranes: null, warehouses: khWarehouses, silos: null, apronY: -0.26f);
+            }
 
             // -----------------------------------------------------------------
             // H. Crisp Daylight Lighting, Mist, ACES Volume, Reflection & Light Probes
@@ -3975,7 +4025,8 @@ namespace TacOps.Editor
             Transform cameraEffectsHolder = FindDeepChild(playerInstance.transform, "CameraEffectsHolder");
             CinemachineBrain mainCameraBrain = mainCamera.GetComponent<CinemachineBrain>();
 
-            // Re-verify 3-camera URP stack & Post-Processing on scene instance
+            // Re-verify 3-camera URP stack, 720m far clip (distant mountain ring) & Post-Processing on scene instance
+            mainCamera.farClipPlane = HarborDepotMaterialLibrary.DefaultCameraFarClip;
             UniversalAdditionalCameraData mainUacd = mainCamera.GetUniversalAdditionalCameraData();
             mainUacd.renderPostProcessing = true;
             mainUacd.cameraStack.Clear();
@@ -3996,7 +4047,7 @@ namespace TacOps.Editor
             LensSettings orbitLens = titleOrbitCam.Lens;
             orbitLens.FieldOfView = 58f;
             orbitLens.NearClipPlane = 0.1f;
-            orbitLens.FarClipPlane = 260f;
+            orbitLens.FarClipPlane = HarborDepotMaterialLibrary.DefaultCameraFarClip;
             titleOrbitCam.Lens = orbitLens;
             titleOrbitCam.Priority = 20;
 
@@ -4228,48 +4279,37 @@ namespace TacOps.Editor
 
         private static void ConfigureLightingAndAtmosphere(Transform lightingRoot, Material skyboxMat)
         {
-            // Crisp Daylight Skybox & Balanced Daylight Trilight Ambient (bright sky, open equator, grounded bounce)
+            // Authentic HDRI Skybox Spherical-Harmonics Ambient (warm sunlit faces vs cool azure sky-filled shadows)
             RenderSettings.skybox = skyboxMat;
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = ParseHex("#B0CDE8", new Color(0.690f, 0.804f, 0.910f, 1f));
-            RenderSettings.ambientEquatorColor = ParseHex("#92A4B6", new Color(0.573f, 0.643f, 0.714f, 1f));
-            RenderSettings.ambientGroundColor = ParseHex("#6C665E", new Color(0.424f, 0.400f, 0.369f, 1f));
-            RenderSettings.ambientIntensity = 1.15f;
-            RenderSettings.subtractiveShadowColor = ParseHex("#6B7F94", new Color(0.420f, 0.498f, 0.580f, 1f));
+            RenderSettings.ambientMode = AmbientMode.Skybox;
+            RenderSettings.ambientIntensity = TacOpsLightingOverhaulV14.AmbientIntensity;
+            RenderSettings.subtractiveShadowColor = ParseHex(TacOpsLightingOverhaulV14.SubtractiveShadowHex, new Color(0.353f, 0.439f, 0.565f, 1f));
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
-            RenderSettings.reflectionIntensity = 1.08f;
+            RenderSettings.reflectionIntensity = TacOpsLightingOverhaulV14.ReflectionIntensity;
 
-            // Subtle Bright Daylight Atmospheric Mist (crisp aerial perspective, zero dark fog)
+            // ExponentialSquared Rayleigh aerial perspective: <2% haze at 50m, 4.3% at 75m, ~55% across 320m coastal ridge
             RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogColor = ParseHex("#C0D2E3", TacOpsPalette.DayFogMist);
-            RenderSettings.fogDensity = 0.0019f;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = ParseHex(TacOpsLightingOverhaulV14.HorizonFogHex, new Color(0.753f, 0.796f, 0.878f, 1f));
+            RenderSettings.fogDensity = TacOpsLightingOverhaulV14.HorizonFogDensity;
 
-            // Crisp Afternoon Daylight Sun (50 deg pitch, 48 deg yaw for sculptural shadows with readable bounce)
+            // Physical Mixed Directional Key Sun aligned to exact 0.0 deg HDRI skybox sun disc (47.74 pitch, 40.32 yaw)
+            // Unphysical shadowless opposite-angle DirectionalFillLight_SkyBounce intentionally removed; real GPU GI + sky SH fill shade.
             GameObject keyGo = new GameObject("DirectionalKeyLight_DaySun");
             keyGo.transform.SetParent(lightingRoot, false);
             keyGo.transform.position = new Vector3(0f, 22f, 0f);
-            keyGo.transform.rotation = Quaternion.Euler(50f, 48f, 0f);
+            keyGo.transform.rotation = Quaternion.Euler(TacOpsLightingOverhaulV14.SunPitchDeg, TacOpsLightingOverhaulV14.SunYawDeg, 0f);
             Light keyLight = keyGo.AddComponent<Light>();
             keyLight.type = LightType.Directional;
-            keyLight.color = ParseHex("#FFF5E2", TacOpsPalette.DaySunWarm);
-            keyLight.intensity = 2.80f;
+            keyLight.lightmapBakeType = LightmapBakeType.Mixed;
+            keyLight.color = ParseHex(TacOpsLightingOverhaulV14.SunColorHex, new Color(1.0f, 0.933f, 0.831f, 1f));
+            keyLight.intensity = TacOpsLightingOverhaulV14.SunIntensity;
+            keyLight.bounceIntensity = TacOpsLightingOverhaulV14.SunBounceIntensity;
             keyLight.shadows = LightShadows.Soft;
-            keyLight.shadowStrength = 0.55f;
-            keyLight.shadowBias = 0.035f;
-            keyLight.shadowNormalBias = 0.30f;
+            keyLight.shadowStrength = TacOpsLightingOverhaulV14.SunShadowStrength;
+            keyLight.shadowBias = TacOpsLightingOverhaulV14.SunShadowBias;
+            keyLight.shadowNormalBias = TacOpsLightingOverhaulV14.SunShadowNormalBias;
             RenderSettings.sun = keyLight;
-
-            // Opposite-Angle Cool-Sky Bounce Fill Directional Light (no shadows; models shadow-side walls, containers & enemies cleanly)
-            GameObject fillGo = new GameObject("DirectionalFillLight_SkyBounce");
-            fillGo.transform.SetParent(lightingRoot, false);
-            fillGo.transform.position = new Vector3(0f, 18f, 0f);
-            fillGo.transform.rotation = Quaternion.Euler(26f, 228f, 0f);
-            Light fillLight = fillGo.AddComponent<Light>();
-            fillLight.type = LightType.Directional;
-            fillLight.color = ParseHex("#C2DAF5", new Color(0.761f, 0.855f, 0.961f, 1f));
-            fillLight.intensity = 0.45f;
-            fillLight.shadows = LightShadows.None;
 
             // Global Daylight ACES Post-Processing Volume (updated deterministically in TacOps_VolumeProfile.asset)
             VolumeProfile profile = ConfigureDaylightVolumeProfile();
@@ -4303,7 +4343,8 @@ namespace TacOps.Editor
                 rp.size = p.size;
                 rp.resolution = 256;
                 rp.hdr = true;
-                rp.intensity = 1.02f;
+                rp.intensity = TacOpsLightingOverhaulV14.ReflectionIntensity;
+                rp.farClipPlane = HarborDepotMaterialLibrary.DefaultCameraFarClip;
                 rp.cullingMask = TacOpsLayers.WorldGeometryMask;
 
                 string exrPath = $"Assets/TacOps/Scenes/{p.name}.exr";
@@ -4352,48 +4393,49 @@ namespace TacOps.Editor
             EditorUtility.SetDirty(tonemapping);
 
             Bloom bloom = GetOrAddVolumeOverride<Bloom>(profile);
-            bloom.threshold.Override(1.32f);
-            bloom.intensity.Override(0.18f);
-            bloom.scatter.Override(0.55f);
+            bloom.threshold.Override(1.18f);
+            bloom.intensity.Override(0.28f);
+            bloom.scatter.Override(0.65f);
             EditorUtility.SetDirty(bloom);
 
             ColorAdjustments colorAdj = GetOrAddVolumeOverride<ColorAdjustments>(profile);
-            colorAdj.contrast.Override(7f);
-            colorAdj.saturation.Override(7f);
-            colorAdj.postExposure.Override(0.08f);
+            colorAdj.contrast.Override(10f);
+            colorAdj.saturation.Override(8f);
+            colorAdj.postExposure.Override(0.06f);
             EditorUtility.SetDirty(colorAdj);
 
             Vignette vignette = GetOrAddVolumeOverride<Vignette>(profile);
-            vignette.intensity.Override(0.08f);
-            vignette.smoothness.Override(0.52f);
+            vignette.intensity.Override(0.11f);
+            vignette.smoothness.Override(0.48f);
             vignette.color.Override(ParseHex("#121822", TacOpsPalette.ShadowSlate));
             EditorUtility.SetDirty(vignette);
 
             FilmGrain filmGrain = GetOrAddVolumeOverride<FilmGrain>(profile);
             filmGrain.type.Override(FilmGrainLookup.Thin1);
-            filmGrain.intensity.Override(0.04f);
+            filmGrain.intensity.Override(0.045f);
             EditorUtility.SetDirty(filmGrain);
 
             WhiteBalance whiteBalance = GetOrAddVolumeOverride<WhiteBalance>(profile);
-            whiteBalance.temperature.Override(3f);
+            whiteBalance.temperature.Override(4f);
+            whiteBalance.tint.Override(-1f);
             EditorUtility.SetDirty(whiteBalance);
 
-            // Lift deep shadow regions proportionally while keeping highlights crisp (never chalky, never pitch-black)
+            // Warm sunlit highlights vs subtle cool-slate shadow richness with open midtones for instant target readability
             ShadowsMidtonesHighlights smh = GetOrAddVolumeOverride<ShadowsMidtonesHighlights>(profile);
-            smh.shadows.Override(new Vector4(1.00f, 1.01f, 1.02f, 0.07f));
-            smh.midtones.Override(new Vector4(1.00f, 1.00f, 1.00f, 0.00f));
-            smh.highlights.Override(new Vector4(1.00f, 1.00f, 0.99f, -0.04f));
+            smh.shadows.Override(new Vector4(0.94f, 0.98f, 1.05f, 0.04f));
+            smh.midtones.Override(new Vector4(1.00f, 1.00f, 1.00f, 0.02f));
+            smh.highlights.Override(new Vector4(1.03f, 1.01f, 0.97f, 0.02f));
             smh.shadowsStart.Override(0.00f);
             smh.shadowsEnd.Override(0.32f);
-            smh.highlightsStart.Override(0.55f);
+            smh.highlightsStart.Override(0.60f);
             smh.highlightsEnd.Override(1.00f);
             EditorUtility.SetDirty(smh);
 
-            // Clean black point (zero milky lift) + gentle lower-midtone openness for shadowed interior combat visibility
+            // Anchored true black point (lift.w = 0 strictly — zero milky grey pedestal!) with balanced midtone openness
             LiftGammaGain lgg = GetOrAddVolumeOverride<LiftGammaGain>(profile);
-            lgg.lift.Override(new Vector4(1.00f, 1.00f, 1.00f, 0.00f));
-            lgg.gamma.Override(new Vector4(1.00f, 1.00f, 1.00f, 0.018f));
-            lgg.gain.Override(new Vector4(1.00f, 1.00f, 1.00f, 0.00f));
+            lgg.lift.Override(new Vector4(0.99f, 0.995f, 1.01f, 0.00f));
+            lgg.gamma.Override(new Vector4(1.00f, 1.00f, 1.00f, 0.01f));
+            lgg.gain.Override(new Vector4(1.01f, 1.00f, 0.98f, 0.00f));
             EditorUtility.SetDirty(lgg);
 
             EditorUtility.SetDirty(profile);
@@ -4420,8 +4462,10 @@ namespace TacOps.Editor
             go.transform.position = pos;
             Light l = go.AddComponent<Light>();
             l.type = LightType.Point;
+            l.lightmapBakeType = LightmapBakeType.Mixed;
             l.color = color;
             l.intensity = intensity;
+            l.bounceIntensity = 1.80f;
             l.range = range;
             l.shadows = LightShadows.None;
             return l;

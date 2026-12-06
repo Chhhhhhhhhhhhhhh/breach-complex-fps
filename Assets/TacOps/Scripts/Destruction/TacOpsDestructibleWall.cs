@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using TacOps.Contracts;
+using TacOps.VFX;
 
 namespace TacOps.Destruction
 {
@@ -173,7 +174,7 @@ namespace TacOps.Destruction
             {
                 EnforceBottomLipForgiveness(info.Direction, info.Point);
                 EvaluateWalkThroughBreach();
-                PlayWallBreakFeedback(info.Point, info.IsExplosive || info.WeaponId == WeaponId.M870);
+                PlayWallBreakFeedback(info.Point, info.Direction, info.IsExplosive || info.WeaponId == WeaponId.M870);
             }
 
             return primaryResult;
@@ -189,7 +190,7 @@ namespace TacOps.Destruction
             {
                 EnforceBottomLipForgiveness(kickInfo.Direction, kickInfo.Point);
                 EvaluateWalkThroughBreach();
-                PlayWallBreakFeedback(kickInfo.Point, heavy: true);
+                PlayWallBreakFeedback(kickInfo.Point, kickInfo.Direction, heavy: true);
             }
         }
 
@@ -219,6 +220,7 @@ namespace TacOps.Destruction
             in DamageInfo sourceInfo)
         {
             bool anyBroken = false;
+            int secondaryDustSpawns = 0;
             float rSqr = radius * radius;
 
             for (int i = 0; i < _allPieces.Count; i++)
@@ -249,6 +251,11 @@ namespace TacOps.Destruction
                 if (subRes.Killed)
                 {
                     anyBroken = true;
+                    if (secondaryDustSpawns < 2 && TacOpsServices.Vfx is TacOpsVfxManager splashVfx)
+                    {
+                        secondaryDustSpawns++;
+                        splashVfx.SpawnBreachFractureDust(sibling.WorldCenter, splash.Direction, WallSurfaceType, heavy: false);
+                    }
                 }
             }
 
@@ -343,9 +350,14 @@ namespace TacOps.Destruction
             }
         }
 
-        private void PlayWallBreakFeedback(Vector3 worldPos, bool heavy)
+        private void PlayWallBreakFeedback(Vector3 worldPos, Vector3 breakDirection, bool heavy)
         {
-            TacOpsServices.Vfx?.SpawnImpact(worldPos, transform.forward, WallSurfaceType);
+            Vector3 safeDir = breakDirection.sqrMagnitude > 0.001f ? breakDirection.normalized : transform.forward;
+            if (TacOpsServices.Vfx is TacOpsVfxManager vfxMgr)
+            {
+                // Brief directional gypsum / wood-splinter fracture puff strictly on cell break (ZERO orphan bullet decal!)
+                vfxMgr.SpawnBreachFractureDust(worldPos, safeDir, WallSurfaceType, heavy);
+            }
 
             if (Time.time - _lastBreakAudioTime < 0.08f)
             {

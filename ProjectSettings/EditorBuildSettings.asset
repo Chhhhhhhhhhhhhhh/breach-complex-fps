@@ -9,6 +9,9 @@ EditorBuildSettings:
     path: Assets/TacOps/Scenes/BreachHouse.unity
     guid: 37fd35129d3624445b74c1959fc4aa0e
   - enabled: 1
+    path: Assets/TacOps/Scenes/HarborDepot.unity
+    guid: 2795cdf8f39ab1a4d90b41c29d54a016
+  - enabled: 1
     path: Assets/TacOps/Scenes/Killhouse_Main.unity
     guid: b71a300a3621a6649931cd8c2c1c7d16
   m_configObjects:

@@ -1,7 +1,7 @@
 {
-  "schema_version": "4.0",
+  "schema_version": "4.1",
   "project": "OPERATION: IRON KILLHOUSE",
-  "description": "SR-7 7.62/.308 Precision Tactical Sniper Rifle Unified 53-Bone 60 FPS Viewmodel Rig & 2K PBR Textures",
+  "description": "SR-7 7.62/.308 Precision Tactical Sniper Rifle Unified 53-Bone 60 FPS Viewmodel Rig, True 3D Dual-Render PiP Scope & 2K PBR Textures",
   "axis_convention": {
     "blender_export": "axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_ALL', bake_space_transform=False, add_leaf_bones=False, bake_anim_step=1.0, bake_anim_simplify_factor=0.0, fps=60",
     "unity_forward": "+Z",
@@ -57,38 +57,45 @@
         "_EmissionIntensity": 0.0
       }
     },
-    "Mat_Wpn_ReticleScope": {
-      "shader": "Universal Render Pipeline/Unlit",
-      "surface": "Transparent",
-      "blend_mode": "Additive",
-      "double_sided": true,
-      "is_transparent_lens": false,
-      "reticle_tintable": true,
-      "base_color_tex": "Assets/TacOps/Textures/Weapons/SR7/Wpn_ReticleScope_Albedo.png",
-      "emission_tex": "Assets/TacOps/Textures/Weapons/SR7/Wpn_ReticleScope_Emission.png",
-      "textures": {
-        "base_map": "Assets/TacOps/Textures/Weapons/SR7/Wpn_ReticleScope_Albedo.png",
-        "normal_map": null,
-        "metallic_gloss_map": null,
-        "occlusion_map": null,
-        "emission_map": "Assets/TacOps/Textures/Weapons/SR7/Wpn_ReticleScope_Emission.png"
-      },
-      "urp_properties": {
-        "_BaseColor": [
-          0.95,
-          0.24,
-          0.2,
+    "Mat_Wpn_SR7_PiPLens": {
+      "shader": "TacOps/PiPScopeLens",
+      "surface": "Opaque",
+      "double_sided": false,
+      "is_pip_scope_lens": true,
+      "lens_mesh": "SR7_PiP_Lens",
+      "uv_contract": {
+        "center": [
+          0.5,
+          0.5
+        ],
+        "right_posX_unity": [
+          1.0,
+          0.5
+        ],
+        "left_negX_unity": [
+          0.0,
+          0.5
+        ],
+        "top_posY_unity": [
+          0.5,
           1.0
         ],
-        "_EmissionEnabled": true,
-        "_EmissionColor": [
-          0.95,
-          0.24,
-          0.2
+        "bottom_negY_unity": [
+          0.5,
+          0.0
         ],
-        "_EmissionIntensity": 3.8,
-        "_ZWrite": 0
-      }
+        "normal_unity": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      },
+      "clear_aperture_radius_m": 0.023,
+      "mesh_disc_radius_m": 0.0232,
+      "ocular_outer_radius_m": 0.0254,
+      "lens_front_z_u": -0.056,
+      "recommended_viewmodel_ads_fov": 42.0,
+      "recommended_ads_eye_relief_z": 0.107
     }
   },
   "shared_materials_referenced": [
@@ -102,11 +109,11 @@
   "assets": {
     "VM_Rig_SR7": {
       "fbx_path": "Assets/TacOps/Models/Weapons/VM_Rig_SR7.fbx",
-      "size_kb": 8377.9,
+      "size_kb": 8743.5,
       "bones": 53,
-      "gun_triangles": 17190,
+      "gun_triangles": 23818,
       "arms_triangles": 66966,
-      "total_triangles": 84156,
+      "total_triangles": 90784,
       "fps": 60,
       "material_slots": [
         "Mat_ArmsV4_Sleeve",
@@ -114,10 +121,26 @@
         "Mat_ArmsV4_Hardware",
         "Mat_ArmsV4_Gloves",
         "Mat_VM_SR7_Body",
+        "Mat_Wpn_SR7_PiPLens",
         "Mat_Wpn_OpticGlass",
-        "Mat_Wpn_ReticleScope",
         "Mat_Wpn_PeqLed"
       ],
+      "pip_scope": {
+        "lens_mesh": "SR7_PiP_Lens",
+        "material_slot": "Mat_Wpn_SR7_PiPLens",
+        "optic_sight_anchor": [
+          0.0,
+          0.091,
+          -0.056
+        ],
+        "lens_radius_meters": 0.023,
+        "lens_mesh_radius_meters": 0.0232,
+        "ocular_outer_radius_meters": 0.0254,
+        "lens_front_z": -0.056,
+        "ocular_rear_bevel_z": -0.0585,
+        "recommended_ads_eye_relief_z": 0.107,
+        "recommended_viewmodel_ads_fov": 42.0
+      },
       "sockets_unity_local": {
         "MuzzleSocket": [
           0.0,
@@ -132,7 +155,7 @@
         "OpticSightAnchor": [
           0.0,
           0.091,
-          -0.05
+          -0.056
         ],
         "LaserEmitter": [
           0.033,

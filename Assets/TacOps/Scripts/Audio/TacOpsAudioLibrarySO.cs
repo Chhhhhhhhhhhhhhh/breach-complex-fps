@@ -35,6 +35,27 @@ namespace TacOps.Audio
 
         [NonSerialized] private int _lastClipIndex = -1;
 
+        public bool HasClips
+        {
+            get
+            {
+                if (Clips == null || Clips.Length == 0)
+                {
+                    return false;
+                }
+
+                for (int i = 0; i < Clips.Length; i++)
+                {
+                    if (Clips[i] != null)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
         public AudioClip PickClip(out float pitch)
         {
             float lo = Mathf.Min(PitchMin, PitchMax);
@@ -84,6 +105,27 @@ namespace TacOps.Audio
         [Min(1f)] public float MaxDistance = 42f;
 
         [NonSerialized] private int _lastClipIndex = -1;
+
+        public bool HasClips
+        {
+            get
+            {
+                if (Clips == null || Clips.Length == 0)
+                {
+                    return false;
+                }
+
+                for (int i = 0; i < Clips.Length; i++)
+                {
+                    if (Clips[i] != null)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
 
         public AudioClip PickClip(out float pitch)
         {
@@ -308,6 +350,208 @@ namespace TacOps.Audio
 
         [Header("Expanded 8-Gun Arsenal Weapon Audio Banks")]
         public WeaponAudioBankEntry[] WeaponBanks = Array.Empty<WeaponAudioBankEntry>();
+
+        [Header("V10 Impact, Kill-Confirm, Multi-Kill, Low-Ammo & Slide Banks")]
+        public SoundEventEntry HitBodyV10 = new SoundEventEntry
+        {
+            EventId = SoundEventId.HitmarkerBody,
+            Bus = AudioBusGroup.Feedback,
+            Volume = 0.94f,
+            PitchMin = 0.98f,
+            PitchMax = 1.02f,
+            SpatialBlend = 0f,
+            Priority = 2
+        };
+
+        public SoundEventEntry HitArmorV10 = new SoundEventEntry
+        {
+            EventId = SoundEventId.HitmarkerBody,
+            Bus = AudioBusGroup.Feedback,
+            Volume = 0.96f,
+            PitchMin = 0.98f,
+            PitchMax = 1.02f,
+            SpatialBlend = 0f,
+            Priority = 2
+        };
+
+        public SoundEventEntry HitHeadshotV10 = new SoundEventEntry
+        {
+            EventId = SoundEventId.HitmarkerHeadshot,
+            Bus = AudioBusGroup.Feedback,
+            Volume = 1.04f,
+            PitchMin = 0.98f,
+            PitchMax = 1.02f,
+            SpatialBlend = 0f,
+            Priority = 1
+        };
+
+        public SoundEventEntry ArmorBreakV10 = new SoundEventEntry
+        {
+            EventId = SoundEventId.HitmarkerHeadshot,
+            Bus = AudioBusGroup.Feedback,
+            Volume = 1.05f,
+            PitchMin = 0.97f,
+            PitchMax = 1.03f,
+            SpatialBlend = 0f,
+            Priority = 1,
+            DuckStrength = 0.24f,
+            DuckDuration = 0.16f
+        };
+
+        public SoundEventEntry KillConfirmV10 = new SoundEventEntry
+        {
+            EventId = SoundEventId.KillConfirm,
+            Bus = AudioBusGroup.Feedback,
+            Volume = 1.02f,
+            PitchMin = 0.99f,
+            PitchMax = 1.01f,
+            SpatialBlend = 0f,
+            Priority = 1,
+            DuckStrength = 0.28f,
+            DuckDuration = 0.18f
+        };
+
+        public SoundEventEntry KillHeadshotV10 = new SoundEventEntry
+        {
+            EventId = SoundEventId.KillConfirm,
+            Bus = AudioBusGroup.Feedback,
+            Volume = 1.08f,
+            PitchMin = 0.99f,
+            PitchMax = 1.01f,
+            SpatialBlend = 0f,
+            Priority = 1,
+            DuckStrength = 0.34f,
+            DuckDuration = 0.22f
+        };
+
+        public SoundEventEntry MultiKillChimeV10 = new SoundEventEntry
+        {
+            EventId = SoundEventId.KillConfirm,
+            Bus = AudioBusGroup.Feedback,
+            Volume = 0.78f,
+            PitchMin = 1.0f,
+            PitchMax = 1.0f,
+            SpatialBlend = 0f,
+            Priority = 1
+        };
+
+        public SoundEventEntry LowAmmoTickV10 = new SoundEventEntry
+        {
+            EventId = SoundEventId.None,
+            Bus = AudioBusGroup.Feedback,
+            Volume = 0.64f,
+            PitchMin = 0.98f,
+            PitchMax = 1.02f,
+            SpatialBlend = 0f,
+            Priority = 6
+        };
+
+        public SoundEventEntry SlideBoostV10 = new SoundEventEntry
+        {
+            EventId = SoundEventId.Slide,
+            Bus = AudioBusGroup.SFX,
+            Volume = 0.88f,
+            PitchMin = 0.96f,
+            PitchMax = 1.04f,
+            SpatialBlend = 0.22f,
+            MinDistance = 1.5f,
+            MaxDistance = 24f,
+            Priority = 10
+        };
+
+        public AudioClip WeaponThumpSubV10;
+
+        [Header("V13 Spatial Acoustics & Tactical Foley Banks")]
+        public SoundEventEntry VaultMantleV13 = new SoundEventEntry
+        {
+            EventId = SoundEventId.None,
+            Bus = AudioBusGroup.SFX,
+            Volume = 0.86f,
+            PitchMin = 0.96f,
+            PitchMax = 1.04f,
+            SpatialBlend = 0.25f,
+            MinDistance = 1.5f,
+            MaxDistance = 22f,
+            Priority = 12
+        };
+
+        public SoundEventEntry WeaponInspectV13 = new SoundEventEntry
+        {
+            EventId = SoundEventId.None,
+            Bus = AudioBusGroup.SFX,
+            Volume = 0.56f,
+            PitchMin = 0.97f,
+            PitchMax = 1.03f,
+            SpatialBlend = 0.14f,
+            MinDistance = 1.0f,
+            MaxDistance = 12f,
+            Priority = 36
+        };
+
+        public SoundEventEntry PlayerHelmetAbsorbV13 = new SoundEventEntry
+        {
+            EventId = SoundEventId.None,
+            Bus = AudioBusGroup.Feedback,
+            Volume = 1.02f,
+            PitchMin = 0.96f,
+            PitchMax = 1.04f,
+            SpatialBlend = 0f,
+            Priority = 1,
+            DuckStrength = 0.26f,
+            DuckDuration = 0.18f
+        };
+
+        public SoundEventEntry PlayerBodyArmorHitV13 = new SoundEventEntry
+        {
+            EventId = SoundEventId.None,
+            Bus = AudioBusGroup.Feedback,
+            Volume = 0.96f,
+            PitchMin = 0.95f,
+            PitchMax = 1.05f,
+            SpatialBlend = 0f,
+            Priority = 2,
+            DuckStrength = 0.16f,
+            DuckDuration = 0.12f
+        };
+
+        public SoundEventEntry DistantRifleCrackV13 = new SoundEventEntry
+        {
+            EventId = SoundEventId.None,
+            Bus = AudioBusGroup.SFX,
+            Volume = 0.72f,
+            PitchMin = 0.94f,
+            PitchMax = 1.06f,
+            SpatialBlend = 0.92f,
+            MinDistance = 28f,
+            MaxDistance = 160f,
+            Priority = 54
+        };
+
+        public SoundEventEntry DistantHeavyBoomV13 = new SoundEventEntry
+        {
+            EventId = SoundEventId.None,
+            Bus = AudioBusGroup.SFX,
+            Volume = 0.86f,
+            PitchMin = 0.93f,
+            PitchMax = 1.05f,
+            SpatialBlend = 0.92f,
+            MinDistance = 34f,
+            MaxDistance = 195f,
+            Priority = 44
+        };
+
+        public SoundEventEntry IndoorTailSlapV13 = new SoundEventEntry
+        {
+            EventId = SoundEventId.None,
+            Bus = AudioBusGroup.SFX,
+            Volume = 0.58f,
+            PitchMin = 0.95f,
+            PitchMax = 1.05f,
+            SpatialBlend = 0.24f,
+            MinDistance = 2.0f,
+            MaxDistance = 45f,
+            Priority = 14
+        };
 
         [NonSerialized] private Dictionary<SoundEventId, SoundEventEntry> _eventLookup;
         [NonSerialized] private Dictionary<SurfaceType, SurfaceImpactEntry> _surfaceLookup;

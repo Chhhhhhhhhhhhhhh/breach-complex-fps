@@ -18,7 +18,7 @@ MonoBehaviour:
   BarTac: {fileID: 21300000, guid: 3c84927368e804d4aa607e18bb180e7a, type: 3}
   CrosshairBar: {fileID: 21300000, guid: f76e437af158d1a40b8c107f66e94000, type: 3}
   CrosshairDot: {fileID: 21300000, guid: d271e851a89f8d345ad07d6d6f592359, type: 3}
-  ShotgunSpreadRing: {fileID: 0}
+  ShotgunSpreadRing: {fileID: 21300000, guid: b7e2f3afb2fb35d418100897c3eb674a, type: 3}
   HitmarkerX: {fileID: 21300000, guid: 7c518fc3ca9c66b499c4186cb5b8452c, type: 3}
   DamageArc: {fileID: 21300000, guid: a8451a5dd2d5af844ae1f8f9bd8f7329, type: 3}
   VignetteDamage: {fileID: 21300000, guid: 747e56451f890c744a3c28d83d2f956a, type: 3}
@@ -31,6 +31,10 @@ MonoBehaviour:
   WeaponMP7: {fileID: 21300000, guid: 68cc765071a974e4d8e2357ec63d829a, type: 3}
   WeaponM1911: {fileID: 21300000, guid: f144c44e920079c41aea99bf5e69a862, type: 3}
   WeaponM870: {fileID: 21300000, guid: bbbbb6f6928fd0144889a1a70b6ed6b9, type: 3}
+  WeaponHC50: {fileID: 21300000, guid: 88c7bdb0ba47b1e45854e48280c389bb, type: 3}
+  WeaponKR76: {fileID: 21300000, guid: 0c30e78cb14a9e240abf053779f3dd26, type: 3}
+  WeaponMG55: {fileID: 21300000, guid: ae6a8efecc0ec05469b3cc3260a1e505, type: 3}
+  WeaponSR7: {fileID: 21300000, guid: 4b0fcf324311a204c88edc00339c7365, type: 3}
   IconFrag: {fileID: 21300000, guid: e1018a3bfd43b1e4798c2da810c3f458, type: 3}
   IconHeadshot: {fileID: 21300000, guid: d409788a42142be40a2792e0d4ae40a8, type: 3}
   IconAmmo: {fileID: 21300000, guid: a40bb443269a85a458e50eba77065052, type: 3}

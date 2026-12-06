@@ -1,0 +1,1672 @@
+{
+  "schema_version": "1.0",
+  "pack_name": "HarborDepot Modular Military-Industrial Asset Pack (Phase 17)",
+  "render_pipeline": "URP 17.6 (Unity 6000.6.6f1)",
+  "coordinate_convention": {
+    "fbx_export": "axis_forward='-Z', axis_up='Y', apply_scale_options='FBX_SCALE_ALL', bake_space_transform=True",
+    "units": "meters",
+    "pivot": "Bottom-center grounded (minY = 0.000m, X/Z centered on bounding box)",
+    "vehicle_forward": "Unity +Z",
+    "normal_map_format": "OpenGL Y+ (Unity native)",
+    "metallic_smoothness_packing": "RGBA: R=G=B=Metallic, A=Smoothness (1-Roughness) for URP/Lit _MetallicGlossMap"
+  },
+  "source_attribution": {
+    "license": "CC0 1.0 (Poly Haven photographic PBR bases + procedural wear/weathering)",
+    "source_dirs": [
+      "ArtSource/TacOps/Arena/raw_cc0",
+      "ArtSource/TacOps/BreachHouse/raw_cc0"
+    ]
+  },
+  "budget_summary": {
+    "fbx_count": 14,
+    "fbx_total_mb": 1.74,
+    "texture_png_count": 99,
+    "texture_total_mb": 62.66,
+    "primary_texture_resolution": "1024x1024 (512px/256px accents)",
+    "decal_resolution": "1024x1024 RGBA alpha-transparent",
+    "total_triangles": 26976
+  },
+  "assets": {
+    "HD_TacticalTruck": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_TacticalTruck.fbx",
+      "file_size_kb": 365.0,
+      "bounds_unity": {
+        "sizeX": 2.52,
+        "sizeY": 2.815,
+        "sizeZ": 6.925,
+        "min": [
+          -1.26,
+          0.0,
+          -3.463
+        ],
+        "max": [
+          1.26,
+          2.815,
+          3.463
+        ],
+        "center": [
+          0.0,
+          1.408,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 6156
+      },
+      "triangles": 6156,
+      "materials": [
+        "Mat_HD_OlivePaint",
+        "Mat_HD_SlateSteel",
+        "Mat_HD_DarkSteel",
+        "Mat_HD_TireRubber",
+        "Mat_HD_WeatheredWood",
+        "Mat_HD_RustMetal",
+        "Mat_HD_GalvSteel",
+        "Mat_HD_TintedGlass",
+        "Mat_HD_LightEmissive",
+        "Mat_HD_AmberBeacon",
+        "Mat_HD_RedTailLight",
+        "Mat_HD_HazardStripe"
+      ],
+      "child_meshes": [
+        "HD_TacticalTruck"
+      ],
+      "sockets": {},
+      "role": "Iconic 4x4 military flatbed cargo truck hero cover centerpiece.",
+      "forward_axis_unity": "+Z",
+      "recommended_colliders": [
+        {
+          "type": "Box",
+          "name": "Col_Cab",
+          "center": [
+            0.0,
+            1.42,
+            2.02
+          ],
+          "size": [
+            2.3,
+            2.68,
+            2.38
+          ]
+        },
+        {
+          "type": "Box",
+          "name": "Col_Flatbed",
+          "center": [
+            0.0,
+            1.18,
+            -1.25
+          ],
+          "size": [
+            2.44,
+            2.28,
+            4.02
+          ]
+        }
+      ],
+      "verified_fbx": {
+        "sizeX": 2.52,
+        "sizeY": 2.815,
+        "sizeZ": 6.925,
+        "minY": -0.0,
+        "triangles": 6156,
+        "has_uvs": true,
+        "mesh_count": 1,
+        "socket_count": 0
+      }
+    },
+    "HD_Forklift": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_Forklift.fbx",
+      "file_size_kb": 271.0,
+      "bounds_unity": {
+        "sizeX": 1.382,
+        "sizeY": 2.275,
+        "sizeZ": 3.226,
+        "min": [
+          -0.691,
+          0.0,
+          -1.613
+        ],
+        "max": [
+          0.691,
+          2.275,
+          1.613
+        ],
+        "center": [
+          0.0,
+          1.138,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 3404
+      },
+      "triangles": 3404,
+      "materials": [
+        "Mat_HD_SafetyYellow",
+        "Mat_HD_DarkSteel",
+        "Mat_HD_TireRubber",
+        "Mat_HD_GalvSteel",
+        "Mat_HD_HazardStripe",
+        "Mat_HD_LightEmissive",
+        "Mat_HD_AmberBeacon",
+        "Mat_HD_RedTailLight",
+        "Mat_HD_SlateSteel"
+      ],
+      "child_meshes": [
+        "HD_Forklift"
+      ],
+      "sockets": {},
+      "role": "Industrial safety-yellow warehouse forklift waist/chest flank cover.",
+      "forward_axis_unity": "+Z",
+      "recommended_colliders": [
+        {
+          "type": "Box",
+          "name": "Col_Body",
+          "center": [
+            0.0,
+            1.12,
+            -0.52
+          ],
+          "size": [
+            1.34,
+            2.24,
+            2.02
+          ]
+        },
+        {
+          "type": "Box",
+          "name": "Col_Forks",
+          "center": [
+            0.0,
+            0.09,
+            1.04
+          ],
+          "size": [
+            0.76,
+            0.14,
+            1.12
+          ]
+        }
+      ],
+      "verified_fbx": {
+        "sizeX": 1.382,
+        "sizeY": 2.275,
+        "sizeZ": 3.226,
+        "minY": 0.0,
+        "triangles": 3404,
+        "has_uvs": true,
+        "mesh_count": 1,
+        "socket_count": 0
+      }
+    },
+    "HD_HescoBarrier": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_HescoBarrier.fbx",
+      "file_size_kb": 81.5,
+      "bounds_unity": {
+        "sizeX": 4.0,
+        "sizeY": 1.15,
+        "sizeZ": 1.1,
+        "min": [
+          -2.0,
+          0.0,
+          -0.55
+        ],
+        "max": [
+          2.0,
+          1.15,
+          0.55
+        ],
+        "center": [
+          0.0,
+          0.575,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 1362
+      },
+      "triangles": 1362,
+      "materials": [
+        "Mat_HD_HescoFabric",
+        "Mat_HD_GravelFill",
+        "Mat_HD_GalvSteel"
+      ],
+      "child_meshes": [
+        "HD_HescoBarrier"
+      ],
+      "sockets": {},
+      "role": "3-cell linked military gabion/earth blast barrier (exact 1.15m Vault/Mantle cover).",
+      "vault_height_m": 1.15,
+      "recommended_colliders": [
+        {
+          "type": "Box",
+          "name": "Col_Barrier",
+          "center": [
+            0.0,
+            0.575,
+            0.0
+          ],
+          "size": [
+            4.0,
+            1.15,
+            1.1
+          ]
+        }
+      ],
+      "verified_fbx": {
+        "sizeX": 4.0,
+        "sizeY": 1.15,
+        "sizeZ": 1.1,
+        "minY": -0.0,
+        "triangles": 1362,
+        "has_uvs": true,
+        "mesh_count": 1,
+        "socket_count": 0
+      }
+    },
+    "HD_GeneratorUnit": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_GeneratorUnit.fbx",
+      "file_size_kb": 110.7,
+      "bounds_unity": {
+        "sizeX": 2.825,
+        "sizeY": 1.672,
+        "sizeZ": 1.372,
+        "min": [
+          -1.413,
+          0.0,
+          -0.686
+        ],
+        "max": [
+          1.413,
+          1.672,
+          0.686
+        ],
+        "center": [
+          0.0,
+          0.836,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 1744
+      },
+      "triangles": 1744,
+      "materials": [
+        "Mat_HD_SlateSteel",
+        "Mat_HD_DarkSteel",
+        "Mat_HD_SafetyYellow",
+        "Mat_HD_RustMetal",
+        "Mat_HD_GalvSteel",
+        "Mat_HD_HazardStripe",
+        "Mat_HD_ControlPanel",
+        "Mat_HD_CraneOrange"
+      ],
+      "child_meshes": [
+        "HD_GeneratorUnit"
+      ],
+      "sockets": {},
+      "role": "Heavy diesel industrial generator unit on steel skid with louvers, muffler & control panel.",
+      "control_panel_face_unity": "+Z",
+      "recommended_colliders": [
+        {
+          "type": "Box",
+          "name": "Col_Generator",
+          "center": [
+            0.0,
+            0.78,
+            0.0
+          ],
+          "size": [
+            2.8,
+            1.56,
+            1.25
+          ]
+        }
+      ],
+      "verified_fbx": {
+        "sizeX": 2.825,
+        "sizeY": 1.672,
+        "sizeZ": 1.372,
+        "minY": -0.0,
+        "triangles": 1744,
+        "has_uvs": true,
+        "mesh_count": 1,
+        "socket_count": 0
+      }
+    },
+    "HD_CableSpool_Stack": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_CableSpool_Stack.fbx",
+      "file_size_kb": 100.1,
+      "bounds_unity": {
+        "sizeX": 2.498,
+        "sizeY": 1.516,
+        "sizeZ": 1.081,
+        "min": [
+          -1.249,
+          0.0,
+          -0.54
+        ],
+        "max": [
+          1.249,
+          1.516,
+          0.54
+        ],
+        "center": [
+          0.0,
+          0.758,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 1192
+      },
+      "triangles": 1192,
+      "materials": [
+        "Mat_HD_WeatheredWood",
+        "Mat_HD_TireRubber",
+        "Mat_HD_DarkSteel",
+        "Mat_HD_GalvSteel"
+      ],
+      "child_meshes": [
+        "HD_CableSpool_Stack"
+      ],
+      "sockets": {},
+      "role": "1.5m upright industrial wooden/steel power cable drum + adjacent euro-pallet & flat reel.",
+      "recommended_colliders": [
+        {
+          "type": "Box",
+          "name": "Col_MainSpool",
+          "center": [
+            0.51,
+            0.75,
+            0.03
+          ],
+          "size": [
+            1.5,
+            1.5,
+            0.92
+          ]
+        },
+        {
+          "type": "Box",
+          "name": "Col_PalletReel",
+          "center": [
+            -0.67,
+            0.29,
+            0.08
+          ],
+          "size": [
+            1.14,
+            0.58,
+            0.94
+          ]
+        }
+      ],
+      "verified_fbx": {
+        "sizeX": 2.498,
+        "sizeY": 1.516,
+        "sizeZ": 1.081,
+        "minY": -0.0,
+        "triangles": 1192,
+        "has_uvs": true,
+        "mesh_count": 1,
+        "socket_count": 0
+      }
+    },
+    "HD_HighBayLight": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_HighBayLight.fbx",
+      "file_size_kb": 43.9,
+      "bounds_unity": {
+        "sizeX": 1.124,
+        "sizeY": 0.564,
+        "sizeZ": 0.528,
+        "min": [
+          -0.562,
+          0.0,
+          -0.264
+        ],
+        "max": [
+          0.562,
+          0.564,
+          0.264
+        ],
+        "center": [
+          0.0,
+          0.282,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 444
+      },
+      "triangles": 444,
+      "materials": [
+        "Mat_HD_SlateSteel",
+        "Mat_HD_DarkSteel",
+        "Mat_HD_GalvSteel",
+        "Mat_HD_LightEmissive"
+      ],
+      "child_meshes": [
+        "HD_HighBayLight"
+      ],
+      "sockets": {
+        "Socket_CeilingMount": [
+          -0.0,
+          0.564,
+          -0.0
+        ],
+        "Socket_LightEmit": [
+          -0.0,
+          0.015,
+          -0.0
+        ]
+      },
+      "role": "Industrial ceiling LED high-bay lamp fixture for HarborDepot and BreachHouse ceilings.",
+      "emissive_material": "Mat_HD_LightEmissive",
+      "ceiling_snap_note": "Bottom sits at Y=0.0; place object at Y = ceilingHeight - sizeY so Socket_CeilingMount touches ceiling flush.",
+      "recommended_colliders": [
+        {
+          "type": "Box",
+          "name": "Col_Fixture",
+          "center": [
+            0.0,
+            0.14,
+            0.0
+          ],
+          "size": [
+            1.12,
+            0.28,
+            0.52
+          ]
+        }
+      ],
+      "verified_fbx": {
+        "sizeX": 1.124,
+        "sizeY": 0.564,
+        "sizeZ": 0.528,
+        "minY": -0.0,
+        "triangles": 444,
+        "has_uvs": true,
+        "mesh_count": 1,
+        "socket_count": 2
+      }
+    },
+    "HD_CeilingTruss_8m": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_CeilingTruss_8m.fbx",
+      "file_size_kb": 40.0,
+      "bounds_unity": {
+        "sizeX": 8.0,
+        "sizeY": 0.78,
+        "sizeZ": 0.36,
+        "min": [
+          -4.0,
+          0.0,
+          -0.18
+        ],
+        "max": [
+          4.0,
+          0.78,
+          0.18
+        ],
+        "center": [
+          0.0,
+          0.39,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 636
+      },
+      "triangles": 636,
+      "materials": [
+        "Mat_HD_DarkSteel",
+        "Mat_HD_SlateSteel",
+        "Mat_HD_GalvSteel"
+      ],
+      "child_meshes": [
+        "HD_CeilingTruss_8m"
+      ],
+      "sockets": {},
+      "role": "Modular 8.0m open-web diagonal steel roof truss (snaps flush on 8.0m X centers).",
+      "snap_interval_x_m": 8.0,
+      "recommended_colliders": [
+        {
+          "type": "Box",
+          "name": "Col_Truss",
+          "center": [
+            0.0,
+            0.39,
+            0.0
+          ],
+          "size": [
+            8.0,
+            0.78,
+            0.36
+          ]
+        }
+      ],
+      "verified_fbx": {
+        "sizeX": 8.0,
+        "sizeY": 0.78,
+        "sizeZ": 0.36,
+        "minY": -0.0,
+        "triangles": 636,
+        "has_uvs": true,
+        "mesh_count": 1,
+        "socket_count": 0
+      }
+    },
+    "HD_VentDuct_8m": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_VentDuct_8m.fbx",
+      "file_size_kb": 45.7,
+      "bounds_unity": {
+        "sizeX": 8.0,
+        "sizeY": 0.85,
+        "sizeZ": 0.85,
+        "min": [
+          -4.0,
+          0.0,
+          -0.425
+        ],
+        "max": [
+          4.0,
+          0.85,
+          0.425
+        ],
+        "center": [
+          0.0,
+          0.425,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 732
+      },
+      "triangles": 732,
+      "materials": [
+        "Mat_HD_GalvSteel",
+        "Mat_HD_DarkSteel",
+        "Mat_HD_SlateSteel"
+      ],
+      "child_meshes": [
+        "HD_VentDuct_8m"
+      ],
+      "sockets": {},
+      "role": "Modular 8.0m galvanized HVAC ventilation duct with flanged collars & trapeze hanger rods.",
+      "snap_interval_x_m": 8.0,
+      "recommended_colliders": [
+        {
+          "type": "Box",
+          "name": "Col_Duct",
+          "center": [
+            0.0,
+            0.3,
+            0.0
+          ],
+          "size": [
+            8.0,
+            0.58,
+            0.72
+          ]
+        }
+      ],
+      "verified_fbx": {
+        "sizeX": 8.0,
+        "sizeY": 0.85,
+        "sizeZ": 0.85,
+        "minY": -0.0,
+        "triangles": 732,
+        "has_uvs": true,
+        "mesh_count": 1,
+        "socket_count": 0
+      }
+    },
+    "HD_GuardTower": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_GuardTower.fbx",
+      "file_size_kb": 199.7,
+      "bounds_unity": {
+        "sizeX": 3.94,
+        "sizeY": 7.6,
+        "sizeZ": 4.062,
+        "min": [
+          -1.97,
+          0.0,
+          -2.031
+        ],
+        "max": [
+          1.97,
+          7.6,
+          2.031
+        ],
+        "center": [
+          0.0,
+          3.8,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 3796
+      },
+      "triangles": 3796,
+      "materials": [
+        "Mat_HD_DarkSteel",
+        "Mat_HD_SlateSteel",
+        "Mat_HD_SteelGrating",
+        "Mat_HD_OlivePaint",
+        "Mat_HD_Concrete",
+        "Mat_HD_GalvSteel",
+        "Mat_HD_HazardStripe",
+        "Mat_HD_LightEmissive"
+      ],
+      "child_meshes": [
+        "HD_GuardTower_Frame",
+        "Tower_Parapet_North",
+        "Tower_Parapet_West",
+        "Tower_Parapet_East"
+      ],
+      "sockets": {
+        "Socket_StairEntry_South": [
+          -0.0,
+          4.0,
+          1.84
+        ]
+      },
+      "role": "Walkable perimeter watchtower / sniper perch with corrugated roof canopy & 1.1m ballistic parapets.",
+      "walkable_deck_y_m": 4.0,
+      "default_open_entry": "Unity +Z (South) face \u2014 1.60m clear opening at Y=4.00m (Socket_StairEntry_South).",
+      "toggleable_parapet_children": [
+        "Tower_Parapet_North",
+        "Tower_Parapet_East",
+        "Tower_Parapet_West"
+      ],
+      "recommended_colliders": [
+        {
+          "type": "Box",
+          "name": "Col_Deck",
+          "center": [
+            0.0,
+            3.9,
+            0.0
+          ],
+          "size": [
+            3.68,
+            0.2,
+            3.68
+          ]
+        },
+        {
+          "type": "Box",
+          "name": "Col_Parapet_N",
+          "center": [
+            0.0,
+            4.55,
+            -1.66
+          ],
+          "size": [
+            3.32,
+            1.1,
+            0.16
+          ]
+        },
+        {
+          "type": "Box",
+          "name": "Col_Parapet_E",
+          "center": [
+            1.66,
+            4.55,
+            0.0
+          ],
+          "size": [
+            0.16,
+            1.1,
+            3.32
+          ]
+        },
+        {
+          "type": "Box",
+          "name": "Col_Parapet_W",
+          "center": [
+            -1.66,
+            4.55,
+            0.0
+          ],
+          "size": [
+            0.16,
+            1.1,
+            3.32
+          ]
+        },
+        {
+          "type": "Box",
+          "name": "Col_Parapet_SL",
+          "center": [
+            -1.28,
+            4.55,
+            1.66
+          ],
+          "size": [
+            0.96,
+            1.1,
+            0.16
+          ]
+        },
+        {
+          "type": "Box",
+          "name": "Col_Parapet_SR",
+          "center": [
+            1.28,
+            4.55,
+            1.66
+          ],
+          "size": [
+            0.96,
+            1.1,
+            0.16
+          ]
+        },
+        {
+          "type": "Box",
+          "name": "Col_Roof",
+          "center": [
+            0.0,
+            7.12,
+            0.0
+          ],
+          "size": [
+            3.9,
+            0.18,
+            4.02
+          ]
+        },
+        {
+          "type": "Box",
+          "name": "Col_Leg_FL",
+          "center": [
+            -1.62,
+            2.0,
+            1.62
+          ],
+          "size": [
+            0.32,
+            4.0,
+            0.32
+          ]
+        },
+        {
+          "type": "Box",
+          "name": "Col_Leg_FR",
+          "center": [
+            1.62,
+            2.0,
+            1.62
+          ],
+          "size": [
+            0.32,
+            4.0,
+            0.32
+          ]
+        },
+        {
+          "type": "Box",
+          "name": "Col_Leg_BL",
+          "center": [
+            -1.62,
+            2.0,
+            -1.62
+          ],
+          "size": [
+            0.32,
+            4.0,
+            0.32
+          ]
+        },
+        {
+          "type": "Box",
+          "name": "Col_Leg_BR",
+          "center": [
+            1.62,
+            2.0,
+            -1.62
+          ],
+          "size": [
+            0.32,
+            4.0,
+            0.32
+          ]
+        }
+      ],
+      "verified_fbx": {
+        "sizeX": 3.94,
+        "sizeY": 7.6,
+        "sizeZ": 4.062,
+        "minY": -0.0,
+        "triangles": 3796,
+        "has_uvs": true,
+        "mesh_count": 4,
+        "socket_count": 1
+      }
+    },
+    "HD_Skyline_GantryCrane": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_Skyline_GantryCrane.fbx",
+      "file_size_kb": 146.9,
+      "bounds_unity": {
+        "sizeX": 15.38,
+        "sizeY": 29.12,
+        "sizeZ": 34.72,
+        "min": [
+          -7.69,
+          0.0,
+          -17.36
+        ],
+        "max": [
+          7.69,
+          29.12,
+          17.36
+        ],
+        "center": [
+          0.0,
+          14.56,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 2092
+      },
+      "triangles": 2092,
+      "materials": [
+        "Mat_HD_CraneOrange",
+        "Mat_HD_OffWhite",
+        "Mat_HD_DarkSteel",
+        "Mat_HD_SafetyYellow",
+        "Mat_HD_HazardStripe",
+        "Mat_HD_TintedGlass",
+        "Mat_HD_AmberBeacon"
+      ],
+      "child_meshes": [
+        "HD_Skyline_GantryCrane"
+      ],
+      "sockets": {},
+      "role": "Hero ~28.5m distant skyline ship-to-shore container gantry crane (place outside perimeter wall!).",
+      "outreach_forward_unity": "+Z",
+      "recommended_colliders": [],
+      "verified_fbx": {
+        "sizeX": 15.38,
+        "sizeY": 29.12,
+        "sizeZ": 34.72,
+        "minY": -0.0,
+        "triangles": 2092,
+        "has_uvs": true,
+        "mesh_count": 1,
+        "socket_count": 0
+      }
+    },
+    "HD_Skyline_WarehouseBlock": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_Skyline_WarehouseBlock.fbx",
+      "file_size_kb": 51.2,
+      "bounds_unity": {
+        "sizeX": 28.7,
+        "sizeY": 11.4,
+        "sizeZ": 18.386,
+        "min": [
+          -14.35,
+          0.0,
+          -9.193
+        ],
+        "max": [
+          14.35,
+          11.4,
+          9.193
+        ],
+        "center": [
+          0.0,
+          5.7,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 680
+      },
+      "triangles": 680,
+      "materials": [
+        "Mat_HD_Concrete",
+        "Mat_HD_OffWhite",
+        "Mat_HD_SlateSteel",
+        "Mat_HD_DarkSteel",
+        "Mat_HD_TintedGlass",
+        "Mat_HD_SafetyYellow"
+      ],
+      "child_meshes": [
+        "HD_Skyline_WarehouseBlock"
+      ],
+      "sockets": {},
+      "role": "Distant skyline harbor transit shed / warehouse backdrop block.",
+      "front_dock_face_unity": "+Z",
+      "recommended_colliders": [],
+      "verified_fbx": {
+        "sizeX": 28.7,
+        "sizeY": 11.4,
+        "sizeZ": 18.386,
+        "minY": -0.0,
+        "triangles": 680,
+        "has_uvs": true,
+        "mesh_count": 1,
+        "socket_count": 0
+      }
+    },
+    "HD_Skyline_SiloCluster": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_Skyline_SiloCluster.fbx",
+      "file_size_kb": 86.2,
+      "bounds_unity": {
+        "sizeX": 17.9,
+        "sizeY": 20.86,
+        "sizeZ": 13.6,
+        "min": [
+          -8.95,
+          0.0,
+          -6.8
+        ],
+        "max": [
+          8.95,
+          20.86,
+          6.8
+        ],
+        "center": [
+          0.0,
+          10.43,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 980
+      },
+      "triangles": 980,
+      "materials": [
+        "Mat_HD_GalvSteel",
+        "Mat_HD_Concrete",
+        "Mat_HD_OffWhite",
+        "Mat_HD_DarkSteel",
+        "Mat_HD_CraneOrange",
+        "Mat_HD_AmberBeacon"
+      ],
+      "child_meshes": [
+        "HD_Skyline_SiloCluster"
+      ],
+      "sockets": {},
+      "role": "Distant skyline 4-silo industrial port storage cluster with conveyor gallery.",
+      "recommended_colliders": [],
+      "verified_fbx": {
+        "sizeX": 17.9,
+        "sizeY": 20.86,
+        "sizeZ": 13.6,
+        "minY": -0.0,
+        "triangles": 980,
+        "has_uvs": true,
+        "mesh_count": 1,
+        "socket_count": 0
+      }
+    },
+    "HD_Skyline_MountainRing": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_Skyline_MountainRing.fbx",
+      "file_size_kb": 167.9,
+      "bounds_unity": {
+        "sizeX": 836.0,
+        "sizeY": 84.287,
+        "sizeZ": 836.0,
+        "min": [
+          -418.0,
+          0.0,
+          -418.0
+        ],
+        "max": [
+          418.0,
+          84.287,
+          418.0
+        ],
+        "center": [
+          0.0,
+          42.144,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 1944
+      },
+      "triangles": 1944,
+      "materials": [
+        "Mat_HD_MountainRidge"
+      ],
+      "child_meshes": [
+        "HD_Skyline_MountainRing"
+      ],
+      "sockets": {},
+      "role": "~320m crest radius coastal mountain horizon ring surrounding HarborDepot (sea-channel opens toward Unity +Z).",
+      "inner_radius_m": 235.0,
+      "crest_radius_m": 320.0,
+      "outer_radius_m": 415.0,
+      "harbor_bay_opening_unity": "+Z",
+      "recommended_colliders": [],
+      "verified_fbx": {
+        "sizeX": 836.0,
+        "sizeY": 84.287,
+        "sizeZ": 836.0,
+        "minY": -0.0,
+        "triangles": 1944,
+        "has_uvs": true,
+        "mesh_count": 1,
+        "socket_count": 0
+      }
+    },
+    "HD_CargoContainer_Weathered": {
+      "fbx": "Assets/TacOps/Models/HarborDepot/HD_CargoContainer_Weathered.fbx",
+      "file_size_kb": 75.3,
+      "bounds_unity": {
+        "sizeX": 6.068,
+        "sizeY": 2.592,
+        "sizeZ": 2.454,
+        "min": [
+          -3.034,
+          0.0,
+          -1.227
+        ],
+        "max": [
+          3.034,
+          2.592,
+          1.227
+        ],
+        "center": [
+          0.0,
+          1.296,
+          0.0
+        ],
+        "pivot_offset": [
+          0.0,
+          -0.0,
+          0.0
+        ],
+        "triangles": 1814
+      },
+      "triangles": 1814,
+      "materials": [
+        "Mat_HD_Container_Navy",
+        "Mat_HD_DarkSteel",
+        "Mat_HD_GalvSteel",
+        "Mat_HD_TireRubber",
+        "Mat_HD_ControlPanel"
+      ],
+      "child_meshes": [
+        "HD_CargoContainer_Weathered"
+      ],
+      "sockets": {},
+      "role": "20ft high-detail corrugated ISO shipping container with arc-length non-stretched UVs & 4 paint variants.",
+      "cargo_doors_face_unity": "+X",
+      "paint_variants": {
+        "Navy": {
+          "slot": "Mat_HD_Container_Navy",
+          "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_Navy_Albedo.png"
+        },
+        "Olive": {
+          "slot": "Mat_HD_Container_Navy",
+          "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_Olive_Albedo.png"
+        },
+        "OxideRed": {
+          "slot": "Mat_HD_Container_Navy",
+          "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_OxideRed_Albedo.png"
+        },
+        "Tan": {
+          "slot": "Mat_HD_Container_Navy",
+          "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_Tan_Albedo.png"
+        }
+      },
+      "shared_container_pbr": {
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_Normal.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_AO.png"
+      },
+      "recommended_colliders": [
+        {
+          "type": "Box",
+          "name": "Col_Container",
+          "center": [
+            0.0,
+            1.295,
+            0.0
+          ],
+          "size": [
+            6.06,
+            2.59,
+            2.44
+          ]
+        }
+      ],
+      "verified_fbx": {
+        "sizeX": 6.068,
+        "sizeY": 2.592,
+        "sizeZ": 2.454,
+        "minY": -0.0,
+        "triangles": 1814,
+        "has_uvs": true,
+        "mesh_count": 1,
+        "socket_count": 0
+      }
+    }
+  },
+  "materials": {
+    "Mat_HD_OlivePaint": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_OlivePaint_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_OlivePaint_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_OlivePaint_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_OlivePaint_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.0,
+      "occlusion_strength": 0.85,
+      "world_tiling_m": 2.2,
+      "description": "Weathered olive-drab military painted steel (#4A5643)"
+    },
+    "Mat_HD_SlateSteel": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_SlateSteel_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_SlateSteel_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_SlateSteel_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_SlateSteel_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.95,
+      "occlusion_strength": 0.85,
+      "world_tiling_m": 2.0,
+      "description": "Weathered industrial slate-grey painted steel (#46505A)"
+    },
+    "Mat_HD_SafetyYellow": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_SafetyYellow_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_SafetyYellow_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_SafetyYellow_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_SafetyYellow_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.95,
+      "occlusion_strength": 0.85,
+      "world_tiling_m": 1.8,
+      "description": "Weathered industrial ochre/safety-yellow painted steel (#C99220)"
+    },
+    "Mat_HD_DarkSteel": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_DarkSteel_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_DarkSteel_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_DarkSteel_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_DarkSteel_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.95,
+      "occlusion_strength": 0.88,
+      "world_tiling_m": 1.6,
+      "description": "Oiled dark forged gunmetal structural steel (#2C3239)"
+    },
+    "Mat_HD_GalvSteel": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_GalvSteel_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_GalvSteel_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_GalvSteel_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_GalvSteel_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.9,
+      "occlusion_strength": 0.82,
+      "world_tiling_m": 1.8,
+      "description": "Galvanized brushed zinc steel (#8B939B)"
+    },
+    "Mat_HD_RustMetal": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_RustMetal_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_RustMetal_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_RustMetal_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_RustMetal_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.15,
+      "occlusion_strength": 0.9,
+      "world_tiling_m": 1.6,
+      "description": "Corroded iron-oxide exhaust & hardware steel (#663928)"
+    },
+    "Mat_HD_TireRubber": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_TireRubber_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_TireRubber_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_TireRubber_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_TireRubber_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.05,
+      "occlusion_strength": 0.9,
+      "world_tiling_m": 0.9,
+      "description": "Dusty vulcanized heavy tire rubber & cable jacket (#1E2126)"
+    },
+    "Mat_HD_HescoFabric": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_HescoFabric_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_HescoFabric_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_HescoFabric_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_HescoFabric_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.2,
+      "occlusion_strength": 0.9,
+      "world_tiling_m": 0.95,
+      "description": "Tan woven polypropylene geotextile fabric (#A69374)"
+    },
+    "Mat_HD_GravelFill": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_GravelFill_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_GravelFill_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_GravelFill_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_GravelFill_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.25,
+      "occlusion_strength": 0.9,
+      "world_tiling_m": 1.2,
+      "description": "Compacted sandy earth and gravel gabion fill (#8B7D66)"
+    },
+    "Mat_HD_WeatheredWood": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_WeatheredWood_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_WeatheredWood_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_WeatheredWood_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_WeatheredWood_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.1,
+      "occlusion_strength": 0.88,
+      "world_tiling_m": 1.6,
+      "description": "Dirty weathered industrial pallet & spool timber (#8C7254)"
+    },
+    "Mat_HD_Concrete": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_Concrete_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_Concrete_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_Concrete_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_Concrete_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.05,
+      "occlusion_strength": 0.88,
+      "world_tiling_m": 2.8,
+      "description": "Weathered port structural concrete (#656B72)"
+    },
+    "Mat_HD_CraneOrange": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_CraneOrange_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_CraneOrange_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_CraneOrange_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_CraneOrange_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.95,
+      "occlusion_strength": 0.85,
+      "world_tiling_m": 4.0,
+      "description": "Weathered maritime orange-red crane steel (#B0442B)"
+    },
+    "Mat_HD_OffWhite": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_OffWhite_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_OffWhite_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_OffWhite_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_OffWhite_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.85,
+      "occlusion_strength": 0.82,
+      "world_tiling_m": 3.5,
+      "description": "Salt-stained off-white industrial cladding (#C4C6BE)"
+    },
+    "Mat_HD_Container_Navy": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_Navy_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.0,
+      "occlusion_strength": 0.88,
+      "world_tiling_m": 2.2,
+      "description": "Weathered ISO container maritime navy steel (#29455E)"
+    },
+    "Mat_HD_Container_Olive": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_Olive_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.0,
+      "occlusion_strength": 0.88,
+      "world_tiling_m": 2.2,
+      "description": "Weathered ISO container tactical olive steel (#445440)"
+    },
+    "Mat_HD_Container_OxideRed": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_OxideRed_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.0,
+      "occlusion_strength": 0.88,
+      "world_tiling_m": 2.2,
+      "description": "Weathered ISO container iron-oxide red steel (#6F362B)"
+    },
+    "Mat_HD_Container_Tan": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_Tan_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_Container_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.0,
+      "occlusion_strength": 0.88,
+      "world_tiling_m": 2.2,
+      "description": "Weathered ISO container desert sand-tan steel (#938061)"
+    },
+    "Mat_HD_HazardStripe": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_HazardStripe_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_HazardStripe_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_HazardStripe_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_HazardStripe_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.85,
+      "occlusion_strength": 0.85,
+      "world_tiling_m": 0.9,
+      "description": "Chipped safety-amber/charcoal 45-deg hazard stripe"
+    },
+    "Mat_HD_SteelGrating": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_SteelGrating_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_SteelGrating_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_SteelGrating_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_SteelGrating_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.25,
+      "occlusion_strength": 0.92,
+      "world_tiling_m": 0.9,
+      "description": "Open-bar industrial steel walk grating"
+    },
+    "Mat_HD_MountainRidge": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_MountainRidge_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_MountainRidge_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_MountainRidge_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_MountainRidge_Normal.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 1.15,
+      "occlusion_strength": 0.85,
+      "world_tiling_m": 42.0,
+      "description": "Atmospheric coastal slate rock and dry scrub ridge"
+    },
+    "Mat_HD_ControlPanel": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_ControlPanel_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_ControlPanel_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_ControlPanel_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_ControlPanel_Normal.png",
+        "emission": "Assets/TacOps/Textures/HarborDepot/T_HD_ControlPanel_Emission.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.2,
+      "occlusion_strength": 0.7,
+      "world_tiling_m": 1.0,
+      "description": "Generator gauge control panel & generic ISO cargo placard atlas",
+      "emission_strength": 1.2,
+      "emission_color_rgb": [
+        0.45,
+        0.95,
+        0.65
+      ]
+    },
+    "Mat_HD_TintedGlass": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_TintedGlass_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_TintedGlass_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_TintedGlass_AO.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.0,
+      "occlusion_strength": 0.3,
+      "world_tiling_m": 1.4,
+      "description": "Smoked reflective armored vehicle windshield glass (#16232D)"
+    },
+    "Mat_HD_LightEmissive": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_LightEmissive_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_LightEmissive_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_LightEmissive_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_LightEmissive_Normal.png",
+        "emission": "Assets/TacOps/Textures/HarborDepot/T_HD_LightEmissive_Emission.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.45,
+      "occlusion_strength": 0.4,
+      "world_tiling_m": 1.0,
+      "description": "Industrial high-bay LED honeycomb diffuser & vehicle headlights",
+      "emission_strength": 4.2,
+      "emission_color_rgb": [
+        1.0,
+        0.955,
+        0.865
+      ]
+    },
+    "Mat_HD_AmberBeacon": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_AmberBeacon_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_AmberBeacon_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_AmberBeacon_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_AmberBeacon_Normal.png",
+        "emission": "Assets/TacOps/Textures/HarborDepot/T_HD_AmberBeacon_Emission.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.55,
+      "occlusion_strength": 0.4,
+      "world_tiling_m": 0.4,
+      "description": "Amber safety warning beacon lens",
+      "emission_strength": 3.4,
+      "emission_color_rgb": [
+        1.0,
+        0.65,
+        0.1
+      ]
+    },
+    "Mat_HD_RedTailLight": {
+      "shader": "Universal Render Pipeline/Lit",
+      "textures": {
+        "albedo": "Assets/TacOps/Textures/HarborDepot/T_HD_RedTailLight_Albedo.png",
+        "metallic_smoothness": "Assets/TacOps/Textures/HarborDepot/T_HD_RedTailLight_MetallicSmoothness.png",
+        "ao": "Assets/TacOps/Textures/HarborDepot/T_HD_RedTailLight_AO.png",
+        "normal": "Assets/TacOps/Textures/HarborDepot/T_HD_RedTailLight_Normal.png",
+        "emission": "Assets/TacOps/Textures/HarborDepot/T_HD_RedTailLight_Emission.png"
+      },
+      "base_color_hex": "#FFFFFF",
+      "metallic": 1.0,
+      "smoothness": 1.0,
+      "normal_scale": 0.55,
+      "occlusion_strength": 0.4,
+      "world_tiling_m": 0.4,
+      "description": "Crimson vehicle rear brake/tail lamp lens",
+      "emission_strength": 2.4,
+      "emission_color_rgb": [
+        0.88,
+        0.15,
+        0.12
+      ]
+    }
+  },
+  "decals": {
+    "Decal_AsphaltCrack_01": {
+      "path": "Assets/TacOps/Textures/HarborDepot/Decal_AsphaltCrack_01.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "recommended_size_m": [
+        4.5,
+        4.5
+      ],
+      "usage": "URP Decal Projector \u2014 branching concrete/asphalt surface fracture."
+    },
+    "Decal_OilStain_01": {
+      "path": "Assets/TacOps/Textures/HarborDepot/Decal_OilStain_01.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "recommended_size_m": [
+        2.8,
+        2.4
+      ],
+      "usage": "URP Decal Projector \u2014 dark diesel/grease spill beneath trucks, forklifts, generators."
+    },
+    "Decal_LaneStencil_01": {
+      "path": "Assets/TacOps/Textures/HarborDepot/Decal_LaneStencil_01.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "recommended_size_m": [
+        6.0,
+        6.0
+      ],
+      "usage": "URP Decal Projector \u2014 weathered yellow/white BAY 07 hazard chevron & dock lane stencil."
+    },
+    "Decal_TireMarks_01": {
+      "path": "Assets/TacOps/Textures/HarborDepot/Decal_TireMarks_01.png",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "recommended_size_m": [
+        2.6,
+        8.5
+      ],
+      "usage": "URP Decal Projector \u2014 subtle dual heavy-truck treaded braking/skid tracks."
+    }
+  }
+}

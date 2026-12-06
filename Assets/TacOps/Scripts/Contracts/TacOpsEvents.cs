@@ -4,6 +4,18 @@ using UnityEngine;
 
 namespace TacOps.Contracts
 {
+    [Serializable]
+    public struct EnemyArmorBreakEvent
+    {
+        public Vector3 WorldPosition;
+        public Vector3 HitNormal;
+        public bool IsHelmet;
+        public bool IsKill;
+        public bool FromPlayer;
+        public string TargetName;
+        public GameObject TargetObject;
+    }
+
     /// <summary>
     /// Typed static event bus decoupling Gunplay, AI, Audio, VFX, GameLoop, and UI.
     /// Always call ResetAll() on clean scene reload or domain reset.
@@ -35,6 +47,8 @@ namespace TacOps.Contracts
         public static event Action<ArmorSnapshot> OnArmorChanged;
         public static event Action<bool> OnArmoryOpenChanged;
         public static event Action<EnemyHitVisualEvent> OnEnemyHitVisual;
+        public static event Action<EnemyArmorBreakEvent> OnEnemyArmorBroken;
+        public static event Action<FfaMatchCompletedEvent> OnFfaMatchCompleted;
 
         public static void RaiseGameStateChanged(GameState previous, GameState next)
             => OnGameStateChanged?.Invoke(previous, next);
@@ -111,6 +125,12 @@ namespace TacOps.Contracts
         public static void RaiseEnemyHitVisual(in EnemyHitVisualEvent hitEvent)
             => OnEnemyHitVisual?.Invoke(hitEvent);
 
+        public static void RaiseEnemyArmorBroken(in EnemyArmorBreakEvent breakEvent)
+            => OnEnemyArmorBroken?.Invoke(breakEvent);
+
+        public static void RaiseFfaMatchCompleted(in FfaMatchCompletedEvent completedEvent)
+            => OnFfaMatchCompleted?.Invoke(completedEvent);
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ResetAll()
         {
@@ -139,6 +159,8 @@ namespace TacOps.Contracts
             OnArmorChanged = null;
             OnArmoryOpenChanged = null;
             OnEnemyHitVisual = null;
+            OnEnemyArmorBroken = null;
+            OnFfaMatchCompleted = null;
         }
     }
 }

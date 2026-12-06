@@ -32,7 +32,7 @@ namespace TacOps.Player
         [Header("Dynamic FOV")]
         [SerializeField] private float sprintFovBonus = 2.0f;
         [SerializeField] private float tacSprintFovBonus = 4.0f;
-        [SerializeField] private float slideFovBonus = 5.0f;
+        [SerializeField] private float slideFovBonus = 6.5f;
         [SerializeField] private float fovSmoothSpeed = 20f;
         [SerializeField] private float viewmodelHipFov = 68f;
         [SerializeField] private float viewmodelAdsFov = 63f;
@@ -52,6 +52,9 @@ namespace TacOps.Player
 
         [Header("Micro-Hitstop")]
         [SerializeField] private float hitstopTimeScale = 0.08f;
+
+        [Header("SR-7 PiP Scope Peripheral DOF")]
+        [SerializeField] private VolumeProfile scopeDofProfileAsset;
 
         [Header("Phase 8A Firing & Kill-Confirm Punch")]
         [SerializeField] private float microFovPunchM4A1 = 0.85f;
@@ -85,13 +88,62 @@ namespace TacOps.Player
 
         // ADS & mobility FOV state
         private float _adsBlend;
+        private float _worldFovBlend;
         private float _adsTargetFov = 66f;
         private float _adsTargetVmFov = 63f;
         private float _mobilityFovOffset;
         private float _fovPunchCurrent;
+        private float _killFovPulse;
+        private float _killFovPulseVel;
         private float _smoothedBaseMainFov = 78f;
         private float _smoothedBaseVmFov = 68f;
         private bool _baseFovInitialized;
+
+        // Precision sniper scope breathing sway & Hold-Breath micro-focus (additive aim-true, never mutates _baseYaw/_basePitch)
+        private float _scopeActiveBlend;
+        private bool _scopeHoldingBreath;
+        private bool _scopeBreathExhausted;
+        private bool _scopeIsCrouching;
+        private float _scopeSpeedNorm;
+        private float _scopeBreathPhase;
+        private float _scopeBreathAmpMult = 1f;
+        private float _breathFocusFovOffset;
+        private float _scopeSwayYaw;
+        private float _scopeSwayPitch;
+
+        // Dual-Render Picture-in-Picture (PiP) Optical Sniper Scope Camera + 1024x1024 RT + MainCamera-only peripheral DOF
+#if !UNITY_WEBGL
+        private const int PipScopeRenderTextureSize = 1024;
+#endif
+        private const float PipScopeDofMaxRadius = 1.25f;
+        private const float PipScopeDofGaussianStart = 1.6f;
+        private const float PipScopeDofGaussianEnd = 16.0f;
+
+        private Camera _scopeRenderCamera;
+        private RenderTexture _scopeRenderTexture;
+        private bool _scopeRtIsHdr;
+        private bool _pipScopeRequestedActive;
+        private float _pipScopeTargetFov = 19.5f;
+        private float _pipScopeSmoothedFov = 19.5f;
+        private float _pipScopeActiveBlend;
+        private float _pipScopeDofWeight;
+        private bool _pipScopeFovInitialized;
+        private Vector2 _pipLensViewportCenter = new Vector2(0.5f, 0.5f);
+        private float _pipLensViewportRadiusY = 0.34f;
+
+        // V13 Vault / Mantle additive camera head-heave (complements PlayerMotor eye dip & roll)
+        private bool _isVaultingCam;
+        private float _vaultCamNormTime;
+        private float _vaultCamRollSign = 1f;
+        private float _vaultCamPitchDeg;
+        private float _vaultCamRollDeg;
+        private float _vaultCamOffsetY;
+
+        private GameObject _scopeDofVolumeGo;
+        private Volume _scopeDofVolume;
+        private VolumeProfile _scopeDofVolumeProfile;
+        private DepthOfField _scopeDofOverride;
+        private bool _mainCameraDofLayerWired;
 
         // Landing dip, damage punch & firing/kill micro-shake springs (additive on cameraEffectsHolder)
         private float _landingDipPos;
@@ -181,14 +233,56 @@ namespace TacOps.Player
         private float _recoverStartVigSmoothness;
         private float _recoverStartChromatic;
 
+        public static TacOpsCameraRig Instance { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance()
+        {
+            Instance = null;
+        }
+
         public Camera MainCamera => mainCamera;
         public Camera ViewmodelCamera => viewmodelCamera;
+        public Camera ScopeRenderCamera => _scopeRenderCamera;
+        public Camera ScopeCamera => _scopeRenderCamera;
+        public RenderTexture ScopeRenderTexture => _scopeRenderTexture;
+        public bool IsPipScopeCameraActive => _scopeRenderCamera != null && _scopeRenderCamera.enabled && _scopeRenderTexture != null;
+        public bool IsPipScopeActive => IsPipScopeCameraActive && _pipScopeActiveBlend > 0.12f;
+        public Vector2 PipLensViewportCenter => _pipLensViewportCenter;
+        public float PipLensViewportRadiusY => _pipLensViewportRadiusY;
+        public float CurrentPipScopeFov => _scopeRenderCamera != null ? _scopeRenderCamera.fieldOfView : _pipScopeSmoothedFov;
+        public float CurrentPipScopeBlend => _pipScopeActiveBlend;
+        public VolumeProfile ScopeDofProfileAsset => scopeDofProfileAsset;
+
+        public void SetScopeDofProfileAsset(VolumeProfile profile)
+        {
+            scopeDofProfileAsset = profile;
+        }
+
+        public void SetPipLensViewportBounds(Vector2 viewportCenter, float viewportRadiusY)
+        {
+            _pipLensViewportCenter = new Vector2(
+                Mathf.Clamp(viewportCenter.x, 0.05f, 0.95f),
+                Mathf.Clamp(viewportCenter.y, 0.05f, 0.95f));
+            _pipLensViewportRadiusY = Mathf.Clamp(viewportRadiusY, 0.06f, 0.65f);
+        }
+
+        /// <summary>
+        /// Drives subtle tactile head-heave dip/crest pitch &amp; micro side cant during waist-high vaults.
+        /// </summary>
+        public void SetVaultState(bool isVaulting, float normalizedTime, float rollSign = 1f)
+        {
+            _isVaultingCam = isVaulting && !_isDeathCamActive;
+            _vaultCamNormTime = Mathf.Clamp01(normalizedTime);
+            _vaultCamRollSign = rollSign >= 0f ? 1f : -1f;
+        }
         public Transform CameraPitchPivot => cameraPitchPivot;
         public float YawDegrees => _baseYaw;
         public float PitchDegrees => _basePitch;
         public float CurrentAdsBlend => _adsBlend;
         public float BaseHipFov => Mathf.Clamp(_settings.FieldOfView, 70f, 100f);
         public Vector2 CurrentRecoilDegrees => _recoilCurrent;
+        public Vector2 CurrentScopeSwayDegrees => new Vector2(_scopeSwayYaw, _scopeSwayPitch);
         public Vector3 CurrentReloadCameraOffsetEuler => _reloadCameraOffsetEuler;
 
         // Read-only QA telemetry properties (Phase 11A)
@@ -220,11 +314,13 @@ namespace TacOps.Player
 
         private void Awake()
         {
+            Instance = this;
             _shakeSeed = Random.Range(10f, 999f);
-            // Upgrade legacy close-in viewmodel FOV defaults serialized in older scenes to sleek tactical eye-relief framing
+            // Upgrade legacy close-in viewmodel FOV & slide FOV defaults serialized in older scenes/prefabs
             if (viewmodelHipFov <= 61f) viewmodelHipFov = 68f;
             if (viewmodelAdsFov <= 55f) viewmodelAdsFov = 63f;
             if (fovSmoothSpeed < 18f) fovSmoothSpeed = 20f;
+            if (slideFovBonus < 6.0f) slideFovBonus = 6.5f;
             _adsTargetVmFov = viewmodelAdsFov;
             EnsureRigDefaults();
             SyncAnglesFromTransforms();
@@ -232,6 +328,7 @@ namespace TacOps.Player
 
         private void OnEnable()
         {
+            Instance = this;
             TacOpsEvents.OnSettingsChanged += HandleSettingsChanged;
             TacOpsEvents.OnGameStateChanged += HandleGameStateChanged;
             TacOpsEvents.OnCameraImpulseRequested += HandleCameraImpulseRequested;
@@ -264,14 +361,20 @@ namespace TacOps.Player
             CancelHitstopSafely();
             CancelDeathSlowMoSafely();
             ClearDeathPostProcessingImmediate();
+            DisablePipScopeImmediate();
         }
 
         private void OnDestroy()
         {
+            if (ReferenceEquals(Instance, this))
+            {
+                Instance = null;
+            }
             CancelHitstopSafely();
             CancelDeathSlowMoSafely();
             ClearDeathPostProcessingImmediate();
             DestroyDeathPostProcessVolume();
+            DestroyPipScopeResources();
         }
 
         private void Update()
@@ -311,8 +414,34 @@ namespace TacOps.Player
 
             UpdateLookAndRecoil(dt);
             UpdatePoseSprings(dt);
+            UpdateVaultCameraHeave(dt);
             UpdateDynamicFov(dt);
             ApplyCameraTransforms();
+        }
+
+        private void UpdateVaultCameraHeave(float dt)
+        {
+            float targetPitch = 0f;
+            float targetRoll = 0f;
+            float targetY = 0f;
+
+            if (_isVaultingCam)
+            {
+                float t = _vaultCamNormTime;
+                // Hoist dip (0..0.40) -> athletic crest lift (0.40..0.78) -> crisp settle (0.78..1.0)
+                float hoistDip = Mathf.Sin(Mathf.Clamp01(t / 0.42f) * Mathf.PI);
+                float crestLift = t > 0.34f ? Mathf.Sin(Mathf.Clamp01((t - 0.34f) / 0.56f) * Mathf.PI) : 0f;
+                float env = Mathf.Sin(t * Mathf.PI);
+                targetPitch = hoistDip * 2.9f - crestLift * 2.1f;
+                targetRoll = _vaultCamRollSign * 1.65f * env;
+                targetY = -0.028f * hoistDip + 0.036f * crestLift;
+            }
+
+            float speed = _isVaultingCam ? 22f : 14f;
+            float k = 1f - Mathf.Exp(-speed * dt);
+            _vaultCamPitchDeg = Mathf.Lerp(_vaultCamPitchDeg, targetPitch, k);
+            _vaultCamRollDeg = Mathf.Lerp(_vaultCamRollDeg, targetRoll, k);
+            _vaultCamOffsetY = Mathf.Lerp(_vaultCamOffsetY, targetY, k);
         }
 
         /// <summary>
@@ -326,7 +455,8 @@ namespace TacOps.Player
             Vector3 headbobLocalOffset,
             bool isSprinting,
             bool isTacSprinting,
-            bool isSliding)
+            bool isSliding,
+            float slideFovWeight = 1f)
         {
             if (_isDeathCamActive)
             {
@@ -339,7 +469,7 @@ namespace TacOps.Player
 
             if (isSliding)
             {
-                _mobilityFovOffset = slideFovBonus;
+                _mobilityFovOffset = slideFovBonus * Mathf.Clamp01(slideFovWeight);
             }
             else if (isTacSprinting)
             {
@@ -364,13 +494,80 @@ namespace TacOps.Player
         }
 
         /// <summary>
-        /// Updates ADS blend, main world camera zoom FOV, and per-weapon viewmodel camera ADS FOV.
+        /// Updates ADS blend, main world camera zoom FOV, per-weapon viewmodel camera ADS FOV,
+        /// and optional staged world FOV zoom blend (used by magnified sniper optics during 3D-to-optical seal).
         /// </summary>
-        public void SetAdsState(float adsBlend, float weaponAdsFov, float weaponVmAdsFov)
+        public void SetAdsState(float adsBlend, float weaponAdsFov, float weaponVmAdsFov, float worldFovBlend = -1f)
         {
             _adsBlend = Mathf.Clamp01(adsBlend);
-            _adsTargetFov = Mathf.Clamp(weaponAdsFov, 22f, 85f);
-            _adsTargetVmFov = Mathf.Clamp(weaponVmAdsFov > 10f ? weaponVmAdsFov : viewmodelAdsFov, 46f, 78f);
+            _worldFovBlend = worldFovBlend >= 0f ? Mathf.Clamp01(worldFovBlend) : _adsBlend;
+            _adsTargetFov = Mathf.Clamp(weaponAdsFov, 10.0f, 85f);
+            _adsTargetVmFov = Mathf.Clamp(weaponVmAdsFov > 10f ? weaponVmAdsFov : viewmodelAdsFov, 42f, 78f);
+        }
+
+        /// <summary>
+        /// Drives additive aim-true Lissajous Figure-8 sniper breathing sway and [Shift] Hold-Breath micro-focus.
+        /// </summary>
+        public void SetScopeSwayState(
+            float scopeActiveBlend,
+            bool isHoldingBreath,
+            bool isBreathExhausted,
+            bool isCrouching,
+            float speedNormalized)
+        {
+            _scopeActiveBlend = Mathf.Clamp01(scopeActiveBlend);
+            _scopeHoldingBreath = isHoldingBreath && _scopeActiveBlend > 0.05f;
+            _scopeBreathExhausted = isBreathExhausted;
+            _scopeIsCrouching = isCrouching;
+            _scopeSpeedNorm = Mathf.Clamp01(speedNormalized);
+        }
+
+        /// <summary>
+        /// Controls the dedicated Dual-Render Picture-in-Picture (PiP) ScopeRenderCamera (1024x1024 RT)
+        /// and MainCamera-only subtle peripheral Gaussian Depth-of-Field blur when aiming SR-7.
+        /// ScopeRenderCamera is strictly disabled (0 extra draw calls) whenever active is false.
+        /// </summary>
+        public void SetPipScopeState(
+            bool active,
+            float targetScopeFov,
+            float activeBlend,
+            float peripheralDofWeight)
+        {
+            bool allowActive = active
+                && !_isDeathCamActive
+                && _currentGameState == GameState.Playing
+                && mainCamera != null;
+
+            if (!allowActive)
+            {
+                DisablePipScopeImmediate();
+                return;
+            }
+
+            bool wasActive = _pipScopeRequestedActive;
+            _pipScopeRequestedActive = true;
+            _pipScopeTargetFov = Mathf.Clamp(targetScopeFov, 7.5f, 34f);
+            _pipScopeActiveBlend = Mathf.Clamp01(activeBlend);
+            _pipScopeDofWeight = Mathf.Clamp01(peripheralDofWeight);
+
+            EnsurePipScopeCameraAndRenderTexture();
+
+            if (!wasActive || !_pipScopeFovInitialized)
+            {
+                _pipScopeSmoothedFov = _pipScopeTargetFov;
+                _pipScopeFovInitialized = true;
+            }
+
+            if (_scopeRenderCamera != null)
+            {
+                _scopeRenderCamera.fieldOfView = Mathf.Clamp(_pipScopeSmoothedFov + _breathFocusFovOffset, 7.0f, 36f);
+                if (!_scopeRenderCamera.enabled)
+                {
+                    _scopeRenderCamera.enabled = true;
+                }
+            }
+
+            UpdateScopePeripheralDof(_pipScopeDofWeight);
         }
 
         /// <summary>
@@ -394,99 +591,125 @@ namespace TacOps.Player
         public void AddFiringPunch(WeaponId weaponId, float adsBlend)
         {
             float clampedAds = Mathf.Clamp01(adsBlend);
-            float adsScale = Mathf.Lerp(1f, 0.50f, clampedAds);
+            float pipDamp = Mathf.Lerp(1f, 0.48f, _pipScopeActiveBlend);
+            float adsScale = Mathf.Lerp(1f, 0.50f, clampedAds) * pipDamp;
 
             float baseFovKick;
             float pitchKick;
             float rollKick;
             float yawKick;
             float zJolt;
+            float microTrauma;
 
             switch (weaponId)
             {
-                case WeaponId.MP7:
-                    baseFovKick = microFovPunchMP7;
-                    pitchKick = 0.28f;
-                    rollKick = 0.44f;
-                    yawKick = 0.16f;
-                    zJolt = 0.0055f;
+                case WeaponId.MP7: // PDW-7: tight rapid buzz
+                    baseFovKick = microFovPunchMP7 * 1.12f;
+                    pitchKick = 0.34f;
+                    rollKick = 0.56f;
+                    yawKick = 0.20f;
+                    zJolt = 0.0068f;
+                    microTrauma = 0.042f;
                     break;
-                case WeaponId.M1911:
-                    baseFovKick = microFovPunchM1911;
-                    pitchKick = 0.62f;
-                    rollKick = 0.72f;
-                    yawKick = 0.22f;
-                    zJolt = 0.0105f;
+                case WeaponId.M1911: // P45: crisp snapping flip
+                    baseFovKick = microFovPunchM1911 * 1.10f;
+                    pitchKick = 0.72f;
+                    rollKick = 0.84f;
+                    yawKick = 0.25f;
+                    zJolt = 0.0118f;
+                    microTrauma = 0.068f;
                     break;
-                case WeaponId.HC50:
-                    baseFovKick = 2.05f;
-                    pitchKick = 1.15f;
-                    rollKick = 1.15f;
-                    yawKick = 0.34f;
-                    zJolt = 0.0165f;
+                case WeaponId.HC50: // HC-50: hand-cannon buck
+                    baseFovKick = 2.30f;
+                    pitchKick = 1.38f;
+                    rollKick = 1.42f;
+                    yawKick = 0.42f;
+                    zJolt = 0.0195f;
+                    microTrauma = 0.145f;
                     break;
-                case WeaponId.M870:
-                    baseFovKick = 1.95f;
-                    pitchKick = 1.10f;
-                    rollKick = 1.20f;
+                case WeaponId.M870: // B12: heavy 12ga shoulder slam
+                    baseFovKick = 2.25f;
+                    pitchKick = 1.32f;
+                    rollKick = 1.48f;
+                    yawKick = 0.44f;
+                    zJolt = 0.0205f;
+                    microTrauma = 0.165f;
+                    break;
+                case WeaponId.KR76: // KR-76: chunky 7.62 diagonal torque
+                    baseFovKick = 1.34f;
+                    pitchKick = 0.76f;
+                    rollKick = 0.98f;
                     yawKick = 0.36f;
-                    zJolt = 0.0170f;
+                    zJolt = 0.0132f;
+                    microTrauma = 0.088f;
                     break;
-                case WeaponId.KR76:
+                case WeaponId.MG55: // MG-55: rattling rhythmic squad-LMG punch
                     baseFovKick = 1.18f;
-                    pitchKick = 0.62f;
-                    rollKick = 0.78f;
-                    yawKick = 0.26f;
-                    zJolt = 0.0110f;
+                    pitchKick = 0.66f;
+                    rollKick = 1.14f;
+                    yawKick = 0.38f;
+                    zJolt = 0.0118f;
+                    microTrauma = 0.082f;
                     break;
-                case WeaponId.MG55:
-                    baseFovKick = 1.05f;
-                    pitchKick = 0.56f;
-                    rollKick = 0.86f;
-                    yawKick = 0.30f;
-                    zJolt = 0.0100f;
+                case WeaponId.SR7: // SR-7: titanic bolt-gun blast (gently damped in PiP ADS!)
+                    baseFovKick = 2.45f;
+                    pitchKick = 1.30f;
+                    rollKick = 1.18f;
+                    yawKick = 0.34f;
+                    zJolt = 0.0215f;
+                    microTrauma = 0.155f;
                     break;
-                case WeaponId.SR7:
-                    baseFovKick = 2.15f;
-                    pitchKick = 1.05f;
-                    rollKick = 0.95f;
-                    yawKick = 0.28f;
-                    zJolt = 0.0180f;
-                    break;
-                case WeaponId.M4A1:
+                case WeaponId.M4A1: // VX-4: balanced laser-crisp climb
                 default:
-                    baseFovKick = microFovPunchM4A1;
-                    pitchKick = 0.44f;
-                    rollKick = 0.58f;
-                    yawKick = 0.19f;
-                    zJolt = 0.0080f;
+                    baseFovKick = microFovPunchM4A1 * 1.10f;
+                    pitchKick = 0.50f;
+                    rollKick = 0.66f;
+                    yawKick = 0.21f;
+                    zJolt = 0.0092f;
+                    microTrauma = 0.056f;
                     break;
             }
 
-            // Preserve crisp fresh transient on every shot in full-auto without saturating flat
+            // Preserve crisp fresh transient on every shot in full-auto without saturating flat;
+            // cap high-magnification scoped FOV kick proportionally so 4x/8x shots feel weighty without exploding FOV.
+            float currentMainFov = mainCamera != null ? mainCamera.fieldOfView : _smoothedBaseMainFov;
             float shotFov = baseFovKick * adsScale;
-            _fovPunchCurrent = Mathf.Clamp(_fovPunchCurrent * 0.42f + shotFov, -4.5f, 4.5f);
+            if (currentMainFov < 45f)
+            {
+                shotFov = Mathf.Min(shotFov, Mathf.Max(0.45f, currentMainFov * 0.08f));
+            }
+            float maxPunch = currentMainFov < 45f ? Mathf.Max(0.75f, currentMainFov * 0.11f) : 4.8f;
+            _fovPunchCurrent = Mathf.Clamp(_fovPunchCurrent * 0.42f + shotFov, -maxPunch, maxPunch);
+
+            // Subtle rotational micro-trauma proportional to caliber (clamped so sustained sprays never obscure sight picture)
+            float traumaCap = Mathf.Lerp(0.32f, 0.16f, clampedAds) * pipDamp;
+            if (_trauma < traumaCap)
+            {
+                _trauma = Mathf.Min(traumaCap, _trauma + microTrauma * Mathf.Lerp(1f, 0.58f, clampedAds) * pipDamp);
+            }
 
             // Alternating-biased random micro roll creates authentic chamber combustion vibration
             _fireRollSign = -_fireRollSign;
-            float rollJitter = _fireRollSign * Random.Range(0.75f, 1.25f) * rollKick * adsScale;
+            float rollBias = weaponId == WeaponId.KR76 ? 0.26f : 0f; // Subtle right-up diagonal torque on 7.62
+            float rollJitter = (_fireRollSign * Random.Range(0.78f, 1.25f) + rollBias) * rollKick * adsScale;
             float pitchSnap = -pitchKick * adsScale;
-            float yawJitter = Random.Range(-yawKick, yawKick) * adsScale;
+            float yawJitter = (Random.Range(-yawKick, yawKick) + rollBias * yawKick * 0.65f) * adsScale;
 
-            _fireShakeEuler.x = Mathf.Clamp(_fireShakeEuler.x + pitchSnap * 0.35f, -2.8f, 2.2f);
-            _fireShakeEuler.z = Mathf.Clamp(_fireShakeEuler.z + rollJitter * 0.35f, -2.4f, 2.4f);
+            _fireShakeEuler.x = Mathf.Clamp(_fireShakeEuler.x + pitchSnap * 0.38f, -3.1f, 2.4f);
+            _fireShakeEuler.z = Mathf.Clamp(_fireShakeEuler.z + rollJitter * 0.38f, -2.8f, 2.8f);
 
-            _fireShakeVel.x = Mathf.Clamp(_fireShakeVel.x + pitchSnap * 24f, -48f, 42f);
-            _fireShakeVel.y = Mathf.Clamp(_fireShakeVel.y + yawJitter * 22f, -24f, 24f);
-            _fireShakeVel.z = Mathf.Clamp(_fireShakeVel.z + rollJitter * 26f, -52f, 52f);
+            _fireShakeVel.x = Mathf.Clamp(_fireShakeVel.x + pitchSnap * 26f, -54f, 46f);
+            _fireShakeVel.y = Mathf.Clamp(_fireShakeVel.y + yawJitter * 24f, -28f, 28f);
+            _fireShakeVel.z = Mathf.Clamp(_fireShakeVel.z + rollJitter * 28f, -58f, 58f);
 
-            _fireShakePosZ = Mathf.Clamp(_fireShakePosZ - zJolt * 0.35f * adsScale, -0.024f, 0.010f);
-            _fireShakePosZVel = Mathf.Clamp(_fireShakePosZVel - zJolt * 24f * adsScale, -0.55f, 0.35f);
+            _fireShakePosZ = Mathf.Clamp(_fireShakePosZ - zJolt * 0.38f * adsScale, -0.026f, 0.010f);
+            _fireShakePosZVel = Mathf.Clamp(_fireShakePosZVel - zJolt * 26f * adsScale, -0.60f, 0.35f);
         }
 
         /// <summary>
-        /// Delivers a crisp physical Kill-Confirm Camera Micro-Thump (FOV punch + tight pitch/roll/Z thump)
-        /// so every elimination carries unmistakable kinetic weight without disturbing ADS aim.
+        /// Delivers a crisp physical Kill-Confirm Micro-Juice focus pulse (-1.6 deg inward FOV snap on
+        /// standard kill, -2.15 deg on headshot, rapid spring rebound, ZERO input freeze) plus tight
+        /// pitch/roll/Z thump so every elimination carries unmistakable kinetic weight without disturbing ADS aim.
         /// </summary>
         public void AddKillConfirmPunch(bool isHeadshot)
         {
@@ -495,20 +718,23 @@ namespace TacOps.Player
                 return;
             }
 
-            float adsScale = Mathf.Lerp(1f, 0.56f, _adsBlend);
-            float fovBoost = (isHeadshot ? 1.95f : 1.15f) * adsScale;
-            _fovPunchCurrent = Mathf.Clamp(Mathf.Max(_fovPunchCurrent * 0.5f + fovBoost, fovBoost), -5.0f, 5.0f);
+            float pipDamp = Mathf.Lerp(1f, 0.48f, _pipScopeActiveBlend);
+            float fovScale = Mathf.Lerp(1f, 0.72f, _adsBlend) * pipDamp;
+            float targetDip = (isHeadshot ? -2.15f : -1.60f) * fovScale;
+            _killFovPulse = Mathf.Clamp(Mathf.Min(_killFovPulse * 0.35f + targetDip, targetDip), -3.2f, 1.0f);
+            _killFovPulseVel = Mathf.Clamp(_killFovPulseVel + targetDip * 14f, -48f, 32f);
 
+            float adsScale = Mathf.Lerp(1f, 0.54f, _adsBlend) * pipDamp;
             float rollDir = Random.value > 0.5f ? 1f : -1f;
-            float thumpPitch = (isHeadshot ? 18f : 11f) * adsScale;
-            float thumpRoll = rollDir * (isHeadshot ? 16f : 9.5f) * adsScale;
-            float thumpZ = -(isHeadshot ? 0.24f : 0.15f) * adsScale;
+            float thumpPitch = (isHeadshot ? 14f : 9f) * adsScale;
+            float thumpRoll = rollDir * (isHeadshot ? 13f : 8f) * adsScale;
+            float thumpZ = -(isHeadshot ? 0.20f : 0.13f) * adsScale;
 
             _fireShakeVel.x = Mathf.Clamp(_fireShakeVel.x + thumpPitch, -55f, 55f);
             _fireShakeVel.z = Mathf.Clamp(_fireShakeVel.z + thumpRoll, -55f, 55f);
             _fireShakePosZVel = Mathf.Clamp(_fireShakePosZVel + thumpZ, -0.65f, 0.35f);
 
-            AddTrauma((isHeadshot ? 0.12f : 0.065f) * adsScale);
+            AddTrauma((isHeadshot ? 0.095f : 0.055f) * adsScale);
         }
 
         /// <summary>
@@ -609,6 +835,15 @@ namespace TacOps.Player
             _recoilRecoveryHoldTimer = 0f;
             _reloadCameraOffsetEuler = Vector3.zero;
             _adsBlend = 0f;
+            _worldFovBlend = 0f;
+            _scopeActiveBlend = 0f;
+            _scopeHoldingBreath = false;
+            _scopeBreathExhausted = false;
+            _scopeBreathAmpMult = 1f;
+            _breathFocusFovOffset = 0f;
+            _scopeSwayYaw = 0f;
+            _scopeSwayPitch = 0f;
+            DisablePipScopeImmediate();
             _mobilityFovOffset = 0f;
             _headbobLocalOffset = Vector3.zero;
             _landingDipPos = 0f;
@@ -617,8 +852,14 @@ namespace TacOps.Player
             _fireShakeVel = Vector3.zero;
             _fireShakePosZ = 0f;
             _fireShakePosZVel = 0f;
+            _killFovPulse = 0f;
+            _killFovPulseVel = 0f;
             _damagePunchRot = Vector3.zero;
             _damagePunchVel = Vector3.zero;
+            _isVaultingCam = false;
+            _vaultCamPitchDeg = 0f;
+            _vaultCamRollDeg = 0f;
+            _vaultCamOffsetY = 0f;
 
             _deathStartEyeLocalY = Mathf.Max(0.45f, _currentEyeHeight);
             _deathStartLeanX = _currentLeanOffsetX;
@@ -770,12 +1011,27 @@ namespace TacOps.Player
             _landingDipVel = 0f;
             _damagePunchRot = Vector3.zero;
             _damagePunchVel = Vector3.zero;
+            _isVaultingCam = false;
+            _vaultCamPitchDeg = 0f;
+            _vaultCamRollDeg = 0f;
+            _vaultCamOffsetY = 0f;
             _fireShakeEuler = Vector3.zero;
             _fireShakeVel = Vector3.zero;
             _fireShakePosZ = 0f;
             _fireShakePosZVel = 0f;
             _fovPunchCurrent = 0f;
+            _killFovPulse = 0f;
+            _killFovPulseVel = 0f;
             _baseFovInitialized = false;
+            _worldFovBlend = 0f;
+            _scopeActiveBlend = 0f;
+            _scopeHoldingBreath = false;
+            _scopeBreathExhausted = false;
+            _scopeBreathAmpMult = 1f;
+            _breathFocusFovOffset = 0f;
+            _scopeSwayYaw = 0f;
+            _scopeSwayPitch = 0f;
+            DisablePipScopeImmediate();
             _targetEyeHeight = eyeHeight;
             _currentEyeHeight = eyeHeight;
             _targetLeanOffsetX = 0f;
@@ -842,8 +1098,16 @@ namespace TacOps.Player
             Vector2 rawLook = playerInput != null ? playerInput.Look : Vector2.zero;
             float sens = Mathf.Clamp(_settings.MouseSensitivity, 0.1f, 5f);
             float hipFov = Mathf.Clamp(_settings.FieldOfView, 70f, 100f);
-            float zoomRatio = Mathf.Clamp(_adsTargetFov / Mathf.Max(45f, hipFov), 0.32f, 1.0f);
-            float effectiveAdsMult = Mathf.Clamp(_settings.AdsSensitivityMultiplier, 0.15f, 1.5f) * Mathf.Lerp(1f, zoomRatio, zoomRatio < 0.70f ? 0.75f : 0.25f);
+            float mainFov = mainCamera != null ? mainCamera.fieldOfView : Mathf.Lerp(hipFov, _adsTargetFov, _worldFovBlend);
+            float activeFov = _pipScopeActiveBlend > 0.01f
+                ? Mathf.Lerp(mainFov, Mathf.Clamp(_pipScopeSmoothedFov, 7.5f, hipFov), _pipScopeActiveBlend)
+                : mainFov;
+            float zoomRatio = Mathf.Clamp(
+                Mathf.Tan(activeFov * 0.5f * Mathf.Deg2Rad) / Mathf.Max(0.05f, Mathf.Tan(hipFov * 0.5f * Mathf.Deg2Rad)),
+                0.12f,
+                1.0f);
+            float effectiveAdsMult = Mathf.Clamp(_settings.AdsSensitivityMultiplier, 0.15f, 1.5f)
+                * Mathf.Lerp(1f, zoomRatio, zoomRatio < 0.70f ? 0.90f : 0.25f);
             float adsMult = Mathf.Lerp(1f, effectiveAdsMult, _adsBlend);
 
             float deltaYaw;
@@ -976,11 +1240,43 @@ namespace TacOps.Player
             {
                 _trauma = Mathf.Max(0f, _trauma - traumaDecayPerSecond * dt);
             }
+
+            // Aim-true Lissajous Figure-8 sniper breathing sway & Hold-Breath micro-focus
+            float targetBreathMult = _scopeHoldingBreath ? 0.06f : (_scopeBreathExhausted ? 1.55f : 1.0f);
+            float breathLerp = 1f - Mathf.Exp(-(_scopeHoldingBreath ? 14f : 7f) * dt);
+            _scopeBreathAmpMult = Mathf.Lerp(_scopeBreathAmpMult, targetBreathMult, breathLerp);
+
+            float focusDelta = _pipScopeRequestedActive ? -0.8f : -1.2f;
+            float targetFocusFov = (_scopeActiveBlend > 0.5f && _scopeHoldingBreath) ? focusDelta : 0f;
+            _breathFocusFovOffset = Mathf.Lerp(_breathFocusFovOffset, targetFocusFov, 1f - Mathf.Exp(-11f * dt));
+
+            if (_scopeActiveBlend > 0.001f)
+            {
+                _scopeBreathPhase += dt * 1.25f * (_scopeBreathExhausted ? 1.45f : 1.0f);
+                float swayAmp = _scopeActiveBlend
+                    * (_scopeIsCrouching ? 0.55f : 1.0f)
+                    * (1f + _scopeSpeedNorm * 0.85f)
+                    * _scopeBreathAmpMult;
+
+                float targetYaw = (Mathf.Sin(_scopeBreathPhase) * 0.42f + Mathf.Sin(_scopeBreathPhase * 2.13f + 0.7f) * 0.10f) * swayAmp;
+                float targetPitch = (Mathf.Sin(_scopeBreathPhase * 2.0f) * 0.28f + Mathf.Cos(_scopeBreathPhase * 0.87f) * 0.08f) * swayAmp;
+                float swayLerp = 1f - Mathf.Exp(-14f * dt);
+                _scopeSwayYaw = Mathf.Lerp(_scopeSwayYaw, targetYaw, swayLerp);
+                _scopeSwayPitch = Mathf.Lerp(_scopeSwayPitch, targetPitch, swayLerp);
+            }
+            else if (Mathf.Abs(_scopeSwayYaw) > 0.0001f || Mathf.Abs(_scopeSwayPitch) > 0.0001f)
+            {
+                float clearLerp = 1f - Mathf.Exp(-18f * dt);
+                _scopeSwayYaw = Mathf.Lerp(_scopeSwayYaw, 0f, clearLerp);
+                _scopeSwayPitch = Mathf.Lerp(_scopeSwayPitch, 0f, clearLerp);
+                if (Mathf.Abs(_scopeSwayYaw) < 0.0005f) _scopeSwayYaw = 0f;
+                if (Mathf.Abs(_scopeSwayPitch) < 0.0005f) _scopeSwayPitch = 0f;
+            }
         }
 
         private void UpdateDynamicFov(float dt)
         {
-            // Fast crisp ~0.085s spring-back for per-shot micro-FOV punch & kill-confirm thump
+            // Fast crisp ~0.085s spring-back for per-shot micro-FOV punch
             float punchDecay = Mathf.Max(fovPunchDecaySpeed, microFovPunchSnapReturnSpeed);
             if (Mathf.Abs(_fovPunchCurrent) > 0.001f)
             {
@@ -991,9 +1287,32 @@ namespace TacOps.Player
                 _fovPunchCurrent = 0f;
             }
 
+            // Dedicated rapid critically-damped spring for inward Kill-Confirm FOV pulse (-1.6 deg rebound, zero input freeze)
+            if (Mathf.Abs(_killFovPulse) > 0.001f || Mathf.Abs(_killFovPulseVel) > 0.01f)
+            {
+                float kDt = Mathf.Min(dt, 0.033f);
+                int kSub = kDt > 0.016f ? 2 : 1;
+                float subDt = kDt / kSub;
+                const float killFovK = 460f;
+                const float killFovC = 34f;
+                for (int s = 0; s < kSub; s++)
+                {
+                    float acc = -killFovK * _killFovPulse - killFovC * _killFovPulseVel;
+                    _killFovPulseVel += acc * subDt;
+                    _killFovPulse += _killFovPulseVel * subDt;
+                }
+                _killFovPulse = Mathf.Clamp(_killFovPulse, -3.5f, 1.2f);
+                if (Mathf.Abs(_killFovPulse) < 0.002f && Mathf.Abs(_killFovPulseVel) < 0.02f)
+                {
+                    _killFovPulse = 0f;
+                    _killFovPulseVel = 0f;
+                }
+            }
+
             float hipFov = Mathf.Clamp(_settings.FieldOfView, 70f, 100f);
             float mobilityAdd = _mobilityFovOffset * (1f - _adsBlend);
-            float targetBaseMainFov = Mathf.Lerp(hipFov + mobilityAdd, _adsTargetFov, _adsBlend);
+            float mainBreathDelta = _pipScopeRequestedActive ? 0f : _breathFocusFovOffset;
+            float targetBaseMainFov = Mathf.Lerp(hipFov + mobilityAdd, _adsTargetFov + mainBreathDelta, _worldFovBlend);
             float targetBaseVmFov = Mathf.Lerp(viewmodelHipFov, _adsTargetVmFov, _adsBlend);
 
             if (!_baseFovInitialized)
@@ -1007,15 +1326,24 @@ namespace TacOps.Player
             _smoothedBaseMainFov = Mathf.Lerp(_smoothedBaseMainFov, targetBaseMainFov, smooth);
             _smoothedBaseVmFov = Mathf.Lerp(_smoothedBaseVmFov, targetBaseVmFov, smooth);
 
-            // Apply _fovPunchCurrent DIRECTLY on top of smoothed base FOV so every trigger pull snaps instantaneously!
+            // Apply _fovPunchCurrent + _killFovPulse DIRECTLY on top of smoothed base FOV for instant frame-0 feel!
+            float totalFovDelta = _fovPunchCurrent + _killFovPulse;
             if (mainCamera != null)
             {
-                mainCamera.fieldOfView = Mathf.Clamp(_smoothedBaseMainFov + _fovPunchCurrent, 20f, 112f);
+                mainCamera.fieldOfView = Mathf.Clamp(_smoothedBaseMainFov + totalFovDelta, 9.5f, 114f);
             }
 
             if (viewmodelCamera != null)
             {
-                viewmodelCamera.fieldOfView = Mathf.Clamp(_smoothedBaseVmFov + _fovPunchCurrent * 0.40f, 42f, 80f);
+                viewmodelCamera.fieldOfView = Mathf.Clamp(_smoothedBaseVmFov + _fovPunchCurrent * 0.40f + _killFovPulse * 0.25f, 40f, 80f);
+            }
+
+            if (_pipScopeRequestedActive && _scopeRenderCamera != null && _scopeRenderCamera.enabled)
+            {
+                float scopeSmooth = 1f - Mathf.Exp(-18f * dt);
+                _pipScopeSmoothedFov = Mathf.Lerp(_pipScopeSmoothedFov, _pipScopeTargetFov, scopeSmooth);
+                float scopePunch = Mathf.Clamp(_fovPunchCurrent * 0.20f + _killFovPulse * 0.28f, -1.1f, 1.0f);
+                _scopeRenderCamera.fieldOfView = Mathf.Clamp(_pipScopeSmoothedFov + _breathFocusFovOffset + scopePunch, 7.0f, 36f);
             }
         }
 
@@ -1032,20 +1360,22 @@ namespace TacOps.Player
                 float ny = (Mathf.PerlinNoise(_shakeSeed + 7.3f, t) - 0.5f) * 2f;
                 float nz = (Mathf.PerlinNoise(_shakeSeed + 19.7f, t) - 0.5f) * 2f;
 
-                shakeEuler = new Vector3(nx, ny, nz * 1.25f) * (maxShakeAngleDegrees * shakePower);
-                shakePos = new Vector3(nx * 0.6f, ny * 0.8f, 0f) * (maxShakePositionMeters * shakePower);
+                // Gently damp rotational micro-trauma inside SR-7 3D PiP scope ADS so aiming stays razor sharp
+                float pipTraumaScale = Mathf.Lerp(1f, 0.36f, _pipScopeActiveBlend);
+                shakeEuler = new Vector3(nx, ny, nz * 1.25f) * (maxShakeAngleDegrees * shakePower * pipTraumaScale);
+                shakePos = new Vector3(nx * 0.6f, ny * 0.8f, 0f) * (maxShakePositionMeters * shakePower * pipTraumaScale);
             }
 
             if (playerYawRoot != null)
             {
-                playerYawRoot.rotation = Quaternion.Euler(0f, _baseYaw + _recoilCurrent.y, 0f);
+                playerYawRoot.rotation = Quaternion.Euler(0f, _baseYaw + _recoilCurrent.y + _scopeSwayYaw, 0f);
             }
 
-            float finalPitch = Mathf.Clamp(_basePitch - _recoilCurrent.x, minPitchDegrees, maxPitchDegrees);
+            float finalPitch = Mathf.Clamp(_basePitch - _recoilCurrent.x + _scopeSwayPitch, minPitchDegrees, maxPitchDegrees);
             _lastAppliedPitch = finalPitch;
-            _lastAppliedRoll = _currentRollDegrees;
-            _lastEffectsBaseEuler = shakeEuler + _damagePunchRot + _fireShakeEuler;
-            Vector3 totalEffectsPos = _headbobLocalOffset + shakePos + new Vector3(0f, 0f, _fireShakePosZ);
+            _lastAppliedRoll = _currentRollDegrees + _vaultCamRollDeg;
+            _lastEffectsBaseEuler = shakeEuler + _damagePunchRot + _fireShakeEuler + new Vector3(_vaultCamPitchDeg, 0f, 0f);
+            Vector3 totalEffectsPos = _headbobLocalOffset + shakePos + new Vector3(0f, _vaultCamOffsetY, _fireShakePosZ);
 
             if (cameraPitchPivot != null)
             {
@@ -1060,12 +1390,12 @@ namespace TacOps.Player
                     cameraPitchPivot.localRotation = Quaternion.Euler(
                         finalPitch + _lastEffectsBaseEuler.x + _reloadCameraOffsetEuler.x,
                         _lastEffectsBaseEuler.y + _reloadCameraOffsetEuler.y,
-                        _currentRollDegrees + _lastEffectsBaseEuler.z + _reloadCameraOffsetEuler.z);
+                        _lastAppliedRoll + _lastEffectsBaseEuler.z + _reloadCameraOffsetEuler.z);
                 }
                 else
                 {
                     cameraPitchPivot.localPosition = pivotLocalPos;
-                    cameraPitchPivot.localRotation = Quaternion.Euler(finalPitch, 0f, _currentRollDegrees);
+                    cameraPitchPivot.localRotation = Quaternion.Euler(finalPitch, 0f, _lastAppliedRoll);
 
                     cameraEffectsHolder.localPosition = totalEffectsPos;
                     cameraEffectsHolder.localRotation = Quaternion.Euler(_lastEffectsBaseEuler + _reloadCameraOffsetEuler);
@@ -1098,6 +1428,13 @@ namespace TacOps.Player
             _currentGameState = next;
             if (next != GameState.Playing)
             {
+                _scopeActiveBlend = 0f;
+                _scopeHoldingBreath = false;
+                _scopeBreathExhausted = false;
+                _breathFocusFovOffset = 0f;
+                _scopeSwayYaw = 0f;
+                _scopeSwayPitch = 0f;
+                DisablePipScopeImmediate();
                 if (_hitstopActive)
                 {
                     // Release ownership immediately WITHOUT modifying Time.timeScale (GameLoop owns pause timeScale).
@@ -1436,7 +1773,7 @@ namespace TacOps.Player
             for (int i = 0; i < volumes.Length; i++)
             {
                 Volume v = volumes[i];
-                if (v == null || v == _deathVolume || !v.isActiveAndEnabled || !v.isGlobal)
+                if (v == null || v == _deathVolume || v == _scopeDofVolume || !v.isActiveAndEnabled || !v.isGlobal)
                 {
                     continue;
                 }
@@ -1627,6 +1964,282 @@ namespace TacOps.Player
             _deathColorAdj = null;
             _deathVignette = null;
             _deathChromatic = null;
+        }
+
+        // =========================================================================
+        // Dual-Render Picture-in-Picture (PiP) Optical Sniper Scope Camera & DOF
+        // =========================================================================
+
+        private void EnsurePipScopeCameraAndRenderTexture()
+        {
+            if (mainCamera == null)
+            {
+                return;
+            }
+
+            if (_scopeRenderTexture == null)
+            {
+#if UNITY_WEBGL
+                // Cap WebGL PiP RT to 512x512 ARGB32 LDR with no MSAA to avoid stalling browser GPUs on dual HDR passes.
+                const int rtSize = 512;
+                RenderTextureFormat rtFormat = RenderTextureFormat.ARGB32;
+                _scopeRtIsHdr = false;
+                var desc = new RenderTextureDescriptor(rtSize, rtSize, rtFormat, 24)
+                {
+                    msaaSamples = 1,
+                    useMipMap = false,
+                    autoGenerateMips = false,
+                    sRGB = true
+                };
+#else
+                int rtSize = PipScopeRenderTextureSize;
+                RenderTextureFormat rtFormat;
+                if (mainCamera.allowHDR && SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.DefaultHDR))
+                {
+                    rtFormat = RenderTextureFormat.DefaultHDR;
+                }
+                else if (mainCamera.allowHDR && SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBHalf))
+                {
+                    rtFormat = RenderTextureFormat.ARGBHalf;
+                }
+                else
+                {
+                    rtFormat = RenderTextureFormat.ARGB32;
+                }
+                _scopeRtIsHdr = rtFormat != RenderTextureFormat.ARGB32;
+
+                int desiredMsaa = 4;
+                var desc = new RenderTextureDescriptor(rtSize, rtSize, rtFormat, 24)
+                {
+                    msaaSamples = desiredMsaa,
+                    useMipMap = false,
+                    autoGenerateMips = false,
+                    sRGB = rtFormat == RenderTextureFormat.ARGB32
+                };
+
+                int supportedMsaa = SystemInfo.GetRenderTextureSupportedMSAASampleCount(desc);
+                desc.msaaSamples = supportedMsaa >= 1 ? Mathf.Min(desiredMsaa, supportedMsaa) : 1;
+#endif
+
+                _scopeRenderTexture = new RenderTexture(desc)
+                {
+                    name = "RT_SR7_PiPScope",
+                    filterMode = FilterMode.Bilinear,
+                    wrapMode = TextureWrapMode.Clamp,
+                    anisoLevel = 1
+                };
+#if UNITY_WEBGL
+                _scopeRenderTexture.antiAliasing = 1;
+#endif
+                _scopeRenderTexture.Create();
+            }
+
+            if (_scopeRenderCamera == null)
+            {
+                Transform existing = mainCamera.transform.Find("ScopeRenderCamera");
+                GameObject camGo = existing != null ? existing.gameObject : new GameObject("ScopeRenderCamera");
+                camGo.layer = TacOpsLayers.Player;
+                camGo.transform.SetParent(mainCamera.transform, false);
+                camGo.transform.localPosition = Vector3.zero;
+                camGo.transform.localRotation = Quaternion.identity;
+                camGo.transform.localScale = Vector3.one;
+
+                _scopeRenderCamera = camGo.GetComponent<Camera>() ?? camGo.AddComponent<Camera>();
+                _scopeRenderCamera.enabled = false;
+                _scopeRenderCamera.clearFlags = mainCamera.clearFlags;
+                _scopeRenderCamera.backgroundColor = mainCamera.backgroundColor;
+                _scopeRenderCamera.nearClipPlane = Mathf.Max(0.15f, mainCamera.nearClipPlane);
+                _scopeRenderCamera.farClipPlane = Mathf.Max(260f, mainCamera.farClipPlane);
+                _scopeRenderCamera.cullingMask = mainCamera.cullingMask & ~(TacOpsLayers.ViewmodelMask | TacOpsLayers.UIMask | TacOpsLayers.PlayerMask);
+                _scopeRenderCamera.depth = mainCamera.depth - 2f;
+                _scopeRenderCamera.allowHDR = mainCamera.allowHDR && _scopeRtIsHdr;
+                _scopeRenderCamera.allowMSAA = _scopeRenderTexture.antiAliasing > 1;
+                _scopeRenderCamera.useOcclusionCulling = mainCamera.useOcclusionCulling;
+                _scopeRenderCamera.targetTexture = _scopeRenderTexture;
+                _scopeRenderCamera.aspect = 1.0f;
+                _scopeRenderCamera.fieldOfView = _pipScopeTargetFov;
+
+                UniversalAdditionalCameraData scopeUacd = camGo.GetComponent<UniversalAdditionalCameraData>()
+                    ?? camGo.AddComponent<UniversalAdditionalCameraData>();
+                scopeUacd.renderType = CameraRenderType.Base;
+                // Raw linear HDR into RT_SR7_PiPScope so ViewmodelCamera's post-process grades lens ONCE
+                // (zero double-tonemapping, zero double-vignette, and zero peripheral DOF bleed into the glass!)
+                scopeUacd.renderPostProcessing = false;
+#if UNITY_WEBGL
+                scopeUacd.renderShadows = false;
+#else
+                scopeUacd.renderShadows = true;
+#endif
+                scopeUacd.antialiasing = AntialiasingMode.None;
+                scopeUacd.requiresColorOption = CameraOverrideOption.UsePipelineSettings;
+                scopeUacd.requiresDepthOption = CameraOverrideOption.UsePipelineSettings;
+                scopeUacd.volumeLayerMask = TacOpsLayers.DefaultMask;
+            }
+            else if (_scopeRenderCamera.targetTexture != _scopeRenderTexture)
+            {
+                _scopeRenderCamera.targetTexture = _scopeRenderTexture;
+                _scopeRenderCamera.aspect = 1.0f;
+            }
+        }
+
+        private void EnsureScopePeripheralDofVolume()
+        {
+            if (mainCamera != null && !_mainCameraDofLayerWired)
+            {
+                _mainCameraDofLayerWired = true;
+                if (mainCamera.TryGetComponent<UniversalAdditionalCameraData>(out UniversalAdditionalCameraData mainUacd))
+                {
+                    mainUacd.volumeLayerMask |= TacOpsLayers.PlayerMask;
+                }
+                if (viewmodelCamera != null
+                    && viewmodelCamera.TryGetComponent<UniversalAdditionalCameraData>(out UniversalAdditionalCameraData vmUacd))
+                {
+                    // Guarantee ViewmodelCamera never samples the peripheral DOF layer so the 3D scope housing,
+                    // white turret markings, green bubble level, and magnified PiP lens stay 100% tack-sharp.
+                    vmUacd.volumeLayerMask &= ~TacOpsLayers.PlayerMask;
+                }
+            }
+
+            if (_scopeDofVolume != null && _scopeDofVolumeProfile != null && _scopeDofOverride != null)
+            {
+                return;
+            }
+
+            _scopeDofVolumeGo = new GameObject("ScopePeripheralDofVolume");
+            _scopeDofVolumeGo.layer = TacOpsLayers.Player;
+            _scopeDofVolumeGo.transform.SetParent(transform, false);
+
+            _scopeDofVolume = _scopeDofVolumeGo.AddComponent<Volume>();
+            _scopeDofVolume.isGlobal = true;
+            _scopeDofVolume.priority = 50f;
+            _scopeDofVolume.weight = 0f;
+            _scopeDofVolume.enabled = false;
+
+            if (scopeDofProfileAsset != null)
+            {
+                // Clone the saved TacOps_ScopeDofProfile.asset at runtime so URP never strips GaussianDepthOfField
+                // in PC Standalone builds while keeping the serialized project asset untouched on disk.
+                _scopeDofVolumeProfile = Instantiate(scopeDofProfileAsset);
+                _scopeDofVolumeProfile.name = "TacOps_ScopePeripheralDof_RuntimeProfile";
+            }
+            else
+            {
+                _scopeDofVolumeProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+                _scopeDofVolumeProfile.name = "TacOps_ScopePeripheralDof_RuntimeProfile";
+            }
+
+            if (!_scopeDofVolumeProfile.TryGet(out _scopeDofOverride) || _scopeDofOverride == null)
+            {
+                _scopeDofOverride = _scopeDofVolumeProfile.Add<DepthOfField>(true);
+            }
+            _scopeDofOverride.active = true;
+            _scopeDofOverride.mode.overrideState = true;
+            _scopeDofOverride.mode.value = DepthOfFieldMode.Gaussian;
+            _scopeDofOverride.gaussianStart.overrideState = true;
+            _scopeDofOverride.gaussianStart.value = PipScopeDofGaussianStart;
+            _scopeDofOverride.gaussianEnd.overrideState = true;
+            _scopeDofOverride.gaussianEnd.value = PipScopeDofGaussianEnd;
+            _scopeDofOverride.gaussianMaxRadius.overrideState = true;
+            _scopeDofOverride.gaussianMaxRadius.value = 0f;
+            _scopeDofOverride.highQualitySampling.overrideState = true;
+            _scopeDofOverride.highQualitySampling.value = false;
+
+            _scopeDofVolume.sharedProfile = _scopeDofVolumeProfile;
+        }
+
+        private void UpdateScopePeripheralDof(float weight)
+        {
+            float clamped = Mathf.Clamp01(weight);
+            if (clamped <= 0.005f)
+            {
+                if (_scopeDofVolume != null)
+                {
+                    _scopeDofVolume.weight = 0f;
+                    if (_scopeDofVolume.enabled)
+                    {
+                        _scopeDofVolume.enabled = false;
+                    }
+                }
+                if (_scopeDofOverride != null)
+                {
+                    _scopeDofOverride.gaussianMaxRadius.value = 0f;
+                }
+                return;
+            }
+
+            EnsureScopePeripheralDofVolume();
+            if (_scopeDofVolume != null && _scopeDofOverride != null)
+            {
+                _scopeDofOverride.gaussianMaxRadius.value = Mathf.Lerp(0.0f, PipScopeDofMaxRadius, clamped);
+                _scopeDofVolume.weight = clamped;
+                if (!_scopeDofVolume.enabled)
+                {
+                    _scopeDofVolume.enabled = true;
+                }
+            }
+        }
+
+        private void DisablePipScopeImmediate()
+        {
+            _pipScopeRequestedActive = false;
+            _pipScopeActiveBlend = 0f;
+            _pipScopeDofWeight = 0f;
+            _pipLensViewportCenter = new Vector2(0.5f, 0.5f);
+            _pipLensViewportRadiusY = 0.34f;
+
+            if (_scopeRenderCamera != null && _scopeRenderCamera.enabled)
+            {
+                _scopeRenderCamera.enabled = false;
+            }
+
+            if (_scopeDofVolume != null)
+            {
+                _scopeDofVolume.weight = 0f;
+                if (_scopeDofVolume.enabled)
+                {
+                    _scopeDofVolume.enabled = false;
+                }
+            }
+
+            if (_scopeDofOverride != null)
+            {
+                _scopeDofOverride.gaussianMaxRadius.value = 0f;
+            }
+        }
+
+        private void DestroyPipScopeResources()
+        {
+            DisablePipScopeImmediate();
+
+            if (_scopeRenderCamera != null)
+            {
+                _scopeRenderCamera.targetTexture = null;
+                Destroy(_scopeRenderCamera.gameObject);
+                _scopeRenderCamera = null;
+            }
+
+            if (_scopeRenderTexture != null)
+            {
+                _scopeRenderTexture.Release();
+                Destroy(_scopeRenderTexture);
+                _scopeRenderTexture = null;
+            }
+
+            if (_scopeDofVolumeProfile != null)
+            {
+                Destroy(_scopeDofVolumeProfile);
+                _scopeDofVolumeProfile = null;
+            }
+
+            if (_scopeDofVolumeGo != null)
+            {
+                Destroy(_scopeDofVolumeGo);
+                _scopeDofVolumeGo = null;
+            }
+
+            _scopeDofVolume = null;
+            _scopeDofOverride = null;
+            _pipScopeFovInitialized = false;
         }
 
         private static float SmoothStep(float edge0, float edge1, float x)

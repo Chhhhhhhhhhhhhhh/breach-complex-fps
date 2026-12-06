@@ -91,7 +91,3 @@ ArtSource/TacOps/Textures_CC0_*/
 ArtSource/TacOps/Enemies/bake_cache_v4/
 ArtSource/TacOps/Enemies/renders/_v3_tmp/
 ArtSource/TacOps/Enemies/renders_v4/_tmp/
-
-# Raw Blender/CC0 source intermediates (kept outside public Git repo)
-ArtSource/
-

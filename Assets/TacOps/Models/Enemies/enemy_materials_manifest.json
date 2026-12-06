@@ -1,7 +1,7 @@
 {
   "schema_version": "4.0",
   "project": "OPERATION: IRON KILLHOUSE",
-  "asset_pack": "Enemy Tactical Operators v4 (Cloth-Simulated BDU + Multires-L3 Sculpt + CC0 2K Photoscanned PBR + Cycles OptiX Contact AO + URP Detail Maps)",
+  "asset_pack": "Enemy Tactical Operators v13 (Battle-Worn Multi-Tone Camo + Grounded Special-Ops Gear + Balanced Contact AO 0.48-1.0 + 1024px MS/AO Budget)",
   "skinned": true,
   "uniform_skeleton": true,
   "bone_count": 53,
@@ -22,7 +22,7 @@
     "normal_map_format": "OpenGL_YPlus",
     "metallic_smoothness_packing": "R=Metallic, A=1-Roughness (URP Lit _MetallicGlossMap)",
     "urp_secondary_detail_maps": true,
-    "cycles_optix_contact_ao": "only_local=False, Distance=0.28m"
+    "cycles_optix_contact_ao": "only_local=False, Distance=0.18-0.26m, range=0.48-1.00"
   },
   "mandatory_hierarchy": [
     "Armature/Root",
@@ -199,7 +199,7 @@
     "Rifleman": {
       "archetype": "Rifleman",
       "fbx_path": "Assets/TacOps/Models/Enemies/Enemy_Rifleman.fbx",
-      "blend_path": "ArtSource/TacOps/Enemies/blend/Enemy_Rifleman_v4.blend",
+      "blend_path": "ArtSource/TacOps/Enemies/blend/Enemy_Rifleman_v13.blend",
       "skinned": true,
       "bone_count": 53,
       "animation_clip_count": 15,
@@ -221,10 +221,16 @@
         "Rifle_Reload"
       ],
       "recommended_unity_model_scale": 1.03,
-      "height_m": 1.885,
+      "height_m": 1.8696,
       "ground_min_y_m": 0.0,
       "shoulder_span_m": 1.8695,
-      "triangle_count": 73414,
+      "triangle_count": 30811,
+      "mesh_triangles": {
+        "body": 4000,
+        "uniform": 6299,
+        "gear": 17962,
+        "weapon": 2550
+      },
       "materials": [
         "Mat_Enemy_Boots_Tan",
         "Mat_Enemy_BrassAmmo",
@@ -673,7 +679,7 @@
     "Rusher": {
       "archetype": "Rusher",
       "fbx_path": "Assets/TacOps/Models/Enemies/Enemy_Rusher.fbx",
-      "blend_path": "ArtSource/TacOps/Enemies/blend/Enemy_Rusher_v4.blend",
+      "blend_path": "ArtSource/TacOps/Enemies/blend/Enemy_Rusher_v13.blend",
       "skinned": true,
       "bone_count": 53,
       "animation_clip_count": 15,
@@ -695,10 +701,16 @@
         "Rifle_Reload"
       ],
       "recommended_unity_model_scale": 1.0,
-      "height_m": 1.863,
+      "height_m": 1.8696,
       "ground_min_y_m": 0.0,
       "shoulder_span_m": 1.8695,
-      "triangle_count": 64180,
+      "triangle_count": 28024,
+      "mesh_triangles": {
+        "body": 3999,
+        "uniform": 6197,
+        "gear": 15678,
+        "weapon": 2150
+      },
       "materials": [
         "Mat_Enemy_Helmet_Slate",
         "Mat_Enemy_Rusher_CrimsonTrim",
@@ -1146,7 +1158,7 @@
     "HeavyGunner": {
       "archetype": "HeavyGunner",
       "fbx_path": "Assets/TacOps/Models/Enemies/Enemy_HeavyGunner.fbx",
-      "blend_path": "ArtSource/TacOps/Enemies/blend/Enemy_HeavyGunner_v4.blend",
+      "blend_path": "ArtSource/TacOps/Enemies/blend/Enemy_HeavyGunner_v13.blend",
       "skinned": true,
       "bone_count": 53,
       "animation_clip_count": 15,
@@ -1168,10 +1180,16 @@
         "Rifle_Reload"
       ],
       "recommended_unity_model_scale": 1.08,
-      "height_m": 1.8706,
+      "height_m": 1.8786,
       "ground_min_y_m": 0.0,
-      "shoulder_span_m": 1.8695,
-      "triangle_count": 86926,
+      "shoulder_span_m": 1.8694,
+      "triangle_count": 30463,
+      "mesh_triangles": {
+        "body": 2799,
+        "uniform": 6200,
+        "gear": 18564,
+        "weapon": 2900
+      },
       "materials": [
         "Mat_Enemy_BrassAmmo",
         "Mat_Enemy_Heavy_Armor",

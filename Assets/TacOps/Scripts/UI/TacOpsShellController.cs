@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using TacOps.Combat;
 using TacOps.Contracts;
 
 namespace TacOps.UI
@@ -29,6 +30,8 @@ namespace TacOps.UI
             public TMP_Text PriceText;
             public GameObject OwnedBadge;
             public TMP_Text OwnedBadgeText;
+            public TMP_Text KeycapText;
+            public UnityEngine.UI.Image WeaponIconImage;
         }
 
         private const float FadeDuration = 0.22f;
@@ -48,6 +51,14 @@ namespace TacOps.UI
         private const string PrefReticle = "TacOps_ReticleColor_v2";
         private const string PrefLanguage = "TacOps_Language_v1";
         private const string PrefAutoReload = "TacOps_AutoReload_v1";
+        private const string PrefToggleAds = "TacOps_ToggleAds_v1";
+        private const string PrefToggleCrouch = "TacOps_ToggleCrouch_v1";
+        private const string PrefToggleLean = "TacOps_ToggleLean_v1";
+        private const string PrefShowDamageNumbers = "TacOps_ShowDamageNumbers_v1";
+        private const string PrefShowRadialReloadArc = "TacOps_ShowRadialReloadArc_v1";
+        private const string PrefCrosshairStyle = "TacOps_CrosshairStyle_v1";
+        private const string PrefCrosshairThickness = "TacOps_CrosshairThickness_v1";
+        private const string PrefCrosshairOpacity = "TacOps_CrosshairOpacity_v1";
         private const string PrefGameLoopSettings = "TacOps_UserSettings_v1";
 
         [Serializable]
@@ -199,6 +210,45 @@ namespace TacOps.UI
         [SerializeField] private TacOpsTactileButton _armoryUnlockAllTactile;
         [SerializeField] private TMP_Text _armoryUnlockAllLabel;
 
+        [Header("Phase 17 / v13 3rd Map, Match Limits & Expanded Settings")]
+        [SerializeField] private UnityEngine.UI.Button _titleMapHarborButton;
+        [SerializeField] private TacOpsTactileButton _titleMapHarborTactile;
+        [SerializeField] private UnityEngine.UI.Button _pauseMapHarborButton;
+        [SerializeField] private TacOpsTactileButton _pauseMapHarborTactile;
+        [SerializeField] private UnityEngine.UI.Button[] _killTargetButtons = Array.Empty<UnityEngine.UI.Button>();
+        [SerializeField] private TacOpsTactileButton[] _killTargetTactiles = Array.Empty<TacOpsTactileButton>();
+        [SerializeField] private UnityEngine.UI.Button[] _timeLimitButtons = Array.Empty<UnityEngine.UI.Button>();
+        [SerializeField] private TacOpsTactileButton[] _timeLimitTactiles = Array.Empty<TacOpsTactileButton>();
+        [SerializeField] private UnityEngine.UI.Toggle _toggleAdsToggle;
+        [SerializeField] private TMP_Text _toggleAdsStateText;
+        [SerializeField] private UnityEngine.UI.Image _toggleAdsCheckBg;
+        [SerializeField] private UnityEngine.UI.Toggle _toggleCrouchToggle;
+        [SerializeField] private TMP_Text _toggleCrouchStateText;
+        [SerializeField] private UnityEngine.UI.Image _toggleCrouchCheckBg;
+        [SerializeField] private UnityEngine.UI.Toggle _toggleLeanToggle;
+        [SerializeField] private TMP_Text _toggleLeanStateText;
+        [SerializeField] private UnityEngine.UI.Image _toggleLeanCheckBg;
+        [SerializeField] private UnityEngine.UI.Button _crosshairClassicButton;
+        [SerializeField] private UnityEngine.UI.Button _crosshairDotButton;
+        [SerializeField] private UnityEngine.UI.Button _crosshairCompactButton;
+        [SerializeField] private TacOpsTactileButton _crosshairClassicTactile;
+        [SerializeField] private TacOpsTactileButton _crosshairDotTactile;
+        [SerializeField] private TacOpsTactileButton _crosshairCompactTactile;
+        [SerializeField] private UnityEngine.UI.Slider _crosshairThicknessSlider;
+        [SerializeField] private TMP_Text _crosshairThicknessValueText;
+        [SerializeField] private UnityEngine.UI.Slider _crosshairOpacitySlider;
+        [SerializeField] private TMP_Text _crosshairOpacityValueText;
+        [SerializeField] private UnityEngine.UI.Toggle _showDamageNumbersToggle;
+        [SerializeField] private TMP_Text _showDamageNumbersStateText;
+        [SerializeField] private UnityEngine.UI.Image _showDamageNumbersCheckBg;
+        [SerializeField] private UnityEngine.UI.Toggle _showRadialReloadToggle;
+        [SerializeField] private TMP_Text _showRadialReloadStateText;
+        [SerializeField] private UnityEngine.UI.Image _showRadialReloadCheckBg;
+        [SerializeField] private UnityEngine.UI.Image _settingsCrosshairPreviewDot;
+        [SerializeField] private UnityEngine.UI.Image[] _settingsCrosshairPreviewProngs = Array.Empty<UnityEngine.UI.Image>();
+        [SerializeField] private TMP_Text _settingsCrosshairPreviewLabel;
+        [SerializeField] private bool _hasEmbeddedArmoryBackdrop;
+
         private static bool s_UserSelectedMap;
 
         // Runtime state
@@ -213,7 +263,9 @@ namespace TacOps.UI
         private WaveStatus _latestWave;
         private FfaHudSnapshot _latestFfa;
         private ArmorSnapshot _latestArmor;
+        private FfaMatchCompletedEvent _latestFfaCompleted;
         private bool _hasFfaState;
+        private bool _hasFfaCompleted;
         private float _armoryFeedbackTimer;
         private bool _suppressUiCallbacks;
         private float _scrimAlpha;
@@ -437,6 +489,67 @@ namespace TacOps.UI
             _armoryUnlockAllLabel = armoryUnlockAllLabel;
         }
 
+        public void WirePhase17V13Shell(
+            UnityEngine.UI.Button titleMapHarborBtn,
+            TacOpsTactileButton titleMapHarborTac,
+            UnityEngine.UI.Button pauseMapHarborBtn,
+            TacOpsTactileButton pauseMapHarborTac,
+            UnityEngine.UI.Button[] killTargetBtns,
+            TacOpsTactileButton[] killTargetTacs,
+            UnityEngine.UI.Button[] timeLimitBtns,
+            TacOpsTactileButton[] timeLimitTacs,
+            UnityEngine.UI.Toggle toggleAdsToggle, TMP_Text toggleAdsStateText, UnityEngine.UI.Image toggleAdsCheckBg,
+            UnityEngine.UI.Toggle toggleCrouchToggle, TMP_Text toggleCrouchStateText, UnityEngine.UI.Image toggleCrouchCheckBg,
+            UnityEngine.UI.Toggle toggleLeanToggle, TMP_Text toggleLeanStateText, UnityEngine.UI.Image toggleLeanCheckBg,
+            UnityEngine.UI.Button crosshairClassicBtn, TacOpsTactileButton crosshairClassicTac,
+            UnityEngine.UI.Button crosshairDotBtn, TacOpsTactileButton crosshairDotTac,
+            UnityEngine.UI.Button crosshairCompactBtn, TacOpsTactileButton crosshairCompactTac,
+            UnityEngine.UI.Slider crosshairThicknessSlider, TMP_Text crosshairThicknessVal,
+            UnityEngine.UI.Slider crosshairOpacitySlider, TMP_Text crosshairOpacityVal,
+            UnityEngine.UI.Toggle showDamageNumbersToggle, TMP_Text showDamageNumbersStateText, UnityEngine.UI.Image showDamageNumbersCheckBg,
+            UnityEngine.UI.Toggle showRadialReloadToggle, TMP_Text showRadialReloadStateText, UnityEngine.UI.Image showRadialReloadCheckBg,
+            UnityEngine.UI.Image settingsCrosshairPreviewDot, UnityEngine.UI.Image[] settingsCrosshairPreviewProngs, TMP_Text settingsCrosshairPreviewLabel,
+            bool hasEmbeddedArmoryBackdrop = true)
+        {
+            _titleMapHarborButton = titleMapHarborBtn;
+            _titleMapHarborTactile = titleMapHarborTac;
+            _pauseMapHarborButton = pauseMapHarborBtn;
+            _pauseMapHarborTactile = pauseMapHarborTac;
+            _killTargetButtons = killTargetBtns ?? Array.Empty<UnityEngine.UI.Button>();
+            _killTargetTactiles = killTargetTacs ?? Array.Empty<TacOpsTactileButton>();
+            _timeLimitButtons = timeLimitBtns ?? Array.Empty<UnityEngine.UI.Button>();
+            _timeLimitTactiles = timeLimitTacs ?? Array.Empty<TacOpsTactileButton>();
+            _toggleAdsToggle = toggleAdsToggle;
+            _toggleAdsStateText = toggleAdsStateText;
+            _toggleAdsCheckBg = toggleAdsCheckBg;
+            _toggleCrouchToggle = toggleCrouchToggle;
+            _toggleCrouchStateText = toggleCrouchStateText;
+            _toggleCrouchCheckBg = toggleCrouchCheckBg;
+            _toggleLeanToggle = toggleLeanToggle;
+            _toggleLeanStateText = toggleLeanStateText;
+            _toggleLeanCheckBg = toggleLeanCheckBg;
+            _crosshairClassicButton = crosshairClassicBtn;
+            _crosshairClassicTactile = crosshairClassicTac;
+            _crosshairDotButton = crosshairDotBtn;
+            _crosshairDotTactile = crosshairDotTac;
+            _crosshairCompactButton = crosshairCompactBtn;
+            _crosshairCompactTactile = crosshairCompactTac;
+            _crosshairThicknessSlider = crosshairThicknessSlider;
+            _crosshairThicknessValueText = crosshairThicknessVal;
+            _crosshairOpacitySlider = crosshairOpacitySlider;
+            _crosshairOpacityValueText = crosshairOpacityVal;
+            _showDamageNumbersToggle = showDamageNumbersToggle;
+            _showDamageNumbersStateText = showDamageNumbersStateText;
+            _showDamageNumbersCheckBg = showDamageNumbersCheckBg;
+            _showRadialReloadToggle = showRadialReloadToggle;
+            _showRadialReloadStateText = showRadialReloadStateText;
+            _showRadialReloadCheckBg = showRadialReloadCheckBg;
+            _settingsCrosshairPreviewDot = settingsCrosshairPreviewDot;
+            _settingsCrosshairPreviewProngs = settingsCrosshairPreviewProngs ?? Array.Empty<UnityEngine.UI.Image>();
+            _settingsCrosshairPreviewLabel = settingsCrosshairPreviewLabel;
+            _hasEmbeddedArmoryBackdrop = hasEmbeddedArmoryBackdrop;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticMapChoice()
         {
@@ -459,6 +572,7 @@ namespace TacOps.UI
             TacOpsEvents.OnFfaHudChanged += HandleFfaHudChanged;
             TacOpsEvents.OnArmorChanged += HandleArmorChanged;
             TacOpsEvents.OnArmoryOpenChanged += HandleArmoryOpenChanged;
+            TacOpsEvents.OnFfaMatchCompleted += HandleFfaMatchCompleted;
             TacOpsMatchSettings.OnMatchSettingsChanged += HandleMatchSettingsChanged;
             TacOpsLoc.OnLanguageChanged += HandleLanguageChanged;
         }
@@ -473,6 +587,7 @@ namespace TacOps.UI
             TacOpsEvents.OnFfaHudChanged -= HandleFfaHudChanged;
             TacOpsEvents.OnArmorChanged -= HandleArmorChanged;
             TacOpsEvents.OnArmoryOpenChanged -= HandleArmoryOpenChanged;
+            TacOpsEvents.OnFfaMatchCompleted -= HandleFfaMatchCompleted;
             TacOpsMatchSettings.OnMatchSettingsChanged -= HandleMatchSettingsChanged;
             TacOpsLoc.OnLanguageChanged -= HandleLanguageChanged;
         }
@@ -506,8 +621,12 @@ namespace TacOps.UI
             _loadout.ReticleColor = _settings.ReticleColor;
 
             string activeScene = SceneManager.GetActiveScene().name;
-            if (TacOpsMapCatalog.IsBreachHouse(activeScene)
-                || (!s_UserSelectedMap && Application.CanStreamedLevelBeLoaded(TacOpsMapCatalog.BreachHouseSceneName)))
+            if (TacOpsMapCatalog.IsHarborDepot(activeScene))
+            {
+                _selectedMapScene = TacOpsMapCatalog.HarborDepotSceneName;
+            }
+            else if (TacOpsMapCatalog.IsBreachHouse(activeScene)
+                || (!s_UserSelectedMap && TacOpsMapCatalog.IsSceneLoadable(TacOpsMapCatalog.BreachHouseSceneName)))
             {
                 _selectedMapScene = TacOpsMapCatalog.BreachHouseSceneName;
             }
@@ -539,6 +658,7 @@ namespace TacOps.UI
             if (_titleSettingsButton != null) _titleSettingsButton.onClick.AddListener(OnOpenSettingsClicked);
             if (_titleQuitButton != null) _titleQuitButton.onClick.AddListener(OnQuitClicked);
             if (_titleMapBreachButton != null) _titleMapBreachButton.onClick.AddListener(() => SelectMapFromTitle(TacOpsMapCatalog.BreachHouseSceneName));
+            if (_titleMapHarborButton != null) _titleMapHarborButton.onClick.AddListener(() => SelectMapFromTitle(TacOpsMapCatalog.HarborDepotSceneName));
             if (_titleMapKillhouseButton != null) _titleMapKillhouseButton.onClick.AddListener(() => SelectMapFromTitle(TacOpsMapCatalog.KillhouseSceneName));
 
             if (_loadoutM4Button != null) _loadoutM4Button.onClick.AddListener(() => SelectPrimaryWeapon(WeaponId.M4A1));
@@ -555,6 +675,7 @@ namespace TacOps.UI
             if (_pauseRedeployButton != null) _pauseRedeployButton.onClick.AddListener(OnRedeployClicked);
             if (_pauseMainMenuButton != null) _pauseMainMenuButton.onClick.AddListener(OnReturnToTitleClicked);
             if (_pauseMapBreachButton != null) _pauseMapBreachButton.onClick.AddListener(() => SelectMapFromPause(TacOpsMapCatalog.BreachHouseSceneName));
+            if (_pauseMapHarborButton != null) _pauseMapHarborButton.onClick.AddListener(() => SelectMapFromPause(TacOpsMapCatalog.HarborDepotSceneName));
             if (_pauseMapKillhouseButton != null) _pauseMapKillhouseButton.onClick.AddListener(() => SelectMapFromPause(TacOpsMapCatalog.KillhouseSceneName));
 
             if (_languageToggleButton != null) _languageToggleButton.onClick.AddListener(OnLanguageToggleClicked);
@@ -586,6 +707,46 @@ namespace TacOps.UI
             if (_pauseWeaponModeButton != null) _pauseWeaponModeButton.onClick.AddListener(OnPauseWeaponModeClicked);
             if (_armoryUnlockAllButton != null) _armoryUnlockAllButton.onClick.AddListener(OnArmoryUnlockAllClicked);
 
+            // Phase 17 / v13 Match Limit selectors (Kill Target & Time Limit)
+            if (_killTargetButtons != null)
+            {
+                int[] killOpts = TacOpsMatchSettings.KillTargetOptions;
+                int count = Mathf.Min(_killTargetButtons.Length, killOpts.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    if (_killTargetButtons[i] != null)
+                    {
+                        int targetKills = killOpts[i];
+                        _killTargetButtons[i].onClick.AddListener(() => SelectKillTarget(targetKills));
+                    }
+                }
+            }
+            if (_timeLimitButtons != null)
+            {
+                int[] timeOpts = TacOpsMatchSettings.TimeLimitOptionsSeconds;
+                int count = Mathf.Min(_timeLimitButtons.Length, timeOpts.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    if (_timeLimitButtons[i] != null)
+                    {
+                        int limitSeconds = timeOpts[i];
+                        _timeLimitButtons[i].onClick.AddListener(() => SelectTimeLimit(limitSeconds));
+                    }
+                }
+            }
+
+            // Phase 17 / v13 Expanded System Settings listeners
+            if (_toggleAdsToggle != null) _toggleAdsToggle.onValueChanged.AddListener(OnToggleAdsChanged);
+            if (_toggleCrouchToggle != null) _toggleCrouchToggle.onValueChanged.AddListener(OnToggleCrouchChanged);
+            if (_toggleLeanToggle != null) _toggleLeanToggle.onValueChanged.AddListener(OnToggleLeanChanged);
+            if (_crosshairClassicButton != null) _crosshairClassicButton.onClick.AddListener(() => SelectCrosshairStyle(UserSettingsData.CrosshairStyleClassic));
+            if (_crosshairDotButton != null) _crosshairDotButton.onClick.AddListener(() => SelectCrosshairStyle(UserSettingsData.CrosshairStyleDot));
+            if (_crosshairCompactButton != null) _crosshairCompactButton.onClick.AddListener(() => SelectCrosshairStyle(UserSettingsData.CrosshairStyleCompact));
+            if (_crosshairThicknessSlider != null) _crosshairThicknessSlider.onValueChanged.AddListener(OnCrosshairThicknessChanged);
+            if (_crosshairOpacitySlider != null) _crosshairOpacitySlider.onValueChanged.AddListener(OnCrosshairOpacityChanged);
+            if (_showDamageNumbersToggle != null) _showDamageNumbersToggle.onValueChanged.AddListener(OnShowDamageNumbersChanged);
+            if (_showRadialReloadToggle != null) _showRadialReloadToggle.onValueChanged.AddListener(OnShowRadialReloadChanged);
+
             // Phase 10A Interactive Armory Shop controls
             if (_armoryCloseButton != null) _armoryCloseButton.onClick.AddListener(OnArmoryCloseClicked);
             if (_armoryCards != null)
@@ -614,6 +775,10 @@ namespace TacOps.UI
             if (next != GameState.Playing)
             {
                 _isArmoryOpen = false;
+            }
+            if (next == GameState.Playing || next == GameState.Title)
+            {
+                _hasFfaCompleted = false;
             }
 
             if (next == GameState.Paused)
@@ -685,6 +850,18 @@ namespace TacOps.UI
                 RefreshArmoryVisuals();
             }
             SyncCursorLock();
+        }
+
+        private void HandleFfaMatchCompleted(FfaMatchCompletedEvent completed)
+        {
+            _latestFfaCompleted = completed;
+            _hasFfaCompleted = true;
+            _latestStats = completed.PlayerStats;
+            _latestStats.Victory = completed.PlayerWon;
+            if (_currentState == GameState.Victory || _currentState == GameState.Defeat)
+            {
+                PopulateAfterActionReport(_latestStats, recordBest: false);
+            }
         }
 
         private void HandleLoadoutChanged(LoadoutSelection loadout)
@@ -801,11 +978,12 @@ namespace TacOps.UI
             {
                 loop.SetLoadout(_loadout);
                 string activeScene = SceneManager.GetActiveScene().name;
-                if (!string.IsNullOrEmpty(_selectedMapScene)
-                    && !string.Equals(activeScene, _selectedMapScene, StringComparison.OrdinalIgnoreCase)
-                    && Application.CanStreamedLevelBeLoaded(_selectedMapScene))
+                string targetScene = TacOpsMapCatalog.ResolveLoadableSceneName(_selectedMapScene);
+                if (!string.IsNullOrEmpty(targetScene)
+                    && !string.Equals(activeScene, targetScene, StringComparison.OrdinalIgnoreCase)
+                    && TacOpsMapCatalog.IsSceneLoadable(targetScene))
                 {
-                    loop.LoadMap(_selectedMapScene, startDirectlyIntoMatch: true);
+                    loop.LoadMap(targetScene, startDirectlyIntoMatch: true);
                     return;
                 }
                 loop.StartMatch();
@@ -826,10 +1004,11 @@ namespace TacOps.UI
             s_UserSelectedMap = true;
             _selectedMapScene = sceneName;
             RefreshMapSelectorVisuals();
+            RefreshTitlePersonalBest();
 
             string activeScene = SceneManager.GetActiveScene().name;
             if (!string.Equals(activeScene, sceneName, StringComparison.OrdinalIgnoreCase)
-                && Application.CanStreamedLevelBeLoaded(sceneName))
+                && TacOpsMapCatalog.IsSceneLoadable(sceneName))
             {
                 IGameLoopController loop = TacOpsServices.GameLoop;
                 if (loop != null)
@@ -855,8 +1034,9 @@ namespace TacOps.UI
             _selectedMapScene = sceneName;
             _isSettingsOpen = false;
 
+            string resolvedScene = TacOpsMapCatalog.ResolveLoadableSceneName(sceneName);
             string activeScene = SceneManager.GetActiveScene().name;
-            if (string.Equals(activeScene, sceneName, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(activeScene, resolvedScene, StringComparison.OrdinalIgnoreCase))
             {
                 OnResumeClicked();
                 return;
@@ -866,38 +1046,54 @@ namespace TacOps.UI
             if (loop != null)
             {
                 loop.SetLoadout(_loadout);
-                loop.LoadMap(sceneName, startDirectlyIntoMatch: true);
+                loop.LoadMap(resolvedScene, startDirectlyIntoMatch: true);
             }
-            else if (Application.CanStreamedLevelBeLoaded(sceneName))
+            else if (TacOpsMapCatalog.IsSceneLoadable(resolvedScene))
             {
                 Time.timeScale = 1f;
-                SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
+                SceneManager.LoadScene(resolvedScene, LoadSceneMode.Single);
             }
         }
 
         private void RefreshMapSelectorVisuals()
         {
-            bool breachSelected = TacOpsMapCatalog.IsBreachHouse(_selectedMapScene);
+            bool harborSelected = TacOpsMapCatalog.IsHarborDepot(_selectedMapScene);
+            bool breachSelected = !harborSelected && TacOpsMapCatalog.IsBreachHouse(_selectedMapScene);
+            bool killhouseSelected = !harborSelected && !breachSelected;
+
             string activeScene = SceneManager.GetActiveScene().name;
-            bool pauseBreachActive = TacOpsMapCatalog.IsBreachHouse(activeScene);
+            bool pauseHarborActive = TacOpsMapCatalog.IsHarborDepot(activeScene);
+            bool pauseBreachActive = !pauseHarborActive && TacOpsMapCatalog.IsBreachHouse(activeScene);
+            bool pauseKillhouseActive = !pauseHarborActive && !pauseBreachActive;
 
             if (_titleMapBreachTactile != null) _titleMapBreachTactile.SetActiveChoice(breachSelected);
-            if (_titleMapKillhouseTactile != null) _titleMapKillhouseTactile.SetActiveChoice(!breachSelected);
+            if (_titleMapHarborTactile != null) _titleMapHarborTactile.SetActiveChoice(harborSelected);
+            if (_titleMapKillhouseTactile != null) _titleMapKillhouseTactile.SetActiveChoice(killhouseSelected);
 
             if (_pauseMapBreachTactile != null) _pauseMapBreachTactile.SetActiveChoice(pauseBreachActive);
-            if (_pauseMapKillhouseTactile != null) _pauseMapKillhouseTactile.SetActiveChoice(!pauseBreachActive);
+            if (_pauseMapHarborTactile != null) _pauseMapHarborTactile.SetActiveChoice(pauseHarborActive);
+            if (_pauseMapKillhouseTactile != null) _pauseMapKillhouseTactile.SetActiveChoice(pauseKillhouseActive);
 
             if (_titleSectorTagText != null)
             {
-                _titleSectorTagText.text = TacOpsLoc.Get(breachSelected ? LocKey.TitleSectorTagBreach : LocKey.TitleSectorTag);
+                LocKey key = harborSelected
+                    ? LocKey.TitleSectorTagHarbor
+                    : (breachSelected ? LocKey.TitleSectorTagBreach : LocKey.TitleSectorTag);
+                _titleSectorTagText.text = TacOpsLoc.Get(key);
             }
             if (_titleMainText != null)
             {
-                _titleMainText.text = TacOpsLoc.Get(breachSelected ? LocKey.TitleMainBreach : LocKey.TitleMain);
+                LocKey key = harborSelected
+                    ? LocKey.TitleMainHarbor
+                    : (breachSelected ? LocKey.TitleMainBreach : LocKey.TitleMain);
+                _titleMainText.text = TacOpsLoc.Get(key);
             }
             if (_titleSubtitleText != null)
             {
-                _titleSubtitleText.text = TacOpsLoc.Get(breachSelected ? LocKey.TitleSubtitleBreach : LocKey.TitleSubtitle);
+                LocKey key = harborSelected
+                    ? LocKey.TitleSubtitleHarbor
+                    : (breachSelected ? LocKey.TitleSubtitleBreach : LocKey.TitleSubtitle);
+                _titleSubtitleText.text = TacOpsLoc.Get(key);
             }
         }
 
@@ -1127,6 +1323,80 @@ namespace TacOps.UI
             PushSettingsLive();
         }
 
+        private void OnToggleAdsChanged(bool toggleMode)
+        {
+            if (_suppressUiCallbacks) return;
+            _settings.ToggleAds = toggleMode;
+            TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.9f);
+            UpdateSettingsValueLabels();
+            PushSettingsLive();
+            SavePersistedSettings();
+        }
+
+        private void OnToggleCrouchChanged(bool toggleMode)
+        {
+            if (_suppressUiCallbacks) return;
+            _settings.ToggleCrouch = toggleMode;
+            TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.9f);
+            UpdateSettingsValueLabels();
+            PushSettingsLive();
+            SavePersistedSettings();
+        }
+
+        private void OnToggleLeanChanged(bool toggleMode)
+        {
+            if (_suppressUiCallbacks) return;
+            _settings.ToggleLean = toggleMode;
+            TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.9f);
+            UpdateSettingsValueLabels();
+            PushSettingsLive();
+            SavePersistedSettings();
+        }
+
+        private void SelectCrosshairStyle(int style)
+        {
+            _settings.CrosshairStyle = Mathf.Clamp(style, UserSettingsData.CrosshairStyleClassic, UserSettingsData.CrosshairStyleCompact);
+            UpdateSettingsValueLabels();
+            PushSettingsLive();
+            SavePersistedSettings();
+        }
+
+        private void OnCrosshairThicknessChanged(float val)
+        {
+            if (_suppressUiCallbacks) return;
+            _settings.CrosshairThickness = Mathf.Clamp(val, 0.6f, 1.8f);
+            UpdateSettingsValueLabels();
+            PushSettingsLive();
+        }
+
+        private void OnCrosshairOpacityChanged(float val)
+        {
+            if (_suppressUiCallbacks) return;
+            _settings.CrosshairOpacity = Mathf.Clamp(val, 0.25f, 1.0f);
+            UpdateSettingsValueLabels();
+            PushSettingsLive();
+        }
+
+        private void OnShowDamageNumbersChanged(bool show)
+        {
+            if (_suppressUiCallbacks) return;
+            _settings.ShowDamageNumbers = show;
+            TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.9f);
+            UpdateSettingsValueLabels();
+            PushSettingsLive();
+            SavePersistedSettings();
+        }
+
+        private void OnShowRadialReloadChanged(bool show)
+        {
+            if (_suppressUiCallbacks) return;
+            _settings.ShowRadialReloadArc = show;
+            TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.9f);
+            UpdateSettingsValueLabels();
+            PushSettingsLive();
+            SavePersistedSettings();
+        }
+
         private void PushSettingsLive()
         {
             IGameLoopController loop = TacOpsServices.GameLoop;
@@ -1158,6 +1428,18 @@ namespace TacOps.UI
         private void SelectWeaponMode(WeaponProgressionMode mode)
         {
             TacOpsMatchSettings.SetWeaponMode(mode);
+            RefreshMatchConfigVisuals();
+        }
+
+        private void SelectKillTarget(int targetKills)
+        {
+            TacOpsMatchSettings.SetFfaKillTarget(targetKills);
+            RefreshMatchConfigVisuals();
+        }
+
+        private void SelectTimeLimit(int limitSeconds)
+        {
+            TacOpsMatchSettings.SetFfaTimeLimitSeconds(limitSeconds);
             RefreshMatchConfigVisuals();
         }
 
@@ -1236,6 +1518,50 @@ namespace TacOps.UI
             bool fullArsenal = TacOpsMatchSettings.IsFullArsenalUnlocked;
             if (_weaponModeEconomyTactile != null) _weaponModeEconomyTactile.SetActiveChoice(!fullArsenal);
             if (_weaponModeFullTactile != null) _weaponModeFullTactile.SetActiveChoice(fullArsenal);
+
+            if (_killTargetTactiles != null)
+            {
+                int currentKills = TacOpsMatchSettings.FfaKillTarget;
+                int[] killOpts = TacOpsMatchSettings.KillTargetOptions;
+                int count = Mathf.Min(_killTargetTactiles.Length, killOpts.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    if (_killTargetTactiles[i] != null)
+                    {
+                        _killTargetTactiles[i].SetActiveChoice(currentKills == killOpts[i]);
+                    }
+                }
+            }
+
+            if (_timeLimitTactiles != null)
+            {
+                int currentTime = TacOpsMatchSettings.FfaTimeLimitSeconds;
+                int[] timeOpts = TacOpsMatchSettings.TimeLimitOptionsSeconds;
+                int count = Mathf.Min(_timeLimitTactiles.Length, timeOpts.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    if (_timeLimitTactiles[i] != null)
+                    {
+                        _timeLimitTactiles[i].SetActiveChoice(currentTime == timeOpts[i]);
+                    }
+                }
+            }
+            if (_timeLimitButtons != null)
+            {
+                int[] timeOpts = TacOpsMatchSettings.TimeLimitOptionsSeconds;
+                int count = Mathf.Min(_timeLimitButtons.Length, timeOpts.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    if (_timeLimitButtons[i] != null && timeOpts[i] > 0)
+                    {
+                        TMP_Text lbl = _timeLimitButtons[i].GetComponentInChildren<TMP_Text>(true);
+                        if (lbl != null)
+                        {
+                            lbl.text = TacOpsLoc.Format(LocKey.MatchMinutesOptionFormat, timeOpts[i] / 60);
+                        }
+                    }
+                }
+            }
 
             if (_pauseWeaponModeLabel != null)
             {
@@ -1370,9 +1696,29 @@ namespace TacOps.UI
                 if (card.TitleText != null)
                 {
                     int slotNum = GetArmoryWeaponSlotNumber(card.ItemId);
-                    card.TitleText.text = slotNum > 0
-                        ? $"[{slotNum}] {GetArmoryItemTitle(card.ItemId)}"
-                        : GetArmoryItemTitle(card.ItemId);
+                    if (card.KeycapText != null)
+                    {
+                        if (slotNum > 0)
+                        {
+                            card.KeycapText.text = slotNum.ToString();
+                        }
+                        card.TitleText.text = GetArmoryItemTitle(card.ItemId);
+                    }
+                    else
+                    {
+                        card.TitleText.text = slotNum > 0
+                            ? $"[{slotNum}] {GetArmoryItemTitle(card.ItemId)}"
+                            : GetArmoryItemTitle(card.ItemId);
+                    }
+                }
+                if (card.WeaponIconImage != null)
+                {
+                    card.WeaponIconImage.enabled = card.WeaponIconImage.sprite != null;
+                    card.WeaponIconImage.color = ownedWeapon
+                        ? new Color(TacOpsPalette.FriendlyCyan.r, TacOpsPalette.FriendlyCyan.g, TacOpsPalette.FriendlyCyan.b, 0.96f)
+                        : (affordable
+                            ? new Color(0.95f, 0.97f, 1.0f, 0.94f)
+                            : new Color(0.76f, 0.82f, 0.89f, 0.72f));
                 }
                 if (card.DescText != null)
                 {
@@ -1601,7 +1947,7 @@ namespace TacOps.UI
                     }
                 }
 #if UNITY_WEBGL && !UNITY_EDITOR
-                else if (_isSettingsOpen && (kb.pKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame))
+                else if (_isSettingsOpen && kb.pKey.wasPressedThisFrame)
                 {
                     TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.9f);
                     OnApplyAndCloseSettingsClicked();
@@ -1647,7 +1993,7 @@ namespace TacOps.UI
 
             float targetScrim = 0f;
             if (showPause || showSettings || showAfterAction) targetScrim = 0.72f;
-            else if (showArmory) targetScrim = 0.54f;
+            else if (showArmory) targetScrim = _hasEmbeddedArmoryBackdrop ? 0f : 0.68f;
             else if (showLoadout) targetScrim = 0.44f;
 
             _scrimAlpha = Mathf.MoveTowards(_scrimAlpha, targetScrim, udt * rate);
@@ -1712,7 +2058,7 @@ namespace TacOps.UI
             SnapPanel(_armoryScreen, showArmory);
 
             _scrimAlpha = (showPause || showSettings || showAfterAction) ? 0.72f
-                : (showArmory ? 0.54f : (showLoadout ? 0.44f : 0f));
+                : (showArmory ? (_hasEmbeddedArmoryBackdrop ? 0f : 0.68f) : (showLoadout ? 0.44f : 0f));
             if (_modalScrimGroup != null)
             {
                 bool active = _scrimAlpha > 0.002f;
@@ -1880,22 +2226,24 @@ namespace TacOps.UI
 
         private void RefreshTitlePersonalBest()
         {
-            int bestScore = PlayerPrefs.GetInt(PrefBestScore, 0);
-            string bestGrade = PlayerPrefs.GetString(PrefBestGrade, "--");
-            float bestTime = PlayerPrefs.GetFloat(PrefBestTime, 0f);
+            MapPersonalBest mapBest = TacOpsGameLoop.GetMapPersonalBest(_selectedMapScene);
+            bool hasRecord = mapBest.HasRecord;
+            int bestScore = mapBest.BestScore;
+            string bestGrade = string.IsNullOrEmpty(mapBest.BestGrade) ? "--" : mapBest.BestGrade;
+            float bestTime = mapBest.BestTimeSeconds;
 
             if (_bestScoreValueText != null)
             {
-                _bestScoreValueText.text = bestScore > 0 ? bestScore.ToString("N0") : TacOpsLoc.Get(LocKey.NoRecord);
+                _bestScoreValueText.text = hasRecord ? bestScore.ToString("N0") : TacOpsLoc.Get(LocKey.NoRecord);
             }
             if (_bestGradeValueText != null)
             {
-                _bestGradeValueText.text = bestScore > 0 ? bestGrade : "--";
+                _bestGradeValueText.text = hasRecord ? bestGrade : "--";
                 _bestGradeValueText.color = GetGradeColor(bestGrade);
             }
             if (_bestTimeValueText != null)
             {
-                _bestTimeValueText.text = bestTime > 0.5f ? FormatTime(bestTime) : "--:--";
+                _bestTimeValueText.text = (hasRecord && bestTime > 0.5f) ? FormatTime(bestTime) : "--:--";
             }
         }
 
@@ -1956,6 +2304,13 @@ namespace TacOps.UI
             if (_masterVolSlider != null) _masterVolSlider.SetValueWithoutNotify(_settings.MasterVolume);
             if (_sfxVolSlider != null) _sfxVolSlider.SetValueWithoutNotify(_settings.SfxVolume);
             if (_musicVolSlider != null) _musicVolSlider.SetValueWithoutNotify(_settings.MusicVolume);
+            if (_toggleAdsToggle != null) _toggleAdsToggle.SetIsOnWithoutNotify(_settings.ToggleAds);
+            if (_toggleCrouchToggle != null) _toggleCrouchToggle.SetIsOnWithoutNotify(_settings.ToggleCrouch);
+            if (_toggleLeanToggle != null) _toggleLeanToggle.SetIsOnWithoutNotify(_settings.ToggleLean);
+            if (_crosshairThicknessSlider != null) _crosshairThicknessSlider.SetValueWithoutNotify(Mathf.Clamp(_settings.CrosshairThickness > 0.01f ? _settings.CrosshairThickness : 1.0f, 0.6f, 1.8f));
+            if (_crosshairOpacitySlider != null) _crosshairOpacitySlider.SetValueWithoutNotify(Mathf.Clamp(_settings.CrosshairOpacity > 0.01f ? _settings.CrosshairOpacity : 0.90f, 0.25f, 1.0f));
+            if (_showDamageNumbersToggle != null) _showDamageNumbersToggle.SetIsOnWithoutNotify(_settings.ShowDamageNumbers);
+            if (_showRadialReloadToggle != null) _showRadialReloadToggle.SetIsOnWithoutNotify(_settings.ShowRadialReloadArc);
             _suppressUiCallbacks = false;
 
             UpdateSettingsValueLabels();
@@ -1997,29 +2352,153 @@ namespace TacOps.UI
             if (_masterVolValueText != null) _masterVolValueText.text = Mathf.RoundToInt(_settings.MasterVolume * 100f) + "%";
             if (_sfxVolValueText != null) _sfxVolValueText.text = Mathf.RoundToInt(_settings.SfxVolume * 100f) + "%";
             if (_musicVolValueText != null) _musicVolValueText.text = Mathf.RoundToInt(_settings.MusicVolume * 100f) + "%";
+
+            Color offBg = new Color(0.18f, 0.24f, 0.31f, 0.92f);
+            Color holdBg = new Color(0.10f, 0.24f, 0.33f, 0.94f);
+
+            UpdateHoldToggleVisual(_settings.ToggleAds, _toggleAdsStateText, _toggleAdsCheckBg, holdBg);
+            UpdateHoldToggleVisual(_settings.ToggleCrouch, _toggleCrouchStateText, _toggleCrouchCheckBg, holdBg);
+            UpdateHoldToggleVisual(_settings.ToggleLean, _toggleLeanStateText, _toggleLeanCheckBg, holdBg);
+
+            int style = Mathf.Clamp(_settings.CrosshairStyle, UserSettingsData.CrosshairStyleClassic, UserSettingsData.CrosshairStyleCompact);
+            if (_crosshairClassicTactile != null) _crosshairClassicTactile.SetActiveChoice(style == UserSettingsData.CrosshairStyleClassic);
+            if (_crosshairDotTactile != null) _crosshairDotTactile.SetActiveChoice(style == UserSettingsData.CrosshairStyleDot);
+            if (_crosshairCompactTactile != null) _crosshairCompactTactile.SetActiveChoice(style == UserSettingsData.CrosshairStyleCompact);
+
+            float thick = Mathf.Clamp(_settings.CrosshairThickness > 0.01f ? _settings.CrosshairThickness : 1.0f, 0.6f, 1.8f);
+            float opacity = Mathf.Clamp(_settings.CrosshairOpacity > 0.01f ? _settings.CrosshairOpacity : 0.90f, 0.25f, 1.0f);
+            if (_crosshairThicknessValueText != null) _crosshairThicknessValueText.text = thick.ToString("0.00") + "x";
+            if (_crosshairOpacityValueText != null) _crosshairOpacityValueText.text = Mathf.RoundToInt(opacity * 100f) + "%";
+
+            if (_showDamageNumbersStateText != null)
+            {
+                _showDamageNumbersStateText.text = _settings.ShowDamageNumbers ? TacOpsLoc.Get(LocKey.StateOn) : TacOpsLoc.Get(LocKey.StateOff);
+                _showDamageNumbersStateText.color = _settings.ShowDamageNumbers ? TacOpsPalette.AccentAmber : TacOpsPalette.HudTextMuted;
+            }
+            if (_showDamageNumbersCheckBg != null)
+            {
+                _showDamageNumbersCheckBg.color = _settings.ShowDamageNumbers ? TacOpsPalette.AccentAmber : offBg;
+            }
+            if (_showRadialReloadStateText != null)
+            {
+                _showRadialReloadStateText.text = _settings.ShowRadialReloadArc ? TacOpsLoc.Get(LocKey.StateOn) : TacOpsLoc.Get(LocKey.StateOff);
+                _showRadialReloadStateText.color = _settings.ShowRadialReloadArc ? TacOpsPalette.AccentAmber : TacOpsPalette.HudTextMuted;
+            }
+            if (_showRadialReloadCheckBg != null)
+            {
+                _showRadialReloadCheckBg.color = _settings.ShowRadialReloadArc ? TacOpsPalette.AccentAmber : offBg;
+            }
+
+            UpdateSettingsCrosshairPreview(style, thick, opacity);
+        }
+
+        private static void UpdateHoldToggleVisual(bool isToggle, TMP_Text stateText, UnityEngine.UI.Image checkBg, Color holdBg)
+        {
+            if (stateText != null)
+            {
+                stateText.text = TacOpsLoc.Get(isToggle ? LocKey.InputModeToggle : LocKey.InputModeHold);
+                stateText.color = isToggle ? TacOpsPalette.AccentAmber : TacOpsPalette.FriendlyCyan;
+            }
+            if (checkBg != null)
+            {
+                checkBg.color = isToggle ? TacOpsPalette.AccentAmber : holdBg;
+            }
+        }
+
+        private void UpdateSettingsCrosshairPreview(int style, float thickness, float opacity)
+        {
+            Color baseCol = TacOpsPalette.GetReticleColor(_settings.ReticleColor);
+            if (_settingsCrosshairPreviewDot != null)
+            {
+                float dotSize = (style == UserSettingsData.CrosshairStyleDot ? 11f : 8f) * Mathf.Lerp(0.8f, 1.35f, (thickness - 0.6f) / 1.2f);
+                _settingsCrosshairPreviewDot.rectTransform.sizeDelta = new Vector2(dotSize, dotSize);
+                _settingsCrosshairPreviewDot.color = new Color(baseCol.r, baseCol.g, baseCol.b, opacity);
+            }
+            if (_settingsCrosshairPreviewProngs != null)
+            {
+                bool showProngs = style != UserSettingsData.CrosshairStyleDot;
+                float len = style == UserSettingsData.CrosshairStyleCompact ? 13f : 20f;
+                float gap = style == UserSettingsData.CrosshairStyleCompact ? 8f : 12f;
+                float thickPx = 4.2f * thickness;
+                Color prongCol = Color.Lerp(TacOpsPalette.HudTextPrimary, baseCol, 0.35f);
+                prongCol.a = opacity;
+                for (int i = 0; i < _settingsCrosshairPreviewProngs.Length; i++)
+                {
+                    UnityEngine.UI.Image p = _settingsCrosshairPreviewProngs[i];
+                    if (p == null) continue;
+                    p.enabled = showProngs;
+                    p.color = prongCol;
+                    p.rectTransform.sizeDelta = new Vector2(len, thickPx);
+                    switch (i)
+                    {
+                        case 0: p.rectTransform.anchoredPosition = new Vector2(0f, gap); break;
+                        case 1: p.rectTransform.anchoredPosition = new Vector2(0f, -gap); break;
+                        case 2: p.rectTransform.anchoredPosition = new Vector2(-gap, 0f); break;
+                        case 3: p.rectTransform.anchoredPosition = new Vector2(gap, 0f); break;
+                    }
+                }
+            }
+            if (_settingsCrosshairPreviewLabel != null)
+            {
+                _settingsCrosshairPreviewLabel.text = $"{TacOpsLoc.GetCrosshairStyleName(style)} · {thickness:0.00}x · {Mathf.RoundToInt(opacity * 100f)}%";
+            }
         }
 
         private void PopulateAfterActionReport(MatchStats stats, bool recordBest = true)
         {
-            bool victory = stats.Victory || _currentState == GameState.Victory;
+            bool isFfaMatch = _hasFfaCompleted || stats.EndReason != FfaMatchEndReason.None;
+            bool victory = isFfaMatch
+                ? (_hasFfaCompleted ? _latestFfaCompleted.PlayerWon : stats.Victory)
+                : (stats.Victory || _currentState == GameState.Victory);
             Color accent = victory ? TacOpsPalette.FriendlyCyan : TacOpsPalette.ThreatCrimson;
 
             if (_aarVerdictText != null)
             {
-                _aarVerdictText.text = victory
-                    ? TacOpsLoc.Get(LocKey.AarVerdictVictory)
-                    : TacOpsLoc.Get(LocKey.AarVerdictDefeat);
+                _aarVerdictText.text = isFfaMatch
+                    ? TacOpsLoc.Get(victory ? LocKey.AarVerdictFfaVictory : LocKey.AarVerdictFfaDefeat)
+                    : TacOpsLoc.Get(victory ? LocKey.AarVerdictVictory : LocKey.AarVerdictDefeat);
                 _aarVerdictText.color = accent;
             }
             if (_aarSubtitleText != null)
             {
-                _aarSubtitleText.text = victory
-                    ? TacOpsLoc.Get(LocKey.AarSubVictory)
-                    : TacOpsLoc.Format(LocKey.AarSubDefeatFormat, Mathf.Max(1, stats.WavesCleared + 1));
+                if (isFfaMatch && _hasFfaCompleted)
+                {
+                    LocKey subKey = _latestFfaCompleted.EndReason == FfaMatchEndReason.TimeLimitExpired
+                        ? LocKey.AarSubFfaTimeLimitFormat
+                        : LocKey.AarSubFfaKillTargetFormat;
+                    string winnerName = string.IsNullOrEmpty(_latestFfaCompleted.WinnerCallsign)
+                        ? TacOpsLoc.Get(LocKey.ScoreboardPlayerYouTag)
+                        : TacOpsLoc.LocalizeEnemyName(_latestFfaCompleted.WinnerCallsign);
+                    _aarSubtitleText.text = TacOpsLoc.Format(
+                        subKey,
+                        winnerName,
+                        _latestFfaCompleted.WinnerKills,
+                        Mathf.Max(1, _latestFfaCompleted.PlayerRank),
+                        Mathf.Max(1, _latestFfaCompleted.TotalParticipants));
+                }
+                else
+                {
+                    _aarSubtitleText.text = victory
+                        ? TacOpsLoc.Get(LocKey.AarSubVictory)
+                        : TacOpsLoc.Format(LocKey.AarSubDefeatFormat, Mathf.Max(1, stats.WavesCleared + 1));
+                }
             }
             if (_aarHeaderAccent != null) _aarHeaderAccent.color = accent;
 
-            string grade = ComputePerformanceGrade(stats, victory);
+            string grade;
+            if (isFfaMatch)
+            {
+                int rank = _hasFfaCompleted ? _latestFfaCompleted.PlayerRank : stats.FinalRank;
+                int totalP = _hasFfaCompleted ? _latestFfaCompleted.TotalParticipants : stats.TotalParticipants;
+                grade = (_hasFfaCompleted && !string.IsNullOrEmpty(_latestFfaCompleted.RatingGrade))
+                    ? _latestFfaCompleted.RatingGrade
+                    : TacOpsGameLoop.ComputeFfaRatingGrade(stats, rank, Mathf.Max(1, totalP), victory);
+            }
+            else
+            {
+                grade = ComputePerformanceGrade(stats, victory);
+            }
+
             Color gradeCol = GetGradeColor(grade);
             if (_aarGradeText != null)
             {
@@ -2033,9 +2512,19 @@ namespace TacOps.UI
 
             if (_aarWavesValueText != null)
             {
-                int totalWaves = Mathf.Max(1, stats.TotalWaves > 0 ? stats.TotalWaves : 5);
-                int cleared = Mathf.Clamp(stats.WavesCleared, 0, totalWaves);
-                _aarWavesValueText.text = TacOpsLoc.Format(LocKey.AarWavesClearedFormat, cleared, totalWaves);
+                if (isFfaMatch)
+                {
+                    int rank = Mathf.Max(1, _hasFfaCompleted ? _latestFfaCompleted.PlayerRank : stats.FinalRank);
+                    int totalP = Mathf.Max(rank, _hasFfaCompleted ? _latestFfaCompleted.TotalParticipants : stats.TotalParticipants);
+                    float kd = stats.Deaths > 0 ? (float)stats.Kills / stats.Deaths : stats.Kills;
+                    _aarWavesValueText.text = TacOpsLoc.Format(LocKey.AarFfaRankStripFormat, rank, totalP, stats.Deaths, kd);
+                }
+                else
+                {
+                    int totalWaves = Mathf.Max(1, stats.TotalWaves > 0 ? stats.TotalWaves : 5);
+                    int cleared = Mathf.Clamp(stats.WavesCleared, 0, totalWaves);
+                    _aarWavesValueText.text = TacOpsLoc.Format(LocKey.AarWavesClearedFormat, cleared, totalWaves);
+                }
             }
 
             int hsPct = stats.Kills > 0 ? Mathf.RoundToInt((stats.Headshots * 100f) / stats.Kills) : 0;
@@ -2046,18 +2535,26 @@ namespace TacOps.UI
             if (_aarTimeValueText != null) _aarTimeValueText.text = FormatTime(stats.ElapsedSeconds);
             if (_aarScoreValueText != null) _aarScoreValueText.text = stats.Score.ToString("N0");
 
-            // Check & persist personal best
-            int prevBest = PlayerPrefs.GetInt(PrefBestScore, 0);
-            bool isNewBest = recordBest
-                ? (stats.Score > prevBest && stats.Score > 0)
-                : (stats.Score >= prevBest && stats.Score > 0);
-            if (recordBest && isNewBest)
+            // Per-map FFA personal bests are persisted by TacOpsGameLoop; avoid polluting legacy Wave keys.
+            bool isNewBest;
+            if (isFfaMatch)
             {
-                PlayerPrefs.SetInt(PrefBestScore, stats.Score);
-                PlayerPrefs.SetString(PrefBestGrade, grade);
-                PlayerPrefs.SetFloat(PrefBestTime, stats.ElapsedSeconds);
-                PlayerPrefs.SetInt(PrefBestWave, stats.WavesCleared);
-                PlayerPrefs.Save();
+                isNewBest = _hasFfaCompleted && _latestFfaCompleted.IsNewBestScore;
+            }
+            else
+            {
+                int prevBest = PlayerPrefs.GetInt(PrefBestScore, 0);
+                isNewBest = recordBest
+                    ? (stats.Score > prevBest && stats.Score > 0)
+                    : (stats.Score >= prevBest && stats.Score > 0);
+                if (recordBest && isNewBest)
+                {
+                    PlayerPrefs.SetInt(PrefBestScore, stats.Score);
+                    PlayerPrefs.SetString(PrefBestGrade, grade);
+                    PlayerPrefs.SetFloat(PrefBestTime, stats.ElapsedSeconds);
+                    PlayerPrefs.SetInt(PrefBestWave, stats.WavesCleared);
+                    PlayerPrefs.Save();
+                }
             }
 
             if (_aarNewBestBadge != null) _aarNewBestBadge.SetActive(isNewBest);
@@ -2134,7 +2631,15 @@ namespace TacOps.UI
                 MusicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefMusicVol, def.MusicVolume)),
                 ReticleColor = (ReticleColorOption)Mathf.Clamp(PlayerPrefs.GetInt(PrefReticle, (int)def.ReticleColor), 0, 3),
                 Language = savedLang == (int)GameLanguage.EnUs ? GameLanguage.EnUs : GameLanguage.ZhCn,
-                AutoReload = PlayerPrefs.GetInt(PrefAutoReload, def.AutoReload ? 1 : 0) == 1
+                AutoReload = PlayerPrefs.GetInt(PrefAutoReload, def.AutoReload ? 1 : 0) == 1,
+                ToggleAds = PlayerPrefs.GetInt(PrefToggleAds, def.ToggleAds ? 1 : 0) == 1,
+                ToggleCrouch = PlayerPrefs.GetInt(PrefToggleCrouch, def.ToggleCrouch ? 1 : 0) == 1,
+                ToggleLean = PlayerPrefs.GetInt(PrefToggleLean, def.ToggleLean ? 1 : 0) == 1,
+                ShowDamageNumbers = PlayerPrefs.GetInt(PrefShowDamageNumbers, def.ShowDamageNumbers ? 1 : 0) == 1,
+                ShowRadialReloadArc = PlayerPrefs.GetInt(PrefShowRadialReloadArc, def.ShowRadialReloadArc ? 1 : 0) == 1,
+                CrosshairStyle = Mathf.Clamp(PlayerPrefs.GetInt(PrefCrosshairStyle, def.CrosshairStyle), UserSettingsData.CrosshairStyleClassic, UserSettingsData.CrosshairStyleCompact),
+                CrosshairThickness = Mathf.Clamp(PlayerPrefs.GetFloat(PrefCrosshairThickness, def.CrosshairThickness), 0.6f, 1.8f),
+                CrosshairOpacity = Mathf.Clamp(PlayerPrefs.GetFloat(PrefCrosshairOpacity, def.CrosshairOpacity), 0.25f, 1.0f)
             };
         }
 
@@ -2150,6 +2655,14 @@ namespace TacOps.UI
             PlayerPrefs.SetInt(PrefReticle, (int)_settings.ReticleColor);
             PlayerPrefs.SetInt(PrefLanguage, (int)_settings.Language);
             PlayerPrefs.SetInt(PrefAutoReload, _settings.AutoReload ? 1 : 0);
+            PlayerPrefs.SetInt(PrefToggleAds, _settings.ToggleAds ? 1 : 0);
+            PlayerPrefs.SetInt(PrefToggleCrouch, _settings.ToggleCrouch ? 1 : 0);
+            PlayerPrefs.SetInt(PrefToggleLean, _settings.ToggleLean ? 1 : 0);
+            PlayerPrefs.SetInt(PrefShowDamageNumbers, _settings.ShowDamageNumbers ? 1 : 0);
+            PlayerPrefs.SetInt(PrefShowRadialReloadArc, _settings.ShowRadialReloadArc ? 1 : 0);
+            PlayerPrefs.SetInt(PrefCrosshairStyle, _settings.CrosshairStyle);
+            PlayerPrefs.SetFloat(PrefCrosshairThickness, _settings.CrosshairThickness);
+            PlayerPrefs.SetFloat(PrefCrosshairOpacity, _settings.CrosshairOpacity);
             PlayerPrefs.Save();
         }
     }

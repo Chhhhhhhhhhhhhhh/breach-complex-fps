@@ -735,8 +735,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 5241998783419237775}
   m_AABB:
-    m_Center: {x: -0.000063449144, y: 0.014089465, z: 0.8458796}
-    m_Extent: {x: 0.5352893, y: 0.26332098, z: 0.7417901}
+    m_Center: {x: -0.000048220158, y: 0.020477407, z: 0.8459942}
+    m_Extent: {x: 0.5352965, y: 0.25381458, z: 0.74152166}
   m_DirtyAABB: 0
 --- !u!1 &2312679741431350743
 GameObject:
@@ -2417,8 +2417,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 5241998783419237775}
   m_AABB:
-    m_Center: {x: 0.00027897954, y: -0.0015204698, z: 1.594677}
-    m_Extent: {x: 0.93463635, y: 0.16066425, z: 0.2378425}
+    m_Center: {x: 0.00027897954, y: -0.0013285279, z: 1.5944738}
+    m_Extent: {x: 0.93463635, y: 0.1604698, z: 0.23833078}
   m_DirtyAABB: 0
 --- !u!1 &5914330995214482125
 GameObject:
@@ -2498,6 +2498,7 @@ GameObject:
   - component: {fileID: 8475862289799864023}
   - component: {fileID: 2963660420208936911}
   - component: {fileID: 4780870305764589132}
+  - component: {fileID: 6021409104099657643}
   m_Layer: 8
   m_Name: PF_Enemy_Rusher
   m_TagString: Enemy
@@ -2604,9 +2605,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4476d44603b414b49a5d986f79afef09, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TacOps.Runtime::TacOps.AI.TacOpsEnemyRagdoll
-  flinchStiffness: 140
+  flinchStiffness: 155
   flinchDamping: 14
-  maxFlinchAngleDeg: 22
+  maxFlinchAngleDeg: 30
   despawnDelaySeconds: 14
   sinkDurationSeconds: 1.25
   minBallisticImpulse: 6
@@ -2614,10 +2615,10 @@ MonoBehaviour:
   boneLinearDamping: 0.25
   boneAngularDamping: 0.65
   detachWeaponOnDeath: 1
-  lethalBoneImpulseMultiplier: 2.65
-  headshotImpulseMultiplier: 1.45
-  maxRagdollLinearSpeed: 9.5
-  maxRagdollAngularSpeed: 14
+  lethalBoneImpulseMultiplier: 3.45
+  headshotImpulseMultiplier: 1.72
+  maxRagdollLinearSpeed: 11.8
+  maxRagdollAngularSpeed: 16.5
 --- !u!114 &4780870305764589132
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2640,6 +2641,26 @@ MonoBehaviour:
   defaultEyeHeight: 1.62
   crouchEyeHeight: 1.05
   coverArrivalThreshold: 0.72
+--- !u!114 &6021409104099657643
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6233439734337285787}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95967390e449a1f4592fa8b123dfbb7f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.VFX.TacOpsEnemyGroundShadow
+  _shadowMaterial: {fileID: 2100000, guid: b6a48cf8f5be8f74e9e99471c73e7aa1, type: 2}
+  _standingScale: 0.82
+  _crouchingScale: 0.94
+  _groundOffset: 0.012
+  _baseOpacity: 0.46
+  _maxAirborneHeight: 1.65
+  _raycastIntervalSeconds: 0.05
+  _raycastMoveThresholdSqr: 0.0025
 --- !u!1 &6678578455702668138
 GameObject:
   m_ObjectHideFlags: 0
@@ -2991,10 +3012,10 @@ SkinnedMeshRenderer:
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: de2ad0ea9d91bb1418e616783565bb16, type: 2}
+  - {fileID: 2100000, guid: 4355e999afa3e3a4b8414b5124b4fea8, type: 2}
   - {fileID: 2100000, guid: c464d66fddf6f8242b8c6eead13613dc, type: 2}
   - {fileID: 2100000, guid: 0a586d33499434b43a884e0109e11f7a, type: 2}
   - {fileID: 2100000, guid: 0f489ee011a93ef40a98fc983b83a304, type: 2}
-  - {fileID: 2100000, guid: 4355e999afa3e3a4b8414b5124b4fea8, type: 2}
   - {fileID: 2100000, guid: 46dc72d9522ab9a49a19c4c0167460c7, type: 2}
   - {fileID: 2100000, guid: 6253c8192ba022c40ad9c6567042e5f4, type: 2}
   m_StaticBatchInfo:
@@ -3081,8 +3102,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: 5241998783419237775}
   m_AABB:
-    m_Center: {x: -0.00000008940697, y: 0.0030778348, z: 0.8849661}
-    m_Extent: {x: 0.8399, y: 0.21880987, z: 0.9833259}
+    m_Center: {x: -0.00000008940697, y: 0.013168171, z: 0.88775414}
+    m_Extent: {x: 0.83790004, y: 0.22895874, z: 0.98661166}
   m_DirtyAABB: 0
 --- !u!1 &8074195510139667665
 GameObject:

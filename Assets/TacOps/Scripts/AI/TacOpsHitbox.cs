@@ -24,7 +24,10 @@ namespace TacOps.AI
         public TacOpsEnemyAI Owner => owner;
         public HitZone HitZone => hitZone;
         public Transform HitBone => hitBone != null ? hitBone : transform;
-        public bool IsArmorZone => hitZone == HitZone.ArmorVisor || (hitZone == HitZone.Torso && owner != null && owner.HasHeavyArmor);
+        public bool IsArmorZone =>
+            (hitZone == HitZone.ArmorVisor && (owner == null || owner.HasRemainingHelmetArmor))
+            || (hitZone == HitZone.Head && owner != null && owner.HasRemainingHelmetArmor)
+            || (hitZone == HitZone.Torso && owner != null && owner.HasRemainingBodyArmor);
 
         public bool IsAlive => owner != null && owner.IsAlive;
         public float CurrentHealth => owner != null ? owner.CurrentHealth : 0f;

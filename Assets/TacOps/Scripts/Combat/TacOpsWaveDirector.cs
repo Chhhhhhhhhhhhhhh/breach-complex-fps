@@ -76,22 +76,45 @@ namespace TacOps.Combat
         // Retained for scene YAML backward-compatibility
         [SerializeField] private WaveComposition[] waves = new WaveComposition[0];
 
+        private struct BotSlotRecord
+        {
+            public int SlotId; // Fixed 1..MaxBotCount slot identity reused across respawns
+            public EnemyRole Role;
+            public WeaponId CurrentWeaponId;
+            public int Kills;
+            public int Deaths;
+            public int Score;
+            public int RespawnCount;
+            public bool IsActiveInRoster;
+            public bool IsAlive;
+            public bool HasPendingRespawn;
+            public float RespawnReadyTime;
+            public TacOpsEnemyAI ActiveUnit;
+        }
+
         private static readonly EnemyRole[] FfaRoleCycle =
         {
-            EnemyRole.Rifleman,
-            EnemyRole.Rusher,
-            EnemyRole.Rifleman,
-            EnemyRole.HeavyGunner,
-            EnemyRole.Rifleman,
-            EnemyRole.Rusher,
-            EnemyRole.Rifleman,
-            EnemyRole.HeavyGunner,
-            EnemyRole.Rusher,
-            EnemyRole.Commander
+            EnemyRole.Rifleman,     // Slot 01
+            EnemyRole.Rusher,       // Slot 02
+            EnemyRole.Rifleman,     // Slot 03
+            EnemyRole.HeavyGunner,  // Slot 04
+            EnemyRole.Rifleman,     // Slot 05
+            EnemyRole.Rusher,       // Slot 06
+            EnemyRole.Rifleman,     // Slot 07
+            EnemyRole.HeavyGunner,  // Slot 08
+            EnemyRole.Rusher,       // Slot 09
+            EnemyRole.Commander,    // Slot 10
+            EnemyRole.Rifleman,     // Slot 11
+            EnemyRole.Rusher,       // Slot 12
+            EnemyRole.Rifleman,     // Slot 13
+            EnemyRole.HeavyGunner,  // Slot 14
+            EnemyRole.Rifleman,     // Slot 15
+            EnemyRole.Commander     // Slot 16
         };
 
         private readonly List<TacOpsEnemyAI> _aliveEnemies = new List<TacOpsEnemyAI>(20);
-        private readonly List<float> _pendingRespawnTimes = new List<float>(20);
+        private readonly BotSlotRecord[] _botSlots = new BotSlotRecord[TacOpsMatchSettings.MaxBotCount];
+        private readonly HashSet<int> _processedKillFeedIds = new HashSet<int>();
         private readonly List<SpawnNodeCandidate> _spawnCandidates = new List<SpawnNodeCandidate>(40);
         private readonly Dictionary<EnemyRole, EnemyArchetypeSO> _runtimeFallbackArchetypes = new Dictionary<EnemyRole, EnemyArchetypeSO>(4);
         private readonly GunfireSample[] _gunfireRingBuffer = new GunfireSample[GunfireBufferCapacity];
@@ -101,12 +124,32 @@ namespace TacOps.Combat
         private WaveStatus _currentStatus;
         private Coroutine _arenaCoroutine;
         private bool _arenaRunning;
+        private bool _slotsInitialized;
         private int _gunfireWriteCursor;
-        private int _roleCycleCursor;
-        private int _spawnSerialCounter;
 
         public WaveStatus CurrentWaveStatus => _currentStatus;
         public bool IsCampaignRunning => _arenaRunning;
+        public int ActiveSlotCount
+        {
+            get
+            {
+                if (!_slotsInitialized)
+                {
+                    return TacOpsMatchSettings.BotCount;
+                }
+                int count = 0;
+                int target = TacOpsMatchSettings.BotCount;
+                for (int i = 0; i < _botSlots.Length; i++)
+                {
+                    BotSlotRecord s = _botSlots[i];
+                    if (s.SlotId <= target || s.IsActiveInRoster || s.IsAlive || s.Kills > 0 || s.Deaths > 0)
+                    {
+                        count++;
+                    }
+                }
+                return count;
+            }
+        }
         public int AliveEnemyCount
         {
             get
@@ -256,11 +299,29 @@ namespace TacOps.Combat
             RebuildSpawnCandidatePool();
             ClearGunfireBuffer();
             TacOpsEnemyAI.ResetBotSerialCounter();
+            InitializeBotSlotsForMatch();
 
-            _roleCycleCursor = 0;
-            _spawnSerialCounter = 0;
             _arenaRunning = true;
             _arenaCoroutine = StartCoroutine(FfaArenaRoutine());
+        }
+
+        /// <summary>
+        /// Stops spawning new bots when an FFA match reaches its kill target or time limit,
+        /// while preserving all final bot standings for the After-Action screen and scoreboard.
+        /// </summary>
+        public void HaltSpawnsForMatchEnd()
+        {
+            if (_arenaCoroutine != null)
+            {
+                StopCoroutine(_arenaCoroutine);
+                _arenaCoroutine = null;
+            }
+
+            _arenaRunning = false;
+            for (int i = 0; i < _botSlots.Length; i++)
+            {
+                _botSlots[i].HasPendingRespawn = false;
+            }
         }
 
         /// <summary>
@@ -275,7 +336,8 @@ namespace TacOps.Combat
             }
 
             _arenaRunning = false;
-            _pendingRespawnTimes.Clear();
+            _processedKillFeedIds.Clear();
+            ClearBotSlotRuntimeUnits();
             ClearGunfireBuffer();
 
             for (int i = _aliveEnemies.Count - 1; i >= 0; i--)
@@ -417,8 +479,8 @@ namespace TacOps.Combat
             TacOpsServices.Audio?.SetCombatIntensity(0.65f);
             BroadcastArenaStatus();
 
-            // Populate initial FFA roster smoothly across the safest distributed nodes
-            for (int i = 0; i < initialTarget && _arenaRunning; i++)
+            // Populate initial persistent FFA bot slots (01..BotCount) smoothly across the safest distributed nodes
+            for (int slotIdx = 0; slotIdx < initialTarget && slotIdx < _botSlots.Length && _arenaRunning; slotIdx++)
             {
                 while (_arenaRunning && !IsPlayingState())
                 {
@@ -430,10 +492,9 @@ namespace TacOps.Combat
                     yield break;
                 }
 
-                if (_aliveEnemies.Count < TacOpsMatchSettings.BotCount)
+                if (slotIdx < TacOpsMatchSettings.BotCount && !_botSlots[slotIdx].IsAlive)
                 {
-                    EnemyRole role = NextFfaRole();
-                    SpawnFfaBot(role, grantInvulnerability: true);
+                    SpawnFfaBotForSlot(slotIdx, grantInvulnerability: true);
                 }
 
                 float wait = initialSpawnStaggerSeconds;
@@ -449,7 +510,7 @@ namespace TacOps.Combat
 
             BroadcastArenaStatus();
 
-            // Continuous FFA brawl maintenance loop (runs indefinitely, zero wave-clear victory screen!)
+            // Continuous FFA brawl slot maintenance loop (reuses fixed bot slot IDs 01..16 across respawns!)
             while (_arenaRunning)
             {
                 if (!IsPlayingState())
@@ -460,42 +521,50 @@ namespace TacOps.Combat
 
                 PruneNullAliveEntries(queueReplacements: true);
 
-                int targetBots = TacOpsMatchSettings.BotCount;
-
-                // Ensure total (alive + scheduled respawns) matches targetBots cleanly
-                while (_aliveEnemies.Count + _pendingRespawnTimes.Count < targetBots)
-                {
-                    _pendingRespawnTimes.Add(Time.time + 0.15f);
-                }
-                while (_pendingRespawnTimes.Count > 0 && _aliveEnemies.Count + _pendingRespawnTimes.Count > targetBots)
-                {
-                    _pendingRespawnTimes.RemoveAt(_pendingRespawnTimes.Count - 1);
-                }
-
-                // Process any expired 3.0s bot respawn timers
+                int targetBots = Mathf.Clamp(TacOpsMatchSettings.BotCount, TacOpsMatchSettings.MinBotCount, _botSlots.Length);
                 float now = Time.time;
-                bool spawnedAny = false;
-                for (int i = _pendingRespawnTimes.Count - 1; i >= 0; i--)
+
+                for (int i = 0; i < _botSlots.Length; i++)
                 {
-                    if (_aliveEnemies.Count >= targetBots)
+                    if (i < targetBots)
                     {
-                        break;
+                        _botSlots[i].IsActiveInRoster = true;
+                        if (!_botSlots[i].IsAlive && !_botSlots[i].HasPendingRespawn)
+                        {
+                            _botSlots[i].HasPendingRespawn = true;
+                            _botSlots[i].RespawnReadyTime = now + 0.15f;
+                        }
+                    }
+                    else
+                    {
+                        // Do not respawn excess slots above BotCount, preserving already-earned standings rows
+                        _botSlots[i].HasPendingRespawn = false;
+                    }
+                }
+
+                // Process at most 1 expired bot slot respawn per frame for smooth frame pacing
+                bool spawnedAny = false;
+                for (int i = 0; i < targetBots; i++)
+                {
+                    if (_botSlots[i].IsAlive || !_botSlots[i].HasPendingRespawn)
+                    {
+                        continue;
                     }
 
-                    if (now >= _pendingRespawnTimes[i])
+                    if (now >= _botSlots[i].RespawnReadyTime)
                     {
-                        _pendingRespawnTimes.RemoveAt(i);
-                        EnemyRole nextRole = NextFfaRole();
-                        if (SpawnFfaBot(nextRole, grantInvulnerability: true))
+                        _botSlots[i].HasPendingRespawn = false;
+                        if (SpawnFfaBotForSlot(i, grantInvulnerability: true))
                         {
                             spawnedAny = true;
                         }
                         else
                         {
                             // Retry cleanly in 1.0s if spawn failed temporarily
-                            _pendingRespawnTimes.Add(now + 1.0f);
+                            _botSlots[i].HasPendingRespawn = true;
+                            _botSlots[i].RespawnReadyTime = now + 1.0f;
                         }
-                        break; // At most 1 bot respawn per frame for smooth frame pacing
+                        break;
                     }
                 }
 
@@ -508,15 +577,58 @@ namespace TacOps.Combat
             }
         }
 
-        private EnemyRole NextFfaRole()
+        private void InitializeBotSlotsForMatch()
         {
-            EnemyRole role = FfaRoleCycle[_roleCycleCursor % FfaRoleCycle.Length];
-            _roleCycleCursor++;
-            return role;
+            _processedKillFeedIds.Clear();
+            int targetBots = Mathf.Clamp(TacOpsMatchSettings.BotCount, TacOpsMatchSettings.MinBotCount, _botSlots.Length);
+            for (int i = 0; i < _botSlots.Length; i++)
+            {
+                int slotId = i + 1;
+                EnemyRole role = FfaRoleCycle[i % FfaRoleCycle.Length];
+                _botSlots[i] = new BotSlotRecord
+                {
+                    SlotId = slotId,
+                    Role = role,
+                    CurrentWeaponId = TacOpsEnemyPresets.PickVariedBotWeapon(role, slotId),
+                    Kills = 0,
+                    Deaths = 0,
+                    Score = 0,
+                    RespawnCount = 0,
+                    IsActiveInRoster = i < targetBots,
+                    IsAlive = false,
+                    HasPendingRespawn = false,
+                    RespawnReadyTime = 0f,
+                    ActiveUnit = null
+                };
+            }
+            _slotsInitialized = true;
         }
 
-        private bool SpawnFfaBot(EnemyRole role, bool grantInvulnerability)
+        private void ClearBotSlotRuntimeUnits()
         {
+            for (int i = 0; i < _botSlots.Length; i++)
+            {
+                _botSlots[i].IsAlive = false;
+                _botSlots[i].HasPendingRespawn = false;
+                _botSlots[i].RespawnReadyTime = 0f;
+                _botSlots[i].ActiveUnit = null;
+            }
+        }
+
+        private bool SpawnFfaBotForSlot(int slotIndex, bool grantInvulnerability)
+        {
+            if (slotIndex < 0 || slotIndex >= _botSlots.Length)
+            {
+                return false;
+            }
+
+            if (!_slotsInitialized)
+            {
+                InitializeBotSlotsForMatch();
+            }
+
+            BotSlotRecord slot = _botSlots[slotIndex];
+            EnemyRole role = slot.Role;
             EnemyArchetypeSO arch = ResolveArchetype(role);
             GameObject prefab = ResolvePrefab(role, arch);
 
@@ -528,9 +640,8 @@ namespace TacOps.Combat
 
             TrySelectSafestSpawn(forPlayer: false, excludeActor: null, out Vector3 spawnPos, out Quaternion spawnRot);
 
-            _spawnSerialCounter++;
             GameObject instance = Instantiate(prefab, spawnPos, spawnRot, enemyContainer);
-            instance.name = $"Bot_{role}_{_spawnSerialCounter:00}";
+            instance.name = $"Bot_{role}_{slot.SlotId:00}";
 
             TacOpsEnemyAI ai = instance.GetComponent<TacOpsEnemyAI>();
             if (ai == null)
@@ -539,24 +650,205 @@ namespace TacOps.Combat
             }
 
             _aliveEnemies.Add(ai);
-            ai.Initialize(arch, squadCoordinator, playerTransform, HandleEnemyKilled);
+            ai.Initialize(arch, squadCoordinator, playerTransform, HandleEnemyKilled, slot.SlotId, slot.RespawnCount);
             if (grantInvulnerability)
             {
                 ai.GrantSpawnInvulnerability(TacOpsMatchSettings.BotSpawnInvulnSeconds);
             }
 
+            slot.ActiveUnit = ai;
+            slot.IsAlive = true;
+            slot.IsActiveInRoster = true;
+            slot.HasPendingRespawn = false;
+            slot.CurrentWeaponId = ai.EquippedWeaponId;
+            slot.RespawnCount++;
+            _botSlots[slotIndex] = slot;
             return true;
+        }
+
+        /// <summary>
+        /// Idempotently credits bot-vs-bot kills and victim bot deaths from a KillFeedEntry.
+        /// Safe to invoke from both TacOpsGameLoop (on event) and TacOpsWaveDirector (on death callback).
+        /// Returns the killer bot's updated kill total (or 0 if the killer was the Player or environment).
+        /// </summary>
+        public int RecordBotKillFromFeed(in KillFeedEntry entry)
+        {
+            if (!_slotsInitialized)
+            {
+                return 0;
+            }
+
+            bool isNewEvent = entry.Id <= 0 || _processedKillFeedIds.Add(entry.Id);
+            if (!isNewEvent)
+            {
+                int existingKillerIdx = ResolveBotSlotIndex(entry.KillerSlotId, entry.KillerName);
+                return existingKillerIdx >= 0 ? _botSlots[existingKillerIdx].Kills : 0;
+            }
+
+            int victimIdx = ResolveBotSlotIndex(entry.VictimSlotId, entry.VictimName);
+            if (victimIdx >= 0)
+            {
+                _botSlots[victimIdx].Deaths++;
+                _botSlots[victimIdx].IsAlive = false;
+                _botSlots[victimIdx].ActiveUnit = null;
+            }
+
+            // Player-attributed kills carry ScoreAwarded > 0 and are tallied directly by TacOpsGameLoop.
+            if (entry.ScoreAwarded > 0)
+            {
+                return 0;
+            }
+
+            int killerIdx = ResolveBotSlotIndex(entry.KillerSlotId, entry.KillerName);
+            if (killerIdx >= 0 && killerIdx != victimIdx)
+            {
+                int points = entry.IsHeadshot ? 350 : ((entry.IsExplosive || entry.IsMelee) ? 300 : 250);
+                _botSlots[killerIdx].Kills++;
+                _botSlots[killerIdx].Score += points;
+                _botSlots[killerIdx].IsActiveInRoster = true;
+                return _botSlots[killerIdx].Kills;
+            }
+
+            return 0;
+        }
+
+        /// <summary>
+        /// Credits the persistent bot slot that eliminated the player and returns that bot's updated kill count.
+        /// </summary>
+        public int RecordBotKilledPlayer(int killerSlotId, string killerCallsign, bool isHeadshot, bool isExplosive)
+        {
+            if (!_slotsInitialized)
+            {
+                return 0;
+            }
+
+            int killerIdx = ResolveBotSlotIndex(killerSlotId, killerCallsign);
+            if (killerIdx < 0)
+            {
+                return 0;
+            }
+
+            int points = isHeadshot ? 350 : (isExplosive ? 300 : 250);
+            _botSlots[killerIdx].Kills++;
+            _botSlots[killerIdx].Score += points;
+            _botSlots[killerIdx].IsActiveInRoster = true;
+            return _botSlots[killerIdx].Kills;
+        }
+
+        /// <summary>
+        /// Looks up a persistent bot slot (1..16) from a localized callsign string such as "突击兵-01".
+        /// </summary>
+        public bool TryGetBotSlotByCallsign(string callsign, out int slotId)
+        {
+            slotId = -1;
+            int idx = ResolveBotSlotIndex(-1, callsign);
+            if (idx >= 0)
+            {
+                slotId = _botSlots[idx].SlotId;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Appends all active persistent bot standings rows (unsorted) into <paramref name="output"/>.
+        /// </summary>
+        public void CopyBotStandings(List<FfaStandingEntry> output)
+        {
+            if (output == null)
+            {
+                return;
+            }
+
+            if (!_slotsInitialized)
+            {
+                InitializeBotSlotsForMatch();
+            }
+
+            int targetBots = Mathf.Clamp(TacOpsMatchSettings.BotCount, TacOpsMatchSettings.MinBotCount, _botSlots.Length);
+            for (int i = 0; i < _botSlots.Length; i++)
+            {
+                BotSlotRecord s = _botSlots[i];
+                if (!(i < targetBots || s.IsActiveInRoster || s.IsAlive || s.Kills > 0 || s.Deaths > 0))
+                {
+                    continue;
+                }
+
+                bool aliveNow = s.IsAlive && s.ActiveUnit != null && s.ActiveUnit.IsAlive;
+                WeaponId weap = aliveNow ? s.ActiveUnit.EquippedWeaponId : s.CurrentWeaponId;
+                output.Add(new FfaStandingEntry
+                {
+                    SlotId = s.SlotId,
+                    Callsign = TacOpsEnemyAI.FormatBotCallsign(s.Role, s.SlotId),
+                    IsPlayer = false,
+                    IsAlive = aliveNow,
+                    Role = s.Role,
+                    CurrentWeaponId = weap,
+                    Kills = s.Kills,
+                    Deaths = s.Deaths,
+                    Score = s.Score,
+                    Rank = 0
+                });
+            }
+        }
+
+        private int ResolveBotSlotIndex(int explicitSlotId, string callsign)
+        {
+            if (explicitSlotId >= 1 && explicitSlotId <= _botSlots.Length)
+            {
+                return explicitSlotId - 1;
+            }
+
+            if (string.IsNullOrEmpty(callsign) || string.Equals(callsign, "OPERATOR", StringComparison.OrdinalIgnoreCase))
+            {
+                return -1;
+            }
+
+            int dashIdx = callsign.LastIndexOf('-');
+            if (dashIdx >= 0 && dashIdx + 1 < callsign.Length)
+            {
+                if (int.TryParse(callsign.Substring(dashIdx + 1), out int parsedSlot)
+                    && parsedSlot >= 1
+                    && parsedSlot <= _botSlots.Length)
+                {
+                    return parsedSlot - 1;
+                }
+            }
+
+            for (int i = 0; i < _botSlots.Length; i++)
+            {
+                if (string.Equals(TacOpsEnemyAI.FormatBotCallsign(_botSlots[i].Role, _botSlots[i].SlotId), callsign, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
 
         private void HandleEnemyKilled(TacOpsEnemyAI killedUnit, KillFeedEntry entry)
         {
-            bool removed = _aliveEnemies.Remove(killedUnit);
-            if (removed && _arenaRunning)
+            _aliveEnemies.Remove(killedUnit);
+
+            if (entry.Id > 0)
             {
-                int targetBots = TacOpsMatchSettings.BotCount;
-                if (_aliveEnemies.Count + _pendingRespawnTimes.Count < targetBots)
+                RecordBotKillFromFeed(in entry);
+            }
+
+            int slotId = killedUnit != null ? killedUnit.BotSlotId : entry.VictimSlotId;
+            if (slotId >= 1 && slotId <= _botSlots.Length)
+            {
+                int idx = slotId - 1;
+                _botSlots[idx].IsAlive = false;
+                if (_botSlots[idx].ActiveUnit == killedUnit)
                 {
-                    _pendingRespawnTimes.Add(Time.time + TacOpsMatchSettings.RespawnSeconds);
+                    _botSlots[idx].ActiveUnit = null;
+                }
+
+                if (_arenaRunning && idx < TacOpsMatchSettings.BotCount)
+                {
+                    _botSlots[idx].HasPendingRespawn = true;
+                    _botSlots[idx].RespawnReadyTime = Time.time + TacOpsMatchSettings.RespawnSeconds;
                 }
             }
 
@@ -803,7 +1095,14 @@ namespace TacOps.Combat
 
         private void HandlePlayerWeaponFired(WeaponId weapon, Vector3 muzzlePos, Vector3 direction)
         {
-            if (weapon == WeaponId.M4A1 || weapon == WeaponId.MP7 || weapon == WeaponId.M1911 || weapon == WeaponId.M870)
+            if (weapon == WeaponId.M4A1
+                || weapon == WeaponId.MP7
+                || weapon == WeaponId.M1911
+                || weapon == WeaponId.M870
+                || weapon == WeaponId.HC50
+                || weapon == WeaponId.KR76
+                || weapon == WeaponId.MG55
+                || weapon == WeaponId.SR7)
             {
                 RecordGunfire(muzzlePos);
             }
@@ -901,18 +1200,30 @@ namespace TacOps.Combat
         private void PruneNullAliveEntries(bool queueReplacements)
         {
             bool changed = false;
+            int targetBots = TacOpsMatchSettings.BotCount;
             for (int i = _aliveEnemies.Count - 1; i >= 0; i--)
             {
-                if (_aliveEnemies[i] == null || !_aliveEnemies[i].IsAlive)
+                TacOpsEnemyAI unit = _aliveEnemies[i];
+                if (unit == null || !unit.IsAlive)
                 {
                     _aliveEnemies.RemoveAt(i);
                     changed = true;
-                    if (queueReplacements && _arenaRunning)
+                }
+            }
+
+            if (_slotsInitialized)
+            {
+                for (int i = 0; i < _botSlots.Length; i++)
+                {
+                    if (_botSlots[i].IsAlive && (_botSlots[i].ActiveUnit == null || !_botSlots[i].ActiveUnit.IsAlive))
                     {
-                        int targetBots = TacOpsMatchSettings.BotCount;
-                        if (_aliveEnemies.Count + _pendingRespawnTimes.Count < targetBots)
+                        _botSlots[i].IsAlive = false;
+                        _botSlots[i].ActiveUnit = null;
+                        changed = true;
+                        if (queueReplacements && _arenaRunning && i < targetBots && !_botSlots[i].HasPendingRespawn)
                         {
-                            _pendingRespawnTimes.Add(Time.time + TacOpsMatchSettings.RespawnSeconds);
+                            _botSlots[i].HasPendingRespawn = true;
+                            _botSlots[i].RespawnReadyTime = Time.time + TacOpsMatchSettings.RespawnSeconds;
                         }
                     }
                 }

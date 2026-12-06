@@ -18,7 +18,106 @@ namespace TacOps.Editor
         public const string DefaultAudioLibraryPath = "Assets/TacOps/Audio/TacOpsAudioLibrary.asset";
         private const string WeaponsAudioRoot = "Assets/TacOps/Audio/Weapons";
         private const string BreachAudioRoot = "Assets/TacOps/Audio/SFX/Breach";
+        private const string FeedbackAudioRoot = "Assets/TacOps/Audio/Feedback";
+        private const string MovementAudioRoot = "Assets/TacOps/Audio/Movement";
         private const string WebGLPlatformName = "WebGL";
+
+        private static readonly string[] V10HitBodyPaths =
+        {
+            $"{FeedbackAudioRoot}/SFX_Hit_Body_V10_01.wav",
+            $"{FeedbackAudioRoot}/SFX_Hit_Body_V10_02.wav",
+            $"{FeedbackAudioRoot}/SFX_Hit_Body_V10_03.wav"
+        };
+
+        private static readonly string[] V10HitArmorPaths =
+        {
+            $"{FeedbackAudioRoot}/SFX_Hit_Armor_V10_01.wav",
+            $"{FeedbackAudioRoot}/SFX_Hit_Armor_V10_02.wav"
+        };
+
+        private static readonly string[] V10HitHeadshotPaths =
+        {
+            $"{FeedbackAudioRoot}/SFX_Hit_Headshot_V10_01.wav",
+            $"{FeedbackAudioRoot}/SFX_Hit_Headshot_V10_02.wav"
+        };
+
+        private static readonly string[] V10ArmorBreakPaths =
+        {
+            $"{FeedbackAudioRoot}/SFX_ArmorBreak_01.wav",
+            $"{FeedbackAudioRoot}/SFX_ArmorBreak_02.wav"
+        };
+
+        private static readonly string[] V10KillConfirmPaths =
+        {
+            $"{FeedbackAudioRoot}/SFX_Kill_Confirm_01.wav",
+            $"{FeedbackAudioRoot}/SFX_Kill_Confirm_02.wav"
+        };
+
+        private static readonly string[] V10KillHeadshotPaths =
+        {
+            $"{FeedbackAudioRoot}/SFX_Kill_Headshot_01.wav",
+            $"{FeedbackAudioRoot}/SFX_Kill_Headshot_02.wav"
+        };
+
+        private static readonly string[] V10MultiKillChimePaths =
+        {
+            $"{FeedbackAudioRoot}/SFX_MultiKill_Chime_01.wav"
+        };
+
+        private static readonly string[] V10LowAmmoTickPaths =
+        {
+            $"{FeedbackAudioRoot}/SFX_LowAmmo_Tick_01.wav",
+            $"{FeedbackAudioRoot}/SFX_LowAmmo_Tick_02.wav"
+        };
+
+        private const string V10WeaponThumpSubPath = FeedbackAudioRoot + "/SFX_Weapon_ThumpSub_01.wav";
+
+        private static readonly string[] V10SlideBoostPaths =
+        {
+            $"{MovementAudioRoot}/SFX_Slide_Boost_01.wav",
+            $"{MovementAudioRoot}/SFX_Slide_Boost_02.wav"
+        };
+
+        private static readonly string[] V13VaultMantlePaths =
+        {
+            $"{MovementAudioRoot}/SFX_Vault_Mantle_01.wav",
+            $"{MovementAudioRoot}/SFX_Vault_Mantle_02.wav"
+        };
+
+        private static readonly string[] V13WeaponInspectPaths =
+        {
+            $"{MovementAudioRoot}/SFX_Inspect_Weapon_01.wav"
+        };
+
+        private static readonly string[] V13PlayerHelmetAbsorbPaths =
+        {
+            $"{FeedbackAudioRoot}/SFX_Player_HelmetAbsorb_01.wav",
+            $"{FeedbackAudioRoot}/SFX_Player_HelmetAbsorb_02.wav"
+        };
+
+        private static readonly string[] V13PlayerBodyArmorHitPaths =
+        {
+            $"{FeedbackAudioRoot}/SFX_Player_BodyArmorHit_01.wav",
+            $"{FeedbackAudioRoot}/SFX_Player_BodyArmorHit_02.wav"
+        };
+
+        private static readonly string[] V13DistantRifleCrackPaths =
+        {
+            $"{WeaponsAudioRoot}/SFX_Distant_RifleCrack_01.wav",
+            $"{WeaponsAudioRoot}/SFX_Distant_RifleCrack_02.wav"
+        };
+
+        private static readonly string[] V13DistantHeavyBoomPaths =
+        {
+            $"{WeaponsAudioRoot}/SFX_Distant_HeavyBoom_01.wav",
+            $"{WeaponsAudioRoot}/SFX_Distant_HeavyBoom_02.wav"
+        };
+
+        private static readonly string[] V13IndoorTailSlapPaths =
+        {
+            $"{WeaponsAudioRoot}/SFX_Indoor_TailSlap_01.wav",
+            $"{WeaponsAudioRoot}/SFX_Indoor_TailSlap_02.wav"
+        };
 
         private sealed class BankSpec
         {
@@ -370,15 +469,19 @@ namespace TacOps.Editor
         };
 
         /// <summary>
-        /// Batchmode & MenuItem entry point. Imports/configures all 32 new weapon WAVs and populates
-        /// all 8 WeaponBanks inside Assets/TacOps/Audio/TacOpsAudioLibrary.asset.
+        /// Batchmode &amp; MenuItem entry point. Imports/configures all 32 weapon WAVs + 19 V10
+        /// impact/kill/armor/low-ammo/slide/sub-thump WAVs + 13 V13 spatial acoustic &amp; foley WAVs
+        /// (PC + WebGL overrides) and binds all 8 WeaponBanks + V10 + V13 audio fields into
+        /// Assets/TacOps/Audio/TacOpsAudioLibrary.asset.
         /// </summary>
         [MenuItem("TacOps/Audio/Bind 8-Gun Arsenal Audio Library")]
         public static void BindAllArsenalAudio()
         {
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
-            int configuredImporters = ConfigureNewWeaponAudioImporters();
+            int configuredWeaponImporters = ConfigureNewWeaponAudioImporters();
+            int configuredV10Importers = ConfigureV10AudioImporters();
+            int configuredV13Importers = ConfigureV13AudioImporters();
 
             TacOpsAudioLibrarySO library = AssetDatabase.LoadAssetAtPath<TacOpsAudioLibrarySO>(DefaultAudioLibraryPath);
             if (library == null)
@@ -387,7 +490,10 @@ namespace TacOps.Editor
                 AssetDatabase.CreateAsset(library, DefaultAudioLibraryPath);
             }
 
-            int totalBound = BindWeaponBanks(library, out int missingClips);
+            int totalWeaponBound = BindWeaponBanks(library, out int missingWeaponClips);
+            int totalV10Bound = BindV10ImpactAudio(library, out int missingV10Clips);
+            int totalV13Bound = BindV13SpatialAudio(library, out int missingV13Clips);
+            int totalMissing = missingWeaponClips + missingV10Clips + missingV13Clips;
 
             EditorUtility.SetDirty(library);
             AssetDatabase.SaveAssets();
@@ -395,14 +501,149 @@ namespace TacOps.Editor
 
             Debug.Log(
                 $"[TacOpsAudioArsenalBinder] Bound {ArsenalBankSpecs.Length} weapon banks " +
-                $"({totalBound} AudioClip refs, {missingClips} missing, {configuredImporters} new WAV importers configured) " +
+                $"({totalWeaponBound} weapon refs, {missingWeaponClips} missing, {configuredWeaponImporters} weapon importers configured) + " +
+                $"V10 impact/kill/slide banks ({totalV10Bound} V10 refs, {missingV10Clips} missing, {configuredV10Importers} V10 importers configured) + " +
+                $"V13 spatial/foley banks ({totalV13Bound} V13 refs, {missingV13Clips} missing, {configuredV13Importers} V13 importers configured) " +
                 $"into '{DefaultAudioLibraryPath}'.");
 
-            if (missingClips > 0)
+            if (totalMissing > 0)
             {
                 throw new InvalidOperationException(
-                    $"[TacOpsAudioArsenalBinder] {missingClips} expected weapon AudioClip asset(s) failed to bind. See error logs above.");
+                    $"[TacOpsAudioArsenalBinder] {totalMissing} expected AudioClip asset(s) failed to bind " +
+                    $"(weapon={missingWeaponClips}, v10={missingV10Clips}, v13={missingV13Clips}). See error logs above.");
             }
+        }
+
+        /// <summary>
+        /// Programmatic entry point to bind all 13 V13 spatial acoustics &amp; tactical foley WAVs
+        /// (vault/mantle, weapon inspect, defensive helmet absorb, defensive body armor hit,
+        /// distant rifle crack, distant heavy boom, indoor slapback tail) onto TacOpsAudioLibrarySO.
+        /// </summary>
+        public static int BindV13SpatialAudio(TacOpsAudioLibrarySO library, out int missingClips)
+        {
+            missingClips = 0;
+            if (library == null)
+            {
+                Debug.LogError("[TacOpsAudioArsenalBinder] Cannot bind V13 audio banks: library is null.");
+                missingClips = 1;
+                return 0;
+            }
+
+            int totalBound = 0;
+
+            library.VaultMantleV13 = EnsureEntry(library.VaultMantleV13, Contracts.SoundEventId.None, AudioBusGroup.SFX, 0.86f, 0.96f, 1.04f, 0.25f, 1.5f, 22f, 12, 0f, 0.14f);
+            library.VaultMantleV13.Clips = LoadClips(V13VaultMantlePaths, "V13", "VaultMantleV13", ref totalBound, ref missingClips);
+
+            library.WeaponInspectV13 = EnsureEntry(library.WeaponInspectV13, Contracts.SoundEventId.None, AudioBusGroup.SFX, 0.56f, 0.97f, 1.03f, 0.14f, 1.0f, 12f, 36, 0f, 0.10f);
+            library.WeaponInspectV13.Clips = LoadClips(V13WeaponInspectPaths, "V13", "WeaponInspectV13", ref totalBound, ref missingClips);
+
+            library.PlayerHelmetAbsorbV13 = EnsureEntry(library.PlayerHelmetAbsorbV13, Contracts.SoundEventId.None, AudioBusGroup.Feedback, 1.02f, 0.96f, 1.04f, 0f, 1.0f, 20f, 1, 0.26f, 0.18f);
+            library.PlayerHelmetAbsorbV13.Clips = LoadClips(V13PlayerHelmetAbsorbPaths, "V13", "PlayerHelmetAbsorbV13", ref totalBound, ref missingClips);
+
+            library.PlayerBodyArmorHitV13 = EnsureEntry(library.PlayerBodyArmorHitV13, Contracts.SoundEventId.None, AudioBusGroup.Feedback, 0.96f, 0.95f, 1.05f, 0f, 1.0f, 20f, 2, 0.16f, 0.12f);
+            library.PlayerBodyArmorHitV13.Clips = LoadClips(V13PlayerBodyArmorHitPaths, "V13", "PlayerBodyArmorHitV13", ref totalBound, ref missingClips);
+
+            library.DistantRifleCrackV13 = EnsureEntry(library.DistantRifleCrackV13, Contracts.SoundEventId.None, AudioBusGroup.SFX, 0.72f, 0.94f, 1.06f, 0.92f, 28f, 160f, 54, 0f, 0.18f);
+            library.DistantRifleCrackV13.Clips = LoadClips(V13DistantRifleCrackPaths, "V13", "DistantRifleCrackV13", ref totalBound, ref missingClips);
+
+            library.DistantHeavyBoomV13 = EnsureEntry(library.DistantHeavyBoomV13, Contracts.SoundEventId.None, AudioBusGroup.SFX, 0.86f, 0.93f, 1.05f, 0.92f, 34f, 195f, 44, 0f, 0.22f);
+            library.DistantHeavyBoomV13.Clips = LoadClips(V13DistantHeavyBoomPaths, "V13", "DistantHeavyBoomV13", ref totalBound, ref missingClips);
+
+            library.IndoorTailSlapV13 = EnsureEntry(library.IndoorTailSlapV13, Contracts.SoundEventId.None, AudioBusGroup.SFX, 0.58f, 0.95f, 1.05f, 0.24f, 2.0f, 45f, 14, 0f, 0.14f);
+            library.IndoorTailSlapV13.Clips = LoadClips(V13IndoorTailSlapPaths, "V13", "IndoorTailSlapV13", ref totalBound, ref missingClips);
+
+            library.InvalidateCache();
+            EditorUtility.SetDirty(library);
+            return totalBound;
+        }
+
+        /// <summary>
+        /// Programmatic entry point to bind all 19 V10 impact, headshot, armor-break, kill-confirm,
+        /// multi-kill, low-ammo, weapon sub-thump, and extended slide WAVs onto TacOpsAudioLibrarySO.
+        /// </summary>
+        public static int BindV10ImpactAudio(TacOpsAudioLibrarySO library, out int missingClips)
+        {
+            missingClips = 0;
+            if (library == null)
+            {
+                Debug.LogError("[TacOpsAudioArsenalBinder] Cannot bind V10 audio banks: library is null.");
+                missingClips = 1;
+                return 0;
+            }
+
+            int totalBound = 0;
+
+            library.HitBodyV10 = EnsureEntry(library.HitBodyV10, Contracts.SoundEventId.HitmarkerBody, AudioBusGroup.Feedback, 0.94f, 0.98f, 1.02f, 0f, 1.5f, 40f, 2, 0f, 0.16f);
+            library.HitBodyV10.Clips = LoadClips(V10HitBodyPaths, "V10", "HitBodyV10", ref totalBound, ref missingClips);
+
+            library.HitArmorV10 = EnsureEntry(library.HitArmorV10, Contracts.SoundEventId.HitmarkerBody, AudioBusGroup.Feedback, 0.96f, 0.98f, 1.02f, 0f, 1.5f, 40f, 2, 0f, 0.16f);
+            library.HitArmorV10.Clips = LoadClips(V10HitArmorPaths, "V10", "HitArmorV10", ref totalBound, ref missingClips);
+
+            library.HitHeadshotV10 = EnsureEntry(library.HitHeadshotV10, Contracts.SoundEventId.HitmarkerHeadshot, AudioBusGroup.Feedback, 1.04f, 0.98f, 1.02f, 0f, 1.5f, 40f, 1, 0f, 0.18f);
+            library.HitHeadshotV10.Clips = LoadClips(V10HitHeadshotPaths, "V10", "HitHeadshotV10", ref totalBound, ref missingClips);
+
+            library.ArmorBreakV10 = EnsureEntry(library.ArmorBreakV10, Contracts.SoundEventId.HitmarkerHeadshot, AudioBusGroup.Feedback, 1.05f, 0.97f, 1.03f, 0f, 1.5f, 40f, 1, 0.24f, 0.16f);
+            library.ArmorBreakV10.Clips = LoadClips(V10ArmorBreakPaths, "V10", "ArmorBreakV10", ref totalBound, ref missingClips);
+
+            library.KillConfirmV10 = EnsureEntry(library.KillConfirmV10, Contracts.SoundEventId.KillConfirm, AudioBusGroup.Feedback, 1.02f, 0.99f, 1.01f, 0f, 1.5f, 40f, 1, 0.28f, 0.18f);
+            library.KillConfirmV10.Clips = LoadClips(V10KillConfirmPaths, "V10", "KillConfirmV10", ref totalBound, ref missingClips);
+
+            library.KillHeadshotV10 = EnsureEntry(library.KillHeadshotV10, Contracts.SoundEventId.KillConfirm, AudioBusGroup.Feedback, 1.08f, 0.99f, 1.01f, 0f, 1.5f, 40f, 1, 0.34f, 0.22f);
+            library.KillHeadshotV10.Clips = LoadClips(V10KillHeadshotPaths, "V10", "KillHeadshotV10", ref totalBound, ref missingClips);
+
+            library.MultiKillChimeV10 = EnsureEntry(library.MultiKillChimeV10, Contracts.SoundEventId.KillConfirm, AudioBusGroup.Feedback, 0.78f, 1.0f, 1.0f, 0f, 1.5f, 40f, 1, 0f, 0.18f);
+            library.MultiKillChimeV10.Clips = LoadClips(V10MultiKillChimePaths, "V10", "MultiKillChimeV10", ref totalBound, ref missingClips);
+
+            library.LowAmmoTickV10 = EnsureEntry(library.LowAmmoTickV10, Contracts.SoundEventId.None, AudioBusGroup.Feedback, 0.64f, 0.98f, 1.02f, 0f, 1.0f, 20f, 6, 0f, 0.10f);
+            library.LowAmmoTickV10.Clips = LoadClips(V10LowAmmoTickPaths, "V10", "LowAmmoTickV10", ref totalBound, ref missingClips);
+
+            library.SlideBoostV10 = EnsureEntry(library.SlideBoostV10, Contracts.SoundEventId.Slide, AudioBusGroup.SFX, 0.88f, 0.96f, 1.04f, 0.22f, 1.5f, 24f, 10, 0f, 0.16f);
+            library.SlideBoostV10.Clips = LoadClips(V10SlideBoostPaths, "V10", "SlideBoostV10", ref totalBound, ref missingClips);
+
+            AudioClip thumpClip = AssetDatabase.LoadAssetAtPath<AudioClip>(V10WeaponThumpSubPath);
+            if (thumpClip != null)
+            {
+                library.WeaponThumpSubV10 = thumpClip;
+                totalBound++;
+            }
+            else
+            {
+                missingClips++;
+                Debug.LogError($"[TacOpsAudioArsenalBinder] Missing AudioClip at '{V10WeaponThumpSubPath}' for V10.WeaponThumpSubV10.");
+            }
+
+            library.InvalidateCache();
+            EditorUtility.SetDirty(library);
+            return totalBound;
+        }
+
+        private static SoundEventEntry EnsureEntry(
+            SoundEventEntry existing,
+            Contracts.SoundEventId eventId,
+            AudioBusGroup bus,
+            float volume,
+            float pitchMin,
+            float pitchMax,
+            float spatialBlend,
+            float minDist,
+            float maxDist,
+            int priority,
+            float duckStrength,
+            float duckDuration)
+        {
+            SoundEventEntry entry = existing ?? new SoundEventEntry();
+            entry.EventId = eventId;
+            entry.Bus = bus;
+            entry.Volume = volume;
+            entry.PitchMin = pitchMin;
+            entry.PitchMax = pitchMax;
+            entry.SpatialBlend = spatialBlend;
+            entry.MinDistance = minDist;
+            entry.MaxDistance = maxDist;
+            entry.Priority = priority;
+            entry.DuckStrength = duckStrength;
+            entry.DuckDuration = duckDuration;
+            return entry;
         }
 
         /// <summary>
@@ -564,6 +805,172 @@ namespace TacOps.Editor
             }
 
             return reimported;
+        }
+
+        private static int ConfigureV10AudioImporters()
+        {
+            var pcmTransientPaths = new List<string>(17);
+            pcmTransientPaths.AddRange(V10HitBodyPaths);
+            pcmTransientPaths.AddRange(V10HitArmorPaths);
+            pcmTransientPaths.AddRange(V10HitHeadshotPaths);
+            pcmTransientPaths.AddRange(V10ArmorBreakPaths);
+            pcmTransientPaths.AddRange(V10KillConfirmPaths);
+            pcmTransientPaths.AddRange(V10KillHeadshotPaths);
+            pcmTransientPaths.AddRange(V10MultiKillChimePaths);
+            pcmTransientPaths.AddRange(V10LowAmmoTickPaths);
+            pcmTransientPaths.Add(V10WeaponThumpSubPath);
+
+            int reimported = 0;
+            AssetDatabase.StartAssetEditing();
+            try
+            {
+                // Ultra-crisp short 2D feedback & sub-thump cues: lossless PCM on PC, AAC/Vorbis on WebGL
+                for (int i = 0; i < pcmTransientPaths.Count; i++)
+                {
+                    if (ConfigureSingleAudioImporter(pcmTransientPaths[i], AudioCompressionFormat.PCM))
+                    {
+                        reimported++;
+                    }
+                }
+
+                // Extended ~0.95s slide scrape foley: ADPCM on PC (matches Move_Slide convention), AAC/Vorbis on WebGL
+                for (int i = 0; i < V10SlideBoostPaths.Length; i++)
+                {
+                    if (ConfigureSingleAudioImporter(V10SlideBoostPaths[i], AudioCompressionFormat.ADPCM))
+                    {
+                        reimported++;
+                    }
+                }
+            }
+            finally
+            {
+                AssetDatabase.StopAssetEditing();
+            }
+
+            if (reimported > 0)
+            {
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            }
+
+            return reimported;
+        }
+
+        private static int ConfigureV13AudioImporters()
+        {
+            var pcmFeedbackPaths = new List<string>(4);
+            pcmFeedbackPaths.AddRange(V13PlayerHelmetAbsorbPaths);
+            pcmFeedbackPaths.AddRange(V13PlayerBodyArmorHitPaths);
+
+            var adpcmSpatialPaths = new List<string>(9);
+            adpcmSpatialPaths.AddRange(V13VaultMantlePaths);
+            adpcmSpatialPaths.AddRange(V13WeaponInspectPaths);
+            adpcmSpatialPaths.AddRange(V13DistantRifleCrackPaths);
+            adpcmSpatialPaths.AddRange(V13DistantHeavyBoomPaths);
+            adpcmSpatialPaths.AddRange(V13IndoorTailSlapPaths);
+
+            int reimported = 0;
+            AssetDatabase.StartAssetEditing();
+            try
+            {
+                // Short 2D defensive incoming armor cues: lossless PCM on PC, AAC/Vorbis 44.1kHz on WebGL
+                for (int i = 0; i < pcmFeedbackPaths.Count; i++)
+                {
+                    if (ConfigureSingleAudioImporter(pcmFeedbackPaths[i], AudioCompressionFormat.PCM))
+                    {
+                        reimported++;
+                    }
+                }
+
+                // Movement foley & spatial acoustic tails: ADPCM on PC, AAC/Vorbis 44.1kHz on WebGL
+                for (int i = 0; i < adpcmSpatialPaths.Count; i++)
+                {
+                    if (ConfigureSingleAudioImporter(adpcmSpatialPaths[i], AudioCompressionFormat.ADPCM))
+                    {
+                        reimported++;
+                    }
+                }
+            }
+            finally
+            {
+                AssetDatabase.StopAssetEditing();
+            }
+
+            if (reimported > 0)
+            {
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            }
+
+            return reimported;
+        }
+
+        private static bool ConfigureSingleAudioImporter(string assetPath, AudioCompressionFormat pcFormat)
+        {
+            AudioImporter importer = AssetImporter.GetAtPath(assetPath) as AudioImporter;
+            if (importer == null)
+            {
+                return false;
+            }
+
+            bool dirty = false;
+            if (!importer.forceToMono)
+            {
+                importer.forceToMono = true;
+                dirty = true;
+            }
+
+            if (importer.loadInBackground)
+            {
+                importer.loadInBackground = false;
+                dirty = true;
+            }
+
+            AudioImporterSampleSettings pcSettings = importer.defaultSampleSettings;
+            if (pcSettings.loadType != AudioClipLoadType.DecompressOnLoad
+                || pcSettings.compressionFormat != pcFormat
+                || pcSettings.sampleRateSetting != AudioSampleRateSetting.PreserveSampleRate
+                || !pcSettings.preloadAudioData)
+            {
+                pcSettings.loadType = AudioClipLoadType.DecompressOnLoad;
+                pcSettings.compressionFormat = pcFormat;
+                pcSettings.quality = 1.0f;
+                pcSettings.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
+                pcSettings.preloadAudioData = true;
+                importer.defaultSampleSettings = pcSettings;
+                dirty = true;
+            }
+
+            bool hasWebGlOverride = importer.ContainsSampleSettingsOverride(WebGLPlatformName);
+            AudioImporterSampleSettings webglSettings = hasWebGlOverride
+                ? importer.GetOverrideSampleSettings(WebGLPlatformName)
+                : importer.defaultSampleSettings;
+            bool webglFormatMatches = webglSettings.compressionFormat == AudioCompressionFormat.AAC
+                || webglSettings.compressionFormat == AudioCompressionFormat.Vorbis;
+            if (!hasWebGlOverride
+                || webglSettings.loadType != AudioClipLoadType.CompressedInMemory
+                || !webglFormatMatches
+                || webglSettings.sampleRateSetting != AudioSampleRateSetting.OverrideSampleRate
+                || webglSettings.sampleRateOverride != 44100u)
+            {
+                webglSettings.loadType = AudioClipLoadType.CompressedInMemory;
+                webglSettings.compressionFormat = AudioCompressionFormat.AAC;
+                webglSettings.quality = 0.5f;
+                webglSettings.sampleRateSetting = AudioSampleRateSetting.OverrideSampleRate;
+                webglSettings.sampleRateOverride = 44100u;
+                webglSettings.preloadAudioData = true;
+                if (!importer.SetOverrideSampleSettings(WebGLPlatformName, webglSettings))
+                {
+                    webglSettings.compressionFormat = AudioCompressionFormat.Vorbis;
+                    importer.SetOverrideSampleSettings(WebGLPlatformName, webglSettings);
+                }
+                dirty = true;
+            }
+
+            if (dirty)
+            {
+                importer.SaveAndReimport();
+            }
+
+            return dirty;
         }
 
         private static AudioClip[] LoadClips(

@@ -30,7 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Exposure: 1.16
-    - _Rotation: 198
+    - _Rotation: 174
     m_Colors:
     - _Tint: {r: 0.505, g: 0.508, b: 0.514, a: 1}
   m_BuildTextureStacks: []

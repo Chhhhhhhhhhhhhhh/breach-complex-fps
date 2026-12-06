@@ -7,7 +7,7 @@ namespace TacOps.Weapons
     /// Deterministic tactical weapon tuning presets for the 8-gun TacOps arsenal:
     /// [1] P45 Pistol, [2] HC-50 Hand Cannon, [3] PDW-7 SMG, [4] B12 Breacher Shotgun,
     /// [5] VX-4 5.56 Assault Rifle (Micro Red Dot), [6] KR-76 7.62 Heavy AR,
-    /// [7] MG-55 Squad LMG, [8] SR-7 Precision Sniper (2.6x Magnified Tactical Scope).
+    /// [7] MG-55 Squad LMG, [8] SR-7 Precision Sniper (4.0x / 8.0x Magnified Optical Scope).
     /// Used both by Editor wiring builders to bake WeaponDataSO .asset files and as runtime fallbacks.
     /// </summary>
     public static class TacOpsWeaponPresets
@@ -102,24 +102,26 @@ namespace TacOps.Weapons
             }
         }
 
-        public static float ComputeAdsWorldFov(float baseHipFov, WeaponDataSO data)
+        public static float ComputeAdsWorldFov(float baseHipFov, WeaponDataSO data, float zoomOverride = 0f)
         {
             float hip = Mathf.Clamp(baseHipFov, 70f, 100f);
             if (data == null)
             {
-                return Mathf.Clamp(hip / 1.18f, 24f, 75f);
+                return Mathf.Clamp(hip / 1.18f, 10.0f, 75f);
             }
 
-            float zoom = Mathf.Clamp(data.OpticZoomFactor, 1.0f, 4.0f);
+            float zoom = zoomOverride > 1.01f
+                ? Mathf.Clamp(zoomOverride, 1.0f, 8.5f)
+                : Mathf.Clamp(data.OpticZoomFactor, 1.0f, 8.5f);
             if (zoom > 1.01f)
             {
                 // True angular magnification: tan(hip/2) / zoom -> tan(ads/2)
                 float halfHipRad = hip * 0.5f * Mathf.Deg2Rad;
                 float adsRad = 2f * Mathf.Atan(Mathf.Tan(halfHipRad) / zoom);
-                return Mathf.Clamp(adsRad * Mathf.Rad2Deg, 22f, 76f);
+                return Mathf.Clamp(adsRad * Mathf.Rad2Deg, 10.0f, 76f);
             }
 
-            return Mathf.Clamp(data.AdsFov, 22f, 76f);
+            return Mathf.Clamp(data.AdsFov, 10.0f, 76f);
         }
 
         /// <summary>
@@ -229,7 +231,8 @@ namespace TacOps.Weapons
                 || source.ArmorySlotNumber != expectedSlot
                 || source.TracerVelocityMetersPerSec < 300f
                 || source.HipLocalOffset.z < 0.36f
-                || source.SprintToFireSeconds > 0.12f;
+                || source.SprintToFireSeconds > 0.12f
+                || (expectedId == WeaponId.SR7 && (source.OpticZoomFactor < 3.8f || source.AdsFov < 50f || Mathf.Abs(source.AdsEyeReliefZ - 0.107f) > 0.005f || Mathf.Abs(source.ViewmodelAdsFov - 42f) > 0.5f));
 
             if (!needsUpgrade)
             {
@@ -947,7 +950,7 @@ namespace TacOps.Weapons
         }
 
         // =====================================================================
-        // [8] SR-7 — Precision Sniper Rifle (10rd, 92 dmg, 2.5x HS helmet pen, 2.6x Scope)
+        // [8] SR-7 — Precision Sniper Rifle (10rd, 92 dmg, 2.5x HS helmet pen, 4.0x/8.0x Optical Scope)
         // =====================================================================
         public static void ApplySR7(WeaponDataSO data)
         {
@@ -1007,16 +1010,18 @@ namespace TacOps.Weapons
             data.VisualRollDeg = 1.4f;
             data.BoltBlowbackDistance = 0.072f;
 
-            // 2.6x Precision Magnified Tactical Scope (OpticSightAnchor = 0, 0.091, -0.050; crisp close ocular relief 12.5cm -> AdsLocalOffset z = +0.175m!)
+            // True 3D Dual-Render PiP Optical Sniper Scope (OpticSightAnchor = 0, 0.091, -0.056; LensRadius = 0.023m;
+            // ViewmodelAdsFov = 42 deg + AdsEyeReliefZ = 0.107m -> exact 56.0% inner glass / 61.8% outer rim height, zero near-clip!
+            // MainCamera stays un-zoomed 66 deg focus pull while ScopeRenderCamera magnifies 4.0x/8.0x inside the glass!)
             data.OpticType = OpticType.MagnifiedScope;
-            data.OpticZoomFactor = 2.60f;
-            data.AdsFov = 30f;
+            data.OpticZoomFactor = 4.0f;
+            data.AdsFov = 66.0f;
             data.ViewmodelAdsFov = 42f;
-            data.AdsEyeReliefZ = 0.125f;
-            data.AdsTransitionSeconds = 0.175f;
+            data.AdsEyeReliefZ = 0.107f;
+            data.AdsTransitionSeconds = 0.22f;
             data.AdsMoveSpeedMultiplier = 0.48f;
             data.HipLocalOffset = new Vector3(0.186f, -0.184f, 0.435f);
-            data.AdsLocalOffset = new Vector3(0.0f, -0.091f, 0.175f);
+            data.AdsLocalOffset = new Vector3(0.0f, -0.091f, 0.163f);
             data.ReticleScale = 0.78f;
             data.HipSpreadDegrees = 3.40f;
             data.AdsSpreadDegrees = 0.02f;

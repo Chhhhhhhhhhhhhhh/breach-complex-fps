@@ -173,6 +173,10 @@ namespace TacOps.AI
         private Color _telegraphColor = TacOpsPalette.AccentAmber;
         private Vector3 _telegraphTargetPos;
 
+        // Shared cached main camera across enemy animators (0.5s retry when null/inactive)
+        private static Camera s_CachedMainCamera;
+        private static float s_NextMainCameraResolveTime;
+
         public Transform RootBone => _rootBone != null ? _rootBone : transform;
         public Transform HeadTransform => _head != null ? _head : transform;
         public Transform VisorGlintTransform => _visorGlintSocket != null ? _visorGlintSocket : HeadTransform;
@@ -188,6 +192,8 @@ namespace TacOps.AI
             s_SharedQuadMesh = null;
             s_SharedGlintMaterial = null;
             s_SharedLaserMaterial = null;
+            s_CachedMainCamera = null;
+            s_NextMainCameraResolveTime = 0f;
         }
 
         private void Awake()
@@ -923,6 +929,21 @@ namespace TacOps.AI
             ApplyPostAnimatorUpperBodyTracking(dt, resetUnanimatedWeaponMount: false);
         }
 
+        private static Camera ResolveMainCamera()
+        {
+            if (s_CachedMainCamera != null && s_CachedMainCamera.isActiveAndEnabled)
+            {
+                return s_CachedMainCamera;
+            }
+            if (Time.unscaledTime < s_NextMainCameraResolveTime)
+            {
+                return s_CachedMainCamera;
+            }
+            s_NextMainCameraResolveTime = Time.unscaledTime + 0.5f;
+            s_CachedMainCamera = Camera.main;
+            return s_CachedMainCamera;
+        }
+
         private void UpdateTelegraphVisuals()
         {
             bool active = !_isDead && _telegraphProgress > 0.01f;
@@ -939,7 +960,7 @@ namespace TacOps.AI
             {
                 _glintRenderer.enabled = true;
 
-                Camera cam = Camera.main;
+                Camera cam = ResolveMainCamera();
                 if (cam != null)
                 {
                     _glintQuadTransform.rotation = Quaternion.LookRotation(_glintQuadTransform.position - cam.transform.position, cam.transform.up);

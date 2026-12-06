@@ -44,6 +44,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_Wpn_ReticleScope
     second: {fileID: 2100000, guid: c0ad7de621a57f747a6dad11b5909e43, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Wpn_SR7_PiPLens
+    second: {fileID: 2100000, guid: 796f6c8c29fcdbe408d02aa34b7120d3, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -739,13 +739,26 @@ namespace TacOps.Weapons
             {
                 if (weaponController.IsSwapping
                     || weaponController.IsMeleeActive
-                    || weaponController.IsGrenadeActive)
+                    || weaponController.IsGrenadeActive
+                    || weaponController.IsScopeOverlayActive)
                 {
                     return true;
                 }
             }
 
-            if (weaponRig != null && !weaponRig.IsViewmodelVisible)
+            if (weaponRig != null && (!weaponRig.IsViewmodelVisible || weaponRig.IsScopeOverlayHidden))
+            {
+                return true;
+            }
+
+            // Suppress tactical laser cleanly whenever SR-7 is aiming through its PiP optical scope
+            // so no red beam or dot cuts across the magnified circular lens.
+            if (weaponController != null
+                && weaponController.ActiveWeaponData != null
+                && (weaponController.ActiveWeaponData.OpticType == OpticType.MagnifiedScope
+                    || weaponController.ActiveWeaponData.WeaponId == WeaponId.SR7)
+                && weaponRig != null
+                && weaponRig.AdsRawProgress > 0.25f)
             {
                 return true;
             }

@@ -52,10 +52,14 @@ namespace TacOps.Player
         private bool _usingGamepadLook;
         private float _leanRightSuppressUntilTime;
         private bool _grabSuppressesLeanRight;
-        private bool _qKeyTracking;
-        private float _qKeyPressedUnscaledTime;
-        private const float QuickSwitchTapMaxSeconds = 0.22f;
-        private const float LeanLeftKeyboardHoldSeconds = 0.14f;
+
+        // Toggle-vs-Hold input preference state (all default false = Hold)
+        private bool _toggleAds;
+        private bool _toggleCrouch;
+        private bool _toggleLean;
+        private bool _adsToggledOn;
+        private bool _crouchToggledOn;
+        private int _leanToggleState; // -1 = Left, 0 = Center, +1 = Right
 
         public event Action OnPausePressed;
 
@@ -63,6 +67,11 @@ namespace TacOps.Player
         public GameState CurrentGameState => _currentGameState;
         public bool IsGameplayInputAllowed => _currentGameState == GameState.Playing;
         public bool UsingGamepadLook => _usingGamepadLook;
+        public bool IsToggleAdsEnabled => _toggleAds;
+        public bool IsToggleCrouchEnabled => _toggleCrouch;
+        public bool IsToggleLeanEnabled => _toggleLean;
+        public bool RawCrouchHeld { get; private set; }
+        public bool ScoreboardHeld { get; private set; }
 
         public Vector2 Move { get; private set; }
         public Vector2 Look { get; private set; }
@@ -126,6 +135,34 @@ namespace TacOps.Player
         public void SetGrabPromptSuppressesLeanRight(bool suppress)
         {
             _grabSuppressesLeanRight = suppress;
+            if (suppress && _leanToggleState > 0)
+            {
+                _leanToggleState = 0;
+            }
+        }
+
+        /// <summary>
+        /// Clears all latched ADS, Crouch, and Lean toggle states (e.g. on pause, death, respawn, or shop open).
+        /// </summary>
+        public void ResetToggles()
+        {
+            _adsToggledOn = false;
+            _crouchToggledOn = false;
+            _leanToggleState = 0;
+        }
+
+        /// <summary>
+        /// Synchronizes the internal toggle-crouch latch with TacOpsPlayerMotor stance transitions
+        /// (slide launch, jump-to-stand, sprint-to-stand, or ceiling-blocked auto-stand).
+        /// </summary>
+        public void SetCrouchToggleState(bool crouched)
+        {
+            _crouchToggledOn = crouched;
+        }
+
+        public void ClearCrouchToggle()
+        {
+            _crouchToggledOn = false;
         }
 
         public void SetInputActionsAsset(InputActionAsset asset)
@@ -159,10 +196,15 @@ namespace TacOps.Player
             _suppressActionsOnFrame = Time.frameCount;
             EnableBoundActions();
             TacOpsEvents.OnGameStateChanged += HandleGameStateChanged;
+            TacOpsEvents.OnSettingsChanged += HandleSettingsChanged;
+            TacOpsEvents.OnPlayerDied += HandlePlayerLifecycleReset;
+            TacOpsEvents.OnPlayerRespawned += HandlePlayerLifecycleReset;
+            TacOpsEvents.OnArmoryOpenChanged += HandleArmoryOpenChanged;
 
             if (TacOpsServices.GameLoop != null)
             {
                 _currentGameState = TacOpsServices.GameLoop.CurrentState;
+                ApplyToggleSettings(TacOpsServices.GameLoop.CurrentSettings);
             }
             else
             {
@@ -173,7 +215,12 @@ namespace TacOps.Player
         private void OnDisable()
         {
             TacOpsEvents.OnGameStateChanged -= HandleGameStateChanged;
+            TacOpsEvents.OnSettingsChanged -= HandleSettingsChanged;
+            TacOpsEvents.OnPlayerDied -= HandlePlayerLifecycleReset;
+            TacOpsEvents.OnPlayerRespawned -= HandlePlayerLifecycleReset;
+            TacOpsEvents.OnArmoryOpenChanged -= HandleArmoryOpenChanged;
             DisableBoundActions();
+            ResetToggles();
             ClearAllGameplayOutputs();
             PausePressedThisFrame = false;
         }
@@ -199,14 +246,14 @@ namespace TacOps.Player
                 return;
             }
 
-            // Pause (Esc / Start; plus P / Tab on WebGL because browsers reserve Esc for Pointer Lock exit)
-            // is evaluated in both Playing and Paused states.
+            // Pause (Esc / Start; plus P on WebGL because browsers reserve Esc for Pointer Lock exit;
+            // Tab stays dedicated to the live FFA Scoreboard on all platforms!).
             PausePressedThisFrame = _pauseAction != null && _pauseAction.WasPressedThisFrame();
 #if UNITY_WEBGL && !UNITY_EDITOR
             if (!PausePressedThisFrame)
             {
                 Keyboard webGlKb = Keyboard.current;
-                if (webGlKb != null && (webGlKb.pKey.wasPressedThisFrame || webGlKb.tabKey.wasPressedThisFrame))
+                if (webGlKb != null && webGlKb.pKey.wasPressedThisFrame)
                 {
                     PausePressedThisFrame = true;
                 }
@@ -262,20 +309,35 @@ namespace TacOps.Player
                 _usingGamepadLook = _lookAction.activeControl.device is Gamepad;
             }
 
+            Keyboard kb = Keyboard.current;
+            ScoreboardHeld = kb != null && kb.tabKey.isPressed;
+
             FireHeld = IsPressed(_fireAction);
             FirePressedThisFrame = WasPressed(_fireAction);
             FireReleasedThisFrame = WasReleased(_fireAction);
-
-            AimHeld = IsPressed(_aimAction);
-            AimPressedThisFrame = WasPressed(_aimAction);
 
             ReloadPressedThisFrame = WasPressed(_reloadAction);
 
             SprintHeld = IsPressed(_sprintAction);
             SprintPressedThisFrame = WasPressed(_sprintAction);
 
-            CrouchHeld = IsPressed(_crouchAction);
-            CrouchPressedThisFrame = WasPressed(_crouchAction);
+            bool rawCrouchHeld = IsPressed(_crouchAction);
+            bool rawCrouchPressed = WasPressed(_crouchAction);
+            RawCrouchHeld = rawCrouchHeld;
+            CrouchPressedThisFrame = rawCrouchPressed;
+            if (_toggleCrouch)
+            {
+                if (rawCrouchPressed)
+                {
+                    _crouchToggledOn = !_crouchToggledOn;
+                }
+                CrouchHeld = _crouchToggledOn;
+            }
+            else
+            {
+                _crouchToggledOn = false;
+                CrouchHeld = rawCrouchHeld;
+            }
 
             JumpHeld = IsPressed(_jumpAction);
             JumpPressedThisFrame = WasPressed(_jumpAction);
@@ -285,50 +347,38 @@ namespace TacOps.Player
             KickPressedThisFrame = WasPressed(_kickAction);
 
             bool suppressLeanRight = _grabSuppressesLeanRight || Time.unscaledTime < _leanRightSuppressUntilTime;
-            Keyboard kb = Keyboard.current;
 
-            // Smart Q dual-role: quick tap (< 0.22s) triggers Q Quick-Switch to last weapon;
-            // holding Q (>= 0.14s) or Gamepad Left Shoulder engages smooth Lean Left!
-            bool quickSwitchTap = false;
-            bool kbLeanLeftHeld = false;
-            if (kb != null)
+            // Pure instant Q/E leaning (0ms delay): Q/E NEVER trigger weapon switching so rapid
+            // alternating Q/E jiggle-peeks stay 100% responsive and conflict-free.
+            // Supports both default Hold and optional Toggle modes via UserSettingsData.ToggleLean.
+            // Optional last-weapon quick-switch lives on dedicated non-conflicting [X].
+            if (_toggleLean)
             {
-                if (kb.qKey.wasPressedThisFrame)
+                bool leanLeftPressed = WasPressed(_leanLeftAction) || (kb != null && kb.qKey.wasPressedThisFrame);
+                bool leanRightPressed = !suppressLeanRight && (WasPressed(_leanRightAction) || (kb != null && kb.eKey.wasPressedThisFrame));
+                if (leanLeftPressed)
                 {
-                    _qKeyTracking = true;
-                    _qKeyPressedUnscaledTime = Time.unscaledTime;
+                    _leanToggleState = _leanToggleState == -1 ? 0 : -1;
                 }
-                if (_qKeyTracking && kb.qKey.isPressed)
+                else if (leanRightPressed)
                 {
-                    if (Time.unscaledTime - _qKeyPressedUnscaledTime >= LeanLeftKeyboardHoldSeconds)
-                    {
-                        kbLeanLeftHeld = true;
-                    }
+                    _leanToggleState = _leanToggleState == 1 ? 0 : 1;
                 }
-                if (_qKeyTracking && kb.qKey.wasReleasedThisFrame)
+                if (SprintHeld && Move.y > 0.55f)
                 {
-                    float heldDur = Time.unscaledTime - _qKeyPressedUnscaledTime;
-                    _qKeyTracking = false;
-                    if (heldDur < QuickSwitchTapMaxSeconds)
-                    {
-                        quickSwitchTap = true;
-                    }
+                    _leanToggleState = 0;
                 }
-                else if (_qKeyTracking && !kb.qKey.isPressed)
-                {
-                    _qKeyTracking = false;
-                }
+                LeanLeftHeld = _leanToggleState == -1;
+                LeanRightHeld = !suppressLeanRight && _leanToggleState == 1;
             }
             else
             {
-                _qKeyTracking = false;
+                _leanToggleState = 0;
+                LeanLeftHeld = IsPressed(_leanLeftAction) || (kb != null && kb.qKey.isPressed);
+                LeanRightHeld = !suppressLeanRight && (IsPressed(_leanRightAction) || (kb != null && kb.eKey.isPressed));
             }
 
-            bool actionLeanLeft = IsPressed(_leanLeftAction);
-            bool gamepadLeanLeft = actionLeanLeft && _leanLeftAction != null && _leanLeftAction.activeControl != null && _leanLeftAction.activeControl.device is Gamepad;
-            LeanLeftHeld = gamepadLeanLeft || kbLeanLeftHeld;
-            LeanRightHeld = !suppressLeanRight && IsPressed(_leanRightAction);
-            QuickSwitchPressedThisFrame = quickSwitchTap;
+            QuickSwitchPressedThisFrame = kb != null && kb.xKey.wasPressedThisFrame;
 
             Weapon1PressedThisFrame = WasPressed(_weapon1Action);
             Weapon2PressedThisFrame = WasPressed(_weapon2Action);
@@ -357,6 +407,35 @@ namespace TacOps.Player
             MeleePressedThisFrame = WasPressed(_meleeAction);
             InteractPressedThisFrame = WasPressed(_interactAction);
             ToggleLaserPressed = WasPressed(_toggleLaserAction);
+
+            // ADS: default Hold, optional Toggle (auto-releases on forward sprint tap, reload, weapon switch, melee, or frag
+            // while keeping stationary sniper Shift hold-breath 100% intact!).
+            bool rawAimHeld = IsPressed(_aimAction);
+            bool rawAimPressed = WasPressed(_aimAction);
+            if (_toggleAds)
+            {
+                if (rawAimPressed)
+                {
+                    _adsToggledOn = !_adsToggledOn;
+                }
+                if ((SprintPressedThisFrame && Move.y > 0.55f)
+                    || ReloadPressedThisFrame
+                    || slotPressed > 0
+                    || QuickSwitchPressedThisFrame
+                    || MeleePressedThisFrame
+                    || GrenadePressedThisFrame)
+                {
+                    _adsToggledOn = false;
+                }
+                AimHeld = _adsToggledOn;
+                AimPressedThisFrame = rawAimPressed && _adsToggledOn;
+            }
+            else
+            {
+                _adsToggledOn = false;
+                AimHeld = rawAimHeld;
+                AimPressedThisFrame = rawAimPressed;
+            }
         }
 
         private void HandleGameStateChanged(GameState previous, GameState next)
@@ -364,6 +443,37 @@ namespace TacOps.Player
             _currentGameState = next;
             if (next != GameState.Playing)
             {
+                ResetToggles();
+                ClearAllGameplayOutputs();
+            }
+        }
+
+        private void HandleSettingsChanged(UserSettingsData settings)
+        {
+            ApplyToggleSettings(in settings);
+        }
+
+        private void ApplyToggleSettings(in UserSettingsData settings)
+        {
+            if (_toggleAds && !settings.ToggleAds) _adsToggledOn = false;
+            if (_toggleCrouch && !settings.ToggleCrouch) _crouchToggledOn = false;
+            if (_toggleLean && !settings.ToggleLean) _leanToggleState = 0;
+
+            _toggleAds = settings.ToggleAds;
+            _toggleCrouch = settings.ToggleCrouch;
+            _toggleLean = settings.ToggleLean;
+        }
+
+        private void HandlePlayerLifecycleReset()
+        {
+            ResetToggles();
+        }
+
+        private void HandleArmoryOpenChanged(bool isOpen)
+        {
+            if (isOpen)
+            {
+                ResetToggles();
                 ClearAllGameplayOutputs();
             }
         }
@@ -489,6 +599,8 @@ namespace TacOps.Player
             SprintPressedThisFrame = false;
             CrouchHeld = false;
             CrouchPressedThisFrame = false;
+            RawCrouchHeld = false;
+            ScoreboardHeld = false;
             JumpHeld = false;
             JumpPressedThisFrame = false;
             LeanLeftHeld = false;
@@ -501,7 +613,6 @@ namespace TacOps.Player
             WeaponSlotPressedIndex = 0;
             QuickSwitchPressedThisFrame = false;
             FireModeTogglePressedThisFrame = false;
-            _qKeyTracking = false;
             WeaponScrollDelta = 0f;
             GrenadeHeld = false;
             GrenadePressedThisFrame = false;

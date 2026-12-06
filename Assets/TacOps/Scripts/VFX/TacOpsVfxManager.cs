@@ -26,8 +26,8 @@ namespace TacOps.VFX
         [SerializeField] private int muzzlePoolPrewarm = 16;
         [SerializeField] private int tracerPoolPrewarm = 40;
         [SerializeField] private int shellPoolPrewarm = 32;
-        [SerializeField] private int impactPoolPrewarm = 28;
-        [SerializeField] private int decalPoolMaxActive = 48;
+        [SerializeField] private int impactPoolPrewarm = 32;
+        [SerializeField] private int decalPoolMaxActive = 128;
         [SerializeField] private int explosionPoolPrewarm = 4;
         [SerializeField] private int smokeCloudPoolPrewarm = 4;
 
@@ -57,6 +57,7 @@ namespace TacOps.VFX
         private Texture2D _tracerStreakTex;
         private Texture2D _shockwaveRingTex;
         private Texture2D _bulletHoleTex;
+        private Texture2D _woodBulletHoleTex;
         private Texture2D _scorchMarkTex;
 
         private Material _muzzleFlashMat;
@@ -70,9 +71,17 @@ namespace TacOps.VFX
         private Material _shockwaveMat;
         private Material _fireballMat;
         private Material _brassCasingMat;
+        private Material _bulletHoleQuadMat;
+        private Material _woodBulletHoleQuadMat;
         private Material _fallbackConcreteDecalMat;
         private Material _fallbackMetalDecalMat;
+        private Material _fallbackWoodDecalMat;
         private Material _fallbackScorchDecalMat;
+        private Camera _cachedMainCamera;
+        private int _decalDepthStep;
+        private int _activeBotDecalCount;
+        private int _breachDustFrame = -1;
+        private int _breachDustCountThisFrame;
 
         private Mesh _muzzleCardsMesh;
         private Mesh _quadMesh;
@@ -93,7 +102,7 @@ namespace TacOps.VFX
         private readonly List<TracerItem> _activeTracers = new List<TracerItem>(32);
         private readonly List<ShellCasingItem> _activeShells = new List<ShellCasingItem>(48);
         private readonly List<ImpactBurstItem> _activeImpacts = new List<ImpactBurstItem>(48);
-        private readonly List<DecalItem> _activeDecals = new List<DecalItem>(64);
+        private readonly List<DecalItem> _activeDecals = new List<DecalItem>(128);
         private readonly List<ExplosionItem> _activeExplosions = new List<ExplosionItem>(8);
         private readonly List<SmokeCloudItem> _activeSmokeClouds = new List<SmokeCloudItem>(8);
 
@@ -153,7 +162,8 @@ namespace TacOps.VFX
             public Vector3 AngularVelocity;
             public float Elapsed;
             public float Lifetime;
-            public bool HasBounced;
+            public int BounceCount;
+            public bool IsResting;
         }
 
         private sealed class ImpactBurstItem
@@ -178,6 +188,10 @@ namespace TacOps.VFX
         {
             public GameObject Root;
             public DecalProjector Projector;
+            public MeshRenderer QuadRenderer;
+            public bool UseQuad;
+            public bool IsPlayerShot;
+            public Color BaseTint;
             public float Elapsed;
             public float Lifetime;
         }
@@ -227,12 +241,108 @@ namespace TacOps.VFX
         }
 
         /// <summary>
-        /// Spawns daylight-readable combat impact feedback directly on a struck enemy:
-        /// crisp dark-crimson directional splatter droplets + tight crimson hit burst on body hits
-        /// (ZERO grey/white smoke clouds), pure blazing hot metallic spark shower + crisp directional
-        /// droplets on armor hits, and amplified blazing helmet spark shower + splatter on headshots.
+        /// Spawns subtle low-hugging ground scuff chips, faint dust wisps, and steel sparks (on metal floors)
+        /// during extended V10 tactical slides. Zero GC, zero thick smoke clouds.
         /// </summary>
-        public void SpawnEnemyHitFeedback(Vector3 position, Vector3 normal, bool isHeadshot, bool isArmorHit, bool isKill)
+        public void SpawnSlideScuff(Vector3 position, Vector3 slideDirection, SurfaceType surface, float intensity = 0.85f)
+        {
+            if (_impactPool == null) return;
+
+            Vector3 flatDir = new Vector3(slideDirection.x, 0f, slideDirection.z);
+            if (flatDir.sqrMagnitude < 0.001f) flatDir = Vector3.forward;
+            flatDir.Normalize();
+            Vector3 backDir = (-flatDir * 0.82f + Vector3.up * 0.42f).normalized;
+            float clamped = Mathf.Clamp(intensity, 0.25f, 1.2f);
+
+            ImpactBurstItem item = _impactPool.Get();
+            item.Root.transform.SetPositionAndRotation(position, Quaternion.LookRotation(backDir));
+            item.Elapsed = 0f;
+            item.Lifetime = 0.48f;
+            item.SparksPs.Clear();
+            item.MistPs.Clear();
+            item.DropletsPs.Clear();
+            item.FlashDuration = 0f;
+            item.FlashElapsed = 0f;
+            item.FlashObject.SetActive(false);
+
+            if (surface == SurfaceType.Metal)
+            {
+                EmitDirectionalSparks(
+                    item.SparksPs,
+                    position,
+                    backDir,
+                    Mathf.RoundToInt(7 * clamped),
+                    new Color(1.0f, 0.86f, 0.36f, 1.0f),
+                    new Color(1.0f, 0.46f, 0.08f, 1.0f),
+                    3.2f * clamped,
+                    7.4f * clamped,
+                    0.022f,
+                    0.24f);
+            }
+            else if (surface == SurfaceType.Concrete)
+            {
+                // Occasional crisp knee-pad grit sparks on hard concrete
+                EmitDirectionalSparks(
+                    item.SparksPs,
+                    position,
+                    backDir,
+                    Mathf.Max(2, Mathf.RoundToInt(3 * clamped)),
+                    new Color(1.0f, 0.84f, 0.44f, 0.92f),
+                    new Color(0.95f, 0.52f, 0.16f, 0.85f),
+                    2.4f * clamped,
+                    5.2f * clamped,
+                    0.016f,
+                    0.16f);
+            }
+
+            Color dustLight = surface == SurfaceType.Dirt
+                ? new Color(0.46f, 0.38f, 0.28f, 0.30f * clamped)
+                : (surface == SurfaceType.Wood
+                    ? new Color(0.50f, 0.39f, 0.26f, 0.24f * clamped)
+                    : new Color(0.54f, 0.56f, 0.60f, 0.26f * clamped));
+            Color dustDark = new Color(dustLight.r * 0.65f, dustLight.g * 0.65f, dustLight.b * 0.65f, dustLight.a * 0.78f);
+
+            EmitHitMist(
+                item.MistPs,
+                position,
+                backDir,
+                Mathf.Max(2, Mathf.RoundToInt(4 * clamped)),
+                dustLight,
+                dustDark,
+                1.2f * clamped,
+                3.0f * clamped,
+                0.20f * clamped,
+                0.34f);
+
+            EmitAlphaDroplets(
+                item.DropletsPs,
+                position,
+                backDir,
+                Mathf.Max(3, Mathf.RoundToInt(5 * clamped)),
+                new Color(dustDark.r, dustDark.g, dustDark.b, 0.82f),
+                new Color(dustDark.r * 0.55f, dustDark.g * 0.55f, dustDark.b * 0.55f, 0.78f),
+                2.0f * clamped,
+                4.8f * clamped,
+                0.016f,
+                0.24f);
+
+            _activeImpacts.Add(item);
+        }
+
+        /// <summary>
+        /// Spawns differentiated, daylight-readable combat impact feedback directly on a struck enemy:
+        /// - Body hit: crisp directional impact puff / dark crimson micro-mist (5-50m tactical readability)
+        /// - Armor hit: bright cyan-steel ceramic spark burst (#38E0FF) + ceramic plate chips
+        /// - Armor Break: dramatic shattering blue-white shard/spark flash (28 high-velocity cyan-white streaks)
+        /// - Headshot: bright gold-crimson directional spark shower + sharp flash + crimson droplets
+        /// </summary>
+        public void SpawnEnemyHitFeedback(
+            Vector3 position,
+            Vector3 normal,
+            bool isHeadshot,
+            bool isArmorHit,
+            bool isKill,
+            bool isArmorBreak = false)
         {
             if (_impactPool == null) return;
 
@@ -246,7 +356,7 @@ namespace TacOps.VFX
             ImpactBurstItem item = _impactPool.Get();
             item.Root.transform.SetPositionAndRotation(origin, hitRot);
             item.Elapsed = 0f;
-            item.Lifetime = isKill ? 0.72f : 0.62f;
+            item.Lifetime = (isKill || isArmorBreak) ? 0.78f : 0.64f;
             item.SparksPs.Clear();
             item.MistPs.Clear();
             item.DropletsPs.Clear();
@@ -254,36 +364,98 @@ namespace TacOps.VFX
             item.FlashElapsed = 0f;
             item.FlashObject.SetActive(false);
 
-            float hitScale = isHeadshot ? 1.35f : 1.0f;
-            float killMult = isKill ? 1.22f : 1.0f;
+            float hitScale = isHeadshot ? 1.38f : 1.0f;
+            float killMult = isKill ? 1.24f : 1.0f;
             float combinedScale = hitScale * killMult;
+
+            if (isArmorBreak)
+            {
+                // Dramatic shattering blue-white ceramic plate burst!
+                EmitDirectionalSparks(
+                    item.SparksPs,
+                    origin,
+                    safeNormal,
+                    20,
+                    new Color(0.55f, 0.96f, 1.0f, 1.0f),
+                    new Color(0.14f, 0.68f, 1.0f, 1.0f),
+                    7.4f * killMult,
+                    16.8f * killMult,
+                    0.044f,
+                    0.42f);
+
+                EmitDirectionalSparks(
+                    item.SparksPs,
+                    origin,
+                    safeNormal,
+                    10,
+                    new Color(0.95f, 0.99f, 1.0f, 1.0f),
+                    new Color(0.45f, 0.92f, 1.0f, 1.0f),
+                    8.8f * killMult,
+                    18.2f * killMult,
+                    0.032f,
+                    0.28f);
+
+                // Flying shattered blue-slate ballistic plate shards
+                EmitAlphaDroplets(
+                    item.DropletsPs,
+                    origin,
+                    safeNormal,
+                    16,
+                    new Color(0.48f, 0.88f, 1.0f, 0.96f),
+                    new Color(0.14f, 0.24f, 0.34f, 0.95f),
+                    4.8f * killMult,
+                    11.6f * killMult,
+                    0.032f,
+                    0.34f);
+
+                EmitHitMist(
+                    item.MistPs,
+                    origin,
+                    safeNormal,
+                    6,
+                    new Color(0.62f, 0.90f, 1.0f, 0.42f),
+                    new Color(0.28f, 0.54f, 0.72f, 0.34f),
+                    2.2f,
+                    5.2f,
+                    0.18f,
+                    0.26f);
+
+                if (!isHeadshot)
+                {
+                    ArmImpactFlash(
+                        item,
+                        0.44f * killMult,
+                        0.046f,
+                        new Color(2.4f, 5.2f, 6.4f, 1.0f));
+                }
+            }
 
             if (isHeadshot)
             {
-                // Blazing hot helmet spark shower (20-26 bouncing high-velocity orange/gold/white-hot streaks)
+                // Bright gold-crimson directional spark burst
                 EmitDirectionalSparks(
                     item.SparksPs,
                     origin,
                     safeNormal,
-                    isKill ? 19 : 15,
-                    new Color(1.0f, 0.90f, 0.42f, 1.0f),
-                    new Color(1.0f, 0.48f, 0.08f, 1.0f),
-                    6.8f * killMult,
-                    14.8f * killMult,
-                    0.036f * hitScale,
-                    0.36f);
+                    isKill ? 20 : 16,
+                    new Color(1.0f, 0.88f, 0.34f, 1.0f),
+                    new Color(1.0f, 0.32f, 0.08f, 1.0f),
+                    7.2f * killMult,
+                    15.6f * killMult,
+                    0.038f * hitScale,
+                    0.38f);
 
                 EmitDirectionalSparks(
                     item.SparksPs,
                     origin,
                     safeNormal,
-                    isKill ? 6 : 5,
-                    new Color(1.0f, 0.99f, 0.90f, 1.0f),
-                    new Color(1.0f, 0.86f, 0.48f, 1.0f),
-                    8.2f * killMult,
-                    16.0f * killMult,
-                    0.025f * hitScale,
-                    0.22f);
+                    isKill ? 7 : 5,
+                    new Color(1.0f, 0.98f, 0.84f, 1.0f),
+                    new Color(1.0f, 0.72f, 0.24f, 1.0f),
+                    8.6f * killMult,
+                    16.8f * killMult,
+                    0.026f * hitScale,
+                    0.24f);
 
                 // Crisp dark-crimson directional splatter droplets
                 EmitAlphaDroplets(
@@ -291,68 +463,70 @@ namespace TacOps.VFX
                     origin,
                     safeNormal,
                     isKill ? 18 : 14,
-                    new Color(0.36f, 0.018f, 0.024f, 0.96f),
-                    new Color(0.18f, 0.010f, 0.015f, 0.94f),
-                    4.6f * killMult,
-                    10.4f * killMult,
+                    new Color(0.42f, 0.020f, 0.028f, 0.96f),
+                    new Color(0.20f, 0.010f, 0.016f, 0.94f),
+                    4.8f * killMult,
+                    10.8f * killMult,
                     0.026f * hitScale,
                     0.26f);
 
-                // Tight dark-crimson hit burst (subtle, compact, zero smoky cloud)
+                // Tight dark-crimson micro-mist
                 EmitHitMist(
                     item.MistPs,
                     origin,
                     safeNormal,
                     isKill ? 8 : 6,
-                    new Color(0.48f, 0.026f, 0.034f, 0.84f),
-                    new Color(0.28f, 0.015f, 0.022f, 0.78f),
-                    1.8f * killMult,
-                    4.4f * killMult,
-                    0.125f * combinedScale,
+                    new Color(0.52f, 0.028f, 0.036f, 0.84f),
+                    new Color(0.30f, 0.016f, 0.022f, 0.78f),
+                    1.9f * killMult,
+                    4.6f * killMult,
+                    0.13f * combinedScale,
                     0.24f);
 
-                // Razor-sharp brief helmet spark flash
+                // Razor-sharp brief golden-amber headshot spark flash
                 ArmImpactFlash(
                     item,
-                    0.34f * killMult,
-                    0.035f,
-                    new Color(5.8f, 4.05f, 1.55f, 1.0f));
+                    (isArmorBreak ? 0.44f : 0.36f) * killMult,
+                    0.040f,
+                    isArmorBreak
+                        ? new Color(5.2f, 4.8f, 3.6f, 1.0f)
+                        : new Color(6.2f, 3.95f, 1.25f, 1.0f));
             }
-            else if (isArmorHit)
+            else if (isArmorHit && !isArmorBreak)
             {
-                // PURE blazing hot metallic spark shower (21-26 fast bouncing streaks, ZERO dust/smoke puffs!)
+                // Bright cyan-steel ceramic armor spark burst (unmistakably distinct from gold headshot & orange metal wall!)
                 EmitDirectionalSparks(
                     item.SparksPs,
                     origin,
                     safeNormal,
-                    isKill ? 20 : 16,
-                    new Color(1.0f, 0.88f, 0.34f, 1.0f),
-                    new Color(1.0f, 0.44f, 0.07f, 1.0f),
+                    isKill ? 18 : 15,
+                    new Color(0.42f, 0.94f, 1.0f, 1.0f),
+                    new Color(0.14f, 0.62f, 0.98f, 1.0f),
                     6.6f * killMult,
-                    14.6f * killMult,
-                    0.040f * killMult,
-                    0.38f);
+                    14.4f * killMult,
+                    0.038f * killMult,
+                    0.36f);
 
                 EmitDirectionalSparks(
                     item.SparksPs,
                     origin,
                     safeNormal,
                     isKill ? 6 : 5,
-                    new Color(1.0f, 0.99f, 0.88f, 1.0f),
-                    new Color(1.0f, 0.84f, 0.42f, 1.0f),
+                    new Color(0.92f, 0.99f, 1.0f, 1.0f),
+                    new Color(0.52f, 0.90f, 1.0f, 1.0f),
                     7.8f * killMult,
                     15.8f * killMult,
                     0.026f,
-                    0.24f);
+                    0.22f);
 
-                // Crisp directional armor chips + dark-crimson breach droplets
+                // Crisp steel-ceramic armor chips
                 EmitAlphaDroplets(
                     item.DropletsPs,
                     origin,
                     safeNormal,
-                    isKill ? 12 : 6,
-                    new Color(0.40f, 0.022f, 0.030f, 0.95f),
-                    new Color(0.18f, 0.19f, 0.21f, 0.92f),
+                    isKill ? 12 : 8,
+                    new Color(0.45f, 0.82f, 0.96f, 0.94f),
+                    new Color(0.16f, 0.22f, 0.28f, 0.92f),
                     4.2f * killMult,
                     9.4f * killMult,
                     0.024f,
@@ -373,37 +547,37 @@ namespace TacOps.VFX
                         0.22f);
                 }
 
-                // Razor-sharp brief metallic armor ricochet spark flash
+                // Crisp electric cyan-steel spark flash
                 ArmImpactFlash(
                     item,
-                    0.30f * killMult,
-                    0.035f,
-                    new Color(5.6f, 3.55f, 1.25f, 1.0f));
+                    0.32f * killMult,
+                    0.036f,
+                    new Color(2.0f, 4.4f, 5.6f, 1.0f));
             }
-            else
+            else if (!isArmorBreak)
             {
-                // Enemy Flesh/Body: crisp dark-crimson directional splatter droplets + subtle tight crimson burst (ZERO smoke cloud!)
+                // Enemy Flesh/Body: grounded non-gory dark-crimson directional micro-mist + crisp droplets (readable 5-50m)
                 EmitAlphaDroplets(
                     item.DropletsPs,
                     origin,
                     safeNormal,
-                    isKill ? 16 : 12,
-                    new Color(0.38f, 0.018f, 0.024f, 0.96f),
-                    new Color(0.20f, 0.010f, 0.014f, 0.92f),
-                    4.0f * killMult,
-                    9.2f * killMult,
-                    0.025f * killMult,
+                    isKill ? 17 : 13,
+                    new Color(0.40f, 0.018f, 0.026f, 0.96f),
+                    new Color(0.20f, 0.010f, 0.015f, 0.92f),
+                    4.2f * killMult,
+                    9.6f * killMult,
+                    0.026f * killMult,
                     0.25f);
 
                 EmitAlphaDroplets(
                     item.DropletsPs,
                     origin,
                     safeNormal,
-                    isKill ? 5 : 3,
-                    new Color(0.18f, 0.20f, 0.17f, 0.88f),
+                    isKill ? 5 : 4,
+                    new Color(0.20f, 0.22f, 0.20f, 0.88f),
                     new Color(0.11f, 0.12f, 0.13f, 0.86f),
-                    2.8f * killMult,
-                    6.4f * killMult,
+                    2.9f * killMult,
+                    6.6f * killMult,
                     0.020f,
                     0.24f);
 
@@ -411,34 +585,34 @@ namespace TacOps.VFX
                     item.MistPs,
                     origin,
                     safeNormal,
-                    isKill ? 8 : 5,
+                    isKill ? 9 : 6,
                     new Color(0.54f, 0.032f, 0.042f, 0.84f),
                     new Color(0.32f, 0.018f, 0.026f, 0.76f),
-                    1.6f * killMult,
-                    4.0f * killMult,
-                    0.13f * killMult,
+                    1.7f * killMult,
+                    4.2f * killMult,
+                    0.135f * killMult,
                     0.24f);
 
-                // Extra kill-pop spark glint + brief tactical flash so fatal body shots visibly pop
+                // Extra kill-pop spark glint + brief crimson-gold flash so fatal body shots visibly pop
                 if (isKill)
                 {
                     EmitDirectionalSparks(
                         item.SparksPs,
                         origin,
                         safeNormal,
-                        8,
-                        new Color(1.0f, 0.78f, 0.34f, 1.0f),
-                        new Color(0.96f, 0.36f, 0.10f, 1.0f),
-                        4.5f,
-                        9.2f,
-                        0.026f,
-                        0.22f);
+                        10,
+                        new Color(1.0f, 0.72f, 0.30f, 1.0f),
+                        new Color(0.98f, 0.26f, 0.10f, 1.0f),
+                        4.8f,
+                        9.8f,
+                        0.028f,
+                        0.24f);
 
                     ArmImpactFlash(
                         item,
-                        0.22f,
-                        0.032f,
-                        new Color(4.0f, 2.25f, 0.90f, 0.92f));
+                        0.25f,
+                        0.034f,
+                        new Color(4.6f, 2.15f, 0.85f, 0.94f));
                 }
             }
 
@@ -455,6 +629,14 @@ namespace TacOps.VFX
             if (tracerPoolPrewarm < 32)
             {
                 tracerPoolPrewarm = 40;
+            }
+            if (decalPoolMaxActive < 120)
+            {
+                decalPoolMaxActive = 128;
+            }
+            if (impactPoolPrewarm < 32)
+            {
+                impactPoolPrewarm = 32;
             }
 
             _sharedMpb = new MaterialPropertyBlock();
@@ -548,8 +730,8 @@ namespace TacOps.VFX
             item.CardsObject.transform.localRotation = Quaternion.Euler(0f, 0f, flashRoll);
 
             float adsBlend = isViewmodel ? _muzzleAdsBlend : 0f;
-            float adsFlashScale = Mathf.Lerp(1.0f, 0.86f, adsBlend);
-            float adsHdrScale = Mathf.Lerp(1.0f, 0.84f, adsBlend);
+            float adsFlashScale = Mathf.Lerp(1.0f, 0.78f, adsBlend);
+            float adsHdrScale = Mathf.Lerp(0.76f, 0.54f, adsBlend);
 
             float scale;
             float flashDur;
@@ -661,9 +843,9 @@ namespace TacOps.VFX
             item.BaseColor = hdrColor;
             item.Elapsed = 0f;
             item.FlashDuration = flashDur;
-            item.LightDuration = Mathf.Clamp(muzzleLightDuration, 0.030f, 0.042f);
+            item.LightDuration = Mathf.Clamp(muzzleLightDuration * 1.15f, 0.034f, 0.048f);
             item.TotalDuration = 0.44f;
-            item.PeakLightIntensity = lightIntensity * Mathf.Lerp(1.0f, 0.82f, adsBlend);
+            item.PeakLightIntensity = lightIntensity * 1.28f * Mathf.Lerp(1.0f, 0.84f, adsBlend);
 
             item.CardsObject.SetActive(true);
             item.CardsObject.transform.localScale = Vector3.one * item.BaseScale;
@@ -730,8 +912,8 @@ namespace TacOps.VFX
                 item.MuzzleSparks.gameObject.layer = cardLayer;
                 item.MuzzleSparks.Clear();
 
-                int sparkCount = isViewmodel ? (adsBlend > 0.5f ? 2 : 4) : 3;
-                float sparkSize = isViewmodel ? Mathf.Lerp(0.010f, 0.0065f, adsBlend) : 0.018f;
+                int sparkCount = isViewmodel ? (adsBlend > 0.5f ? 3 : 7) : 4;
+                float sparkSize = isViewmodel ? Mathf.Lerp(0.012f, 0.0075f, adsBlend) : 0.020f;
                 for (int i = 0; i < sparkCount; i++)
                 {
                     float sideSign = (i & 1) == 0 ? 1f : -1f;
@@ -1052,7 +1234,7 @@ namespace TacOps.VFX
             item.Line.startWidth = startWidth;
             item.Line.endWidth = endWidth;
 
-            Camera cam = Camera.main;
+            Camera cam = ResolveMainCamera();
             ApplyTracerFrameState(item, cam != null, cam != null ? cam.transform.position : Vector3.zero);
             _activeTracers.Add(item);
         }
@@ -1113,23 +1295,34 @@ namespace TacOps.VFX
 
             // Preserve crisp right-upward ejection arc while keeping the spinning brass readable in viewport
             Vector3 tunedVel = new Vector3(
-                ejectVelocity.x * 0.80f,
-                ejectVelocity.y * 1.12f + 0.32f,
-                ejectVelocity.z * 0.80f);
+                ejectVelocity.x * 0.88f,
+                ejectVelocity.y * 1.18f + 0.38f,
+                ejectVelocity.z * 0.86f);
             item.Velocity = tunedVel;
 
             item.AngularVelocity = new Vector3(
-                Random.Range(680f, 1260f),
-                Random.Range(-720f, 720f),
-                Random.Range(540f, 1080f));
+                Random.Range(880f, 1520f),
+                Random.Range(-860f, 860f),
+                Random.Range(680f, 1320f));
             item.Elapsed = 0f;
-            item.Lifetime = 1.45f;
-            item.HasBounced = false;
+            item.Lifetime = 1.95f;
+            item.BounceCount = 0;
+            item.IsResting = false;
 
             _activeShells.Add(item);
         }
 
         public void SpawnImpact(Vector3 point, Vector3 normal, SurfaceType surface)
+        {
+            SpawnImpact(point, normal, surface, isPlayerShot: false, spawnDecal: true);
+        }
+
+        public void SpawnImpact(Vector3 point, Vector3 normal, SurfaceType surface, bool isPlayerShot)
+        {
+            SpawnImpact(point, normal, surface, isPlayerShot, spawnDecal: true);
+        }
+
+        public void SpawnImpact(Vector3 point, Vector3 normal, SurfaceType surface, bool isPlayerShot, bool spawnDecal)
         {
             if (_impactPool == null) return;
 
@@ -1182,8 +1375,8 @@ namespace TacOps.VFX
                         16.5f,
                         0.026f,
                         0.24f);
-                    ArmImpactFlash(item, 0.30f, 0.035f, new Color(5.8f, 3.60f, 1.25f, 1.0f));
-                    SpawnDecal(point, safeNormal, false, surface, 0.14f);
+                    ArmImpactFlash(item, 0.34f, 0.038f, new Color(6.2f, 3.85f, 1.35f, 1.0f));
+                    if (spawnDecal) SpawnDecal(point, safeNormal, false, surface, 0.135f, isPlayerShot);
                     break;
 
                 case SurfaceType.Flesh:
@@ -1213,31 +1406,31 @@ namespace TacOps.VFX
                     break;
 
                 case SurfaceType.Wood:
-                    // Crisp solid flying wood splinters + subtle warm sparks (ZERO dust/smoke plumes!)
+                    // Crisp solid flying wood splinters + subtle warm sparks (100% smoke-free on regular gunfire!)
                     EmitAlphaDroplets(
                         item.DropletsPs,
                         origin,
                         safeNormal,
-                        10,
-                        new Color(0.42f, 0.29f, 0.16f, 0.96f),
-                        new Color(0.22f, 0.14f, 0.08f, 0.92f),
-                        3.2f,
-                        7.6f,
+                        11,
+                        new Color(0.46f, 0.31f, 0.16f, 0.96f),
+                        new Color(0.24f, 0.15f, 0.08f, 0.92f),
+                        3.4f,
+                        7.8f,
                         0.028f,
                         0.30f);
                     EmitDirectionalSparks(
                         item.SparksPs,
                         origin,
                         safeNormal,
-                        7,
+                        6,
                         new Color(1.0f, 0.80f, 0.34f, 0.96f),
                         new Color(0.95f, 0.46f, 0.12f, 0.92f),
                         4.0f,
                         8.6f,
                         0.024f,
                         0.22f);
-                    ArmImpactFlash(item, 0.14f, 0.026f, new Color(3.0f, 2.0f, 0.90f, 0.88f));
-                    SpawnDecal(point, safeNormal, false, surface, 0.15f);
+                    ArmImpactFlash(item, 0.16f, 0.028f, new Color(3.2f, 2.15f, 0.95f, 0.90f));
+                    if (spawnDecal) SpawnDecal(point, safeNormal, false, surface, 0.152f, isPlayerShot);
                     break;
 
                 case SurfaceType.Glass:
@@ -1291,50 +1484,189 @@ namespace TacOps.VFX
                         9.2f,
                         0.025f,
                         0.24f);
-                    ArmImpactFlash(item, 0.15f, 0.028f, new Color(3.2f, 2.15f, 0.95f, 0.90f));
-                    SpawnDecal(point, safeNormal, false, surface, 0.16f);
+                    ArmImpactFlash(item, 0.17f, 0.028f, new Color(3.4f, 2.25f, 0.98f, 0.90f));
+                    if (spawnDecal) SpawnDecal(point, safeNormal, false, surface, 0.155f, isPlayerShot);
                     break;
 
-                case SurfaceType.Concrete:
-                default:
-                    // Concrete / Stone / Wall / Floor: SPARK-FIRST flint/ricochet spark shower (14 bright sparks)
-                    // + 9 tiny sharp solid dark concrete chips + crisp 0.03s flash — ZERO smoke/dust clouds!
-                    EmitDirectionalSparks(
-                        item.SparksPs,
-                        origin,
-                        safeNormal,
-                        10,
-                        new Color(1.0f, 0.86f, 0.36f, 1.0f),
-                        new Color(1.0f, 0.50f, 0.10f, 1.0f),
-                        5.2f,
-                        12.2f,
-                        0.032f,
-                        0.32f);
-                    EmitDirectionalSparks(
-                        item.SparksPs,
-                        origin,
-                        safeNormal,
-                        4,
-                        new Color(1.0f, 0.98f, 0.85f, 1.0f),
-                        new Color(1.0f, 0.82f, 0.42f, 1.0f),
-                        6.2f,
-                        13.0f,
-                        0.024f,
-                        0.20f);
+                case SurfaceType.Drywall:
+                    // Drywall regular hit: crisp plaster chips + tight flint spark (100% smoke-free; dust puff spawns ONLY on cell fracture!)
                     EmitAlphaDroplets(
                         item.DropletsPs,
                         origin,
                         safeNormal,
-                        9,
-                        new Color(0.20f, 0.21f, 0.23f, 0.96f),
-                        new Color(0.10f, 0.11f, 0.13f, 0.94f),
-                        3.6f,
-                        8.2f,
-                        0.022f,
+                        11,
+                        new Color(0.84f, 0.81f, 0.76f, 0.95f),
+                        new Color(0.56f, 0.53f, 0.49f, 0.92f),
+                        3.4f,
+                        8.0f,
+                        0.024f,
                         0.28f);
-                    ArmImpactFlash(item, 0.22f, 0.030f, new Color(4.6f, 3.05f, 1.35f, 1.0f));
-                    SpawnDecal(point, safeNormal, false, SurfaceType.Concrete, 0.16f);
+                    EmitDirectionalSparks(
+                        item.SparksPs,
+                        origin,
+                        safeNormal,
+                        5,
+                        new Color(1.0f, 0.86f, 0.44f, 0.92f),
+                        new Color(0.95f, 0.54f, 0.16f, 0.86f),
+                        4.2f,
+                        9.0f,
+                        0.022f,
+                        0.20f);
+                    ArmImpactFlash(item, 0.15f, 0.026f, new Color(3.1f, 2.35f, 1.35f, 0.85f));
+                    if (spawnDecal) SpawnDecal(point, safeNormal, false, surface, 0.148f, isPlayerShot);
                     break;
+
+                case SurfaceType.Concrete:
+                default:
+                    // Concrete / Stone: sharp flint spark shower + dark concrete chips (100% smoke-free on regular gunfire!)
+                    EmitDirectionalSparks(
+                        item.SparksPs,
+                        origin,
+                        safeNormal,
+                        12,
+                        new Color(1.0f, 0.88f, 0.38f, 1.0f),
+                        new Color(1.0f, 0.50f, 0.10f, 1.0f),
+                        5.6f,
+                        13.0f,
+                        0.034f,
+                        0.34f);
+                    EmitDirectionalSparks(
+                        item.SparksPs,
+                        origin,
+                        safeNormal,
+                        5,
+                        new Color(1.0f, 0.98f, 0.85f, 1.0f),
+                        new Color(1.0f, 0.82f, 0.42f, 1.0f),
+                        6.6f,
+                        13.8f,
+                        0.025f,
+                        0.22f);
+                    EmitAlphaDroplets(
+                        item.DropletsPs,
+                        origin,
+                        safeNormal,
+                        11,
+                        new Color(0.22f, 0.23f, 0.25f, 0.96f),
+                        new Color(0.10f, 0.11f, 0.13f, 0.94f),
+                        3.8f,
+                        8.6f,
+                        0.023f,
+                        0.28f);
+                    ArmImpactFlash(item, 0.24f, 0.032f, new Color(5.0f, 3.25f, 1.42f, 1.0f));
+                    if (spawnDecal) SpawnDecal(point, safeNormal, false, surface, 0.15f, isPlayerShot);
+                    break;
+            }
+
+            _activeImpacts.Add(item);
+        }
+
+        /// <summary>
+        /// Spawns a brief, grounded, thin directional gypsum or wood-splinter dust puff strictly
+        /// when a TacOpsDestructibleCell fractures/breaks (keeps regular gunfire 100% smoke-free,
+        /// and NEVER stamps an orphan bullet-hole decal onto the vanished cell).
+        /// </summary>
+        public void SpawnBreachFractureDust(Vector3 worldPos, Vector3 breachDirection, SurfaceType surface, bool heavy = false)
+        {
+            if (_impactPool == null) return;
+
+            int frame = Time.frameCount;
+            if (_breachDustFrame != frame)
+            {
+                _breachDustFrame = frame;
+                _breachDustCountThisFrame = 0;
+            }
+            if (_breachDustCountThisFrame >= 6)
+            {
+                return;
+            }
+            _breachDustCountThisFrame++;
+
+            Vector3 dir = breachDirection.sqrMagnitude > 0.001f ? breachDirection.normalized : Vector3.forward;
+            ImpactBurstItem item = _impactPool.Get();
+            item.Root.transform.SetPositionAndRotation(worldPos, Quaternion.LookRotation(dir));
+            item.Elapsed = 0f;
+            item.Lifetime = heavy ? 0.78f : 0.64f;
+            item.SparksPs.Clear();
+            item.MistPs.Clear();
+            item.DropletsPs.Clear();
+            item.FlashDuration = 0f;
+            item.FlashElapsed = 0f;
+            item.FlashObject.SetActive(false);
+
+            bool isWood = surface == SurfaceType.Wood;
+            if (isWood)
+            {
+                // Thin warm sawdust / splinter veil exiting the breach (transparent, grounded, dissipates cleanly)
+                EmitHitMist(
+                    item.MistPs,
+                    worldPos + dir * 0.06f,
+                    (dir * 0.85f + Vector3.down * 0.15f).normalized,
+                    heavy ? 7 : 5,
+                    new Color(0.66f, 0.48f, 0.29f, heavy ? 0.30f : 0.24f),
+                    new Color(0.42f, 0.28f, 0.16f, heavy ? 0.22f : 0.18f),
+                    1.1f,
+                    heavy ? 3.4f : 2.5f,
+                    heavy ? 0.42f : 0.32f,
+                    heavy ? 0.62f : 0.48f);
+                EmitHitMist(
+                    item.MistPs,
+                    worldPos - dir * 0.05f,
+                    (-dir * 0.80f + Vector3.up * 0.12f).normalized,
+                    heavy ? 3 : 2,
+                    new Color(0.60f, 0.44f, 0.26f, 0.18f),
+                    new Color(0.38f, 0.25f, 0.14f, 0.14f),
+                    0.7f,
+                    1.9f,
+                    0.28f,
+                    0.44f);
+                EmitAlphaDroplets(
+                    item.DropletsPs,
+                    worldPos,
+                    dir,
+                    heavy ? 16 : 11,
+                    new Color(0.56f, 0.37f, 0.19f, 0.96f),
+                    new Color(0.28f, 0.17f, 0.09f, 0.94f),
+                    3.2f,
+                    heavy ? 8.8f : 6.8f,
+                    0.036f,
+                    0.42f);
+            }
+            else
+            {
+                // Thin pale warm gypsum / plaster dust puff exiting the broken drywall cell
+                EmitHitMist(
+                    item.MistPs,
+                    worldPos + dir * 0.06f,
+                    (dir * 0.86f + Vector3.down * 0.12f).normalized,
+                    heavy ? 8 : 6,
+                    new Color(0.89f, 0.87f, 0.82f, heavy ? 0.34f : 0.27f),
+                    new Color(0.72f, 0.69f, 0.64f, heavy ? 0.26f : 0.20f),
+                    1.0f,
+                    heavy ? 3.2f : 2.4f,
+                    heavy ? 0.48f : 0.36f,
+                    heavy ? 0.68f : 0.54f);
+                EmitHitMist(
+                    item.MistPs,
+                    worldPos - dir * 0.05f,
+                    (-dir * 0.80f + Vector3.up * 0.10f).normalized,
+                    heavy ? 3 : 2,
+                    new Color(0.86f, 0.84f, 0.79f, 0.22f),
+                    new Color(0.68f, 0.65f, 0.60f, 0.16f),
+                    0.65f,
+                    1.8f,
+                    0.30f,
+                    0.48f);
+                EmitAlphaDroplets(
+                    item.DropletsPs,
+                    worldPos,
+                    dir,
+                    heavy ? 16 : 12,
+                    new Color(0.88f, 0.85f, 0.80f, 0.96f),
+                    new Color(0.56f, 0.53f, 0.48f, 0.94f),
+                    2.8f,
+                    heavy ? 8.2f : 6.4f,
+                    0.034f,
+                    0.40f);
             }
 
             _activeImpacts.Add(item);
@@ -1418,7 +1750,7 @@ namespace TacOps.VFX
                 TacOpsLayers.WorldGeometryMask,
                 QueryTriggerInteraction.Ignore))
             {
-                SpawnDecal(floorHit.point, floorHit.normal, true, SurfaceType.Concrete, clampedRadius * 0.56f);
+                SpawnDecal(floorHit.point, floorHit.normal, true, SurfaceType.Concrete, clampedRadius * 0.56f, true);
             }
 
             _activeExplosions.Add(item);
@@ -1502,7 +1834,7 @@ namespace TacOps.VFX
         {
             if (_activeTracers.Count == 0) return;
 
-            Camera cam = Camera.main;
+            Camera cam = ResolveMainCamera();
             bool hasCam = cam != null;
             Vector3 camPos = hasCam ? cam.transform.position : Vector3.zero;
 
@@ -1530,25 +1862,47 @@ namespace TacOps.VFX
                 ShellCasingItem item = _activeShells[i];
                 item.Elapsed += dt;
 
-                item.Velocity.y -= 13.8f * dt;
-                Vector3 pos = item.Root.transform.position;
-                Vector3 step = item.Velocity * dt;
-                float stepLen = step.magnitude;
-
-                if (!item.HasBounced && stepLen > 0.001f && item.Velocity.y < 0f)
+                if (!item.IsResting)
                 {
-                    if (Physics.Raycast(pos, step / stepLen, out RaycastHit hit, stepLen + 0.03f, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore))
+                    item.Velocity.y -= 14.2f * dt;
+                    Vector3 pos = item.Root.transform.position;
+                    Vector3 step = item.Velocity * dt;
+                    float stepLen = step.magnitude;
+
+                    if (stepLen > 0.0005f)
                     {
-                        pos = hit.point + hit.normal * 0.015f;
-                        item.Velocity = Vector3.Reflect(item.Velocity, hit.normal) * 0.42f;
-                        item.AngularVelocity *= 0.58f;
-                        item.HasBounced = true;
-                        step = Vector3.zero;
+                        if (Physics.Raycast(pos, step / stepLen, out RaycastHit hit, stepLen + 0.022f, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore))
+                        {
+                            pos = hit.point + hit.normal * 0.011f;
+                            item.BounceCount++;
+                            Vector3 reflected = Vector3.Reflect(item.Velocity, hit.normal);
+                            // Damped elastic brass bounce across multiple floor hits (never drops through floor!)
+                            float restitution = item.BounceCount == 1 ? 0.42f : (item.BounceCount == 2 ? 0.28f : 0.14f);
+                            item.Velocity = reflected * restitution;
+                            item.Velocity.x *= 0.78f;
+                            item.Velocity.z *= 0.78f;
+                            item.AngularVelocity *= 0.48f;
+                            step = Vector3.zero;
+
+                            bool hitFloor = hit.normal.y > 0.55f;
+                            if (hitFloor && (item.BounceCount >= 3 || item.Velocity.sqrMagnitude < 0.09f))
+                            {
+                                item.Velocity = Vector3.zero;
+                                item.AngularVelocity = Vector3.zero;
+                                item.IsResting = true;
+                                // Settle casing lengthwise along the floor surface cleanly
+                                Vector3 euler = item.Root.transform.eulerAngles;
+                                item.Root.transform.rotation = Quaternion.Euler(90f, euler.y, euler.z);
+                            }
+                        }
+                    }
+
+                    item.Root.transform.position = pos + step;
+                    if (!item.IsResting)
+                    {
+                        item.Root.transform.Rotate(item.AngularVelocity * dt, Space.Self);
                     }
                 }
-
-                item.Root.transform.position = pos + step;
-                item.Root.transform.Rotate(item.AngularVelocity * dt, Space.Self);
 
                 if (item.Elapsed >= item.Lifetime)
                 {
@@ -1560,7 +1914,7 @@ namespace TacOps.VFX
 
         private void TickImpacts(float dt)
         {
-            Camera cam = Camera.main;
+            Camera cam = ResolveMainCamera();
 
             for (int i = _activeImpacts.Count - 1; i >= 0; i--)
             {
@@ -1608,19 +1962,30 @@ namespace TacOps.VFX
 
                 if (remaining <= 0f)
                 {
+                    if (!item.IsPlayerShot && _activeBotDecalCount > 0) _activeBotDecalCount--;
                     _activeDecals.RemoveAt(i);
                     _decalPool.Release(item);
                 }
-                else if (remaining < 4.0f && item.Projector != null)
+                else if (remaining < 4.0f)
                 {
-                    item.Projector.fadeFactor = Mathf.Clamp01(remaining / 4.0f);
+                    float fade = Mathf.Clamp01(remaining / 4.0f);
+                    if (item.UseQuad && item.QuadRenderer != null)
+                    {
+                        Color col = item.BaseTint;
+                        col.a *= fade;
+                        ApplyMpbColor(item.QuadRenderer, col);
+                    }
+                    else if (item.Projector != null)
+                    {
+                        item.Projector.fadeFactor = fade;
+                    }
                 }
             }
         }
 
         private void TickExplosions(float dt)
         {
-            Camera cam = Camera.main;
+            Camera cam = ResolveMainCamera();
 
             for (int i = _activeExplosions.Count - 1; i >= 0; i--)
             {
@@ -1713,52 +2078,159 @@ namespace TacOps.VFX
         }
 
         // ------------------------------------------------------------------
-        // Decal Spawning (FIFO capped URP DecalProjector Pool)
+        // Decal Spawning (Player-Prioritized Pooled Surface Quads, 128 Cap)
         // ------------------------------------------------------------------
 
-        private void SpawnDecal(Vector3 point, Vector3 normal, bool isScorch, SurfaceType surface, float sizeMeters)
+        private void SpawnDecal(Vector3 point, Vector3 normal, bool isScorch, SurfaceType surface, float sizeMeters, bool isPlayerShot = false)
         {
             if (_decalPool == null) return;
 
-            while (_activeDecals.Count >= Mathf.Max(8, decalPoolMaxActive))
+            int cap = Mathf.Max(32, decalPoolMaxActive);
+            int maxBotDecals = Mathf.Max(16, cap / 3); // Reserve >= 2/3 (~85 of 128) exclusively for player shots!
+
+            // Throttle non-player FFA bot decals by evicting the oldest bot decal rather than wiping player hits
+            if (!isPlayerShot && _activeBotDecalCount >= maxBotDecals)
             {
-                DecalItem oldest = _activeDecals[0];
-                _activeDecals.RemoveAt(0);
-                _decalPool.Release(oldest);
+                if (!TryReleaseOldestDecal(preferBotOnly: true))
+                {
+                    return;
+                }
+            }
+
+            while (_activeDecals.Count >= cap)
+            {
+                if (!TryReleaseOldestDecal(preferBotOnly: true))
+                {
+                    TryReleaseOldestDecal(preferBotOnly: false);
+                }
             }
 
             DecalItem item = _decalPool.Get();
             Vector3 safeNormal = normal.sqrMagnitude > 0.001f ? normal.normalized : Vector3.up;
             Quaternion rot = Quaternion.LookRotation(-safeNormal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
-            item.Root.transform.SetPositionAndRotation(point + safeNormal * 0.03f, rot);
+            // Monotonic micro-offset prevents Z-fighting on overlapping shotgun pellet / full-auto bursts
+            float normalBias = isScorch ? 0.025f : (0.006f + (_decalDepthStep++ & 15) * 0.00045f);
+            item.Root.transform.SetPositionAndRotation(point + safeNormal * normalBias, rot);
+            item.IsPlayerShot = isPlayerShot;
 
-            Material chosenMat;
-            if (isScorch)
+            bool useQuad = !isScorch && item.QuadRenderer != null && _bulletHoleQuadMat != null;
+            item.UseQuad = useQuad;
+
+            if (useQuad)
             {
-                chosenMat = blastScorchDecalMat != null ? blastScorchDecalMat : _fallbackScorchDecalMat;
-            }
-            else if (surface == SurfaceType.Metal || surface == SurfaceType.Explosive)
-            {
-                chosenMat = bulletHoleMetalDecalMat != null ? bulletHoleMetalDecalMat : _fallbackMetalDecalMat;
+                if (item.Projector != null && item.Projector.enabled)
+                {
+                    item.Projector.enabled = false;
+                }
+
+                float scale = sizeMeters * Random.Range(0.86f, 1.18f);
+                item.QuadRenderer.transform.localScale = new Vector3(scale, scale, 1f);
+                item.QuadRenderer.sharedMaterial = (surface == SurfaceType.Wood && _woodBulletHoleQuadMat != null)
+                    ? _woodBulletHoleQuadMat
+                    : _bulletHoleQuadMat;
+                item.QuadRenderer.enabled = true;
+
+                Color tint;
+                switch (surface)
+                {
+                    case SurfaceType.Metal:
+                    case SurfaceType.Explosive:
+                        tint = new Color(0.82f, 0.88f, 0.96f, 0.94f);
+                        break;
+                    case SurfaceType.Wood:
+                        tint = new Color(0.92f, 0.74f, 0.50f, 0.96f);
+                        break;
+                    case SurfaceType.Dirt:
+                        tint = new Color(0.56f, 0.46f, 0.34f, 0.86f);
+                        break;
+                    case SurfaceType.Drywall:
+                        tint = new Color(0.92f, 0.90f, 0.86f, 0.92f);
+                        break;
+                    default:
+                        tint = new Color(0.88f, 0.90f, 0.92f, 0.94f);
+                        break;
+                }
+                item.BaseTint = tint;
+                ApplyMpbColor(item.QuadRenderer, tint);
             }
             else
             {
-                chosenMat = bulletHoleConcreteDecalMat != null ? bulletHoleConcreteDecalMat : _fallbackConcreteDecalMat;
+                if (item.QuadRenderer != null && item.QuadRenderer.enabled)
+                {
+                    item.QuadRenderer.enabled = false;
+                }
+
+                Material chosenMat;
+                if (isScorch)
+                {
+                    chosenMat = blastScorchDecalMat != null ? blastScorchDecalMat : _fallbackScorchDecalMat;
+                }
+                else if (surface == SurfaceType.Metal || surface == SurfaceType.Explosive)
+                {
+                    chosenMat = bulletHoleMetalDecalMat != null ? bulletHoleMetalDecalMat : _fallbackMetalDecalMat;
+                }
+                else if (surface == SurfaceType.Wood && _fallbackWoodDecalMat != null)
+                {
+                    chosenMat = _fallbackWoodDecalMat;
+                }
+                else
+                {
+                    chosenMat = bulletHoleConcreteDecalMat != null ? bulletHoleConcreteDecalMat : _fallbackConcreteDecalMat;
+                }
+
+                if (item.Projector != null && chosenMat != null)
+                {
+                    item.Projector.enabled = true;
+                    item.Projector.material = chosenMat;
+                    float depth = isScorch ? 0.75f : 0.24f;
+                    item.Projector.size = new Vector3(sizeMeters, sizeMeters, depth);
+                    item.Projector.pivot = new Vector3(0f, 0f, depth * 0.5f);
+                    item.Projector.drawDistance = isScorch ? 75f : 52f;
+                    item.Projector.fadeFactor = 1f;
+                }
             }
 
-            if (item.Projector != null && chosenMat != null)
-            {
-                item.Projector.material = chosenMat;
-                float depth = isScorch ? 0.75f : 0.24f;
-                item.Projector.size = new Vector3(sizeMeters, sizeMeters, depth);
-                item.Projector.pivot = new Vector3(0f, 0f, depth * 0.5f);
-                item.Projector.drawDistance = isScorch ? 75f : 48f;
-                item.Projector.fadeFactor = 1f;
-            }
-
+            if (!isPlayerShot) _activeBotDecalCount++;
             item.Elapsed = 0f;
-            item.Lifetime = isScorch ? blastScorchLifetime : bulletHoleLifetime;
+            item.Lifetime = isScorch ? blastScorchLifetime : (isPlayerShot ? bulletHoleLifetime : bulletHoleLifetime * 0.55f);
             _activeDecals.Add(item);
+        }
+
+        private bool TryReleaseOldestDecal(bool preferBotOnly)
+        {
+            if (_activeDecals.Count == 0) return false;
+            int idx = -1;
+            if (preferBotOnly)
+            {
+                for (int i = 0; i < _activeDecals.Count; i++)
+                {
+                    if (!_activeDecals[i].IsPlayerShot)
+                    {
+                        idx = i;
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                idx = 0;
+            }
+
+            if (idx < 0) return false;
+            DecalItem victim = _activeDecals[idx];
+            if (!victim.IsPlayerShot && _activeBotDecalCount > 0) _activeBotDecalCount--;
+            _activeDecals.RemoveAt(idx);
+            _decalPool.Release(victim);
+            return true;
+        }
+
+        private Camera ResolveMainCamera()
+        {
+            if (_cachedMainCamera == null || !_cachedMainCamera.isActiveAndEnabled)
+            {
+                _cachedMainCamera = Camera.main;
+            }
+            return _cachedMainCamera;
         }
 
         // ------------------------------------------------------------------
@@ -1775,7 +2247,7 @@ namespace TacOps.VFX
             item.FlashRoll = Random.Range(0f, 360f);
             item.FlashBaseColor = hdrColor;
 
-            Camera cam = Camera.main;
+            Camera cam = ResolveMainCamera();
             if (cam != null)
             {
                 item.FlashTransform.rotation = cam.transform.rotation * Quaternion.Euler(0f, 0f, item.FlashRoll);
@@ -2201,19 +2673,32 @@ namespace TacOps.VFX
             GameObject root = new GameObject("Pooled_Decal");
             root.transform.SetParent(_poolRoot, false);
 
+            // Lightweight surface-aligned quad (100% crisp across PC & WebGL, distinct surface tinting, zero decal pass cost)
+            GameObject quadGo = new GameObject("HoleQuad");
+            quadGo.transform.SetParent(root.transform, false);
+            quadGo.AddComponent<MeshFilter>().sharedMesh = _quadMesh;
+            MeshRenderer quadMr = quadGo.AddComponent<MeshRenderer>();
+            quadMr.sharedMaterial = _bulletHoleQuadMat;
+            quadMr.shadowCastingMode = ShadowCastingMode.Off;
+            quadMr.receiveShadows = false;
+            quadMr.enabled = false;
+
             DecalProjector projector = root.AddComponent<DecalProjector>();
             projector.scaleMode = DecalScaleMode.ScaleInvariant;
             projector.material = bulletHoleConcreteDecalMat != null ? bulletHoleConcreteDecalMat : _fallbackConcreteDecalMat;
             projector.size = new Vector3(0.15f, 0.15f, 0.24f);
             projector.pivot = new Vector3(0f, 0f, 0.12f);
-            projector.drawDistance = 48f;
+            projector.drawDistance = 52f;
             projector.fadeScale = 0.85f;
+            projector.enabled = false;
             root.SetActive(false);
 
             return new DecalItem
             {
                 Root = root,
-                Projector = projector
+                Projector = projector,
+                QuadRenderer = quadMr,
+                BaseTint = Color.white
             };
         }
 
@@ -2529,8 +3014,8 @@ namespace TacOps.VFX
             _impactFlashMat = CreateUrpParticleMaterial("Mat_TacOps_ImpactFlash", particleUnlit, _impactStarTex, true, new Color(1.0f, 0.88f, 0.56f, 1f));
             // Alpha-blended HDR tracer material preserves saturated golden-yellow & warm orange-red bullet streaks against bright daylight sky
             _tracerMat = CreateUrpParticleMaterial("Mat_TacOps_Tracer", particleUnlit, _tracerStreakTex, false, Color.white);
-            // HDR multiplier on additive spark material keeps molten metal/armor/helmet sparks blooming crisply in bright daylight
-            _additiveSparkMat = CreateUrpParticleMaterial("Mat_TacOps_Sparks", particleUnlit, _sparkStreakTex, true, new Color(4.0f, 3.5f, 2.7f, 1f));
+            // Neutral HDR multiplier on additive spark material so warm amber metal sparks AND vivid cyan-steel armor sparks both bloom true!
+            _additiveSparkMat = CreateUrpParticleMaterial("Mat_TacOps_Sparks", particleUnlit, _sparkStreakTex, true, new Color(3.8f, 3.8f, 3.8f, 1f));
             // Neutral tint on alpha-blended dust/mist/droplet materials so per-emit startColor renders with accurate daylight contrast
             _alphaSmokeMat = CreateUrpParticleMaterial("Mat_TacOps_Smoke", particleUnlit, _smokePuffTex, false, new Color(0.92f, 0.93f, 0.95f, 1f));
             _corditeSmokeMat = CreateUrpParticleMaterial("Mat_TacOps_CorditeWisp", particleUnlit, _corditeWispTex, false, new Color(0.80f, 0.84f, 0.90f, 1f));
@@ -2551,8 +3036,13 @@ namespace TacOps.VFX
             }
             _ownedAssets.Add(_brassCasingMat);
 
+            Shader quadUnlit = Shader.Find("Universal Render Pipeline/Unlit") ?? particleUnlit;
+            _bulletHoleQuadMat = CreateUrpParticleMaterial("Mat_TacOps_BulletHoleQuad", quadUnlit, _bulletHoleTex, false, Color.white);
+            _woodBulletHoleQuadMat = CreateUrpParticleMaterial("Mat_TacOps_BulletHoleWoodQuad", quadUnlit, _woodBulletHoleTex, false, Color.white);
+
             _fallbackConcreteDecalMat = CreateFallbackDecalMaterial("Mat_TacOps_DecalConcrete", decalShader, particleUnlit, _bulletHoleTex);
             _fallbackMetalDecalMat = CreateFallbackDecalMaterial("Mat_TacOps_DecalMetal", decalShader, particleUnlit, _bulletHoleTex);
+            _fallbackWoodDecalMat = CreateFallbackDecalMaterial("Mat_TacOps_DecalWood", decalShader, particleUnlit, _woodBulletHoleTex);
             _fallbackScorchDecalMat = CreateFallbackDecalMaterial("Mat_TacOps_DecalScorch", decalShader, particleUnlit, _scorchMarkTex);
         }
 
@@ -2780,6 +3270,7 @@ namespace TacOps.VFX
             _tracerStreakTex = GenerateTracerStreakTexture(128, 64);
             _shockwaveRingTex = GenerateShockwaveRingTexture(128);
             _bulletHoleTex = GenerateBulletHoleTexture(128);
+            _woodBulletHoleTex = GenerateWoodBulletHoleTexture(128);
             _scorchMarkTex = GenerateScorchMarkTexture(128);
 
             _ownedAssets.Add(_radialGlowTex);
@@ -2793,7 +3284,63 @@ namespace TacOps.VFX
             _ownedAssets.Add(_tracerStreakTex);
             _ownedAssets.Add(_shockwaveRingTex);
             _ownedAssets.Add(_bulletHoleTex);
+            _ownedAssets.Add(_woodBulletHoleTex);
             _ownedAssets.Add(_scorchMarkTex);
+        }
+
+        private static Texture2D GenerateWoodBulletHoleTexture(int size)
+        {
+            Texture2D tex = CreateTextureShell("Tex_TacOps_WoodBulletHole", size, size);
+            Color[] pixels = new Color[size * size];
+            float half = (size - 1) * 0.5f;
+            float inv = 1f / Mathf.Max(1f, half);
+
+            for (int y = 0; y < size; y++)
+            {
+                float dy = (y - half) * inv;
+                int row = y * size;
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - half) * inv;
+                    // Subtle grain-elongated impact hole with splintered raw wood rim
+                    float rCore = Mathf.Sqrt(dx * dx * 0.90f + dy * dy * 1.18f);
+                    float ang = Mathf.Atan2(dy, dx);
+                    float grainTear = Mathf.Sin(dy * 29.0f) * 0.08f + Mathf.Cos(ang * 5.0f + 0.7f) * 0.06f + Mathf.Sin(ang * 11.0f) * 0.04f;
+                    float horizSplit = Mathf.Exp(-Mathf.Abs(dy) * 7.5f) * Mathf.Max(0f, 1f - Mathf.Abs(dx) * 1.15f);
+
+                    float coreEdge = 0.25f + grainTear * 0.5f;
+                    float coreT = Mathf.Clamp01((rCore - (coreEdge - 0.04f)) / 0.08f);
+                    float coreMask = 1f - (coreT * coreT * (3f - 2f * coreT));
+
+                    float splinterEdge = 0.58f + grainTear * 1.55f + horizSplit * 0.24f;
+                    float spT = Mathf.Clamp01((rCore - (splinterEdge - 0.14f)) / 0.18f);
+                    float splinterMask = (1f - (spT * spT * (3f - 2f * spT))) * Mathf.Clamp01(1f - rCore * 1.04f);
+
+                    float crackLine = horizSplit * (Mathf.Abs(dy) < 0.06f ? 0.68f : 0.25f) * Mathf.Clamp01(1f - Mathf.Abs(dx) * 1.08f);
+                    float alpha = Mathf.Clamp01(Mathf.Max(coreMask * 0.97f, Mathf.Max(splinterMask * 0.76f, crackLine * 0.65f)));
+                    if (alpha <= 0.008f)
+                    {
+                        pixels[row + x] = Color.clear;
+                        continue;
+                    }
+
+                    // Raw warm splintered cedar/pine exposed around a dark charred puncture core
+                    float streak = 0.5f + 0.5f * Mathf.Sin(dy * 42.0f + dx * 6.0f);
+                    Color rawWood = Color.Lerp(
+                        new Color(0.46f, 0.27f, 0.12f, 1f),
+                        new Color(0.76f, 0.53f, 0.29f, 1f),
+                        streak);
+                    Color darkCore = new Color(0.085f, 0.048f, 0.024f, 1f);
+                    float darkMix = Mathf.Clamp01(coreMask * 0.96f + crackLine * 0.55f);
+                    Color col = Color.Lerp(rawWood, darkCore, darkMix);
+                    col.a = alpha;
+                    pixels[row + x] = col;
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply(false, true);
+            return tex;
         }
 
         private static Texture2D CreateTextureShell(string texName, int width, int height)
@@ -2860,12 +3407,12 @@ namespace TacOps.VFX
                         float r = Mathf.Sqrt(nx * nx + ny * ny);
                         float angle = Mathf.Atan2(ny, nx);
 
-                        float topTrim = ny > 0f ? Mathf.Lerp(1.0f, 0.48f, Mathf.SmoothStep(0.05f, 0.55f, ny)) : 1.0f;
+                        float topTrim = ny > 0f ? Mathf.Lerp(1.0f, 0.48f, SmoothStepEdge(0.05f, 0.55f, ny)) : 1.0f;
                         float sideBaffles = Mathf.Exp(-Mathf.Pow(ny / 0.13f, 2f)) * Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(nx)), 1.35f) * 0.96f;
                         float diagTines = Mathf.Pow(Mathf.Abs(Mathf.Sin(angle * 2f)), 14.0f) * Mathf.Pow(Mathf.Clamp01(1f - r * 1.12f), 1.65f) * 0.72f * topTrim;
                         float vertTine = Mathf.Pow(Mathf.Abs(Mathf.Sin(angle)), 18.0f) * Mathf.Pow(Mathf.Clamp01(1f - r * 1.38f), 1.85f) * 0.50f * topTrim;
                         float core = Mathf.Pow(Mathf.Clamp01(1f - r * 2.65f), 2.5f);
-                        float borderMask = 1f - Mathf.SmoothStep(0.78f, 0.96f, Mathf.Max(Mathf.Abs(nx), Mathf.Abs(ny)));
+                        float borderMask = 1f - SmoothStepEdge(0.78f, 0.96f, Mathf.Max(Mathf.Abs(nx), Mathf.Abs(ny)));
 
                         float alpha = Mathf.Clamp01((core + sideBaffles + diagTines + vertTine) * borderMask);
                         float heat = Mathf.Clamp01(core * 1.45f + sideBaffles * 0.45f);
@@ -2879,15 +3426,15 @@ namespace TacOps.VFX
                         float lx = uLocal * 2f - 1f;
                         float ly = v;
 
-                        float throatExpand = Mathf.Lerp(0.24f, 0.44f, Mathf.SmoothStep(0.0f, 0.16f, ly));
+                        float throatExpand = Mathf.Lerp(0.24f, 0.44f, SmoothStepEdge(0.0f, 0.16f, ly));
                         float widthAtY = Mathf.Max(0.045f, throatExpand * Mathf.Pow(Mathf.Clamp01(1f - ly), 0.85f));
                         float coreSpear = Mathf.Exp(-Mathf.Pow(lx / widthAtY, 2f));
                         float machDiamond = Mathf.Exp(-Mathf.Pow((ly - 0.18f) / 0.14f, 2f)) * Mathf.Exp(-Mathf.Pow(lx / 0.20f, 2f)) * 0.95f;
 
                         float jetNoise = Mathf.PerlinNoise(lx * 4.5f + 2.3f, ly * 3.4f + 6.7f);
-                        float baseMask = Mathf.SmoothStep(0.0f, 0.055f, ly);
-                        float tipMask = 1f - Mathf.SmoothStep(0.62f, 1.0f, ly);
-                        float sideBorder = 1f - Mathf.SmoothStep(0.74f, 0.96f, Mathf.Abs(lx));
+                        float baseMask = SmoothStepEdge(0.0f, 0.055f, ly);
+                        float tipMask = 1f - SmoothStepEdge(0.62f, 1.0f, ly);
+                        float sideBorder = 1f - SmoothStepEdge(0.74f, 0.96f, Mathf.Abs(lx));
 
                         float alpha = Mathf.Clamp01((coreSpear * Mathf.Lerp(0.76f, 1.15f, jetNoise) * tipMask + machDiamond) * baseMask * sideBorder);
                         float heat = Mathf.Clamp01(machDiamond * 1.15f + coreSpear * (1f - ly) * 0.75f);
@@ -2953,7 +3500,7 @@ namespace TacOps.VFX
                     // Ridged wispy tendrils with airy transparent voids
                     float curl = 1f - Mathf.Abs(Mathf.Sin((nx * 2.2f + n1 * 2.6f) * Mathf.PI * 0.5f));
                     float wisps = Mathf.Clamp01((n1 * 0.55f + n2 * 0.45f) * 0.65f + curl * 0.45f);
-                    float lacyMask = Mathf.SmoothStep(0.32f, 0.88f, wisps);
+                    float lacyMask = SmoothStepEdge(0.32f, 0.88f, wisps);
 
                     float alpha = Mathf.Clamp01(radial * lacyMask * 0.78f);
                     float shade = Mathf.Lerp(0.58f, 0.80f, n1);
@@ -3011,7 +3558,7 @@ namespace TacOps.VFX
 
                     float n1 = Mathf.PerlinNoise((nx + 1f) * 3.8f + 1.7f, (ny + 1f) * 3.8f + 9.4f);
                     float n2 = Mathf.PerlinNoise((nx + 1f) * 8.5f + 6.2f, (ny + 1f) * 8.5f + 3.1f);
-                    float spatter = Mathf.SmoothStep(0.28f, 0.82f, n1 * 0.58f + n2 * 0.42f);
+                    float spatter = SmoothStepEdge(0.28f, 0.82f, n1 * 0.58f + n2 * 0.42f);
 
                     float core = Mathf.Pow(Mathf.Clamp01(1f - r * 1.45f), 2.2f) * 0.45f;
                     float alpha = Mathf.Clamp01(radial * spatter + core);
@@ -3038,8 +3585,8 @@ namespace TacOps.VFX
                 {
                     float nx = (x / (size - 1f)) * 2f - 1f;
                     float dist = Mathf.Sqrt((nx * nx) * 6.0f + ny * ny);
-                    float a = Mathf.Pow(Mathf.Clamp01(1f - dist), 1.75f);
-                    pixels[y * size + x] = new Color(1f, 0.94f, 0.76f, a);
+                    float a = Mathf.Pow(Mathf.Clamp01(1f - dist), 1.70f);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
                 }
             }
             tex.SetPixels(pixels);
@@ -3062,9 +3609,9 @@ namespace TacOps.VFX
                 {
                     float nx = (x / (size - 1f)) * 2f - 1f;
                     // Teardrop profile: fuller head near v = 0.72, tapering cleanly to a fine tail at v = 0
-                    float radiusAtV = Mathf.Lerp(0.10f, 0.42f, Mathf.SmoothStep(0.0f, 0.72f, v)) * (1f - Mathf.SmoothStep(0.74f, 1.0f, v));
+                    float radiusAtV = Mathf.Lerp(0.10f, 0.42f, SmoothStepEdge(0.0f, 0.72f, v)) * (1f - SmoothStepEdge(0.74f, 1.0f, v));
                     float cross = Mathf.Clamp01(1f - Mathf.Abs(nx) / Mathf.Max(0.04f, radiusAtV));
-                    float tailFade = Mathf.SmoothStep(0.0f, 0.25f, v) * (1f - Mathf.SmoothStep(0.84f, 1.0f, v));
+                    float tailFade = SmoothStepEdge(0.0f, 0.25f, v) * (1f - SmoothStepEdge(0.84f, 1.0f, v));
                     float alpha = Mathf.Pow(cross, 1.25f) * tailFade;
                     float shade = Mathf.Lerp(0.80f, 1.0f, Mathf.Clamp01(0.5f + ny * 0.5f));
                     pixels[y * size + x] = new Color(shade, shade, shade, alpha);
@@ -3154,13 +3701,16 @@ namespace TacOps.VFX
                     float noise = Mathf.PerlinNoise((nx + 1f) * 6.5f + 2.3f, (ny + 1f) * 6.5f + 7.1f);
                     float jitterR = r + (noise - 0.5f) * 0.24f;
 
-                    float coreHole = 1f - Mathf.SmoothStep(0.20f, 0.36f, jitterR);
-                    float chippedRim = (1f - Mathf.SmoothStep(0.34f, 0.80f, jitterR)) * (0.58f + 0.42f * noise);
-                    float alpha = Mathf.Clamp01(coreHole * 0.98f + chippedRim * 0.72f);
+                    float coreHole = 1f - SmoothStepEdge(0.18f, 0.36f, jitterR);
+                    float scorchHalo = (1f - SmoothStepEdge(0.30f, 0.86f, jitterR)) * (0.55f + 0.45f * noise);
+                    float chipRing = SmoothStepEdge(0.24f, 0.40f, jitterR) * (1f - SmoothStepEdge(0.46f, 0.72f, jitterR)) * noise;
+                    float alpha = Mathf.Clamp01(coreHole * 0.98f + scorchHalo * 0.68f);
 
-                    Color rimCol = new Color(0.26f, 0.28f, 0.30f, alpha);
-                    Color pitCol = new Color(0.025f, 0.030f, 0.038f, alpha);
-                    pixels[y * size + x] = Color.Lerp(rimCol, pitCol, coreHole);
+                    Color haloCol = new Color(0.14f, 0.15f, 0.17f, alpha);
+                    Color rimCol = new Color(0.56f, 0.58f, 0.60f, alpha);
+                    Color pitCol = new Color(0.018f, 0.020f, 0.026f, alpha);
+                    Color outer = Color.Lerp(haloCol, rimCol, chipRing * 0.85f);
+                    pixels[y * size + x] = Color.Lerp(outer, pitCol, coreHole);
                 }
             }
             tex.SetPixels(pixels);
@@ -3185,7 +3735,7 @@ namespace TacOps.VFX
                     float detailNoise = Mathf.PerlinNoise((nx + 1f) * 4.2f + 1.5f, (ny + 1f) * 4.2f + 9.2f);
                     float warpedR = r - (streakNoise - 0.5f) * 0.26f;
 
-                    float alpha = Mathf.Clamp01(1f - Mathf.SmoothStep(0.12f, 0.92f, warpedR));
+                    float alpha = Mathf.Clamp01(1f - SmoothStepEdge(0.12f, 0.92f, warpedR));
                     alpha *= Mathf.Lerp(0.55f, 1.0f, detailNoise) * 0.88f;
 
                     float soot = Mathf.Lerp(0.04f, 0.14f, r);

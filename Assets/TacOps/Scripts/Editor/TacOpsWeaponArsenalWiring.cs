@@ -216,7 +216,7 @@ namespace TacOps.Editor
                 new[]
                 {
                     "Mat_ArmsV4_Sleeve", "Mat_ArmsV4_WatchFace", "Mat_ArmsV4_Hardware", "Mat_ArmsV4_Gloves",
-                    "Mat_VM_SR7_Body", "Mat_Wpn_OpticGlass", "Mat_Wpn_ReticleScope", "Mat_Wpn_PeqLed"
+                    "Mat_VM_SR7_Body", "Mat_Wpn_OpticGlass", "Mat_Wpn_SR7_PiPLens", "Mat_Wpn_ReticleScope", "Mat_Wpn_PeqLed"
                 })
         };
 
@@ -489,13 +489,62 @@ namespace TacOps.Editor
                 occlusionStrength: 0.74f);
             newMatsBuilt++;
 
-            // Create/update the 6th new material: SR-7 Magnified Scope illuminated mil-dot reticle
+            // Create/update the True 3D Dual-Render PiP Sniper Scope Lens material (referencing TacOps/PiPScopeLens so builds never strip it!)
+            map["Mat_Wpn_SR7_PiPLens"] = CreateOrUpdatePipScopeLensMaterial(
+                $"{WeaponMaterialsFolder}/Mat_Wpn_SR7_PiPLens.mat");
+            newMatsBuilt++;
+
+            // Keep legacy scope reticle material available if referenced by older prefabs
             map["Mat_Wpn_ReticleScope"] = CreateOrUpdateScopeReticleMaterial(
                 $"{WeaponMaterialsFolder}/Mat_Wpn_ReticleScope.mat",
                 "Assets/TacOps/Textures/Weapons/SR7/Wpn_ReticleScope_Albedo.png");
             newMatsBuilt++;
 
             return map;
+        }
+
+        private static Material CreateOrUpdatePipScopeLensMaterial(string matPath)
+        {
+            const string shaderAssetPath = "Assets/TacOps/Shaders/TacOps_PiPScopeLens.shader";
+            Shader pipShader = Shader.Find("TacOps/PiPScopeLens");
+            if (pipShader == null)
+            {
+                AssetDatabase.ImportAsset(shaderAssetPath, ImportAssetOptions.ForceSynchronousImport);
+                pipShader = Shader.Find("TacOps/PiPScopeLens") ?? AssetDatabase.LoadAssetAtPath<Shader>(shaderAssetPath);
+            }
+            if (pipShader == null)
+            {
+                Debug.LogError($"[TacOpsWeaponArsenalWiring] Missing shader 'TacOps/PiPScopeLens' at {shaderAssetPath}!");
+                pipShader = Shader.Find("Universal Render Pipeline/Unlit");
+            }
+
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(pipShader);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            else if (pipShader != null && mat.shader != pipShader)
+            {
+                mat.shader = pipShader;
+            }
+
+            mat.SetOverrideTag("RenderType", "Opaque");
+            mat.renderQueue = (int)RenderQueue.Geometry + 5;
+            if (mat.HasProperty("_ReticleDotColor")) mat.SetColor("_ReticleDotColor", new Color(0.902f, 0.141f, 0.161f, 1.0f));
+            if (mat.HasProperty("_AdsBlend")) mat.SetFloat("_AdsBlend", 0.0f);
+            if (mat.HasProperty("_EyeOffset")) mat.SetVector("_EyeOffset", Vector4.zero);
+            if (mat.HasProperty("_BarrelDistortion")) mat.SetFloat("_BarrelDistortion", 0.045f);
+            if (mat.HasProperty("_LensTint")) mat.SetColor("_LensTint", new Color(0.975f, 0.992f, 1.012f, 1.0f));
+            if (mat.HasProperty("_GlassReflectionColor")) mat.SetColor("_GlassReflectionColor", new Color(0.022f, 0.036f, 0.052f, 1.0f));
+            if (mat.HasProperty("_RimFresnelColor")) mat.SetColor("_RimFresnelColor", new Color(0.14f, 0.34f, 0.42f, 1.0f));
+            if (mat.HasProperty("_ShadowRadius")) mat.SetFloat("_ShadowRadius", 0.975f);
+            if (mat.HasProperty("_ShadowSoftness")) mat.SetFloat("_ShadowSoftness", 0.145f);
+            if (mat.HasProperty("_ReticleScale")) mat.SetFloat("_ReticleScale", 1.10f);
+            if (mat.HasProperty("_DotRadiusUV")) mat.SetFloat("_DotRadiusUV", 0.0030f);
+
+            EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         private static Material CreateOrUpdateWeaponLitMaterial(
@@ -577,16 +626,18 @@ namespace TacOps.Editor
             }
 
             Texture2D reticleTex = AssetDatabase.LoadAssetAtPath<Texture2D>(reticleAlbedoPath);
-            Color hdrCrimson = new Color(4.00f, 0.16f, 0.12f, 1.0f);
+            // Non-blooming dark-etched optical tint on the 3D scope tube so hipfire and the 0.14s raise
+            // show clean dark coated glass with zero neon-red additive glare before full optical lens takeover.
+            Color dimEtchedGlass = new Color(0.18f, 0.20f, 0.24f, 0.35f);
 
             mat.SetTexture(BaseMapId, reticleTex);
-            mat.SetColor(BaseColorId, hdrCrimson);
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", hdrCrimson);
+            mat.SetColor(BaseColorId, dimEtchedGlass);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", dimEtchedGlass);
             mat.SetFloat("_Cull", 0f); // Double-sided
             mat.SetFloat("_Surface", 1f); // Transparent
-            mat.SetFloat("_Blend", 2f);   // Additive glow
+            mat.SetFloat("_Blend", 0f);   // Standard alpha blend (zero HDR additive bloom)
             mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            mat.SetFloat("_DstBlend", (float)BlendMode.One);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
             mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
             mat.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
             mat.SetFloat("_ZWrite", 0f);
@@ -690,8 +741,10 @@ namespace TacOps.Editor
                     bool isOpticLensOrReticle =
                         goName.IndexOf("OpticLens", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         goName.IndexOf("OpticReticle", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        goName.IndexOf("PiPLens", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         matName.IndexOf("OpticGlass", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        matName.IndexOf("Reticle", StringComparison.OrdinalIgnoreCase) >= 0;
+                        matName.IndexOf("Reticle", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        matName.IndexOf("PiPLens", StringComparison.OrdinalIgnoreCase) >= 0;
                     if (isOpticLensOrReticle)
                     {
                         r.receiveShadows = false;
@@ -904,7 +957,7 @@ namespace TacOps.Editor
             ProceduralWeaponRig weaponRig = playerRoot.GetComponentInChildren<ProceduralWeaponRig>(true);
             TacOpsCameraRig cameraRig = playerRoot.GetComponentInChildren<TacOpsCameraRig>(true);
 
-            // Tune ViewmodelCamera base hip FOV to 68 deg & TacOpsCameraRig smooth ADS FOV
+            // Tune ViewmodelCamera base hip FOV to 68 deg, nearClip 0.01m (zero PiP ocular clipping) & smooth ADS FOV
             Transform vmCamTf = FindDeepChild(playerRoot.transform, "ViewmodelCamera");
             if (vmCamTf != null)
             {
@@ -912,6 +965,7 @@ namespace TacOps.Editor
                 if (vmCam != null)
                 {
                     vmCam.fieldOfView = 68f;
+                    vmCam.nearClipPlane = 0.01f;
                     EditorUtility.SetDirty(vmCam);
                 }
             }
@@ -933,7 +987,7 @@ namespace TacOps.Editor
                 SetFloatProp(rigSo, "smgEyeReliefZ", 0.250f);
                 SetFloatProp(rigSo, "pistolEyeReliefZ", 0.305f);
                 SetFloatProp(rigSo, "lmgEyeReliefZ", 0.270f);
-                SetFloatProp(rigSo, "sniperEyeReliefZ", 0.125f);
+                SetFloatProp(rigSo, "sniperEyeReliefZ", 0.107f);
                 SetFloatProp(rigSo, "opticReticleQuadScale", 0.50f);
                 rigSo.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(weaponRig);
@@ -1188,6 +1242,7 @@ namespace TacOps.Editor
                 {
                     SerializedObject camObj = new SerializedObject(vmCam);
                     RevertPropIfOverridden(camObj, "field of view");
+                    RevertPropIfOverridden(camObj, "near clip plane");
                     camObj.ApplyModifiedPropertiesWithoutUndo();
                 }
             }

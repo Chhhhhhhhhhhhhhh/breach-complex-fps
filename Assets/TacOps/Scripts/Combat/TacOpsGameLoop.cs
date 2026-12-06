@@ -30,9 +30,28 @@ namespace TacOps.Combat
         private const string PrefKeyLanguage = "TacOps_Language_v1";
         private const string PrefKeyAutoReload = "TacOps_AutoReload_v1";
         private const string PrefKeyReticleV2 = "TacOps_ReticleColor_v2";
+        private const string PrefKeyToggleAds = "TacOps_ToggleAds_v1";
+        private const string PrefKeyToggleCrouch = "TacOps_ToggleCrouch_v1";
+        private const string PrefKeyToggleLean = "TacOps_ToggleLean_v1";
+        private const string PrefKeyShowDamageNumbers = "TacOps_ShowDamageNumbers_v1";
+        private const string PrefKeyShowRadialReloadArc = "TacOps_ShowRadialReloadArc_v1";
+        private const string PrefKeyCrosshairStyle = "TacOps_CrosshairStyle_v1";
+        private const string PrefKeyCrosshairThickness = "TacOps_CrosshairThickness_v1";
+        private const string PrefKeyCrosshairOpacity = "TacOps_CrosshairOpacity_v1";
         private const string PrefKeyLoadout = "TacOps_Loadout_v1";
         private const string PrefKeyBestScore = "TacOps_BestScore_v1";
         private const string PrefKeyBestTime = "TacOps_BestClearTime_v1";
+        private const string PrefKeyLegacyShellScore = "TacOps_BestScore";
+        private const string PrefKeyLegacyShellGrade = "TacOps_BestGrade";
+        private const string PrefKeyLegacyShellTime = "TacOps_BestTime";
+        private const string PrefKeyLegacyShellWave = "TacOps_BestWave";
+        private const string PrefKeyLegacyWaveBestRetired = "TacOps_LegacyWaveBestRetired_v2";
+        private const string PrefPrefixFfaBestScore = "TacOps_FfaBestScore_v2_";
+        private const string PrefPrefixFfaBestKills = "TacOps_FfaBestKills_v2_";
+        private const string PrefPrefixFfaBestTime = "TacOps_FfaBestTime_v2_";
+        private const string PrefPrefixFfaBestRank = "TacOps_FfaBestRank_v2_";
+        private const string PrefPrefixFfaBestGrade = "TacOps_FfaBestGrade_v2_";
+        private const string PrefPrefixFfaHasWinTime = "TacOps_FfaHasWinTime_v2_";
 
         // Cross-reload flags so Redeploy drops cleanly straight into Playing Wave 1 without bouncing through Title.
         private static bool s_StartDirectlyIntoMatch;
@@ -74,6 +93,9 @@ namespace TacOps.Combat
         private WaveStatus _currentWave;
 
         private int _bestScore;
+        private int _bestKills;
+        private int _bestRank;
+        private string _bestGrade = "--";
         private float _bestClearTimeSeconds;
         private float _orbitAngleDeg = 28f;
         private float _nextRadarBroadcastTime;
@@ -81,6 +103,12 @@ namespace TacOps.Combat
         private float _nextFfaHudBroadcastTime;
         private int _lastPauseToggleFrame = -10;
         private bool _isReloadingScene;
+        private bool _hasCompletedFfaMatch;
+        private FfaMatchCompletedEvent _lastFfaMatchResult;
+        private int _cachedPlayerRank = 1;
+        private int _cachedTotalParticipants = 1;
+        private int _cachedLeaderKills;
+        private string _cachedLeaderCallsign = "OPERATOR";
 
         // Continuous FFA runtime state
         private TacOpsArmoryShop _armoryShop;
@@ -97,6 +125,7 @@ namespace TacOps.Combat
 
         private InputAction _uiCancelAction;
         private readonly List<RadarBlip> _radarBlipsBuffer = new List<RadarBlip>(32);
+        private readonly List<FfaStandingEntry> _leaderboardScratch = new List<FfaStandingEntry>(20);
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         private bool _webGlWasCursorLockedInPlay;
@@ -110,7 +139,36 @@ namespace TacOps.Combat
         public WaveStatus CurrentWave => _currentWave;
         public string CurrentMapSceneName => SceneManager.GetActiveScene().name;
         public int BestScore => _bestScore;
+        public int BestKills => _bestKills;
+        public int BestRank => _bestRank;
+        public string BestGrade => _bestGrade;
         public float BestClearTimeSeconds => _bestClearTimeSeconds;
+        public int PlayerRank
+        {
+            get
+            {
+                RefreshStandingsCache();
+                return _cachedPlayerRank;
+            }
+        }
+        public int TotalParticipants
+        {
+            get
+            {
+                RefreshStandingsCache();
+                return _cachedTotalParticipants;
+            }
+        }
+        public float MatchTimeRemainingSeconds
+        {
+            get
+            {
+                int limit = TacOpsMatchSettings.FfaTimeLimitSeconds;
+                return limit <= 0 ? -1f : Mathf.Max(0f, limit - _currentStats.ElapsedSeconds);
+            }
+        }
+        public bool HasCompletedFfaMatch => _hasCompletedFfaMatch;
+        public FfaMatchCompletedEvent LastFfaMatchResult => _lastFfaMatchResult;
         public TacOpsArmoryShop ArmoryShop => _armoryShop;
         public bool IsPlayerRespawning => _isPlayerRespawning;
         public float PlayerRespawnRemaining => _playerRespawnRemaining;
@@ -231,6 +289,13 @@ namespace TacOps.Combat
 #endif
                 _currentStats.ElapsedSeconds += Time.deltaTime;
 
+                int timeLimitSec = TacOpsMatchSettings.FfaTimeLimitSeconds;
+                if (!_hasCompletedFfaMatch && timeLimitSec > 0 && _currentStats.ElapsedSeconds >= timeLimitSec)
+                {
+                    CompleteFfaMatch(FfaMatchEndReason.TimeLimitExpired);
+                    return;
+                }
+
                 if (_isPlayerRespawning)
                 {
                     // Use unscaledDeltaTime while Playing so death slow-mo never delays the 3.0s respawn clock or floor-thud audio sync,
@@ -327,6 +392,7 @@ namespace TacOps.Combat
         private FfaHudSnapshot BuildFfaHudSnapshot()
         {
             ResolvePlayerModulesIfNeeded();
+            RefreshStandingsCache();
             return new FfaHudSnapshot
             {
                 Kills = _ffaKills,
@@ -351,8 +417,109 @@ namespace TacOps.Combat
                 KillerWorldPosition = _isPlayerRespawning ? _activeDeathEvent.KillerWorldPosition : Vector3.zero,
                 HasKillerPosition = _isPlayerRespawning && _activeDeathEvent.HasKillerPosition,
                 LethalHitDirection = _isPlayerRespawning ? _activeDeathEvent.LethalHitDirection : Vector3.zero,
-                KilledByHeadshot = _isPlayerRespawning && _activeDeathEvent.KilledByHeadshot
+                KilledByHeadshot = _isPlayerRespawning && _activeDeathEvent.KilledByHeadshot,
+                PlayerRank = _cachedPlayerRank,
+                TotalParticipants = _cachedTotalParticipants,
+                LeaderKills = _cachedLeaderKills,
+                LeaderCallsign = _cachedLeaderCallsign,
+                KillTarget = TacOpsMatchSettings.FfaKillTarget,
+                TimeLimitSeconds = TacOpsMatchSettings.FfaTimeLimitSeconds,
+                MatchTimeRemainingSeconds = MatchTimeRemainingSeconds
             };
+        }
+
+        /// <summary>
+        /// Populates <paramref name="output"/> with the live FFA standings sorted by
+        /// Kills desc -> Score desc -> Deaths asc -> IsPlayer desc -> SlotId asc, assigning 1-based Rank.
+        /// Zero-GC when caller reuses its List buffer.
+        /// </summary>
+        public int GetFfaLeaderboard(List<FfaStandingEntry> output)
+        {
+            if (output == null)
+            {
+                return 0;
+            }
+
+            ResolvePlayerModulesIfNeeded();
+            output.Clear();
+
+            WeaponId playerWeapon = _weaponController != null && _weaponController.ActiveWeaponId != WeaponId.None
+                ? _weaponController.ActiveWeaponId
+                : WeaponId.M1911;
+            bool playerAlive = !_isPlayerRespawning && (_playerMotor == null || _playerMotor.IsAlive);
+
+            output.Add(new FfaStandingEntry
+            {
+                SlotId = 0,
+                Callsign = "OPERATOR",
+                IsPlayer = true,
+                IsAlive = playerAlive,
+                Role = EnemyRole.Commander,
+                CurrentWeaponId = playerWeapon,
+                Kills = _ffaKills,
+                Deaths = _ffaDeaths,
+                Score = _currentStats.Score,
+                Rank = 1
+            });
+
+            if (waveDirector != null)
+            {
+                waveDirector.CopyBotStandings(output);
+            }
+
+            // Deterministic zero-GC insertion sort
+            for (int i = 1; i < output.Count; i++)
+            {
+                FfaStandingEntry key = output[i];
+                int j = i - 1;
+                while (j >= 0 && CompareStandingEntries(output[j], key) > 0)
+                {
+                    output[j + 1] = output[j];
+                    j--;
+                }
+                output[j + 1] = key;
+            }
+
+            int pRank = 1;
+            for (int i = 0; i < output.Count; i++)
+            {
+                FfaStandingEntry row = output[i];
+                row.Rank = i + 1;
+                output[i] = row;
+                if (row.IsPlayer)
+                {
+                    pRank = row.Rank;
+                }
+            }
+
+            _cachedPlayerRank = pRank;
+            _cachedTotalParticipants = Mathf.Max(1, output.Count);
+            if (output.Count > 0)
+            {
+                _cachedLeaderKills = output[0].Kills;
+                _cachedLeaderCallsign = output[0].Callsign ?? "OPERATOR";
+            }
+            else
+            {
+                _cachedLeaderKills = 0;
+                _cachedLeaderCallsign = "OPERATOR";
+            }
+
+            return output.Count;
+        }
+
+        private void RefreshStandingsCache()
+        {
+            GetFfaLeaderboard(_leaderboardScratch);
+        }
+
+        private static int CompareStandingEntries(in FfaStandingEntry a, in FfaStandingEntry b)
+        {
+            if (a.Kills != b.Kills) return b.Kills.CompareTo(a.Kills);
+            if (a.Score != b.Score) return b.Score.CompareTo(a.Score);
+            if (a.Deaths != b.Deaths) return a.Deaths.CompareTo(b.Deaths);
+            if (a.IsPlayer != b.IsPlayer) return a.IsPlayer ? -1 : 1;
+            return a.SlotId.CompareTo(b.SlotId);
         }
 
         private void EnsureArmoryShopComponent()
@@ -442,6 +609,12 @@ namespace TacOps.Combat
             _isPlayerRespawning = false;
             _playerRespawnRemaining = 0f;
             _activeDeathEvent = default;
+            _hasCompletedFfaMatch = false;
+            _lastFfaMatchResult = default;
+            _cachedPlayerRank = 1;
+            _cachedTotalParticipants = 1 + TacOpsMatchSettings.BotCount;
+            _cachedLeaderKills = 0;
+            _cachedLeaderCallsign = "OPERATOR";
 
             EnsureArmoryShopComponent();
             ResolvePlayerModulesIfNeeded();
@@ -536,6 +709,11 @@ namespace TacOps.Combat
                 return;
             }
 
+            if (_currentState == GameState.Playing || _currentState == GameState.Paused)
+            {
+                RecordPersonalBestNow(victory: false);
+            }
+
             Time.timeScale = 1f;
             ResolveAudioManager()?.SetPlayerDeadMuffle(false);
             TacOpsServices.Audio?.SetPaused(false);
@@ -557,6 +735,11 @@ namespace TacOps.Combat
             if (_isReloadingScene)
             {
                 return;
+            }
+
+            if (_currentState == GameState.Playing || _currentState == GameState.Paused)
+            {
+                RecordPersonalBestNow(victory: false);
             }
 
             Time.timeScale = 1f;
@@ -590,7 +773,24 @@ namespace TacOps.Combat
                 return;
             }
 
-            if (!Application.CanStreamedLevelBeLoaded(sceneName))
+            if (_currentState == GameState.Playing || _currentState == GameState.Paused)
+            {
+                RecordPersonalBestNow(victory: false);
+            }
+
+            // Gracefully fall back (e.g. HarborDepot -> BreachHouse) if the requested scene is not yet in Build Settings.
+            string targetScene = TacOpsMapCatalog.ResolveLoadableSceneName(sceneName);
+            if (!Application.CanStreamedLevelBeLoaded(targetScene))
+            {
+                if (startDirectlyIntoMatch)
+                {
+                    StartMatch();
+                }
+                return;
+            }
+
+            bool usedFallback = !string.Equals(targetScene, sceneName, StringComparison.OrdinalIgnoreCase);
+            if (usedFallback && string.Equals(targetScene, SceneManager.GetActiveScene().name, StringComparison.OrdinalIgnoreCase))
             {
                 if (startDirectlyIntoMatch)
                 {
@@ -621,11 +821,16 @@ namespace TacOps.Combat
             TacOpsEvents.ResetAll();
             TacOpsServices.ResetAll();
 
-            SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
+            SceneManager.LoadScene(targetScene, LoadSceneMode.Single);
         }
 
         public void QuitApplication()
         {
+            if (_currentState == GameState.Playing || _currentState == GameState.Paused)
+            {
+                RecordPersonalBestNow(victory: false);
+            }
+
             Time.timeScale = 1f;
             SaveSettings(_currentSettings);
             SaveLoadout(_activeLoadout);
@@ -692,6 +897,7 @@ namespace TacOps.Combat
                     resolvedDeath = new PlayerDeathEvent
                     {
                         KillerName = nearestBot.Callsign,
+                        KillerSlotId = nearestBot.BotSlotId,
                         KillerWorldPosition = kPos,
                         HasKillerPosition = true,
                         LethalHitDirection = hitDir.normalized,
@@ -706,6 +912,7 @@ namespace TacOps.Combat
                     resolvedDeath = new PlayerDeathEvent
                     {
                         KillerName = TacOpsLoc.Get(LocKey.EnemyHostile),
+                        KillerSlotId = -1,
                         KillerWorldPosition = Vector3.zero,
                         HasKillerPosition = false,
                         LethalHitDirection = playerRoot != null ? -playerRoot.forward : Vector3.back,
@@ -716,11 +923,31 @@ namespace TacOps.Combat
                 }
             }
 
-            // Continuous FFA Brawl: enter 3.0s physical death collapse & respawn countdown without freezing gameplay!
+            if (resolvedDeath.KillerSlotId <= 0 && killerTransform != null)
+            {
+                TacOpsEnemyAI killerAi = killerTransform.GetComponent<TacOpsEnemyAI>()
+                    ?? killerTransform.GetComponentInParent<TacOpsEnemyAI>();
+                if (killerAi != null)
+                {
+                    resolvedDeath.KillerSlotId = killerAi.BotSlotId;
+                }
+            }
+
+            // Continuous FFA Brawl: update persistent death/killer-bot standings and check kill target!
             Time.timeScale = 1f;
             _ffaDeaths++;
+            _currentStats.Deaths = _ffaDeaths;
             _currentStats.CurrentStreak = 0;
-            RecordBestScores(victory: false);
+
+            int killerBotKills = waveDirector != null
+                ? waveDirector.RecordBotKilledPlayer(
+                    resolvedDeath.KillerSlotId,
+                    resolvedDeath.KillerName,
+                    resolvedDeath.KilledByHeadshot,
+                    resolvedDeath.KilledByExplosion)
+                : 0;
+
+            RecordPersonalBestNow(victory: false);
 
             _activeDeathEvent = resolvedDeath;
             _isPlayerRespawning = true;
@@ -753,6 +980,12 @@ namespace TacOps.Combat
             TacOpsEvents.RaisePlayerDeathDetailed(in _activeDeathEvent);
             TacOpsEvents.RaiseMatchStatsUpdated(in _currentStats);
             BroadcastFfaHudNow();
+
+            int killTarget = TacOpsMatchSettings.FfaKillTarget;
+            if (!_hasCompletedFfaMatch && killTarget > 0 && killerBotKills >= killTarget)
+            {
+                CompleteFfaMatch(FfaMatchEndReason.KillTargetReached);
+            }
         }
 
         private void CompletePlayerRespawn()
@@ -816,7 +1049,75 @@ namespace TacOps.Combat
 
         public void NotifyAllWavesCleared()
         {
-            // Continuous Free-For-All brawl never interrupts active play with a Wave-Clear Victory screen.
+            // Continuous Free-For-All brawl ends strictly via FfaKillTarget or FfaTimeLimitSeconds.
+        }
+
+        private void CompleteFfaMatch(FfaMatchEndReason reason)
+        {
+            if (_hasCompletedFfaMatch || _currentState != GameState.Playing)
+            {
+                return;
+            }
+
+            _hasCompletedFfaMatch = true;
+            _isPlayerRespawning = false;
+            _playerRespawnRemaining = 0f;
+            Time.timeScale = 1f;
+
+            if (_armoryShop != null && _armoryShop.IsShopOpen)
+            {
+                _armoryShop.CloseShop();
+            }
+
+            ResolveAudioManager()?.SetPlayerDeadMuffle(false);
+            TacOpsServices.Audio?.SetLowHealthFactor(0f);
+            TacOpsServices.Audio?.SetCombatIntensity(0.15f);
+
+            waveDirector?.HaltSpawnsForMatchEnd();
+
+            GetFfaLeaderboard(_leaderboardScratch);
+            int total = Mathf.Max(1, _leaderboardScratch.Count);
+            int playerRank = Mathf.Clamp(_cachedPlayerRank, 1, total);
+            FfaStandingEntry winner = _leaderboardScratch.Count > 0
+                ? _leaderboardScratch[0]
+                : new FfaStandingEntry { Callsign = "OPERATOR", Kills = _ffaKills, Score = _currentStats.Score, IsPlayer = true, Rank = 1 };
+
+            bool playerWon = playerRank == 1;
+            _currentStats.Deaths = _ffaDeaths;
+            _currentStats.FinalRank = playerRank;
+            _currentStats.TotalParticipants = total;
+            _currentStats.EndReason = reason;
+            _currentStats.Victory = playerWon;
+
+            string grade = ComputeFfaRatingGrade(in _currentStats, playerRank, total, playerWon);
+            int prevBestScore = _bestScore;
+            bool isNewBestScore = _currentStats.Score > 0 && _currentStats.Score > prevBestScore;
+            RecordPersonalBestNow(victory: playerWon, explicitRank: playerRank, explicitTotal: total, explicitGrade: grade);
+
+            _lastFfaMatchResult = new FfaMatchCompletedEvent
+            {
+                EndReason = reason,
+                PlayerWon = playerWon,
+                PlayerRank = playerRank,
+                TotalParticipants = total,
+                WinnerCallsign = winner.Callsign ?? "OPERATOR",
+                WinnerKills = winner.Kills,
+                WinnerScore = winner.Score,
+                KillTarget = TacOpsMatchSettings.FfaKillTarget,
+                TimeLimitSeconds = TacOpsMatchSettings.FfaTimeLimitSeconds,
+                ElapsedSeconds = _currentStats.ElapsedSeconds,
+                RatingGrade = grade,
+                IsNewBestScore = isNewBestScore,
+                PlayerStats = _currentStats
+            };
+
+            TacOpsServices.Audio?.PlayUI(playerWon ? SoundEventId.VictorySting : SoundEventId.DefeatSting, 0.90f);
+
+            TacOpsEvents.RaiseMatchStatsUpdated(in _currentStats);
+            BroadcastFfaHudNow();
+            TacOpsEvents.RaiseFfaMatchCompleted(in _lastFfaMatchResult);
+
+            ApplyStateTransition(playerWon ? GameState.Victory : GameState.Defeat, forceBroadcast: true);
         }
 
         // =========================================================================
@@ -1097,8 +1398,12 @@ namespace TacOps.Combat
                 Score = 0,
                 ElapsedSeconds = 0f,
                 WavesCleared = 0,
-                TotalWaves = TacOpsWaveDirector.TotalWaveCount,
-                Victory = false
+                TotalWaves = 1,
+                Victory = false,
+                Deaths = 0,
+                FinalRank = 1,
+                TotalParticipants = 1 + TacOpsMatchSettings.BotCount,
+                EndReason = FfaMatchEndReason.None
             };
         }
 
@@ -1150,14 +1455,25 @@ namespace TacOps.Combat
 
         private void HandleEnemyKilled(KillFeedEntry entry)
         {
-            if (_currentState != GameState.Playing)
+            if (_currentState != GameState.Playing || _hasCompletedFfaMatch)
             {
                 return;
             }
 
+            int killerBotKills = waveDirector != null
+                ? waveDirector.RecordBotKillFromFeed(in entry)
+                : 0;
+
+            int killTarget = TacOpsMatchSettings.FfaKillTarget;
+
             // Bot-vs-Bot kills carry ScoreAwarded == 0 and appear in the kill feed without inflating player Kills/Credits!
             if (entry.ScoreAwarded <= 0)
             {
+                if (killTarget > 0 && killerBotKills >= killTarget)
+                {
+                    CompleteFfaMatch(FfaMatchEndReason.KillTargetReached);
+                    return;
+                }
                 BroadcastFfaHudNow();
                 return;
             }
@@ -1176,6 +1492,12 @@ namespace TacOps.Combat
             }
 
             _armoryShop?.AddCredits(entry.ScoreAwarded);
+
+            if (killTarget > 0 && _ffaKills >= killTarget)
+            {
+                CompleteFfaMatch(FfaMatchEndReason.KillTargetReached);
+                return;
+            }
 
             TacOpsEvents.RaiseMatchStatsUpdated(in _currentStats);
             BroadcastFfaHudNow();
@@ -1415,6 +1737,26 @@ namespace TacOps.Combat
                         {
                             parsed.AutoReload = true;
                         }
+                        if (json.IndexOf("\"ShowDamageNumbers\"", StringComparison.Ordinal) < 0)
+                        {
+                            parsed.ShowDamageNumbers = true;
+                        }
+                        if (json.IndexOf("\"ShowRadialReloadArc\"", StringComparison.Ordinal) < 0)
+                        {
+                            parsed.ShowRadialReloadArc = true;
+                        }
+                        if (json.IndexOf("\"CrosshairStyle\"", StringComparison.Ordinal) < 0)
+                        {
+                            parsed.CrosshairStyle = UserSettingsData.CrosshairStyleClassic;
+                        }
+                        if (json.IndexOf("\"CrosshairThickness\"", StringComparison.Ordinal) < 0)
+                        {
+                            parsed.CrosshairThickness = 1.0f;
+                        }
+                        if (json.IndexOf("\"CrosshairOpacity\"", StringComparison.Ordinal) < 0)
+                        {
+                            parsed.CrosshairOpacity = 0.90f;
+                        }
                         _currentSettings = SanitizeSettings(parsed);
                     }
                     catch
@@ -1434,6 +1776,39 @@ namespace TacOps.Combat
             {
                 _currentSettings.AutoReload = PlayerPrefs.GetInt(PrefKeyAutoReload, 1) == 1;
             }
+            if (PlayerPrefs.HasKey(PrefKeyToggleAds))
+            {
+                _currentSettings.ToggleAds = PlayerPrefs.GetInt(PrefKeyToggleAds, 0) == 1;
+            }
+            if (PlayerPrefs.HasKey(PrefKeyToggleCrouch))
+            {
+                _currentSettings.ToggleCrouch = PlayerPrefs.GetInt(PrefKeyToggleCrouch, 0) == 1;
+            }
+            if (PlayerPrefs.HasKey(PrefKeyToggleLean))
+            {
+                _currentSettings.ToggleLean = PlayerPrefs.GetInt(PrefKeyToggleLean, 0) == 1;
+            }
+            if (PlayerPrefs.HasKey(PrefKeyShowDamageNumbers))
+            {
+                _currentSettings.ShowDamageNumbers = PlayerPrefs.GetInt(PrefKeyShowDamageNumbers, 1) == 1;
+            }
+            if (PlayerPrefs.HasKey(PrefKeyShowRadialReloadArc))
+            {
+                _currentSettings.ShowRadialReloadArc = PlayerPrefs.GetInt(PrefKeyShowRadialReloadArc, 1) == 1;
+            }
+            if (PlayerPrefs.HasKey(PrefKeyCrosshairStyle))
+            {
+                _currentSettings.CrosshairStyle = PlayerPrefs.GetInt(PrefKeyCrosshairStyle, UserSettingsData.CrosshairStyleClassic);
+            }
+            if (PlayerPrefs.HasKey(PrefKeyCrosshairThickness))
+            {
+                _currentSettings.CrosshairThickness = PlayerPrefs.GetFloat(PrefKeyCrosshairThickness, 1.0f);
+            }
+            if (PlayerPrefs.HasKey(PrefKeyCrosshairOpacity))
+            {
+                _currentSettings.CrosshairOpacity = PlayerPrefs.GetFloat(PrefKeyCrosshairOpacity, 0.90f);
+            }
+            _currentSettings = SanitizeSettings(_currentSettings);
 
             // Apply persisted language immediately on Awake so all UI and combat text initializes cleanly
             TacOpsLoc.SetLanguage(_currentSettings.Language, forceNotify: true);
@@ -1472,33 +1847,213 @@ namespace TacOps.Combat
                 _activeLoadout.ReticleColor = savedReticle;
             }
 
-            _bestScore = Mathf.Max(0, PlayerPrefs.GetInt(PrefKeyBestScore, 0));
-            _bestClearTimeSeconds = Mathf.Max(0f, PlayerPrefs.GetFloat(PrefKeyBestTime, 0f));
+            EnsureLegacyWaveBestRetired();
+            string activeMap = SceneManager.GetActiveScene().name;
+            MapPersonalBest mapBest = GetMapPersonalBest(activeMap);
+            _bestScore = mapBest.BestScore;
+            _bestKills = mapBest.BestKills;
+            _bestRank = mapBest.BestRank;
+            _bestGrade = mapBest.BestGrade;
+            _bestClearTimeSeconds = mapBest.BestTimeSeconds;
+            MirrorActiveMapBestToLegacyKeys(in mapBest);
         }
 
-        private void RecordBestScores(bool victory)
+        /// <summary>
+        /// One-time migration retiring stale legacy Wave-era best keys (e.g. legacy 06:16 Wave clear time)
+        /// in favor of clean per-map FFA personal bests under v2 keys.
+        /// </summary>
+        private static void EnsureLegacyWaveBestRetired()
         {
+            if (PlayerPrefs.GetInt(PrefKeyLegacyWaveBestRetired, 0) == 1)
+            {
+                return;
+            }
+
+            PlayerPrefs.DeleteKey(PrefKeyBestScore);
+            PlayerPrefs.DeleteKey(PrefKeyBestTime);
+            PlayerPrefs.DeleteKey(PrefKeyLegacyShellScore);
+            PlayerPrefs.DeleteKey(PrefKeyLegacyShellGrade);
+            PlayerPrefs.DeleteKey(PrefKeyLegacyShellTime);
+            PlayerPrefs.DeleteKey(PrefKeyLegacyShellWave);
+            PlayerPrefs.SetInt(PrefKeyLegacyWaveBestRetired, 1);
+            PlayerPrefs.Save();
+        }
+
+        private static string NormalizeMapPrefKey(string sceneName)
+        {
+            if (TacOpsMapCatalog.IsHarborDepot(sceneName)) return TacOpsMapCatalog.HarborDepotSceneName;
+            if (TacOpsMapCatalog.IsKillhouse(sceneName)) return TacOpsMapCatalog.KillhouseSceneName;
+            if (TacOpsMapCatalog.IsBreachHouse(sceneName)) return TacOpsMapCatalog.BreachHouseSceneName;
+            return string.IsNullOrEmpty(sceneName) ? TacOpsMapCatalog.BreachHouseSceneName : sceneName.Trim();
+        }
+
+        /// <summary>
+        /// Reads the persisted per-map FFA Personal Best record (automatically retiring stale legacy Wave data once).
+        /// </summary>
+        public static MapPersonalBest GetMapPersonalBest(string sceneName)
+        {
+            EnsureLegacyWaveBestRetired();
+            string key = NormalizeMapPrefKey(sceneName);
+            int score = Mathf.Max(0, PlayerPrefs.GetInt(PrefPrefixFfaBestScore + key, 0));
+            int kills = Mathf.Max(0, PlayerPrefs.GetInt(PrefPrefixFfaBestKills + key, 0));
+            float time = Mathf.Max(0f, PlayerPrefs.GetFloat(PrefPrefixFfaBestTime + key, 0f));
+            int rank = Mathf.Max(0, PlayerPrefs.GetInt(PrefPrefixFfaBestRank + key, 0));
+            string grade = PlayerPrefs.GetString(PrefPrefixFfaBestGrade + key, "--");
+            if (string.IsNullOrEmpty(grade) || (score <= 0 && kills <= 0))
+            {
+                grade = "--";
+            }
+
+            return new MapPersonalBest
+            {
+                SceneName = key,
+                BestScore = score,
+                BestKills = kills,
+                BestTimeSeconds = time,
+                BestRank = rank,
+                BestGrade = grade
+            };
+        }
+
+        /// <summary>
+        /// Computes a fair FFA tactical rating grade (S / A / B / C / D) factoring rank placement,
+        /// K/D efficiency, headshot rate, accuracy, and streak.
+        /// </summary>
+        public static string ComputeFfaRatingGrade(in MatchStats stats, int playerRank, int totalParticipants, bool playerWon)
+        {
+            if (stats.Kills <= 0 && stats.Score <= 0)
+            {
+                return "D";
+            }
+
+            int safeTotal = Mathf.Max(1, totalParticipants);
+            int safeRank = Mathf.Clamp(playerRank <= 0 ? safeTotal : playerRank, 1, safeTotal);
+            float placementNorm = safeTotal > 1 ? 1f - ((safeRank - 1f) / (safeTotal - 1f)) : 1f;
+            float kd = stats.Deaths > 0 ? (float)stats.Kills / stats.Deaths : stats.Kills;
+            float hsRatio = stats.Kills > 0 ? (float)stats.Headshots / stats.Kills : 0f;
+
+            float composite = 0f;
+            composite += placementNorm * 34f;
+            composite += Mathf.Clamp01(kd / 3.0f) * 24f;
+            composite += Mathf.Clamp(stats.AccuracyPercent, 0f, 60f) * 0.35f;
+            composite += Mathf.Clamp01(hsRatio) * 14f;
+            composite += Mathf.Clamp01(stats.BestStreak / 8f) * 10f;
+            if (playerWon) composite += 10f;
+
+            if (composite >= 78f) return "S";
+            if (composite >= 60f) return "A";
+            if (composite >= 42f) return "B";
+            if (composite >= 24f) return "C";
+            return "D";
+        }
+
+        private static int GetGradeOrder(string grade)
+        {
+            switch (grade)
+            {
+                case "S": return 5;
+                case "A": return 4;
+                case "B": return 3;
+                case "C": return 2;
+                case "D": return 1;
+                default:  return 0;
+            }
+        }
+
+        /// <summary>
+        /// Persists the current session's per-map FFA personal bests (called on victory, death, redeploy, map switch, return-to-title, and quit).
+        /// </summary>
+        public void RecordPersonalBestNow(bool victory = false)
+        {
+            RefreshStandingsCache();
+            string grade = ComputeFfaRatingGrade(in _currentStats, _cachedPlayerRank, _cachedTotalParticipants, victory);
+            RecordPersonalBestNow(victory, _cachedPlayerRank, _cachedTotalParticipants, grade);
+        }
+
+        private void RecordPersonalBestNow(bool victory, int explicitRank, int explicitTotal, string explicitGrade)
+        {
+            if (_currentStats.Score <= 0 && _currentStats.Kills <= 0 && !victory)
+            {
+                return;
+            }
+
+            EnsureLegacyWaveBestRetired();
+            string key = NormalizeMapPrefKey(SceneManager.GetActiveScene().name);
+            MapPersonalBest best = GetMapPersonalBest(key);
             bool changed = false;
 
-            if (_currentStats.Score > _bestScore)
+            bool hasWinTime = PlayerPrefs.GetInt(PrefPrefixFfaHasWinTime + key, 0) == 1;
+            bool isNewHighScore = _currentStats.Score > best.BestScore;
+
+            if (isNewHighScore)
             {
-                _bestScore = _currentStats.Score;
-                PlayerPrefs.SetInt(PrefKeyBestScore, _bestScore);
+                best.BestScore = _currentStats.Score;
+                PlayerPrefs.SetInt(PrefPrefixFfaBestScore + key, best.BestScore);
                 changed = true;
             }
 
-            if (victory && _currentStats.ElapsedSeconds > 1f &&
-                (_bestClearTimeSeconds <= 0.1f || _currentStats.ElapsedSeconds < _bestClearTimeSeconds))
+            if (_currentStats.Kills > best.BestKills)
             {
-                _bestClearTimeSeconds = _currentStats.ElapsedSeconds;
-                PlayerPrefs.SetFloat(PrefKeyBestTime, _bestClearTimeSeconds);
+                best.BestKills = _currentStats.Kills;
+                PlayerPrefs.SetInt(PrefPrefixFfaBestKills + key, best.BestKills);
                 changed = true;
             }
+
+            if (_currentStats.ElapsedSeconds > 1f)
+            {
+                if (victory && (!hasWinTime || best.BestTimeSeconds <= 0.1f || _currentStats.ElapsedSeconds < best.BestTimeSeconds))
+                {
+                    best.BestTimeSeconds = _currentStats.ElapsedSeconds;
+                    PlayerPrefs.SetFloat(PrefPrefixFfaBestTime + key, best.BestTimeSeconds);
+                    PlayerPrefs.SetInt(PrefPrefixFfaHasWinTime + key, 1);
+                    changed = true;
+                }
+                else if (!hasWinTime && (isNewHighScore || best.BestTimeSeconds <= 0.1f))
+                {
+                    best.BestTimeSeconds = _currentStats.ElapsedSeconds;
+                    PlayerPrefs.SetFloat(PrefPrefixFfaBestTime + key, best.BestTimeSeconds);
+                    changed = true;
+                }
+            }
+
+            int safeRank = explicitRank > 0 ? Mathf.Clamp(explicitRank, 1, Mathf.Max(1, explicitTotal)) : 0;
+            if (safeRank > 0 && (best.BestRank <= 0 || safeRank < best.BestRank))
+            {
+                best.BestRank = safeRank;
+                PlayerPrefs.SetInt(PrefPrefixFfaBestRank + key, best.BestRank);
+                changed = true;
+            }
+
+            string candidateGrade = string.IsNullOrEmpty(explicitGrade)
+                ? ComputeFfaRatingGrade(in _currentStats, safeRank, explicitTotal, victory)
+                : explicitGrade;
+            if (GetGradeOrder(candidateGrade) > GetGradeOrder(best.BestGrade))
+            {
+                best.BestGrade = candidateGrade;
+                PlayerPrefs.SetString(PrefPrefixFfaBestGrade + key, best.BestGrade);
+                changed = true;
+            }
+
+            _bestScore = best.BestScore;
+            _bestKills = best.BestKills;
+            _bestRank = best.BestRank;
+            _bestGrade = best.BestGrade;
+            _bestClearTimeSeconds = best.BestTimeSeconds;
 
             if (changed)
             {
+                MirrorActiveMapBestToLegacyKeys(in best);
                 PlayerPrefs.Save();
             }
+        }
+
+        private static void MirrorActiveMapBestToLegacyKeys(in MapPersonalBest best)
+        {
+            PlayerPrefs.SetInt(PrefKeyBestScore, best.BestScore);
+            PlayerPrefs.SetFloat(PrefKeyBestTime, best.BestTimeSeconds);
+            PlayerPrefs.SetInt(PrefKeyLegacyShellScore, best.BestScore);
+            PlayerPrefs.SetString(PrefKeyLegacyShellGrade, best.HasRecord ? best.BestGrade : "--");
+            PlayerPrefs.SetFloat(PrefKeyLegacyShellTime, best.BestTimeSeconds);
         }
 
         private static void SaveSettings(in UserSettingsData settings)
@@ -1507,6 +2062,14 @@ namespace TacOps.Combat
             PlayerPrefs.SetInt(PrefKeyLanguage, (int)settings.Language);
             PlayerPrefs.SetInt(PrefKeyAutoReload, settings.AutoReload ? 1 : 0);
             PlayerPrefs.SetInt(PrefKeyReticleV2, (int)settings.ReticleColor);
+            PlayerPrefs.SetInt(PrefKeyToggleAds, settings.ToggleAds ? 1 : 0);
+            PlayerPrefs.SetInt(PrefKeyToggleCrouch, settings.ToggleCrouch ? 1 : 0);
+            PlayerPrefs.SetInt(PrefKeyToggleLean, settings.ToggleLean ? 1 : 0);
+            PlayerPrefs.SetInt(PrefKeyShowDamageNumbers, settings.ShowDamageNumbers ? 1 : 0);
+            PlayerPrefs.SetInt(PrefKeyShowRadialReloadArc, settings.ShowRadialReloadArc ? 1 : 0);
+            PlayerPrefs.SetInt(PrefKeyCrosshairStyle, Mathf.Clamp(settings.CrosshairStyle, 0, 2));
+            PlayerPrefs.SetFloat(PrefKeyCrosshairThickness, settings.CrosshairThickness);
+            PlayerPrefs.SetFloat(PrefKeyCrosshairOpacity, settings.CrosshairOpacity);
             PlayerPrefs.Save();
         }
 
@@ -1526,6 +2089,9 @@ namespace TacOps.Combat
             s.SfxVolume = Mathf.Clamp01(s.SfxVolume);
             s.MusicVolume = Mathf.Clamp01(s.MusicVolume);
             s.Language = s.Language == GameLanguage.EnUs ? GameLanguage.EnUs : GameLanguage.ZhCn;
+            s.CrosshairStyle = Mathf.Clamp(s.CrosshairStyle, UserSettingsData.CrosshairStyleClassic, UserSettingsData.CrosshairStyleCompact);
+            s.CrosshairThickness = Mathf.Clamp(s.CrosshairThickness <= 0.01f ? 1.0f : s.CrosshairThickness, 0.6f, 1.8f);
+            s.CrosshairOpacity = Mathf.Clamp(s.CrosshairOpacity <= 0.01f ? 0.90f : s.CrosshairOpacity, 0.25f, 1.0f);
             return s;
         }
 

@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_Wpn_SR7_PiPLens
+  m_Shader: {fileID: 4800000, guid: 2b46543c7bbb9b7458e5b34d60b9884a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2005
+  stringTagMap:
+    RenderType: Opaque
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _ReticleTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ScopeRT:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AdsBlend: 0
+    - _BarrelDistortion: 0.045
+    - _DotRadiusUV: 0.003
+    - _ReticleScale: 1.1
+    - _ShadowRadius: 0.975
+    - _ShadowSoftness: 0.145
+    m_Colors:
+    - _EyeOffset: {r: 0, g: 0, b: 0, a: 0}
+    - _GlassReflectionColor: {r: 0.022, g: 0.036, b: 0.052, a: 1}
+    - _LensTint: {r: 0.975, g: 0.992, b: 1.012, a: 1}
+    - _ReticleDotColor: {r: 0.902, g: 0.141, b: 0.161, a: 1}
+    - _RimFresnelColor: {r: 0.14, g: 0.34, b: 0.42, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

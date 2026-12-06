@@ -954,3 +954,243 @@ MonoBehaviour:
     CombatHeatDelta: 0.22
     ShellCasingDelay: 0.4
     EmitShellCasingEcho: 1
+  HitBodyV10:
+    EventId: 13
+    Clips:
+    - {fileID: 8300000, guid: cdaf41a19c364d94ba308d6e240f89e4, type: 3}
+    - {fileID: 8300000, guid: 07a94de057e9f2749b6aad2684a7d029, type: 3}
+    - {fileID: 8300000, guid: 70b353446c8405d418fbe07943f2b0a4, type: 3}
+    Bus: 1
+    Volume: 0.94
+    PitchMin: 0.98
+    PitchMax: 1.02
+    SpatialBlend: 0
+    MinDistance: 1.5
+    MaxDistance: 40
+    Priority: 2
+    DuckStrength: 0
+    DuckDuration: 0.16
+  HitArmorV10:
+    EventId: 13
+    Clips:
+    - {fileID: 8300000, guid: 648606c7fd1c3fd4a82718280489eabe, type: 3}
+    - {fileID: 8300000, guid: 02f9e268fae02094aa7d21f4c1f050a2, type: 3}
+    Bus: 1
+    Volume: 0.96
+    PitchMin: 0.98
+    PitchMax: 1.02
+    SpatialBlend: 0
+    MinDistance: 1.5
+    MaxDistance: 40
+    Priority: 2
+    DuckStrength: 0
+    DuckDuration: 0.16
+  HitHeadshotV10:
+    EventId: 14
+    Clips:
+    - {fileID: 8300000, guid: 8e0e86fdc2cc45443822749499747731, type: 3}
+    - {fileID: 8300000, guid: e85ac8b8111cdb04396d296f08f086eb, type: 3}
+    Bus: 1
+    Volume: 1.04
+    PitchMin: 0.98
+    PitchMax: 1.02
+    SpatialBlend: 0
+    MinDistance: 1.5
+    MaxDistance: 40
+    Priority: 1
+    DuckStrength: 0
+    DuckDuration: 0.18
+  ArmorBreakV10:
+    EventId: 14
+    Clips:
+    - {fileID: 8300000, guid: 02636ef68a46ff14b9b08c6a1aa8f8a8, type: 3}
+    - {fileID: 8300000, guid: a9a1873eb0408714aac42ccb66ac21f3, type: 3}
+    Bus: 1
+    Volume: 1.05
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0
+    MinDistance: 1.5
+    MaxDistance: 40
+    Priority: 1
+    DuckStrength: 0.24
+    DuckDuration: 0.16
+  KillConfirmV10:
+    EventId: 15
+    Clips:
+    - {fileID: 8300000, guid: a5f73148df90cda45b85feb28da550cc, type: 3}
+    - {fileID: 8300000, guid: 150338388d256eb468827dcd93a2820e, type: 3}
+    Bus: 1
+    Volume: 1.02
+    PitchMin: 0.99
+    PitchMax: 1.01
+    SpatialBlend: 0
+    MinDistance: 1.5
+    MaxDistance: 40
+    Priority: 1
+    DuckStrength: 0.28
+    DuckDuration: 0.18
+  KillHeadshotV10:
+    EventId: 15
+    Clips:
+    - {fileID: 8300000, guid: 009360c79729225499d219875eb99a63, type: 3}
+    - {fileID: 8300000, guid: b2c7239fced62ec468178908b1f8dc0b, type: 3}
+    Bus: 1
+    Volume: 1.08
+    PitchMin: 0.99
+    PitchMax: 1.01
+    SpatialBlend: 0
+    MinDistance: 1.5
+    MaxDistance: 40
+    Priority: 1
+    DuckStrength: 0.34
+    DuckDuration: 0.22
+  MultiKillChimeV10:
+    EventId: 15
+    Clips:
+    - {fileID: 8300000, guid: d334ca6ea580502459fd3b8a4baf7d2c, type: 3}
+    Bus: 1
+    Volume: 0.78
+    PitchMin: 1
+    PitchMax: 1
+    SpatialBlend: 0
+    MinDistance: 1.5
+    MaxDistance: 40
+    Priority: 1
+    DuckStrength: 0
+    DuckDuration: 0.18
+  LowAmmoTickV10:
+    EventId: 0
+    Clips:
+    - {fileID: 8300000, guid: 78dee473f68413d40a4ddc16999721d3, type: 3}
+    - {fileID: 8300000, guid: 80bba7841967673409bc2414d714a370, type: 3}
+    Bus: 1
+    Volume: 0.64
+    PitchMin: 0.98
+    PitchMax: 1.02
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 20
+    Priority: 6
+    DuckStrength: 0
+    DuckDuration: 0.1
+  SlideBoostV10:
+    EventId: 21
+    Clips:
+    - {fileID: 8300000, guid: 9b0d739e87b94c24ca0b0d412d485693, type: 3}
+    - {fileID: 8300000, guid: 885d9117bf4e51b4eadd2e22f1b1ef75, type: 3}
+    Bus: 0
+    Volume: 0.88
+    PitchMin: 0.96
+    PitchMax: 1.04
+    SpatialBlend: 0.22
+    MinDistance: 1.5
+    MaxDistance: 24
+    Priority: 10
+    DuckStrength: 0
+    DuckDuration: 0.16
+  WeaponThumpSubV10: {fileID: 8300000, guid: 8ee660be5c5562d4eb1725184a45cc6d, type: 3}
+  VaultMantleV13:
+    EventId: 0
+    Clips:
+    - {fileID: 8300000, guid: bb276a70072ce824487a813bcf14797b, type: 3}
+    - {fileID: 8300000, guid: 947df81b33b830246bb1cd8c2316ee64, type: 3}
+    Bus: 0
+    Volume: 0.86
+    PitchMin: 0.96
+    PitchMax: 1.04
+    SpatialBlend: 0.25
+    MinDistance: 1.5
+    MaxDistance: 22
+    Priority: 12
+    DuckStrength: 0
+    DuckDuration: 0.14
+  WeaponInspectV13:
+    EventId: 0
+    Clips:
+    - {fileID: 8300000, guid: 75458055944c7d44f916f1ebad036a21, type: 3}
+    Bus: 0
+    Volume: 0.56
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0.14
+    MinDistance: 1
+    MaxDistance: 12
+    Priority: 36
+    DuckStrength: 0
+    DuckDuration: 0.1
+  PlayerHelmetAbsorbV13:
+    EventId: 0
+    Clips:
+    - {fileID: 8300000, guid: bed1efc349080e34e8985bebf07f3d3e, type: 3}
+    - {fileID: 8300000, guid: f33e64b67f754a8479a81010bb852b0d, type: 3}
+    Bus: 1
+    Volume: 1.02
+    PitchMin: 0.96
+    PitchMax: 1.04
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 20
+    Priority: 1
+    DuckStrength: 0.26
+    DuckDuration: 0.18
+  PlayerBodyArmorHitV13:
+    EventId: 0
+    Clips:
+    - {fileID: 8300000, guid: 043187e0535ce3343a0433cea60f7fdf, type: 3}
+    - {fileID: 8300000, guid: d9e7b20580778d648924dc8c748fd411, type: 3}
+    Bus: 1
+    Volume: 0.96
+    PitchMin: 0.95
+    PitchMax: 1.05
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 20
+    Priority: 2
+    DuckStrength: 0.16
+    DuckDuration: 0.12
+  DistantRifleCrackV13:
+    EventId: 0
+    Clips:
+    - {fileID: 8300000, guid: 215cc79ff53eea64099367700572d51a, type: 3}
+    - {fileID: 8300000, guid: 27dbd3a55112c114e83108921a11515b, type: 3}
+    Bus: 0
+    Volume: 0.72
+    PitchMin: 0.94
+    PitchMax: 1.06
+    SpatialBlend: 0.92
+    MinDistance: 28
+    MaxDistance: 160
+    Priority: 54
+    DuckStrength: 0
+    DuckDuration: 0.18
+  DistantHeavyBoomV13:
+    EventId: 0
+    Clips:
+    - {fileID: 8300000, guid: bda48a5bcd1ccc94580fa50ffe6d2e98, type: 3}
+    - {fileID: 8300000, guid: 7a8f1c6cd86ce484b8fdc9bf1b5b421d, type: 3}
+    Bus: 0
+    Volume: 0.86
+    PitchMin: 0.93
+    PitchMax: 1.05
+    SpatialBlend: 0.92
+    MinDistance: 34
+    MaxDistance: 195
+    Priority: 44
+    DuckStrength: 0
+    DuckDuration: 0.22
+  IndoorTailSlapV13:
+    EventId: 0
+    Clips:
+    - {fileID: 8300000, guid: 42d41cdc7fed0ef459697875b6798dfb, type: 3}
+    - {fileID: 8300000, guid: 8d9a509a0d0a35e42bce5215e7a7d813, type: 3}
+    Bus: 0
+    Volume: 0.58
+    PitchMin: 0.95
+    PitchMax: 1.05
+    SpatialBlend: 0.24
+    MinDistance: 2
+    MaxDistance: 45
+    Priority: 14
+    DuckStrength: 0
+    DuckDuration: 0.14
