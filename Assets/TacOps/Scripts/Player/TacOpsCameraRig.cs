@@ -3,6 +3,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using Unity.Cinemachine;
 using TacOps.Contracts;
+using TacOps.Core;
 
 namespace TacOps.Player
 {
@@ -333,6 +334,7 @@ namespace TacOps.Player
             TacOpsEvents.OnGameStateChanged += HandleGameStateChanged;
             TacOpsEvents.OnCameraImpulseRequested += HandleCameraImpulseRequested;
             TacOpsEvents.OnHitstopRequested += HandleHitstopRequested;
+            TacOpsGraphicsSettings.OnQualityPresetChanged += HandleGraphicsQualityPresetChanged;
 
             if (TacOpsServices.GameLoop != null)
             {
@@ -357,6 +359,7 @@ namespace TacOps.Player
             TacOpsEvents.OnGameStateChanged -= HandleGameStateChanged;
             TacOpsEvents.OnCameraImpulseRequested -= HandleCameraImpulseRequested;
             TacOpsEvents.OnHitstopRequested -= HandleHitstopRequested;
+            TacOpsGraphicsSettings.OnQualityPresetChanged -= HandleGraphicsQualityPresetChanged;
 
             CancelHitstopSafely();
             CancelDeathSlowMoSafely();
@@ -1992,7 +1995,8 @@ namespace TacOps.Player
                     sRGB = true
                 };
 #else
-                int rtSize = PipScopeRenderTextureSize;
+                TacOpsGraphicsSettings.GetPipScopeConfig(out int presetRtSize, out int desiredMsaa, out _);
+                int rtSize = Mathf.Clamp(presetRtSize, 512, PipScopeRenderTextureSize);
                 RenderTextureFormat rtFormat;
                 if (mainCamera.allowHDR && SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.DefaultHDR))
                 {
@@ -2008,7 +2012,6 @@ namespace TacOps.Player
                 }
                 _scopeRtIsHdr = rtFormat != RenderTextureFormat.ARGB32;
 
-                int desiredMsaa = 4;
                 var desc = new RenderTextureDescriptor(rtSize, rtSize, rtFormat, 24)
                 {
                     msaaSamples = desiredMsaa,
@@ -2068,7 +2071,8 @@ namespace TacOps.Player
 #if UNITY_WEBGL
                 scopeUacd.renderShadows = false;
 #else
-                scopeUacd.renderShadows = true;
+                TacOpsGraphicsSettings.GetPipScopeConfig(out _, out _, out bool scopeShadows);
+                scopeUacd.renderShadows = scopeShadows;
 #endif
                 scopeUacd.antialiasing = AntialiasingMode.None;
                 scopeUacd.requiresColorOption = CameraOverrideOption.UsePipelineSettings;
@@ -2078,8 +2082,41 @@ namespace TacOps.Player
             else if (_scopeRenderCamera.targetTexture != _scopeRenderTexture)
             {
                 _scopeRenderCamera.targetTexture = _scopeRenderTexture;
+                _scopeRenderCamera.allowMSAA = _scopeRenderTexture.antiAliasing > 1;
                 _scopeRenderCamera.aspect = 1.0f;
             }
+        }
+
+        private void HandleGraphicsQualityPresetChanged(int preset)
+        {
+            _ = preset;
+#if !UNITY_WEBGL
+            if (_scopeRenderCamera != null && _scopeRenderCamera.TryGetComponent<UniversalAdditionalCameraData>(out UniversalAdditionalCameraData scopeUacd))
+            {
+                TacOpsGraphicsSettings.GetPipScopeConfig(out _, out _, out bool scopeShadows);
+                scopeUacd.renderShadows = scopeShadows;
+            }
+
+            if (_scopeRenderTexture != null)
+            {
+                TacOpsGraphicsSettings.GetPipScopeConfig(out int desiredSize, out int desiredMsaa, out _);
+                int clampedSize = Mathf.Clamp(desiredSize, 512, PipScopeRenderTextureSize);
+                if (_scopeRenderTexture.width != clampedSize || _scopeRenderTexture.antiAliasing != Mathf.Max(1, desiredMsaa))
+                {
+                    if (_scopeRenderCamera != null)
+                    {
+                        _scopeRenderCamera.targetTexture = null;
+                    }
+                    _scopeRenderTexture.Release();
+                    Destroy(_scopeRenderTexture);
+                    _scopeRenderTexture = null;
+                    if (_pipScopeRequestedActive)
+                    {
+                        EnsurePipScopeCameraAndRenderTexture();
+                    }
+                }
+            }
+#endif
         }
 
         private void EnsureScopePeripheralDofVolume()

@@ -8,6 +8,7 @@ using UnityEngine.SceneManagement;
 using TacOps.AI;
 using TacOps.Audio;
 using TacOps.Contracts;
+using TacOps.Core;
 using TacOps.Destruction;
 using TacOps.Player;
 using TacOps.UI;
@@ -38,6 +39,8 @@ namespace TacOps.Combat
         private const string PrefKeyCrosshairStyle = "TacOps_CrosshairStyle_v1";
         private const string PrefKeyCrosshairThickness = "TacOps_CrosshairThickness_v1";
         private const string PrefKeyCrosshairOpacity = "TacOps_CrosshairOpacity_v1";
+        private const string PrefKeyGraphicsQuality = TacOpsGraphicsSettings.PrefKeyGraphicsQuality;
+        private const string PrefKeyTargetFpsLimit = TacOpsGraphicsSettings.PrefKeyTargetFpsLimit;
         private const string PrefKeyLoadout = "TacOps_Loadout_v1";
         private const string PrefKeyBestScore = "TacOps_BestScore_v1";
         private const string PrefKeyBestTime = "TacOps_BestClearTime_v1";
@@ -586,6 +589,7 @@ namespace TacOps.Combat
         {
             _currentSettings = SanitizeSettings(settings);
             SaveSettings(_currentSettings);
+            TacOpsGraphicsSettings.Apply(_currentSettings.GraphicsQuality, _currentSettings.TargetFpsLimit);
             TacOpsLoc.SetLanguage(_currentSettings.Language);
             TacOpsServices.Audio?.ApplySettings(in _currentSettings);
             TacOpsEvents.RaiseSettingsChanged(in _currentSettings);
@@ -1808,9 +1812,17 @@ namespace TacOps.Combat
             {
                 _currentSettings.CrosshairOpacity = PlayerPrefs.GetFloat(PrefKeyCrosshairOpacity, 0.90f);
             }
+            // Guard legacy JSON (which lacked graphics/FPS fields and deserializes int as 0) so existing users default to Balanced + VSync.
+            _currentSettings.GraphicsQuality = PlayerPrefs.HasKey(PrefKeyGraphicsQuality)
+                ? PlayerPrefs.GetInt(PrefKeyGraphicsQuality, UserSettingsData.GraphicsPresetBalanced)
+                : UserSettingsData.GraphicsPresetBalanced;
+            _currentSettings.TargetFpsLimit = PlayerPrefs.HasKey(PrefKeyTargetFpsLimit)
+                ? PlayerPrefs.GetInt(PrefKeyTargetFpsLimit, UserSettingsData.FpsLimitVSync)
+                : UserSettingsData.FpsLimitVSync;
             _currentSettings = SanitizeSettings(_currentSettings);
 
-            // Apply persisted language immediately on Awake so all UI and combat text initializes cleanly
+            // Apply persisted graphics preset, FPS cap, and language immediately on Awake
+            TacOpsGraphicsSettings.Apply(_currentSettings.GraphicsQuality, _currentSettings.TargetFpsLimit);
             TacOpsLoc.SetLanguage(_currentSettings.Language, forceNotify: true);
 
             _activeLoadout = LoadoutSelection.Default;
@@ -2070,6 +2082,8 @@ namespace TacOps.Combat
             PlayerPrefs.SetInt(PrefKeyCrosshairStyle, Mathf.Clamp(settings.CrosshairStyle, 0, 2));
             PlayerPrefs.SetFloat(PrefKeyCrosshairThickness, settings.CrosshairThickness);
             PlayerPrefs.SetFloat(PrefKeyCrosshairOpacity, settings.CrosshairOpacity);
+            PlayerPrefs.SetInt(PrefKeyGraphicsQuality, TacOpsGraphicsSettings.NormalizeQualityPreset(settings.GraphicsQuality));
+            PlayerPrefs.SetInt(PrefKeyTargetFpsLimit, TacOpsGraphicsSettings.NormalizeFpsLimit(settings.TargetFpsLimit));
             PlayerPrefs.Save();
         }
 
@@ -2092,6 +2106,8 @@ namespace TacOps.Combat
             s.CrosshairStyle = Mathf.Clamp(s.CrosshairStyle, UserSettingsData.CrosshairStyleClassic, UserSettingsData.CrosshairStyleCompact);
             s.CrosshairThickness = Mathf.Clamp(s.CrosshairThickness <= 0.01f ? 1.0f : s.CrosshairThickness, 0.6f, 1.8f);
             s.CrosshairOpacity = Mathf.Clamp(s.CrosshairOpacity <= 0.01f ? 0.90f : s.CrosshairOpacity, 0.25f, 1.0f);
+            s.GraphicsQuality = TacOpsGraphicsSettings.NormalizeQualityPreset(s.GraphicsQuality);
+            s.TargetFpsLimit = TacOpsGraphicsSettings.NormalizeFpsLimit(s.TargetFpsLimit);
             return s;
         }
 

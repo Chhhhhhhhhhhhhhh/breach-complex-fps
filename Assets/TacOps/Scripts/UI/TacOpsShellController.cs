@@ -5,6 +5,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using TacOps.Combat;
 using TacOps.Contracts;
+using TacOps.Core;
 
 namespace TacOps.UI
 {
@@ -59,6 +60,8 @@ namespace TacOps.UI
         private const string PrefCrosshairStyle = "TacOps_CrosshairStyle_v1";
         private const string PrefCrosshairThickness = "TacOps_CrosshairThickness_v1";
         private const string PrefCrosshairOpacity = "TacOps_CrosshairOpacity_v1";
+        private const string PrefGraphicsQuality = TacOpsGraphicsSettings.PrefKeyGraphicsQuality;
+        private const string PrefTargetFpsLimit = TacOpsGraphicsSettings.PrefKeyTargetFpsLimit;
         private const string PrefGameLoopSettings = "TacOps_UserSettings_v1";
 
         [Serializable]
@@ -248,6 +251,10 @@ namespace TacOps.UI
         [SerializeField] private UnityEngine.UI.Image[] _settingsCrosshairPreviewProngs = Array.Empty<UnityEngine.UI.Image>();
         [SerializeField] private TMP_Text _settingsCrosshairPreviewLabel;
         [SerializeField] private bool _hasEmbeddedArmoryBackdrop;
+        [SerializeField] private UnityEngine.UI.Button[] _qualityPresetButtons = Array.Empty<UnityEngine.UI.Button>();
+        [SerializeField] private TacOpsTactileButton[] _qualityPresetTactiles = Array.Empty<TacOpsTactileButton>();
+        [SerializeField] private UnityEngine.UI.Button[] _fpsLimitButtons = Array.Empty<UnityEngine.UI.Button>();
+        [SerializeField] private TacOpsTactileButton[] _fpsLimitTactiles = Array.Empty<TacOpsTactileButton>();
 
         private static bool s_UserSelectedMap;
 
@@ -550,6 +557,51 @@ namespace TacOps.UI
             _hasEmbeddedArmoryBackdrop = hasEmbeddedArmoryBackdrop;
         }
 
+        public void WirePhase18GraphicsSettings(
+            UnityEngine.UI.Button[] qualityPresetButtons,
+            TacOpsTactileButton[] qualityPresetTactiles,
+            UnityEngine.UI.Button[] fpsLimitButtons,
+            TacOpsTactileButton[] fpsLimitTactiles)
+        {
+            _qualityPresetButtons = qualityPresetButtons ?? Array.Empty<UnityEngine.UI.Button>();
+            _qualityPresetTactiles = qualityPresetTactiles ?? Array.Empty<TacOpsTactileButton>();
+            _fpsLimitButtons = fpsLimitButtons ?? Array.Empty<UnityEngine.UI.Button>();
+            _fpsLimitTactiles = fpsLimitTactiles ?? Array.Empty<TacOpsTactileButton>();
+        }
+
+        public void AppendLocalizedBindings(System.Collections.Generic.IList<LocalizedTextBinding> extraBindings)
+        {
+            if (extraBindings == null || extraBindings.Count == 0) return;
+            var merged = new System.Collections.Generic.List<LocalizedTextBinding>((_localizedTexts?.Length ?? 0) + extraBindings.Count);
+            if (_localizedTexts != null)
+            {
+                for (int i = 0; i < _localizedTexts.Length; i++)
+                {
+                    if (_localizedTexts[i].Target != null)
+                    {
+                        merged.Add(_localizedTexts[i]);
+                    }
+                }
+            }
+            for (int i = 0; i < extraBindings.Count; i++)
+            {
+                LocalizedTextBinding b = extraBindings[i];
+                if (b.Target == null) continue;
+                bool exists = false;
+                for (int j = 0; j < merged.Count; j++)
+                {
+                    if (ReferenceEquals(merged[j].Target, b.Target))
+                    {
+                        merged[j] = b;
+                        exists = true;
+                        break;
+                    }
+                }
+                if (!exists) merged.Add(b);
+            }
+            _localizedTexts = merged.ToArray();
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticMapChoice()
         {
@@ -746,6 +798,32 @@ namespace TacOps.UI
             if (_crosshairOpacitySlider != null) _crosshairOpacitySlider.onValueChanged.AddListener(OnCrosshairOpacityChanged);
             if (_showDamageNumbersToggle != null) _showDamageNumbersToggle.onValueChanged.AddListener(OnShowDamageNumbersChanged);
             if (_showRadialReloadToggle != null) _showRadialReloadToggle.onValueChanged.AddListener(OnShowRadialReloadChanged);
+
+            // Phase 18 / v14.1 Graphics Quality & FPS Limit listeners
+            if (_qualityPresetButtons != null)
+            {
+                for (int i = 0; i < _qualityPresetButtons.Length; i++)
+                {
+                    if (_qualityPresetButtons[i] != null)
+                    {
+                        int preset = i;
+                        _qualityPresetButtons[i].onClick.AddListener(() => SelectGraphicsQuality(preset));
+                    }
+                }
+            }
+            if (_fpsLimitButtons != null)
+            {
+                int[] fpsOpts = UserSettingsData.FpsLimitOptions;
+                int count = Mathf.Min(_fpsLimitButtons.Length, fpsOpts.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    if (_fpsLimitButtons[i] != null)
+                    {
+                        int fps = fpsOpts[i];
+                        _fpsLimitButtons[i].onClick.AddListener(() => SelectFpsLimit(fps));
+                    }
+                }
+            }
 
             // Phase 10A Interactive Armory Shop controls
             if (_armoryCloseButton != null) _armoryCloseButton.onClick.AddListener(OnArmoryCloseClicked);
@@ -1397,8 +1475,25 @@ namespace TacOps.UI
             SavePersistedSettings();
         }
 
+        private void SelectGraphicsQuality(int preset)
+        {
+            _settings.GraphicsQuality = TacOpsGraphicsSettings.NormalizeQualityPreset(preset);
+            UpdateSettingsValueLabels();
+            PushSettingsLive();
+            SavePersistedSettings();
+        }
+
+        private void SelectFpsLimit(int fpsLimit)
+        {
+            _settings.TargetFpsLimit = TacOpsGraphicsSettings.NormalizeFpsLimit(fpsLimit);
+            UpdateSettingsValueLabels();
+            PushSettingsLive();
+            SavePersistedSettings();
+        }
+
         private void PushSettingsLive()
         {
+            TacOpsGraphicsSettings.Apply(_settings.GraphicsQuality, _settings.TargetFpsLimit);
             IGameLoopController loop = TacOpsServices.GameLoop;
             if (loop != null)
             {
@@ -2389,6 +2484,32 @@ namespace TacOps.UI
                 _showRadialReloadCheckBg.color = _settings.ShowRadialReloadArc ? TacOpsPalette.AccentAmber : offBg;
             }
 
+            int quality = TacOpsGraphicsSettings.NormalizeQualityPreset(_settings.GraphicsQuality);
+            if (_qualityPresetTactiles != null)
+            {
+                for (int i = 0; i < _qualityPresetTactiles.Length; i++)
+                {
+                    if (_qualityPresetTactiles[i] != null)
+                    {
+                        _qualityPresetTactiles[i].SetActiveChoice(i == quality);
+                    }
+                }
+            }
+
+            int fpsLimit = TacOpsGraphicsSettings.NormalizeFpsLimit(_settings.TargetFpsLimit);
+            if (_fpsLimitTactiles != null)
+            {
+                int[] fpsOpts = UserSettingsData.FpsLimitOptions;
+                int count = Mathf.Min(_fpsLimitTactiles.Length, fpsOpts.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    if (_fpsLimitTactiles[i] != null)
+                    {
+                        _fpsLimitTactiles[i].SetActiveChoice(fpsOpts[i] == fpsLimit);
+                    }
+                }
+            }
+
             UpdateSettingsCrosshairPreview(style, thick, opacity);
         }
 
@@ -2639,7 +2760,9 @@ namespace TacOps.UI
                 ShowRadialReloadArc = PlayerPrefs.GetInt(PrefShowRadialReloadArc, def.ShowRadialReloadArc ? 1 : 0) == 1,
                 CrosshairStyle = Mathf.Clamp(PlayerPrefs.GetInt(PrefCrosshairStyle, def.CrosshairStyle), UserSettingsData.CrosshairStyleClassic, UserSettingsData.CrosshairStyleCompact),
                 CrosshairThickness = Mathf.Clamp(PlayerPrefs.GetFloat(PrefCrosshairThickness, def.CrosshairThickness), 0.6f, 1.8f),
-                CrosshairOpacity = Mathf.Clamp(PlayerPrefs.GetFloat(PrefCrosshairOpacity, def.CrosshairOpacity), 0.25f, 1.0f)
+                CrosshairOpacity = Mathf.Clamp(PlayerPrefs.GetFloat(PrefCrosshairOpacity, def.CrosshairOpacity), 0.25f, 1.0f),
+                GraphicsQuality = TacOpsGraphicsSettings.NormalizeQualityPreset(PlayerPrefs.HasKey(PrefGraphicsQuality) ? PlayerPrefs.GetInt(PrefGraphicsQuality, def.GraphicsQuality) : def.GraphicsQuality),
+                TargetFpsLimit = TacOpsGraphicsSettings.NormalizeFpsLimit(PlayerPrefs.HasKey(PrefTargetFpsLimit) ? PlayerPrefs.GetInt(PrefTargetFpsLimit, def.TargetFpsLimit) : def.TargetFpsLimit)
             };
         }
 
@@ -2663,6 +2786,8 @@ namespace TacOps.UI
             PlayerPrefs.SetInt(PrefCrosshairStyle, _settings.CrosshairStyle);
             PlayerPrefs.SetFloat(PrefCrosshairThickness, _settings.CrosshairThickness);
             PlayerPrefs.SetFloat(PrefCrosshairOpacity, _settings.CrosshairOpacity);
+            PlayerPrefs.SetInt(PrefGraphicsQuality, TacOpsGraphicsSettings.NormalizeQualityPreset(_settings.GraphicsQuality));
+            PlayerPrefs.SetInt(PrefTargetFpsLimit, TacOpsGraphicsSettings.NormalizeFpsLimit(_settings.TargetFpsLimit));
             PlayerPrefs.Save();
         }
     }

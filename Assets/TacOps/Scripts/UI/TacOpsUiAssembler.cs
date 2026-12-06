@@ -1662,7 +1662,7 @@ namespace TacOps.UI
             CanvasGroup settingsCg = settingsRoot.gameObject.AddComponent<CanvasGroup>();
 
             UnityEngine.UI.Image settingsCard = CreateImage(settingsRoot, "SettingsCard", assets.PanelChamfer, PanelTintDefault, sliced: true, raycastTarget: true);
-            SetAnchorPosSize(settingsCard.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1220f, 748f));
+            SetAnchorPosSize(settingsCard.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1220f, 842f));
             AddDaylightInsetBacking(settingsCard.transform, assets, new Color(0.032f, 0.048f, 0.074f, 0.97f), inset: 4f);
 
             UnityEngine.UI.Image setAccent = CreateImage(settingsCard.transform, "TopAccent", assets.BarTac, TacOpsPalette.AccentAmber, sliced: true);
@@ -1738,6 +1738,11 @@ namespace TacOps.UI
             UnityEngine.UI.Slider masterSlider = BuildSliderRow(rightRowsRoot, "Row_MasterVol", assets, shellBindings, LocKey.SettingMasterVol, 0f, 1f, 0.85f, false, out TMP_Text masterVal, setColW, setRowH);
             UnityEngine.UI.Slider sfxSlider = BuildSliderRow(rightRowsRoot, "Row_SfxVol", assets, shellBindings, LocKey.SettingSfxVol, 0f, 1f, 0.90f, false, out TMP_Text sfxVal, setColW, setRowH);
             UnityEngine.UI.Slider musicSlider = BuildSliderRow(rightRowsRoot, "Row_MusicVol", assets, shellBindings, LocKey.SettingMusicVol, 0f, 1f, 0.65f, false, out TMP_Text musicVal, setColW, setRowH);
+
+            EnsureGraphicsSettingsStripOnCard(
+                settingsCard.rectTransform, assets, shellBindings,
+                out UnityEngine.UI.Button[] qualityPresetBtns, out TacOpsTactileButton[] qualityPresetTacs,
+                out UnityEngine.UI.Button[] fpsLimitBtns, out TacOpsTactileButton[] fpsLimitTacs);
 
             UnityEngine.UI.Button setResetBtn = CreateTacticalButton(settingsCard.transform, "BtnResetSettings", assets, shellBindings, LocKey.BtnResetDefaults, new Vector2(256f, 52f), false, SoundEventId.UiClick, out _);
             SetAnchorPosSize((RectTransform)setResetBtn.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(38f, 24f), new Vector2(256f, 52f));
@@ -2087,6 +2092,10 @@ namespace TacOps.UI
                 showRadialReloadToggle, showRadialReloadStateTxt, showRadialReloadCheckBg,
                 setChPrevDot, setChPrevProngs, setChPrevLabel,
                 hasEmbeddedArmoryBackdrop: true);
+
+            shell.WirePhase18GraphicsSettings(
+                qualityPresetBtns, qualityPresetTacs,
+                fpsLimitBtns, fpsLimitTacs);
 
             return shell;
         }
@@ -2888,6 +2897,122 @@ namespace TacOps.UI
                 13f, accentColor, TextAlignmentOptions.MidlineLeft, zhCharSpacing: 1.8f, enCharSpacing: 3.0f, autoSize: true, minFontScale: 0.76f);
             hdr.fontStyle = FontStyles.Bold;
             SetAnchorPosSize(hdr.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(12f, 1f), new Vector2(540f, 20f));
+        }
+
+        /// <summary>
+        /// Idempotently builds or replaces the bottom full-width Graphics &amp; Performance strip
+        /// (Quality Preset: Low/Balanced/Ultra + FPS Limit: 60/90/120/144/VSync/Max) on SettingsCard.
+        /// Works both during fresh UI assembly and when patching already-baked scenes in Editor.
+        /// </summary>
+        public static void EnsureGraphicsSettingsStripOnCard(
+            RectTransform settingsCardRect,
+            TacOpsUiAssetsSO assets,
+            List<LocalizedTextBinding> bindings,
+            out UnityEngine.UI.Button[] qualityBtns,
+            out TacOpsTactileButton[] qualityTacs,
+            out UnityEngine.UI.Button[] fpsBtns,
+            out TacOpsTactileButton[] fpsTacs)
+        {
+            if (settingsCardRect != null && settingsCardRect.sizeDelta.y < 840f)
+            {
+                settingsCardRect.sizeDelta = new Vector2(settingsCardRect.sizeDelta.x, 842f);
+            }
+
+            const string stripName = "GraphicsPerformanceStrip";
+            Transform oldStrip = settingsCardRect != null ? settingsCardRect.Find(stripName) : null;
+            if (oldStrip != null)
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(oldStrip.gameObject);
+                else UnityEngine.Object.DestroyImmediate(oldStrip.gameObject);
+            }
+
+            const float fullW = 1144f;
+            const float colW = 556f;
+            const float rowH = 48f;
+
+            RectTransform strip = CreateRect(settingsCardRect, stripName);
+            SetAnchorPosSize(strip, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -660f), new Vector2(fullW, 88f));
+
+            UnityEngine.UI.Image topDiv = CreateImage(strip, "GraphicsTopDivider", assets.BarTac, DividerTint);
+            SetAnchorPosSize(topDiv.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(fullW, 1.5f));
+
+            UnityEngine.UI.Image hdrTick = CreateImage(strip, "HeaderTick", assets.BarTac, TacOpsPalette.AccentAmber);
+            SetAnchorPosSize(hdrTick.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -12f), new Vector2(4f, 16f));
+
+            TextMeshProUGUI hdr = CreateLocTmp(
+                strip, "Header_Graphics", assets, bindings, LocKey.SettingsSecGraphics,
+                13.5f, TacOpsPalette.AccentAmber, TextAlignmentOptions.MidlineLeft,
+                zhCharSpacing: 2.0f, enCharSpacing: 3.6f, autoSize: true, minFontScale: 0.78f);
+            SetAnchorPosSize(hdr.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(12f, -10f), new Vector2(540f, 20f));
+
+            // Left row: Quality Preset (流畅 / 均衡 / 极致)
+            UnityEngine.UI.Image qBg = CreateImage(strip, "Row_GraphicsQuality", assets.BarTac, RecessedTileTint, sliced: true);
+            SetAnchorPosSize(qBg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -36f), new Vector2(colW, rowH));
+
+            TextMeshProUGUI qLbl = CreateLocTmp(
+                qBg.transform, "Label", assets, bindings, LocKey.SettingGraphicsQuality,
+                16f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft,
+                zhCharSpacing: 1.4f, enCharSpacing: 2.0f, autoSize: true, minFontScale: 0.76f);
+            SetAnchorPosSize(qLbl.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(168f, 30f));
+
+            const float qGap = 6f;
+            float qBtnW = Mathf.Floor((colW - 194f - 16f - qGap * 2f) / 3f);
+            float btnH = Mathf.Max(28f, rowH - 16f);
+            float yTop = -Mathf.Round((rowH - btnH) * 0.5f);
+
+            LocKey[] qKeys = { LocKey.QualityPresetLow, LocKey.QualityPresetBalanced, LocKey.QualityPresetUltra };
+            string[] qNames = { "BtnQualityLow", "BtnQualityBalanced", "BtnQualityUltra" };
+            qualityBtns = new UnityEngine.UI.Button[3];
+            qualityTacs = new TacOpsTactileButton[3];
+            for (int i = 0; i < 3; i++)
+            {
+                qualityBtns[i] = BuildMapOptionButton(
+                    qBg.transform, qNames[i], assets, bindings,
+                    qKeys[i], new Vector2(194f + (qBtnW + qGap) * i, yTop), new Vector2(qBtnW, btnH),
+                    defaultHighlight: i == UserSettingsData.GraphicsPresetBalanced, out qualityTacs[i]);
+            }
+
+            // Right row: FPS Limit (60 / 90 / 120 / 144 / 同步 / 无限)
+            UnityEngine.UI.Image fBg = CreateImage(strip, "Row_FpsLimit", assets.BarTac, RecessedTileTint, sliced: true);
+            SetAnchorPosSize(fBg.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, -36f), new Vector2(colW, rowH));
+
+            TextMeshProUGUI fLbl = CreateLocTmp(
+                fBg.transform, "Label", assets, bindings, LocKey.SettingFpsLimit,
+                16f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft,
+                zhCharSpacing: 1.4f, enCharSpacing: 2.0f, autoSize: true, minFontScale: 0.76f);
+            SetAnchorPosSize(fLbl.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(132f, 30f));
+
+            int[] fpsOpts = UserSettingsData.FpsLimitOptions;
+            fpsBtns = new UnityEngine.UI.Button[fpsOpts.Length];
+            fpsTacs = new TacOpsTactileButton[fpsOpts.Length];
+            const float fStartX = 152f;
+            const float fGap = 4f;
+            float fBtnW = Mathf.Floor((colW - fStartX - 14f - fGap * (fpsOpts.Length - 1)) / fpsOpts.Length);
+            for (int i = 0; i < fpsOpts.Length; i++)
+            {
+                int val = fpsOpts[i];
+                bool isDefault = val == UserSettingsData.FpsLimitVSync;
+                Vector2 pos = new Vector2(fStartX + (fBtnW + fGap) * i, yTop);
+                Vector2 sz = new Vector2(fBtnW, btnH);
+                if (val == UserSettingsData.FpsLimitVSync)
+                {
+                    fpsBtns[i] = BuildMapOptionButton(
+                        fBg.transform, "BtnFps_VSync", assets, bindings,
+                        LocKey.FpsLimitVSync, pos, sz, defaultHighlight: isDefault, out fpsTacs[i]);
+                }
+                else if (val == UserSettingsData.FpsLimitUnlimited)
+                {
+                    fpsBtns[i] = BuildMapOptionButton(
+                        fBg.transform, "BtnFps_Max", assets, bindings,
+                        LocKey.FpsLimitUnlimited, pos, sz, defaultHighlight: isDefault, out fpsTacs[i]);
+                }
+                else
+                {
+                    fpsBtns[i] = BuildRawOptionButton(
+                        fBg.transform, $"BtnFps_{val}", assets,
+                        val.ToString(), pos, sz, defaultHighlight: isDefault, out fpsTacs[i]);
+                }
+            }
         }
 
         private static void BuildCrosshairStyleRow(

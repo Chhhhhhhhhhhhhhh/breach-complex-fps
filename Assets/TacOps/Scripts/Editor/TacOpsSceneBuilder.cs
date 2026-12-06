@@ -520,16 +520,23 @@ namespace TacOps.Editor
             }
 
             SerializedProperty radiusProp = settings.FindPropertyRelative("Radius");
-            if (radiusProp != null && Mathf.Abs(radiusProp.floatValue - 0.38f) > 0.001f)
+            if (radiusProp != null && Mathf.Abs(radiusProp.floatValue - 0.36f) > 0.001f)
             {
-                radiusProp.floatValue = 0.38f;
+                radiusProp.floatValue = 0.36f;
                 dirty = true;
             }
 
             SerializedProperty falloffProp = settings.FindPropertyRelative("Falloff");
-            if (falloffProp != null && Mathf.Abs(falloffProp.floatValue - 80f) > 0.01f)
+            if (falloffProp != null && Mathf.Abs(falloffProp.floatValue - 72f) > 0.01f)
             {
-                falloffProp.floatValue = 80f;
+                falloffProp.floatValue = 72f;
+                dirty = true;
+            }
+
+            SerializedProperty downsampleProp = settings.FindPropertyRelative("Downsample");
+            if (downsampleProp != null && !downsampleProp.boolValue)
+            {
+                downsampleProp.boolValue = true;
                 dirty = true;
             }
 
@@ -3905,7 +3912,7 @@ namespace TacOps.Editor
 
                 Light spot = spotGo.AddComponent<Light>();
                 spot.type = LightType.Spot;
-                spot.lightmapBakeType = LightmapBakeType.Mixed;
+                spot.lightmapBakeType = LightmapBakeType.Baked;
                 spot.color = TacOpsPalette.FloodlightAmber;
                 spot.intensity = 14f;
                 spot.bounceIntensity = 1.15f;
@@ -4393,49 +4400,50 @@ namespace TacOps.Editor
             EditorUtility.SetDirty(tonemapping);
 
             Bloom bloom = GetOrAddVolumeOverride<Bloom>(profile);
-            bloom.threshold.Override(1.18f);
-            bloom.intensity.Override(0.28f);
-            bloom.scatter.Override(0.65f);
+            bloom.threshold.Override(1.55f);
+            bloom.intensity.Override(0.13f);
+            bloom.scatter.Override(0.48f);
             EditorUtility.SetDirty(bloom);
 
             ColorAdjustments colorAdj = GetOrAddVolumeOverride<ColorAdjustments>(profile);
-            colorAdj.contrast.Override(10f);
-            colorAdj.saturation.Override(8f);
-            colorAdj.postExposure.Override(0.06f);
+            colorAdj.contrast.Override(4f);
+            colorAdj.saturation.Override(-12f);
+            colorAdj.postExposure.Override(-0.02f);
             EditorUtility.SetDirty(colorAdj);
 
             Vignette vignette = GetOrAddVolumeOverride<Vignette>(profile);
-            vignette.intensity.Override(0.11f);
-            vignette.smoothness.Override(0.48f);
+            vignette.intensity.Override(0.06f);
+            vignette.smoothness.Override(0.55f);
             vignette.color.Override(ParseHex("#121822", TacOpsPalette.ShadowSlate));
             EditorUtility.SetDirty(vignette);
 
             FilmGrain filmGrain = GetOrAddVolumeOverride<FilmGrain>(profile);
             filmGrain.type.Override(FilmGrainLookup.Thin1);
-            filmGrain.intensity.Override(0.045f);
+            filmGrain.intensity.Override(0f);
+            filmGrain.active = false;
             EditorUtility.SetDirty(filmGrain);
 
             WhiteBalance whiteBalance = GetOrAddVolumeOverride<WhiteBalance>(profile);
-            whiteBalance.temperature.Override(4f);
-            whiteBalance.tint.Override(-1f);
+            whiteBalance.temperature.Override(7f);
+            whiteBalance.tint.Override(0f);
             EditorUtility.SetDirty(whiteBalance);
 
-            // Warm sunlit highlights vs subtle cool-slate shadow richness with open midtones for instant target readability
+            // Calm, grounded tactical palette: tame harsh blue-channel saturation and sunlit concrete glare for long-session eye comfort
             ShadowsMidtonesHighlights smh = GetOrAddVolumeOverride<ShadowsMidtonesHighlights>(profile);
-            smh.shadows.Override(new Vector4(0.94f, 0.98f, 1.05f, 0.04f));
-            smh.midtones.Override(new Vector4(1.00f, 1.00f, 1.00f, 0.02f));
-            smh.highlights.Override(new Vector4(1.03f, 1.01f, 0.97f, 0.02f));
+            smh.shadows.Override(new Vector4(0.98f, 0.99f, 1.015f, 0.09f));
+            smh.midtones.Override(new Vector4(1.00f, 1.00f, 1.00f, 0.01f));
+            smh.highlights.Override(new Vector4(1.01f, 1.00f, 0.98f, -0.07f));
             smh.shadowsStart.Override(0.00f);
-            smh.shadowsEnd.Override(0.32f);
-            smh.highlightsStart.Override(0.60f);
+            smh.shadowsEnd.Override(0.35f);
+            smh.highlightsStart.Override(0.55f);
             smh.highlightsEnd.Override(1.00f);
             EditorUtility.SetDirty(smh);
 
-            // Anchored true black point (lift.w = 0 strictly — zero milky grey pedestal!) with balanced midtone openness
+            // Anchored true black point (lift.w = 0 strictly — zero milky grey pedestal!) with neutral calm balance
             LiftGammaGain lgg = GetOrAddVolumeOverride<LiftGammaGain>(profile);
-            lgg.lift.Override(new Vector4(0.99f, 0.995f, 1.01f, 0.00f));
+            lgg.lift.Override(new Vector4(1.00f, 1.00f, 1.00f, 0.00f));
             lgg.gamma.Override(new Vector4(1.00f, 1.00f, 1.00f, 0.01f));
-            lgg.gain.Override(new Vector4(1.01f, 1.00f, 0.98f, 0.00f));
+            lgg.gain.Override(new Vector4(1.00f, 1.00f, 0.99f, 0.00f));
             EditorUtility.SetDirty(lgg);
 
             EditorUtility.SetDirty(profile);
@@ -4462,7 +4470,7 @@ namespace TacOps.Editor
             go.transform.position = pos;
             Light l = go.AddComponent<Light>();
             l.type = LightType.Point;
-            l.lightmapBakeType = LightmapBakeType.Mixed;
+            l.lightmapBakeType = LightmapBakeType.Baked;
             l.color = color;
             l.intensity = intensity;
             l.bounceIntensity = 1.80f;

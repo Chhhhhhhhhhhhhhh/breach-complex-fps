@@ -108,7 +108,7 @@ namespace TacOps.Weapons
         [SerializeField] private float sprintBobMultiplier = 1.85f;
 
         [Header("Stance Poses")]
-        [SerializeField] private Vector3 hipStanceEuler = new Vector3(1.0f, 3.0f, 1.6f);
+        [SerializeField] private Vector3 hipStanceEuler = new Vector3(-0.55f, -0.80f, 1.30f);
         [SerializeField] private Vector3 sprintOffsetPos = new Vector3(-0.045f, -0.065f, -0.035f);
         [SerializeField] private Vector3 sprintOffsetEuler = new Vector3(14f, -28f, 16f);
         [SerializeField] private Vector3 tacSprintOffsetPos = new Vector3(-0.065f, 0.045f, -0.055f);

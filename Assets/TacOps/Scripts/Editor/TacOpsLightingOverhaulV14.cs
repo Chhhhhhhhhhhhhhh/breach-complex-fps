@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -12,8 +13,10 @@ using UnityEngine.SceneManagement;
 using TacOps.AI;
 using TacOps.Combat;
 using TacOps.Contracts;
+using TacOps.Core;
 using TacOps.Destruction;
 using TacOps.Player;
+using TacOps.UI;
 using TacOps.VFX;
 using TacOps.Weapons;
 using Debug = UnityEngine.Debug;
@@ -70,6 +73,11 @@ namespace TacOps.Editor
 
         public const string PcRpAssetPath = "Assets/TacOps/Settings/TacOps_PC_RPAsset.asset";
         public const string PcRendererAssetPath = "Assets/TacOps/Settings/TacOps_PC_Renderer.asset";
+        public const string PcLowRpAssetPath = "Assets/TacOps/Settings/TacOps_PC_RPAsset_Low.asset";
+        public const string PcLowRendererAssetPath = "Assets/TacOps/Settings/TacOps_PC_Renderer_Low.asset";
+        public const string PcUltraRpAssetPath = "Assets/TacOps/Settings/TacOps_PC_RPAsset_Ultra.asset";
+        public const string PcUltraRendererAssetPath = "Assets/TacOps/Settings/TacOps_PC_Renderer_Ultra.asset";
+        public const string CjkFallbackFontPath = "Assets/TacOps/UI/Fonts/TacOps_CJK_Fallback SDF.asset";
         public const string LightingSettingsAssetPath = "Assets/TacOps/Settings/TacOps_LightingSettings_V14.lighting";
 
         public const string ContactShadowShaderName = "TacOps/ContactShadow";
@@ -218,6 +226,7 @@ namespace TacOps.Editor
 
             int uv2Updated = EnsureStaticEnvironmentLightmapUv2(out int uv2Scanned, out int uv2Skipped);
             SyncPcPipelineAndRendererSettings();
+            int missingCjk = EnsureChineseFallbackGlyphs();
             TacOpsSceneBuilder.ConfigureDaylightVolumeProfile();
             UpdateSkyboxRotation();
 
@@ -241,6 +250,7 @@ namespace TacOps.Editor
                 $"FBX_UV2(scanned={uv2Scanned}, updated={uv2Updated}, skippedDynamicOrSkyline={uv2Skipped}) | " +
                 $"EnvMatsClamped={envMatsUpdated} | EnemyMatsCalibrated={enemyMatsUpdated} | " +
                 $"AlwaysIncludedAdded={shadersRegistered} | EnemyPrefabsWired={enemyPrefabsWired}/{EnemyPrefabPaths.Length} | " +
+                $"MissingCjkGlyphs={missingCjk} | " +
                 $"LightingSettings={(ls != null ? AssetDatabase.GetAssetPath(ls) : "MISSING")}.");
         }
 
@@ -402,6 +412,9 @@ namespace TacOps.Editor
             DynamicGI.UpdateEnvironment();
             summary.ReflectionProbesRebaked = RebakeSceneReflectionProbes(scene, sceneName);
 
+            // 9. Patch Settings panel Graphics & FPS Limit strip directly into the scene's ShellController.
+            bool settingsPatched = PatchSettingsUiInScene(scene);
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
@@ -414,10 +427,10 @@ namespace TacOps.Editor
                 $"ok={summary.BakeSucceeded} | lightmaps={summary.LightmapCount} ({summary.LightmapMegabytes:F2} MB) | " +
                 $"staticLM={summary.StaticLightmapRenderers} | staticLP={summary.StaticProbeRenderers} | " +
                 $"dynSkip={summary.DynamicExcludedRenderers} | skySkip={summary.SkylineExcludedRenderers} | " +
-                $"fakeFillRemoved={summary.FakeFillLightsRemoved} | mixedPts={summary.MixedPointLights} (softShadow={summary.ShadowCastingPointLights}) | " +
+                $"fakeFillRemoved={summary.FakeFillLightsRemoved} | bakedPts={summary.MixedPointLights} (bakedSoftShadow={summary.ShadowCastingPointLights}) | " +
                 $"probes={summary.LightProbesGenerated} (filtered={summary.LightProbesFiltered}) | " +
                 $"contactPads={summary.ContactShadowsPlaced} | sunShafts={summary.SunShaftQuadsPlaced} | " +
-                $"reflRebaked={summary.ReflectionProbesRebaked}.");
+                $"reflRebaked={summary.ReflectionProbesRebaked} | settingsUiPatched={settingsPatched}.");
 
             return summary;
         }
@@ -543,60 +556,362 @@ namespace TacOps.Editor
 
         private static void SyncPcPipelineAndRendererSettings()
         {
-            UniversalRenderPipelineAsset rp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PcRpAssetPath);
-            if (rp != null)
-            {
-                SerializedObject so = new SerializedObject(rp);
-                bool dirty = false;
-                dirty |= SetFloatIfChanged(so.FindProperty("m_ShadowDistance"), 135.0f, 0.01f);
-                dirty |= SetIntIfChanged(so.FindProperty("m_ShadowCascadeCount"), 4);
-                dirty |= SetVector3IfChanged(so.FindProperty("m_Cascade4Split"), new Vector3(0.08f, 0.22f, 0.48f), 0.001f);
-                dirty |= SetFloatIfChanged(so.FindProperty("m_ShadowDepthBias"), 0.04f, 0.0005f);
-                dirty |= SetFloatIfChanged(so.FindProperty("m_ShadowNormalBias"), 0.20f, 0.001f);
-                dirty |= SetIntIfChanged(so.FindProperty("m_SoftShadowQuality"), 3);
-                dirty |= SetIntIfChanged(so.FindProperty("m_AdditionalLightsShadowmapResolution"), 4096);
-                dirty |= SetBoolIfChanged(so.FindProperty("m_MixedLightingSupported"), true);
-                dirty |= SetBoolIfChanged(so.FindProperty("m_ReflectionProbeBoxProjection"), true);
-                dirty |= SetBoolIfChanged(so.FindProperty("m_ReflectionProbeBlending"), true);
-                dirty |= SetBoolIfChanged(so.FindProperty("m_RequireDepthTexture"), true);
+            // Clone tier renderer & pipeline assets cleanly from canonical PC Balanced if absent.
+            EnsureClonedAsset(PcRendererAssetPath, PcLowRendererAssetPath);
+            EnsureClonedAsset(PcRpAssetPath, PcLowRpAssetPath);
+            EnsureClonedAsset(PcRendererAssetPath, PcUltraRendererAssetPath);
+            EnsureClonedAsset(PcRpAssetPath, PcUltraRpAssetPath);
 
-                if (dirty)
-                {
-                    so.ApplyModifiedPropertiesWithoutUndo();
-                    EditorUtility.SetDirty(rp);
-                }
+            // 1. BALANCED (canonical PC default): 2048 main shadow, 95m 4-cascade, cached SoftShadow=3 (zero shader bloat),
+            //    2x MSAA, 1024 addAtlas (0 runtime shadow-casting pts), no wasted OpaqueTexture copy, half-res SSAO (-75% px!).
+            ConfigureRendererAsset(
+                PcRendererAssetPath,
+                ssaoActive: true, ssaoDownsample: true,
+                ssaoIntensity: 0.56f, ssaoDirect: 0.07f, ssaoRadius: 0.36f, ssaoFalloff: 72.0f,
+                decalMaxDist: 95.0f);
+            UniversalRenderPipelineAsset balancedRp = ConfigurePipelineAsset(
+                PcRpAssetPath, PcRendererAssetPath,
+                renderScale: 1.0f, msaa: 2,
+                mainShadowRes: 2048, shadowDist: 95.0f, cascadeCount: 4,
+                cascade2Split: 0.25f, cascade4Split: new Vector3(0.09f, 0.24f, 0.52f),
+                depthBias: 0.045f, normalBias: 0.22f,
+                softShadowsSupported: true, softShadowQuality: 3, addShadowRes: 1024);
+
+            // 2. LOW ("流畅"): 0.90 render scale, MSAA off, 1024 shadow, 65m 2-cascade, 1-tap hard shadows (fastest, reuses cached variant), SSAO off.
+            ConfigureRendererAsset(
+                PcLowRendererAssetPath,
+                ssaoActive: false, ssaoDownsample: true,
+                ssaoIntensity: 0.45f, ssaoDirect: 0.07f, ssaoRadius: 0.32f, ssaoFalloff: 60.0f,
+                decalMaxDist: 60.0f);
+            UniversalRenderPipelineAsset lowRp = ConfigurePipelineAsset(
+                PcLowRpAssetPath, PcLowRendererAssetPath,
+                renderScale: 0.90f, msaa: 1,
+                mainShadowRes: 1024, shadowDist: 65.0f, cascadeCount: 2,
+                cascade2Split: 0.24f, cascade4Split: new Vector3(0.10f, 0.26f, 0.54f),
+                depthBias: 0.055f, normalBias: 0.26f,
+                softShadowsSupported: false, softShadowQuality: 3, addShadowRes: 512);
+
+            // 3. ULTRA ("极致"): native 1.0, 4x MSAA, 4096 shadow, 130m 4-cascade, SoftShadow=3, full-res SSAO (still zero 18-pass pt shadows!).
+            ConfigureRendererAsset(
+                PcUltraRendererAssetPath,
+                ssaoActive: true, ssaoDownsample: false,
+                ssaoIntensity: 0.56f, ssaoDirect: 0.07f, ssaoRadius: 0.38f, ssaoFalloff: 80.0f,
+                decalMaxDist: 120.0f);
+            UniversalRenderPipelineAsset ultraRp = ConfigurePipelineAsset(
+                PcUltraRpAssetPath, PcUltraRendererAssetPath,
+                renderScale: 1.0f, msaa: 4,
+                mainShadowRes: 4096, shadowDist: 130.0f, cascadeCount: 4,
+                cascade2Split: 0.25f, cascade4Split: new Vector3(0.08f, 0.22f, 0.48f),
+                depthBias: 0.04f, normalBias: 0.20f,
+                softShadowsSupported: true, softShadowQuality: 3, addShadowRes: 1024);
+
+            SyncPcQualitySettingsLevels(lowRp, balancedRp, ultraRp);
+
+            if (balancedRp != null && GraphicsSettings.defaultRenderPipeline != balancedRp)
+            {
+                GraphicsSettings.defaultRenderPipeline = balancedRp;
             }
+        }
 
-            UnityEngine.Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(PcRendererAssetPath);
-            if (subAssets != null)
+        private static void EnsureClonedAsset(string sourcePath, string destPath)
+        {
+            if (AssetDatabase.LoadMainAssetAtPath(destPath) != null)
             {
-                for (int i = 0; i < subAssets.Length; i++)
+                return;
+            }
+            if (AssetDatabase.LoadMainAssetAtPath(sourcePath) == null)
+            {
+                Debug.LogWarning($"[TacOpsLightingOverhaulV14] Source asset missing for clone: {sourcePath}");
+                return;
+            }
+            if (!AssetDatabase.CopyAsset(sourcePath, destPath))
+            {
+                Debug.LogWarning($"[TacOpsLightingOverhaulV14] Failed to copy {sourcePath} -> {destPath}");
+            }
+            AssetDatabase.ImportAsset(destPath, ImportAssetOptions.ForceSynchronousImport);
+        }
+
+        private static UniversalRenderPipelineAsset ConfigurePipelineAsset(
+            string rpPath, string rendererPath,
+            float renderScale, int msaa,
+            int mainShadowRes, float shadowDist, int cascadeCount,
+            float cascade2Split, Vector3 cascade4Split,
+            float depthBias, float normalBias,
+            bool softShadowsSupported, int softShadowQuality, int addShadowRes)
+        {
+            UniversalRenderPipelineAsset rp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(rpPath);
+            if (rp == null) return null;
+
+            ScriptableRendererData rendererData = AssetDatabase.LoadAssetAtPath<ScriptableRendererData>(rendererPath);
+            SerializedObject so = new SerializedObject(rp);
+            bool dirty = false;
+
+            if (rendererData != null)
+            {
+                SerializedProperty listProp = so.FindProperty("m_RendererDataList");
+                if (listProp != null && listProp.isArray && listProp.arraySize > 0)
                 {
-                    ScriptableRendererFeature feature = subAssets[i] as ScriptableRendererFeature;
-                    if (feature == null) continue;
-                    string typeName = feature.GetType().Name;
-                    if (string.Equals(feature.name, "ScreenSpaceAmbientOcclusion", StringComparison.OrdinalIgnoreCase) ||
-                        typeName.IndexOf("ScreenSpaceAmbientOcclusion", StringComparison.OrdinalIgnoreCase) >= 0)
+                    SerializedProperty elem0 = listProp.GetArrayElementAtIndex(0);
+                    if (elem0.objectReferenceValue != rendererData)
                     {
-                        SerializedObject so = new SerializedObject(feature);
-                        SerializedProperty settings = so.FindProperty("m_Settings");
-                        if (settings != null)
-                        {
-                            bool dirty = false;
-                            dirty |= SetFloatIfChanged(settings.FindPropertyRelative("Intensity"), 0.56f, 0.001f);
-                            dirty |= SetFloatIfChanged(settings.FindPropertyRelative("DirectLightingStrength"), 0.07f, 0.001f);
-                            dirty |= SetFloatIfChanged(settings.FindPropertyRelative("Radius"), 0.38f, 0.001f);
-                            dirty |= SetFloatIfChanged(settings.FindPropertyRelative("Falloff"), 80.0f, 0.01f);
-                            if (dirty)
-                            {
-                                so.ApplyModifiedPropertiesWithoutUndo();
-                                EditorUtility.SetDirty(feature);
-                            }
-                        }
-                        break;
+                        elem0.objectReferenceValue = rendererData;
+                        dirty = true;
                     }
                 }
             }
+
+            dirty |= SetFloatIfChanged(so.FindProperty("m_RenderScale"), renderScale, 0.001f);
+            dirty |= SetIntIfChanged(so.FindProperty("m_MSAA"), msaa);
+            dirty |= SetIntIfChanged(so.FindProperty("m_MainLightShadowmapResolution"), mainShadowRes);
+            dirty |= SetFloatIfChanged(so.FindProperty("m_ShadowDistance"), shadowDist, 0.01f);
+            dirty |= SetIntIfChanged(so.FindProperty("m_ShadowCascadeCount"), cascadeCount);
+            dirty |= SetFloatIfChanged(so.FindProperty("m_Cascade2Split"), cascade2Split, 0.001f);
+            dirty |= SetVector3IfChanged(so.FindProperty("m_Cascade4Split"), cascade4Split, 0.001f);
+            dirty |= SetFloatIfChanged(so.FindProperty("m_ShadowDepthBias"), depthBias, 0.0005f);
+            dirty |= SetFloatIfChanged(so.FindProperty("m_ShadowNormalBias"), normalBias, 0.001f);
+            dirty |= SetBoolIfChanged(so.FindProperty("m_SoftShadowsSupported"), softShadowsSupported);
+            dirty |= SetIntIfChanged(so.FindProperty("m_SoftShadowQuality"), softShadowQuality);
+            dirty |= SetIntIfChanged(so.FindProperty("m_AdditionalLightsShadowmapResolution"), addShadowRes);
+            dirty |= SetBoolIfChanged(so.FindProperty("m_MixedLightingSupported"), true);
+            dirty |= SetBoolIfChanged(so.FindProperty("m_ReflectionProbeBoxProjection"), true);
+            dirty |= SetBoolIfChanged(so.FindProperty("m_ReflectionProbeBlending"), true);
+            dirty |= SetBoolIfChanged(so.FindProperty("m_RequireDepthTexture"), true);
+            // Zero shaders sample _CameraOpaqueTexture — disabling eliminates a full-screen HDR color copy every frame.
+            dirty |= SetBoolIfChanged(so.FindProperty("m_RequireOpaqueTexture"), false);
+
+            if (dirty)
+            {
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(rp);
+            }
+
+            return rp;
+        }
+
+        private static void ConfigureRendererAsset(
+            string rendererPath,
+            bool ssaoActive, bool ssaoDownsample,
+            float ssaoIntensity, float ssaoDirect, float ssaoRadius, float ssaoFalloff,
+            float decalMaxDist)
+        {
+            UnityEngine.Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(rendererPath);
+            if (subAssets == null) return;
+
+            for (int i = 0; i < subAssets.Length; i++)
+            {
+                ScriptableRendererFeature feature = subAssets[i] as ScriptableRendererFeature;
+                if (feature == null) continue;
+                string typeName = feature.GetType().Name;
+
+                if (string.Equals(feature.name, "ScreenSpaceAmbientOcclusion", StringComparison.OrdinalIgnoreCase) ||
+                    typeName.IndexOf("ScreenSpaceAmbientOcclusion", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    SerializedObject so = new SerializedObject(feature);
+                    bool dirty = false;
+                    dirty |= SetBoolIfChanged(so.FindProperty("m_Active"), ssaoActive);
+                    SerializedProperty settings = so.FindProperty("m_Settings");
+                    if (settings != null)
+                    {
+                        dirty |= SetBoolIfChanged(settings.FindPropertyRelative("Downsample"), ssaoDownsample);
+                        dirty |= SetFloatIfChanged(settings.FindPropertyRelative("Intensity"), ssaoIntensity, 0.001f);
+                        dirty |= SetFloatIfChanged(settings.FindPropertyRelative("DirectLightingStrength"), ssaoDirect, 0.001f);
+                        dirty |= SetFloatIfChanged(settings.FindPropertyRelative("Radius"), ssaoRadius, 0.001f);
+                        dirty |= SetFloatIfChanged(settings.FindPropertyRelative("Falloff"), ssaoFalloff, 0.01f);
+                    }
+                    if (dirty)
+                    {
+                        so.ApplyModifiedPropertiesWithoutUndo();
+                        EditorUtility.SetDirty(feature);
+                    }
+                }
+                else if (string.Equals(feature.name, "DecalRendererFeature", StringComparison.OrdinalIgnoreCase) ||
+                         typeName.IndexOf("DecalRendererFeature", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    SerializedObject so = new SerializedObject(feature);
+                    SerializedProperty settings = so.FindProperty("m_Settings");
+                    if (settings != null && SetFloatIfChanged(settings.FindPropertyRelative("maxDrawDistance"), decalMaxDist, 0.01f))
+                    {
+                        so.ApplyModifiedPropertiesWithoutUndo();
+                        EditorUtility.SetDirty(feature);
+                    }
+                }
+            }
+        }
+
+        private static void SyncPcQualitySettingsLevels(
+            UniversalRenderPipelineAsset lowRp,
+            UniversalRenderPipelineAsset balancedRp,
+            UniversalRenderPipelineAsset ultraRp)
+        {
+            UnityEngine.Object[] qualityAssets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset");
+            if (qualityAssets == null || qualityAssets.Length == 0) return;
+
+            SerializedObject qSo = new SerializedObject(qualityAssets[0]);
+            SerializedProperty levelsProp = qSo.FindProperty("m_QualitySettings");
+            if (levelsProp == null || !levelsProp.isArray || levelsProp.arraySize < 2) return;
+
+            int pcIndex = FindQualityLevelPropIndex(levelsProp, TacOpsGraphicsSettings.QualityNameBalanced);
+            if (pcIndex < 0) pcIndex = 1;
+
+            // Keep index 0 ("Mobile" / WebGL) strictly untouched!
+            bool dirty = false;
+            dirty |= ConfigureQualityLevelEntry(levelsProp.GetArrayElementAtIndex(pcIndex), TacOpsGraphicsSettings.QualityNameBalanced, balancedRp, aa: 2, aniso: 2, vsync: 1, skinWeights: 4);
+
+            int lowIdx = EnsureClonedQualityLevel(levelsProp, pcIndex, TacOpsGraphicsSettings.QualityNameLow, ref dirty);
+            if (lowIdx >= 0)
+            {
+                dirty |= ConfigureQualityLevelEntry(levelsProp.GetArrayElementAtIndex(lowIdx), TacOpsGraphicsSettings.QualityNameLow, lowRp, aa: 0, aniso: 1, vsync: 1, skinWeights: 2);
+            }
+
+            int ultraIdx = EnsureClonedQualityLevel(levelsProp, pcIndex, TacOpsGraphicsSettings.QualityNameUltra, ref dirty);
+            if (ultraIdx >= 0)
+            {
+                dirty |= ConfigureQualityLevelEntry(levelsProp.GetArrayElementAtIndex(ultraIdx), TacOpsGraphicsSettings.QualityNameUltra, ultraRp, aa: 4, aniso: 2, vsync: 1, skinWeights: 4);
+            }
+
+            dirty |= SetIntIfChanged(qSo.FindProperty("m_CurrentQuality"), pcIndex);
+
+            if (dirty)
+            {
+                qSo.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(qualityAssets[0]);
+            }
+
+            if (QualitySettings.GetQualityLevel() != pcIndex)
+            {
+                QualitySettings.SetQualityLevel(pcIndex, applyExpensiveChanges: false);
+            }
+        }
+
+        private static int FindQualityLevelPropIndex(SerializedProperty levelsProp, string targetName)
+        {
+            for (int i = 0; i < levelsProp.arraySize; i++)
+            {
+                SerializedProperty nameProp = levelsProp.GetArrayElementAtIndex(i).FindPropertyRelative("name");
+                if (nameProp != null && string.Equals(nameProp.stringValue, targetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private static int EnsureClonedQualityLevel(SerializedProperty levelsProp, int templateIndex, string newName, ref bool dirty)
+        {
+            int existing = FindQualityLevelPropIndex(levelsProp, newName);
+            if (existing >= 0) return existing;
+
+            int newIndex = levelsProp.arraySize;
+            levelsProp.InsertArrayElementAtIndex(templateIndex);
+            // InsertArrayElementAtIndex duplicates templateIndex right at templateIndex+1; move it to end so indices 0 (Mobile) and 1 (PC) never shift!
+            levelsProp.MoveArrayElement(templateIndex + 1, newIndex);
+            SerializedProperty created = levelsProp.GetArrayElementAtIndex(newIndex);
+            SerializedProperty nameProp = created.FindPropertyRelative("name");
+            if (nameProp != null) nameProp.stringValue = newName;
+            dirty = true;
+            return newIndex;
+        }
+
+        private static bool ConfigureQualityLevelEntry(
+            SerializedProperty levelProp, string name, UniversalRenderPipelineAsset rp,
+            int aa, int aniso, int vsync, int skinWeights)
+        {
+            if (levelProp == null) return false;
+            bool dirty = false;
+            SerializedProperty nameProp = levelProp.FindPropertyRelative("name");
+            if (nameProp != null && !string.Equals(nameProp.stringValue, name, StringComparison.Ordinal))
+            {
+                nameProp.stringValue = name;
+                dirty = true;
+            }
+            if (rp != null)
+            {
+                SerializedProperty rpProp = levelProp.FindPropertyRelative("customRenderPipeline");
+                if (rpProp != null && rpProp.objectReferenceValue != rp)
+                {
+                    rpProp.objectReferenceValue = rp;
+                    dirty = true;
+                }
+            }
+            dirty |= SetIntIfChanged(levelProp.FindPropertyRelative("antiAliasing"), aa);
+            dirty |= SetIntIfChanged(levelProp.FindPropertyRelative("anisotropicTextures"), aniso);
+            dirty |= SetIntIfChanged(levelProp.FindPropertyRelative("vSyncCount"), vsync);
+            dirty |= SetIntIfChanged(levelProp.FindPropertyRelative("skinWeights"), skinWeights);
+            return dirty;
+        }
+
+        private static int EnsureChineseFallbackGlyphs()
+        {
+            TMP_FontAsset cjkFallback = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(CjkFallbackFontPath);
+            if (cjkFallback == null)
+            {
+                Debug.LogWarning($"[TacOpsLightingOverhaulV14] CJK fallback font missing at {CjkFallbackFontPath}");
+                return -1;
+            }
+
+            string allChars = TacOpsLoc.GetAllChineseCharacters();
+            cjkFallback.TryAddCharacters(allChars, out string missingAfterAdd, includeFontFeatures: false);
+            EditorUtility.SetDirty(cjkFallback);
+            if (cjkFallback.atlasTextures != null)
+            {
+                for (int i = 0; i < cjkFallback.atlasTextures.Length; i++)
+                {
+                    if (cjkFallback.atlasTextures[i] != null)
+                    {
+                        EditorUtility.SetDirty(cjkFallback.atlasTextures[i]);
+                    }
+                }
+            }
+            return string.IsNullOrEmpty(missingAfterAdd) ? 0 : missingAfterAdd.Length;
+        }
+
+        private static bool PatchSettingsUiInScene(Scene scene)
+        {
+            var shells = CollectSceneComponents<TacOpsShellController>(scene);
+            if (shells.Count == 0) return false;
+
+            TacOpsUiAssetsSO uiAssets = AssetDatabase.LoadAssetAtPath<TacOpsUiAssetsSO>("Assets/TacOps/UI/Sprites/TacOpsUiAssets.asset");
+            if (uiAssets == null)
+            {
+                Debug.LogWarning("[TacOpsLightingOverhaulV14] TacOpsUiAssets.asset missing; skipping Settings UI strip patch.");
+                return false;
+            }
+
+            bool anyPatched = false;
+            for (int i = 0; i < shells.Count; i++)
+            {
+                TacOpsShellController shell = shells[i];
+                if (shell == null) continue;
+
+                SerializedObject sSo = new SerializedObject(shell);
+                SerializedProperty slideProp = sSo.FindProperty("_settingsPanel.SlideRect");
+                RectTransform settingsCard = slideProp != null ? slideProp.objectReferenceValue as RectTransform : null;
+                if (settingsCard == null)
+                {
+                    Transform[] allTf = shell.GetComponentsInChildren<Transform>(true);
+                    for (int j = 0; j < allTf.Length; j++)
+                    {
+                        if (string.Equals(allTf[j].name, "SettingsCard", StringComparison.Ordinal))
+                        {
+                            settingsCard = allTf[j] as RectTransform;
+                            break;
+                        }
+                    }
+                }
+                if (settingsCard == null) continue;
+
+                var extraBindings = new List<LocalizedTextBinding>(8);
+                TacOpsUiAssembler.EnsureGraphicsSettingsStripOnCard(
+                    settingsCard, uiAssets, extraBindings,
+                    out UnityEngine.UI.Button[] qBtns, out TacOpsTactileButton[] qTacs,
+                    out UnityEngine.UI.Button[] fBtns, out TacOpsTactileButton[] fTacs);
+                shell.WirePhase18GraphicsSettings(qBtns, qTacs, fBtns, fTacs);
+                shell.AppendLocalizedBindings(extraBindings);
+                EditorUtility.SetDirty(shell);
+                EditorUtility.SetDirty(settingsCard);
+                anyPatched = true;
+            }
+            return anyPatched;
         }
 
         private static void UpdateSkyboxRotation()
@@ -1151,7 +1466,9 @@ namespace TacOps.Editor
 
                 if (l.type == LightType.Point)
                 {
-                    l.lightmapBakeType = LightmapBakeType.Mixed;
+                    // Baked indoor practicals: direct + soft shadows + multi-bounce GI baked offline into
+                    // Directional Lightmaps & 3D LightProbes -> ZERO real-time point-light shadow passes (was 18/frame!).
+                    l.lightmapBakeType = LightmapBakeType.Baked;
                     l.bounceIntensity = isKillhouse ? 1.80f : 2.05f;
                     summary.MixedPointLights++;
 
@@ -1273,10 +1590,12 @@ namespace TacOps.Editor
                     if (heroShadow)
                     {
                         l.shadows = LightShadows.Soft;
-                        l.shadowResolution = LightShadowResolution.Medium;
                         l.shadowStrength = 0.68f;
-                        l.shadowBias = 0.04f;
-                        l.shadowNormalBias = 0.22f;
+                        SerializedObject lSo = new SerializedObject(l);
+                        if (SetFloatIfChanged(lSo.FindProperty("m_ShadowRadius"), 0.40f, 0.001f))
+                        {
+                            lSo.ApplyModifiedPropertiesWithoutUndo();
+                        }
                         summary.ShadowCastingPointLights++;
                     }
                     else
@@ -1288,7 +1607,7 @@ namespace TacOps.Editor
                 }
                 else if (l.type == LightType.Spot && lname.IndexOf("AmberFloodSpot", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    l.lightmapBakeType = LightmapBakeType.Mixed;
+                    l.lightmapBakeType = LightmapBakeType.Baked;
                     l.intensity = Mathf.Min(l.intensity, 14.0f);
                     l.bounceIntensity = 1.15f;
                     l.range = Mathf.Min(l.range, 28.0f);
@@ -2572,10 +2891,14 @@ namespace TacOps.Editor
 
         private static bool SetIntIfChanged(SerializedProperty prop, int target)
         {
-            if (prop == null || prop.propertyType != SerializedPropertyType.Integer) return false;
-            if (prop.intValue == target) return false;
-            prop.intValue = target;
-            return true;
+            if (prop == null) return false;
+            if (prop.propertyType == SerializedPropertyType.Integer || prop.propertyType == SerializedPropertyType.Enum)
+            {
+                if (prop.intValue == target) return false;
+                prop.intValue = target;
+                return true;
+            }
+            return false;
         }
 
         private static bool SetBoolIfChanged(SerializedProperty prop, bool target)

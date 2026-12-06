@@ -71,16 +71,16 @@ MonoBehaviour:
   m_Active: 1
   m_Settings:
     AOMethod: 0
-    Downsample: 0
+    Downsample: 1
     AfterOpaque: 0
     Source: 1
     NormalSamples: 1
     Intensity: 0.56
     DirectLightingStrength: 0.07
-    Radius: 0.38
+    Radius: 0.36
     Samples: 0
     BlurQuality: 0
-    Falloff: 80
+    Falloff: 72
     SampleCount: -1
 --- !u!114 &8318671196465660596
 MonoBehaviour:
@@ -97,7 +97,7 @@ MonoBehaviour:
   m_Active: 1
   m_Settings:
     technique: 0
-    maxDrawDistance: 120
+    maxDrawDistance: 95
     decalLayers: 0
     dBufferSettings:
       surfaceData: 2

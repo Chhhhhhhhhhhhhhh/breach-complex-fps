@@ -2526,7 +2526,7 @@ namespace TacOps.Editor
             go.transform.position = pos;
             Light l = go.AddComponent<Light>();
             l.type = LightType.Point;
-            l.lightmapBakeType = LightmapBakeType.Mixed;
+            l.lightmapBakeType = LightmapBakeType.Baked;
             l.color = color;
             l.intensity = intensity;
             l.bounceIntensity = 2.05f;
@@ -2534,10 +2534,14 @@ namespace TacOps.Editor
             if (castSoftShadows)
             {
                 l.shadows = LightShadows.Soft;
-                l.shadowResolution = LightShadowResolution.Medium;
                 l.shadowStrength = 0.68f;
-                l.shadowBias = 0.04f;
-                l.shadowNormalBias = 0.22f;
+                SerializedObject lso = new SerializedObject(l);
+                SerializedProperty srProp = lso.FindProperty("m_ShadowRadius");
+                if (srProp != null)
+                {
+                    srProp.floatValue = 0.40f;
+                    lso.ApplyModifiedPropertiesWithoutUndo();
+                }
             }
             else
             {

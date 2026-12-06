@@ -500,6 +500,14 @@ namespace TacOps.Contracts
         public const int CrosshairStyleDot = 1;
         public const int CrosshairStyleCompact = 2;
 
+        public const int GraphicsPresetLow = 0;
+        public const int GraphicsPresetBalanced = 1;
+        public const int GraphicsPresetUltra = 2;
+
+        public const int FpsLimitVSync = 0;
+        public const int FpsLimitUnlimited = -1;
+        public static readonly int[] FpsLimitOptions = { 60, 90, 120, 144, FpsLimitVSync, FpsLimitUnlimited };
+
         public float MouseSensitivity;
         public float AdsSensitivityMultiplier;
         public float FieldOfView;
@@ -518,6 +526,8 @@ namespace TacOps.Contracts
         public int CrosshairStyle;
         public float CrosshairThickness;
         public float CrosshairOpacity;
+        public int GraphicsQuality;
+        public int TargetFpsLimit;
 
         public static UserSettingsData Default => new UserSettingsData
         {
@@ -538,7 +548,9 @@ namespace TacOps.Contracts
             ShowRadialReloadArc = true,
             CrosshairStyle = CrosshairStyleClassic,
             CrosshairThickness = 1.0f,
-            CrosshairOpacity = 0.90f
+            CrosshairOpacity = 0.90f,
+            GraphicsQuality = GraphicsPresetBalanced,
+            TargetFpsLimit = FpsLimitVSync
         };
     }
 
