@@ -708,6 +708,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: TacOps.Runtime::TacOps.Player.TacOpsPlayerInput
   inputActions: {fileID: -944628639613478452, guid: 01736921deb3579439cfc6ad00334280, type: 3}
   pauseToggleDebounceSeconds: 0.12
+  shortRightClickMaxSeconds: 0.14
 --- !u!114 &1060703269573920077
 MonoBehaviour:
   m_ObjectHideFlags: 0

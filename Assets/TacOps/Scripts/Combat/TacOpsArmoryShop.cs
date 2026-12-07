@@ -17,6 +17,7 @@ namespace TacOps.Combat
     {
         public const int StartingMatchCredits = 300;
         public const int CostAmmoAndGrenades = 150;
+        public const int CostLaserAttachment = LoadoutSlotRules.LaserAttachmentCost;
         public const int CostBodyArmorLight = 300;
         public const int CostHelmetArmor = 400;
         public const int CostBodyArmorHeavy = 600;
@@ -34,6 +35,8 @@ namespace TacOps.Combat
         public const string FeedbackAlreadyOwned = "armory_already_owned";
         public const string FeedbackAlreadyFull = "armory_already_full";
         public const string FeedbackUnavailable = "armory_unavailable";
+        public const string FeedbackLaserInstalled = "armory_laser_installed";
+        public const string FeedbackLaserAlreadyInstalled = "armory_laser_already_installed";
 
         public static TacOpsArmoryShop Instance { get; private set; }
 
@@ -218,16 +221,18 @@ namespace TacOps.Combat
 
         public int GetItemCost(ArmoryItemId itemId)
         {
+            bool fullArsenal = TacOpsMatchSettings.IsFullArsenalUnlocked;
             switch (itemId)
             {
                 case ArmoryItemId.AmmoAndGrenades: return CostAmmoAndGrenades;
-                case ArmoryItemId.HandCannonHc50:  return CostHandCannonHc50;
-                case ArmoryItemId.SmgPdw7:         return CostSmgPdw7;
-                case ArmoryItemId.ShotgunB12:      return CostShotgunB12;
-                case ArmoryItemId.CarbineVx4:      return CostCarbineVx4;
-                case ArmoryItemId.HeavyRifleKr76:  return CostHeavyRifleKr76;
-                case ArmoryItemId.LmgMg55:         return CostLmgMg55;
-                case ArmoryItemId.SniperSr7:       return CostSniperSr7;
+                case ArmoryItemId.LaserAttachment: return fullArsenal ? 0 : CostLaserAttachment;
+                case ArmoryItemId.HandCannonHc50:  return fullArsenal ? 0 : CostHandCannonHc50;
+                case ArmoryItemId.SmgPdw7:         return fullArsenal ? 0 : CostSmgPdw7;
+                case ArmoryItemId.ShotgunB12:      return fullArsenal ? 0 : CostShotgunB12;
+                case ArmoryItemId.CarbineVx4:      return fullArsenal ? 0 : CostCarbineVx4;
+                case ArmoryItemId.HeavyRifleKr76:  return fullArsenal ? 0 : CostHeavyRifleKr76;
+                case ArmoryItemId.LmgMg55:         return fullArsenal ? 0 : CostLmgMg55;
+                case ArmoryItemId.SniperSr7:       return fullArsenal ? 0 : CostSniperSr7;
                 case ArmoryItemId.BodyArmorLight:  return CostBodyArmorLight;
                 case ArmoryItemId.BodyArmorHeavy:  return CostBodyArmorHeavy;
                 case ArmoryItemId.HelmetArmor:     return CostHelmetArmor;
@@ -241,6 +246,8 @@ namespace TacOps.Combat
 
             switch (itemId)
             {
+                case ArmoryItemId.LaserAttachment:
+                    return _weaponController != null && _weaponController.ActiveWeaponHasLaser;
                 case ArmoryItemId.HandCannonHc50:
                     return _weaponController != null && _weaponController.HasHc50;
                 case ArmoryItemId.SmgPdw7:
@@ -283,92 +290,122 @@ namespace TacOps.Combat
                 return false;
             }
 
-            // 1. Validate availability / ownership before checking Credits
-            switch (itemId)
+            // 1. Validate availability / ownership & resolve effective cost
+            int cost = GetItemCost(itemId);
+            WeaponId mappedWeapon = WeaponId.None;
+            bool isWeaponItem = TryMapArmoryWeapon(itemId, out mappedWeapon);
+
+            if (isWeaponItem)
             {
-                case ArmoryItemId.HandCannonHc50:
-                case ArmoryItemId.SmgPdw7:
-                case ArmoryItemId.ShotgunB12:
-                case ArmoryItemId.CarbineVx4:
-                case ArmoryItemId.HeavyRifleKr76:
-                case ArmoryItemId.LmgMg55:
-                case ArmoryItemId.SniperSr7:
-                    if (_weaponController == null)
-                    {
-                        feedbackKey = FeedbackUnavailable;
-                        return false;
-                    }
-                    if (IsItemOwned(itemId))
-                    {
-                        feedbackKey = FeedbackAlreadyOwned;
-                        TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
-                        return false;
-                    }
-                    break;
-
-                case ArmoryItemId.BodyArmorLight:
-                    if (_playerHealth == null)
-                    {
-                        feedbackKey = FeedbackUnavailable;
-                        return false;
-                    }
-                    if (!_playerHealth.CanGrantBodyArmor(TacOpsPlayerHealth.LightBodyArmorTarget))
-                    {
-                        feedbackKey = FeedbackAlreadyFull;
-                        TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
-                        return false;
-                    }
-                    break;
-
-                case ArmoryItemId.BodyArmorHeavy:
-                    if (_playerHealth == null)
-                    {
-                        feedbackKey = FeedbackUnavailable;
-                        return false;
-                    }
-                    if (!_playerHealth.CanGrantBodyArmor(TacOpsPlayerHealth.HeavyBodyArmorTarget))
-                    {
-                        feedbackKey = FeedbackAlreadyFull;
-                        TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
-                        return false;
-                    }
-                    break;
-
-                case ArmoryItemId.HelmetArmor:
-                    if (_playerHealth == null)
-                    {
-                        feedbackKey = FeedbackUnavailable;
-                        return false;
-                    }
-                    if (!_playerHealth.CanGrantHelmetArmor(TacOpsPlayerHealth.HelmetArmorTarget))
-                    {
-                        feedbackKey = FeedbackAlreadyFull;
-                        TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
-                        return false;
-                    }
-                    break;
-
-                case ArmoryItemId.AmmoAndGrenades:
-                    if (_weaponController == null)
-                    {
-                        feedbackKey = FeedbackUnavailable;
-                        return false;
-                    }
-                    if (!_weaponController.NeedsAmmoOrGrenadeRefill())
-                    {
-                        feedbackKey = FeedbackAlreadyFull;
-                        TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
-                        return false;
-                    }
-                    break;
-
-                default:
+                if (_weaponController == null)
+                {
                     feedbackKey = FeedbackUnavailable;
                     return false;
+                }
+
+                if (_weaponController.HasWeapon(mappedWeapon))
+                {
+                    bool isActiveWeapon = _weaponController.ActiveWeaponId == mappedWeapon;
+                    if (isActiveWeapon)
+                    {
+                        if (!_weaponController.NeedsAmmoRefillForWeapon(mappedWeapon))
+                        {
+                            feedbackKey = FeedbackAlreadyOwned;
+                            TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
+                            return false;
+                        }
+
+                        // Clicking your already-equipped active weapon refills its ammo instead of duplicating it
+                        cost = TacOpsMatchSettings.IsFullArsenalUnlocked ? 0 : CostAmmoAndGrenades;
+                    }
+                    else
+                    {
+                        // Carried in an inactive slot: equip cleanly at zero extra cost
+                        cost = 0;
+                    }
+                }
+            }
+            else
+            {
+                switch (itemId)
+                {
+                    case ArmoryItemId.LaserAttachment:
+                        if (_weaponController == null || _weaponController.ActiveWeaponId == WeaponId.None)
+                        {
+                            feedbackKey = FeedbackUnavailable;
+                            return false;
+                        }
+                        if (_weaponController.ActiveWeaponHasLaser)
+                        {
+                            feedbackKey = FeedbackLaserAlreadyInstalled;
+                            TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
+                            return false;
+                        }
+                        break;
+
+                    case ArmoryItemId.BodyArmorLight:
+                        if (_playerHealth == null)
+                        {
+                            feedbackKey = FeedbackUnavailable;
+                            return false;
+                        }
+                        if (!_playerHealth.CanGrantBodyArmor(TacOpsPlayerHealth.LightBodyArmorTarget))
+                        {
+                            feedbackKey = FeedbackAlreadyFull;
+                            TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
+                            return false;
+                        }
+                        break;
+
+                    case ArmoryItemId.BodyArmorHeavy:
+                        if (_playerHealth == null)
+                        {
+                            feedbackKey = FeedbackUnavailable;
+                            return false;
+                        }
+                        if (!_playerHealth.CanGrantBodyArmor(TacOpsPlayerHealth.HeavyBodyArmorTarget))
+                        {
+                            feedbackKey = FeedbackAlreadyFull;
+                            TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
+                            return false;
+                        }
+                        break;
+
+                    case ArmoryItemId.HelmetArmor:
+                        if (_playerHealth == null)
+                        {
+                            feedbackKey = FeedbackUnavailable;
+                            return false;
+                        }
+                        if (!_playerHealth.CanGrantHelmetArmor(TacOpsPlayerHealth.HelmetArmorTarget))
+                        {
+                            feedbackKey = FeedbackAlreadyFull;
+                            TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
+                            return false;
+                        }
+                        break;
+
+                    case ArmoryItemId.AmmoAndGrenades:
+                        if (_weaponController == null)
+                        {
+                            feedbackKey = FeedbackUnavailable;
+                            return false;
+                        }
+                        if (!_weaponController.NeedsAmmoOrGrenadeRefill())
+                        {
+                            feedbackKey = FeedbackAlreadyFull;
+                            TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
+                            return false;
+                        }
+                        break;
+
+                    default:
+                        feedbackKey = FeedbackUnavailable;
+                        return false;
+                }
             }
 
             // 2. Validate Credits balance
-            int cost = GetItemCost(itemId);
             if (_credits < cost)
             {
                 feedbackKey = FeedbackInsufficientCredits;
@@ -378,60 +415,64 @@ namespace TacOps.Combat
 
             // 3. Deduct Credits and grant purchased item
             _credits -= cost;
+            feedbackKey = FeedbackPurchased;
 
-            switch (itemId)
+            if (isWeaponItem)
             {
-                case ArmoryItemId.AmmoAndGrenades:
-                    _weaponController.RefillAllAmmoAndEquipment();
-                    TacOpsEvents.RaiseResupplyCompleted();
-                    break;
+                _weaponController.AcquireOrSwapWeaponFromArmory(mappedWeapon, out _);
+            }
+            else
+            {
+                switch (itemId)
+                {
+                    case ArmoryItemId.AmmoAndGrenades:
+                        _weaponController.RefillAllAmmoAndEquipment();
+                        TacOpsEvents.RaiseResupplyCompleted();
+                        break;
 
-                case ArmoryItemId.HandCannonHc50:
-                    _weaponController.UnlockAndEquipWeapon(WeaponId.HC50);
-                    break;
+                    case ArmoryItemId.LaserAttachment:
+                        if (!_weaponController.TryInstallLaserOnActiveWeapon())
+                        {
+                            _credits += cost;
+                            feedbackKey = FeedbackLaserAlreadyInstalled;
+                            TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
+                            return false;
+                        }
+                        feedbackKey = FeedbackLaserInstalled;
+                        break;
 
-                case ArmoryItemId.SmgPdw7:
-                    _weaponController.UnlockAndEquipWeapon(WeaponId.MP7);
-                    break;
+                    case ArmoryItemId.BodyArmorLight:
+                        _playerHealth.TryGrantBodyArmor(TacOpsPlayerHealth.LightBodyArmorTarget);
+                        break;
 
-                case ArmoryItemId.ShotgunB12:
-                    _weaponController.UnlockAndEquipWeapon(WeaponId.M870);
-                    break;
+                    case ArmoryItemId.BodyArmorHeavy:
+                        _playerHealth.TryGrantBodyArmor(TacOpsPlayerHealth.HeavyBodyArmorTarget);
+                        break;
 
-                case ArmoryItemId.CarbineVx4:
-                    _weaponController.UnlockAndEquipWeapon(WeaponId.M4A1);
-                    break;
-
-                case ArmoryItemId.HeavyRifleKr76:
-                    _weaponController.UnlockAndEquipWeapon(WeaponId.KR76);
-                    break;
-
-                case ArmoryItemId.LmgMg55:
-                    _weaponController.UnlockAndEquipWeapon(WeaponId.MG55);
-                    break;
-
-                case ArmoryItemId.SniperSr7:
-                    _weaponController.UnlockAndEquipWeapon(WeaponId.SR7);
-                    break;
-
-                case ArmoryItemId.BodyArmorLight:
-                    _playerHealth.TryGrantBodyArmor(TacOpsPlayerHealth.LightBodyArmorTarget);
-                    break;
-
-                case ArmoryItemId.BodyArmorHeavy:
-                    _playerHealth.TryGrantBodyArmor(TacOpsPlayerHealth.HeavyBodyArmorTarget);
-                    break;
-
-                case ArmoryItemId.HelmetArmor:
-                    _playerHealth.TryGrantHelmetArmor(TacOpsPlayerHealth.HelmetArmorTarget);
-                    break;
+                    case ArmoryItemId.HelmetArmor:
+                        _playerHealth.TryGrantHelmetArmor(TacOpsPlayerHealth.HelmetArmorTarget);
+                        break;
+                }
             }
 
             TacOpsServices.Audio?.PlayUI(SoundEventId.ResupplyPickup, 0.92f);
             NotifyGameLoopChanged();
-
-            feedbackKey = FeedbackPurchased;
             return true;
+        }
+
+        private static bool TryMapArmoryWeapon(ArmoryItemId itemId, out WeaponId weaponId)
+        {
+            switch (itemId)
+            {
+                case ArmoryItemId.HandCannonHc50: weaponId = WeaponId.HC50; return true;
+                case ArmoryItemId.SmgPdw7:        weaponId = WeaponId.MP7;  return true;
+                case ArmoryItemId.ShotgunB12:     weaponId = WeaponId.M870; return true;
+                case ArmoryItemId.CarbineVx4:     weaponId = WeaponId.M4A1; return true;
+                case ArmoryItemId.HeavyRifleKr76: weaponId = WeaponId.KR76; return true;
+                case ArmoryItemId.LmgMg55:        weaponId = WeaponId.MG55; return true;
+                case ArmoryItemId.SniperSr7:      weaponId = WeaponId.SR7;  return true;
+                default:                          weaponId = WeaponId.None; return false;
+            }
         }
 
         private void CloseShopInternal(bool restoreCursorForPlaying)

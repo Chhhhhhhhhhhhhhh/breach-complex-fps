@@ -215,6 +215,16 @@ namespace TacOps.AI
         private bool _runtimeCreatedArchetype;
         private readonly List<TacOpsHitbox> _hitboxes = new List<TacOpsHitbox>(12);
 
+        // Held 3P weapon visual references (hidden on death when dropping physical TacOpsWeaponPickup; restored on reuse)
+        private Transform _heldWeaponMount;
+        private Transform _heldWeaponMountOriginalParent;
+        private Vector3 _heldWeaponMountLocalPos;
+        private Quaternion _heldWeaponMountLocalRot = Quaternion.identity;
+        private Vector3 _heldWeaponMountLocalScale = Vector3.one;
+        private readonly List<MeshRenderer> _heldWeaponRenderers = new List<MeshRenderer>(4);
+        private bool _heldWeaponVisualsCached;
+        private bool _droppedWeaponOnDeath;
+
         public EntityId EntityKey => _entityId;
         public EnemyArchetypeSO Archetype => archetype;
         public EnemyRole Role => archetype != null ? archetype.Role : EnemyRole.Rifleman;
@@ -457,6 +467,7 @@ namespace TacOps.AI
             _consecutiveStuckCount = 0;
             _stuckRecoverySign = UnityEngine.Random.value > 0.5f ? 1f : -1f;
 
+            CacheAndRestoreHeldWeaponVisuals();
             CacheRimVisualRenderersIfNeeded();
             ConfigureNavMeshAgent();
             EnsureHitboxesWired();
@@ -2007,6 +2018,9 @@ namespace TacOps.AI
                 _coordinator.UnregisterUnit(this);
             }
 
+            // Hide 3P held weapon mesh cleanly and drop a physical lootable TacOpsWeaponPickup at the bot's hand
+            DropEquippedWeaponOnDeath(in fatalInfo, inheritedVelocity);
+
             if (enemyRagdoll != null)
             {
                 enemyRagdoll.ActivateRagdoll(
@@ -2062,6 +2076,217 @@ namespace TacOps.AI
             TacOpsEvents.RaiseEnemyKilled(in entry);
 
             _onKilledCallback?.Invoke(this, entry);
+        }
+
+        private void CacheAndRestoreHeldWeaponVisuals()
+        {
+            _droppedWeaponOnDeath = false;
+
+            if (!_heldWeaponVisualsCached)
+            {
+                _heldWeaponVisualsCached = true;
+                _heldWeaponRenderers.Clear();
+                _heldWeaponMount = FindDeepChild(transform, "WeaponMount_R");
+                if (_heldWeaponMount != null)
+                {
+                    _heldWeaponMountOriginalParent = _heldWeaponMount.parent;
+                    _heldWeaponMountLocalPos = _heldWeaponMount.localPosition;
+                    _heldWeaponMountLocalRot = _heldWeaponMount.localRotation;
+                    _heldWeaponMountLocalScale = _heldWeaponMount.localScale;
+
+                    MeshRenderer[] mountRenderers = _heldWeaponMount.GetComponentsInChildren<MeshRenderer>(true);
+                    for (int i = 0; i < mountRenderers.Length; i++)
+                    {
+                        if (mountRenderers[i] != null && !_heldWeaponRenderers.Contains(mountRenderers[i]))
+                        {
+                            _heldWeaponRenderers.Add(mountRenderers[i]);
+                        }
+                    }
+                }
+
+                // Fallback discovery for any 3P weapon MeshRenderer named "Weapon_*" outside WeaponMount_R
+                MeshRenderer[] allMeshRenderers = GetComponentsInChildren<MeshRenderer>(true);
+                for (int i = 0; i < allMeshRenderers.Length; i++)
+                {
+                    MeshRenderer mr = allMeshRenderers[i];
+                    if (mr != null
+                        && mr.name.StartsWith("Weapon_", StringComparison.OrdinalIgnoreCase)
+                        && !_heldWeaponRenderers.Contains(mr))
+                    {
+                        _heldWeaponRenderers.Add(mr);
+                    }
+                }
+            }
+
+            // Re-attach WeaponMount_R and re-enable held 3P weapon visuals cleanly on respawn / pool reuse
+            if (_heldWeaponMount != null && _heldWeaponMountOriginalParent != null)
+            {
+                if (_heldWeaponMount.parent != _heldWeaponMountOriginalParent)
+                {
+                    _heldWeaponMount.SetParent(_heldWeaponMountOriginalParent, false);
+                    _heldWeaponMount.localPosition = _heldWeaponMountLocalPos;
+                    _heldWeaponMount.localRotation = _heldWeaponMountLocalRot;
+                    _heldWeaponMount.localScale = _heldWeaponMountLocalScale;
+                }
+
+                Rigidbody mountRb = _heldWeaponMount.GetComponent<Rigidbody>();
+                if (mountRb != null)
+                {
+                    mountRb.isKinematic = true;
+                    mountRb.useGravity = false;
+                }
+
+                BoxCollider mountBox = _heldWeaponMount.GetComponent<BoxCollider>();
+                if (mountBox != null)
+                {
+                    mountBox.enabled = false;
+                }
+
+                _heldWeaponMount.gameObject.SetActive(true);
+            }
+
+            for (int i = 0; i < _heldWeaponRenderers.Count; i++)
+            {
+                MeshRenderer mr = _heldWeaponRenderers[i];
+                if (mr != null)
+                {
+                    mr.gameObject.SetActive(true);
+                    mr.enabled = true;
+                }
+            }
+        }
+
+        private void DropEquippedWeaponOnDeath(in DamageInfo fatalInfo, Vector3 inheritedVelocity)
+        {
+            if (_droppedWeaponOnDeath)
+            {
+                return;
+            }
+            _droppedWeaponOnDeath = true;
+
+            // Capture world hand/weapon spawn pose before hiding the held 3P weapon mesh
+            Transform weaponAnchor = _heldWeaponMount != null
+                ? _heldWeaponMount
+                : (enemyAnimator != null && enemyAnimator.RightHandTransform != null
+                    ? enemyAnimator.RightHandTransform
+                    : (enemyAnimator != null ? enemyAnimator.MuzzleTransform : null));
+
+            Vector3 anchorPos = weaponAnchor != null
+                ? weaponAnchor.position + Vector3.up * 0.08f
+                : transform.position + Vector3.up * 1.15f + transform.right * 0.24f + transform.forward * 0.26f;
+
+            // Hide all held 3P weapon renderers cleanly so no duplicate dummy gun detaches onto the corpse
+            for (int i = 0; i < _heldWeaponRenderers.Count; i++)
+            {
+                MeshRenderer mr = _heldWeaponRenderers[i];
+                if (mr != null)
+                {
+                    mr.enabled = false;
+                    mr.gameObject.SetActive(false);
+                }
+            }
+
+            WeaponId dropWeaponId = EquippedWeaponId;
+            if (!LoadoutSlotRules.IsFirearm(dropWeaponId))
+            {
+                dropWeaponId = WeaponId.M4A1;
+            }
+
+            TacOpsWeaponController wc = TacOpsWeaponController.Instance;
+            WeaponDataSO data = wc != null
+                ? wc.GetWeaponDataAsset(dropWeaponId)
+                : TacOpsWeaponPickup.GetRegisteredWeaponData(dropWeaponId);
+
+            int magSize = data != null
+                ? Mathf.Max(1, data.MagazineSize)
+                : Mathf.Max(1, ActiveWeaponProfile.MagazineCapacity);
+
+            // Realistic ammo drop: 35%-85% of MagazineSize (at least 1 round) + 1-2 spare magazines in reserve
+            float fillRatio = UnityEngine.Random.Range(0.35f, 0.85f);
+            int ammoInMag = Mathf.Clamp(Mathf.RoundToInt(magSize * fillRatio), 1, magSize);
+            int spareMags = UnityEngine.Random.Range(1, 3);
+            int reserveAmmo = spareMags * magSize;
+            if (data != null && data.MaxReserveAmmo > 0)
+            {
+                reserveAmmo = Mathf.Min(reserveAmmo, data.MaxReserveAmmo);
+            }
+
+            // Realistic laser drop chance: 80% on weapons with default laser rail, 35% on bare weapons
+            bool defaultHasLaser = data != null
+                ? data.HasDefaultLaserAttachment
+                : TacOpsWeaponPresets.GetDefaultHasLaserAttachment(dropWeaponId);
+            bool hasLaser = UnityEngine.Random.value < (defaultHasLaser ? 0.80f : 0.35f);
+
+            bool isSemiAuto = data != null
+                ? data.DefaultFireMode == FireMode.Semi
+                : (LoadoutSlotRules.IsPistolWeapon(dropWeaponId) || dropWeaponId == WeaponId.M870 || dropWeaponId == WeaponId.SR7);
+
+            // Natural sideways + upward toss (2.0 - 3.5 m/s) away from wall obstacles
+            Vector3 hitFlat = fatalInfo.Direction;
+            hitFlat.y = 0f;
+            if (hitFlat.sqrMagnitude < 0.001f)
+            {
+                hitFlat = -transform.forward;
+                hitFlat.y = 0f;
+            }
+            if (hitFlat.sqrMagnitude < 0.001f) hitFlat = Vector3.forward;
+            hitFlat.Normalize();
+
+            float sideSign = UnityEngine.Random.value > 0.5f ? 1f : -1f;
+            Vector3 sideDir = Vector3.Cross(Vector3.up, hitFlat).normalized * sideSign;
+            if (Physics.Raycast(anchorPos, sideDir, 0.55f, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore))
+            {
+                sideDir = -sideDir;
+            }
+
+            Vector3 chestOrigin = transform.position + Vector3.up * 1.15f;
+            Vector3 toAnchor = anchorPos - chestOrigin;
+            float toAnchorDist = toAnchor.magnitude;
+            Vector3 spawnPos = anchorPos;
+            if (toAnchorDist > 0.02f)
+            {
+                Vector3 toAnchorDir = toAnchor / toAnchorDist;
+                if (Physics.SphereCast(chestOrigin, 0.12f, toAnchorDir, out RaycastHit wallHit, toAnchorDist, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore))
+                {
+                    spawnPos = wallHit.point - toAnchorDir * 0.16f;
+                }
+                else
+                {
+                    spawnPos = anchorPos + sideDir * 0.10f;
+                }
+            }
+            else
+            {
+                spawnPos = chestOrigin + sideDir * 0.10f;
+            }
+
+            Vector3 horizontalDir = (sideDir * 0.80f + hitFlat * 0.42f);
+            if (horizontalDir.sqrMagnitude < 0.001f) horizontalDir = sideDir;
+            horizontalDir.Normalize();
+
+            float tossSpeed = UnityEngine.Random.Range(2.0f, 3.5f);
+            Vector3 tossVel = horizontalDir * (tossSpeed * 0.72f)
+                + Vector3.up * (tossSpeed * 0.69f)
+                + Vector3.ClampMagnitude(inheritedVelocity * 0.22f, 0.9f);
+            Vector3 spinVel = new Vector3(
+                UnityEngine.Random.Range(-4.2f, 4.2f),
+                UnityEngine.Random.Range(-4.8f, 4.8f),
+                UnityEngine.Random.Range(-5.2f, 5.2f));
+
+            Quaternion spawnRot = Quaternion.LookRotation(horizontalDir, Vector3.up)
+                * Quaternion.Euler(UnityEngine.Random.Range(-12f, 14f), UnityEngine.Random.Range(-40f, 40f), sideSign * 82f);
+
+            TacOpsWeaponPickup.Spawn(
+                dropWeaponId,
+                ammoInMag,
+                reserveAmmo,
+                hasLaser,
+                isSemiAuto,
+                spawnPos,
+                spawnRot,
+                tossVel,
+                spinVel,
+                _playerCharacterController);
         }
 
         private void StartReload()

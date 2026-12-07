@@ -281,6 +281,9 @@ namespace TacOps.Weapons
         private float _adsRawProgress;
         private float _adsEasedBlend;
         private bool _adsEntering;
+        private bool _tacStanceRequested;
+        private float _tacStanceBlend;
+        private float _tacStanceBlendSpeed = 12f;
         private float _sprintBlend;
         private float _tacSprintBlend;
         private float _sprintReloadBlend;
@@ -419,7 +422,20 @@ namespace TacOps.Weapons
         public float ReloadProgress => _reloadProgress;
         public float AdsRawProgress => _adsRawProgress;
         public float AdsVisualBlend => _adsEasedBlend;
+        public float TacStanceBlend => _tacStanceBlend;
+        public bool IsTacStanceActive => _tacStanceRequested;
         public ReticleColorOption CurrentReticleColor => _currentReticleColor;
+
+        /// <summary>
+        /// Drives canted Tactical Stance (point-shooting) smoothly on the whole weapon+arms pivot
+        /// so hand-to-weapon grip stays 0.000mm locked. Automatically yields to full ADS, Sprint,
+        /// Tactical Sprint, Slide, Reload, Inspect, Vault, Melee, and Grenade actions.
+        /// </summary>
+        public void SetTacStanceState(bool active, float blendSpeed = 12f)
+        {
+            _tacStanceRequested = active;
+            _tacStanceBlendSpeed = Mathf.Max(2f, blendSpeed);
+        }
         public bool HasArticulatedHands => _useSkinnedAnimator
             || (_leftWrist != null && _leftPalm != null && _leftIndexBase != null && _leftFingersBase != null && _leftThumbBase != null);
         public Transform LeftPalmTransform => _leftPalm;
@@ -542,6 +558,8 @@ namespace TacOps.Weapons
                 _isGrenadeCooking = false;
                 _adsRawProgress = 0f;
                 _adsEasedBlend = 0f;
+                _tacStanceRequested = false;
+                _tacStanceBlend = 0f;
                 _sprintReloadBlend = 0f;
                 _tacSprintReloadBlend = 0f;
                 SetScopeOverlayHidden(false);
@@ -585,6 +603,8 @@ namespace TacOps.Weapons
                 _recoilSettleEuler = Vector3.zero;
                 _recoilSettleEulerVel = Vector3.zero;
                 _recoilBurstCounter = 0;
+                _tacStanceRequested = false;
+                _tacStanceBlend = 0f;
                 _sprintBlend = 0f;
                 _tacSprintBlend = 0f;
                 _sprintReloadBlend = 0f;
@@ -918,6 +938,8 @@ namespace TacOps.Weapons
             _equipAnimRemaining = 0f;
             _isFirePumpingAnim = false;
             _firePumpAnimRemaining = 0f;
+            _tacStanceRequested = false;
+            _tacStanceBlend = 0f;
             _reloadHipFadeBlend = 1f;
             _currentReloadCameraEuler = Vector3.zero;
             cameraRig?.SetReloadCameraOffset(Vector3.zero);
@@ -1197,6 +1219,17 @@ namespace TacOps.Weapons
                 ? EaseOutExpo(_adsRawProgress)
                 : 1f - EaseOutExpo(1f - _adsRawProgress);
 
+            if (_adsEasedBlend > 0.01f)
+            {
+                // Level the optic upright ahead of eyebox lock so SR-7 PiP scope & peripheral DOF
+                // unlock with zero dark-lens lag when entering full ADS directly out of Tac-Stance.
+                float maxTacInAds = Mathf.Max(0f, 1f - _adsEasedBlend * 1.25f);
+                if (_tacStanceBlend > maxTacInAds)
+                {
+                    _tacStanceBlend = maxTacInAds;
+                }
+            }
+
             PushAdsBlendToVfxAndHud(_adsEasedBlend);
         }
 
@@ -1424,11 +1457,14 @@ namespace TacOps.Weapons
                     break;
             }
 
-            float targetKickZ = Mathf.Lerp(hipKickZ, adsKickZ, clampedAds);
-            float targetPitch = Mathf.Lerp(hipPitchDeg, adsPitchDeg, clampedAds);
-            float targetRollMag = Mathf.Lerp(hipRollDeg, adsRollDeg, clampedAds);
-            float targetLatX = Mathf.Lerp(hipLateralX, adsLateralX, clampedAds);
-            float targetYawMag = Mathf.Lerp(hipYawDeg, adsYawDeg, clampedAds);
+            float tacRecoilWeight = _tacStanceBlend * (1f - clampedAds);
+            float tacRecoilScale = Mathf.Lerp(1f, Mathf.Clamp(data.TacStanceRecoilScale, 0.4f, 1f), tacRecoilWeight);
+
+            float targetKickZ = Mathf.Lerp(hipKickZ, adsKickZ, clampedAds) * tacRecoilScale;
+            float targetPitch = Mathf.Lerp(hipPitchDeg, adsPitchDeg, clampedAds) * tacRecoilScale;
+            float targetRollMag = Mathf.Lerp(hipRollDeg, adsRollDeg, clampedAds) * tacRecoilScale;
+            float targetLatX = Mathf.Lerp(hipLateralX, adsLateralX, clampedAds) * tacRecoilScale;
+            float targetYawMag = Mathf.Lerp(hipYawDeg, adsYawDeg, clampedAds) * tacRecoilScale;
 
             // Alternating-biased micro axial roll (+/-1.2..3.2 deg) + organic horizontal torque
             _recoilRollAlternator = -_recoilRollAlternator;
@@ -1607,6 +1643,8 @@ namespace TacOps.Weapons
 
             _isFirePumpingAnim = false;
             _firePumpAnimRemaining = 0f;
+            _tacStanceRequested = false;
+            _tacStanceBlend = 0f;
             float safeDuration = Mathf.Max(0.10f, durationSeconds);
             float speed = _equipClipLength > 0.05f ? (_equipClipLength / safeDuration) : 1f;
             _activeAnimator.speed = Mathf.Clamp(speed, 0.25f, 4f);
@@ -2093,7 +2131,7 @@ namespace TacOps.Weapons
                 _pipLensMpb = new MaterialPropertyBlock();
             }
 
-            bool cameraLive = cameraRig != null && cameraRig.IsPipScopeCameraActive && !_isDead && !_isReloading;
+            bool cameraLive = cameraRig != null && cameraRig.IsPipScopeCameraActive && !_isDead && !_isReloading && _tacStanceBlend < 0.05f;
             float liveAdsBlend = cameraLive ? Mathf.Clamp01(_adsRawProgress) : 0f;
             _pipLastAdsBlendPushed = liveAdsBlend;
 
@@ -2285,11 +2323,35 @@ namespace TacOps.Weapons
 
             float hipFadeTarget = _isReloading ? 0f : 1f;
             _reloadHipFadeBlend = Mathf.Lerp(_reloadHipFadeBlend, hipFadeTarget, 1f - Mathf.Exp(-14f * dt));
+
+            bool tacStanceAllowed = _tacStanceRequested
+                && !_isDead
+                && !_isSprinting
+                && !_isTacSprinting
+                && !_isSliding
+                && !_isReloading
+                && !_isInspecting
+                && !_isVaulting
+                && !_isMeleeActive
+                && !_isGrenadeActive;
+            float tacStanceTarget = tacStanceAllowed ? (1f - _adsEasedBlend) : 0f;
+            float effectiveTacSpeed = (!tacStanceAllowed && _adsEasedBlend > 0.01f)
+                ? Mathf.Max(_tacStanceBlendSpeed, 24f)
+                : _tacStanceBlendSpeed;
+            float tacStanceLerp = 1f - Mathf.Exp(-effectiveTacSpeed * dt);
+            _tacStanceBlend = Mathf.Lerp(_tacStanceBlend, tacStanceTarget, tacStanceLerp);
+            if (_adsEasedBlend > 0.01f)
+            {
+                _tacStanceBlend = Mathf.Min(_tacStanceBlend, Mathf.Max(0f, 1f - _adsEasedBlend * 1.25f));
+            }
+            if (_tacStanceBlend < 0.0005f && tacStanceTarget <= 0f) _tacStanceBlend = 0f;
+            else if (_tacStanceBlend > 0.9995f && tacStanceTarget >= 1f) _tacStanceBlend = 1f;
         }
 
         private void UpdateSway(float dt)
         {
             float adsScale = Mathf.Lerp(1f, swayAdsMultiplier, _adsEasedBlend);
+            adsScale *= Mathf.Lerp(1f, 0.58f, _tacStanceBlend);
             if (_activeData != null && _activeData.OpticType == OpticType.MagnifiedScope)
             {
                 // Keep 3D PiP circular lens rock-steady centered in ADS while _EyeOffset expresses optical eye-relief inertia
@@ -2921,14 +2983,22 @@ namespace TacOps.Weapons
                 : (1f - Mathf.Clamp01(_reloadPoseEulerCurrent.magnitude / 18f));
             Vector3 effectiveHipEuler = GetHipStanceEuler() * reloadHipFade;
 
-            // Base Hip <-> ADS pose (authentic shoulder-carry hipfire angle snaps cleanly to exact 0° ADS sightline)
-            Vector3 pos = Vector3.Lerp(hipPos, _computedAdsLocalPos, _adsEasedBlend);
-            Vector3 euler = Vector3.Lerp(effectiveHipEuler, _computedAdsLocalRot.eulerAngles, _adsEasedBlend);
+            // Base Hip <-> Centered Canted Tac-Stance <-> Full ADS pose (whole weaponPivot moves -> 0.000mm hand grip lock!).
+            // Blend effectiveHipEuler out completely in Tac-Stance so the barrel aligns straight forward down screen center.
+            Vector3 tacOffsetPos = _activeData != null ? _activeData.TacStanceLocalOffset : new Vector3(-0.154f, 0.076f, -0.163f);
+            Vector3 tacOffsetEuler = _activeData != null ? _activeData.TacStanceLocalEuler : new Vector3(0.0f, 0.0f, 48.0f);
+            float tsU = Mathf.Clamp01(_tacStanceBlend);
+            float tsSmooth = tsU * tsU * (3f - 2f * tsU); // Explicit Hermite smoothstep
+            Vector3 readyPos = hipPos + tacOffsetPos * tsSmooth;
+            Vector3 readyEuler = Vector3.Lerp(effectiveHipEuler, tacOffsetEuler, tsSmooth);
 
-            // Subtle ADS transition cant-roll arc (peaks smoothly mid-transition, exact 0 at hip & exact 0 locked in ADS!)
+            Vector3 pos = Vector3.Lerp(readyPos, _computedAdsLocalPos, _adsEasedBlend);
+            Vector3 euler = Vector3.Lerp(readyEuler, _computedAdsLocalRot.eulerAngles, _adsEasedBlend);
+
+            // Subtle ADS transition cant-roll arc (attenuated during Tac-Stance handoff so direct cant->ADS stays seamless)
             if (_adsRawProgress > 0.001f && _adsRawProgress < 0.999f)
             {
-                float adsArc = Mathf.Sin(_adsRawProgress * Mathf.PI);
+                float adsArc = Mathf.Sin(_adsRawProgress * Mathf.PI) * (1f - tsSmooth);
                 bool isMagnifiedOptic = _activeData != null && _activeData.OpticType == OpticType.MagnifiedScope;
                 float opticDamp = isMagnifiedOptic ? 0.50f : 1.0f;
                 float cantDeg = (_adsEntering ? 3.5f : -2.2f) * adsArc * opticDamp;
@@ -2974,7 +3044,7 @@ namespace TacOps.Weapons
             if (_isGrounded && !_isSliding && _speedNorm > 0.05f)
             {
                 float adsBobMin = (_activeData != null && _activeData.OpticType == OpticType.MagnifiedScope) ? 0.06f : 0.15f;
-                float adsScale = Mathf.Lerp(1f, adsBobMin, _adsEasedBlend);
+                float adsScale = Mathf.Lerp(1f, adsBobMin, _adsEasedBlend) * Mathf.Lerp(1f, 0.52f, tsSmooth);
                 float relScale = _isReloading ? Mathf.Lerp(0.42f, 0.96f, sprintReloadWeight) : 1.0f;
                 float sprintScale = _isReloading
                     ? Mathf.Lerp(1f, 1.32f, sprintReloadWeight)
@@ -3045,21 +3115,39 @@ namespace TacOps.Weapons
 
             // Inertia sway + heavy-tactical movement weight (attenuated in ADS so sightline & SR-7 PiP stay locked!)
             bool isMagForInertia = _activeData != null && _activeData.OpticType == OpticType.MagnifiedScope;
-            float inertiaAdsScale = isMagForInertia
+            float inertiaAdsScale = (isMagForInertia
                 ? Mathf.Lerp(1f, 0.14f, _adsEasedBlend)
-                : Mathf.Lerp(1f, 0.28f, _adsEasedBlend);
+                : Mathf.Lerp(1f, 0.28f, _adsEasedBlend)) * Mathf.Lerp(1f, 0.62f, tsSmooth);
+
+            // Rotate subtle recoil kick along canted roll angle in Tactical Stance for authentic diagonal bore-axis climb
+            Vector3 recoilPosTotal = _recoilPos + _recoilSettlePos;
+            Vector3 recoilEulerTotal = _recoilEuler + _recoilSettleEuler;
+            float activeCantRollDeg = tacOffsetEuler.z * tsSmooth * (1f - _adsEasedBlend);
+            if (Mathf.Abs(activeCantRollDeg) > 0.1f)
+            {
+                float rollRad = activeCantRollDeg * Mathf.Deg2Rad;
+                float cosR = Mathf.Cos(rollRad);
+                float sinR = Mathf.Sin(rollRad);
+                recoilPosTotal = new Vector3(
+                    recoilPosTotal.x * cosR - recoilPosTotal.y * sinR,
+                    recoilPosTotal.x * sinR + recoilPosTotal.y * cosR,
+                    recoilPosTotal.z);
+                recoilEulerTotal = new Vector3(
+                    recoilEulerTotal.x * cosR - recoilEulerTotal.y * sinR,
+                    recoilEulerTotal.x * sinR + recoilEulerTotal.y * cosR,
+                    recoilEulerTotal.z);
+            }
+
             pos += _swayPos
                 + (_inertiaPos * inertiaAdsScale)
                 + _strafePosCurrent
                 + new Vector3(0f, _airFloatPosY, 0f)
-                + _recoilPos
-                + _recoilSettlePos;
+                + recoilPosTotal;
             euler += _swayEuler
                 + (_inertiaEuler * inertiaAdsScale)
                 + _strafeEulerCurrent
                 + new Vector3(_airFloatPitch, 0f, 0f)
-                + _recoilEuler
-                + _recoilSettleEuler;
+                + recoilEulerTotal;
 
             weaponPivot.localPosition = pos;
             weaponPivot.localRotation = Quaternion.Euler(euler);

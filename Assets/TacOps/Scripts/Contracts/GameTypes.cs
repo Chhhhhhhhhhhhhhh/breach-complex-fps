@@ -21,6 +21,55 @@ namespace TacOps.Contracts
         Breacher = 3
     }
 
+    public enum LoadoutSlotIndex
+    {
+        Primary = 0,
+        Secondary = 1,
+        Pistol = 2
+    }
+
+    public static class LoadoutSlotRules
+    {
+        public const int SlotCount = 3;
+        public const int PrimaryIndex = (int)LoadoutSlotIndex.Primary;
+        public const int SecondaryIndex = (int)LoadoutSlotIndex.Secondary;
+        public const int PistolIndex = (int)LoadoutSlotIndex.Pistol;
+        public const int LaserAttachmentCost = 150;
+
+        public static bool IsPistolWeapon(WeaponId weaponId)
+        {
+            return weaponId == WeaponId.M1911 || weaponId == WeaponId.HC50;
+        }
+
+        public static bool IsLongGunWeapon(WeaponId weaponId)
+        {
+            switch (weaponId)
+            {
+                case WeaponId.M4A1:
+                case WeaponId.MP7:
+                case WeaponId.M870:
+                case WeaponId.KR76:
+                case WeaponId.MG55:
+                case WeaponId.SR7:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        public static bool IsFirearm(WeaponId weaponId)
+        {
+            return IsPistolWeapon(weaponId) || IsLongGunWeapon(weaponId);
+        }
+
+        public static bool CanFitInSlot(WeaponId weaponId, int slotIndex)
+        {
+            if (slotIndex == PistolIndex) return IsPistolWeapon(weaponId);
+            if (slotIndex == PrimaryIndex || slotIndex == SecondaryIndex) return IsLongGunWeapon(weaponId);
+            return false;
+        }
+    }
+
     public enum WeaponId
     {
         None = 0,
@@ -186,7 +235,8 @@ namespace TacOps.Contracts
         HandCannonHc50 = 7,
         HeavyRifleKr76 = 8,
         LmgMg55 = 9,
-        SniperSr7 = 10
+        SniperSr7 = 10,
+        LaserAttachment = 11
     }
 
     [Serializable]
@@ -374,6 +424,44 @@ namespace TacOps.Contracts
     }
 
     [Serializable]
+    public struct LoadoutSlotHudEntry
+    {
+        public bool Occupied;
+        public WeaponId WeaponId;
+        public int AmmoInMag;
+        public int ReserveAmmo;
+        public bool HasLaserInstalled;
+        public bool IsActive;
+    }
+
+    [Serializable]
+    public struct WeaponPickupPromptSnapshot
+    {
+        public bool Visible;
+        public WeaponId WeaponId;
+        public int AmmoInMag;
+        public int ReserveAmmo;
+        public bool HasLaserInstalled;
+        public int TargetSlotIndex;
+        public bool WillSwap;
+        public WeaponId ReplacedWeaponId;
+        public bool IsSameWeapon;
+
+        public bool EqualsSnapshot(in WeaponPickupPromptSnapshot other)
+        {
+            return Visible == other.Visible
+                && WeaponId == other.WeaponId
+                && AmmoInMag == other.AmmoInMag
+                && ReserveAmmo == other.ReserveAmmo
+                && HasLaserInstalled == other.HasLaserInstalled
+                && TargetSlotIndex == other.TargetSlotIndex
+                && WillSwap == other.WillSwap
+                && ReplacedWeaponId == other.ReplacedWeaponId
+                && IsSameWeapon == other.IsSameWeapon;
+        }
+    }
+
+    [Serializable]
     public struct WeaponHudState
     {
         public WeaponId WeaponId;
@@ -400,6 +488,24 @@ namespace TacOps.Contracts
         public bool LowAmmo;
         public bool EmptyAmmo;
         public bool LaserEnabled;
+        public bool IsTacStanceActive;
+        public float TacStanceBlend;
+        public bool HasLaserInstalled;
+        public int ActiveLoadoutSlot;
+        public LoadoutSlotHudEntry SlotPrimary;
+        public LoadoutSlotHudEntry SlotSecondary;
+        public LoadoutSlotHudEntry SlotPistol;
+
+        public LoadoutSlotHudEntry GetLoadoutSlot(int slotIndex)
+        {
+            switch (slotIndex)
+            {
+                case LoadoutSlotRules.PrimaryIndex:   return SlotPrimary;
+                case LoadoutSlotRules.SecondaryIndex: return SlotSecondary;
+                case LoadoutSlotRules.PistolIndex:    return SlotPistol;
+                default:                              return default;
+            }
+        }
     }
 
     [Serializable]
@@ -521,6 +627,7 @@ namespace TacOps.Contracts
         public bool ToggleAds;
         public bool ToggleCrouch;
         public bool ToggleLean;
+        public bool ShortRightClickTacStance;
         public bool ShowDamageNumbers;
         public bool ShowRadialReloadArc;
         public int CrosshairStyle;
@@ -544,6 +651,7 @@ namespace TacOps.Contracts
             ToggleAds = false,
             ToggleCrouch = false,
             ToggleLean = false,
+            ShortRightClickTacStance = false,
             ShowDamageNumbers = true,
             ShowRadialReloadArc = true,
             CrosshairStyle = CrosshairStyleClassic,

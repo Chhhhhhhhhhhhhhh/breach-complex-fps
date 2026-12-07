@@ -55,6 +55,7 @@ namespace TacOps.UI
         private const string PrefToggleAds = "TacOps_ToggleAds_v1";
         private const string PrefToggleCrouch = "TacOps_ToggleCrouch_v1";
         private const string PrefToggleLean = "TacOps_ToggleLean_v1";
+        private const string PrefShortRmbTacStance = "TacOps_ShortRmbTacStance_v1";
         private const string PrefShowDamageNumbers = "TacOps_ShowDamageNumbers_v1";
         private const string PrefShowRadialReloadArc = "TacOps_ShowRadialReloadArc_v1";
         private const string PrefCrosshairStyle = "TacOps_CrosshairStyle_v1";
@@ -231,6 +232,9 @@ namespace TacOps.UI
         [SerializeField] private UnityEngine.UI.Toggle _toggleLeanToggle;
         [SerializeField] private TMP_Text _toggleLeanStateText;
         [SerializeField] private UnityEngine.UI.Image _toggleLeanCheckBg;
+        [SerializeField] private UnityEngine.UI.Toggle _shortRmbTacStanceToggle;
+        [SerializeField] private TMP_Text _shortRmbTacStanceStateText;
+        [SerializeField] private UnityEngine.UI.Image _shortRmbTacStanceCheckBg;
         [SerializeField] private UnityEngine.UI.Button _crosshairClassicButton;
         [SerializeField] private UnityEngine.UI.Button _crosshairDotButton;
         [SerializeField] private UnityEngine.UI.Button _crosshairCompactButton;
@@ -270,8 +274,10 @@ namespace TacOps.UI
         private WaveStatus _latestWave;
         private FfaHudSnapshot _latestFfa;
         private ArmorSnapshot _latestArmor;
+        private WeaponHudState _latestWeaponState;
         private FfaMatchCompletedEvent _latestFfaCompleted;
         private bool _hasFfaState;
+        private bool _hasWeaponHudState;
         private bool _hasFfaCompleted;
         private float _armoryFeedbackTimer;
         private bool _suppressUiCallbacks;
@@ -569,6 +575,26 @@ namespace TacOps.UI
             _fpsLimitTactiles = fpsLimitTactiles ?? Array.Empty<TacOpsTactileButton>();
         }
 
+        public ArmoryCardSlot[] GetArmoryCards()
+        {
+            return _armoryCards ?? Array.Empty<ArmoryCardSlot>();
+        }
+
+        public void WirePhase19ArmoryCards(ArmoryCardSlot[] updatedArmoryCards)
+        {
+            _armoryCards = updatedArmoryCards ?? Array.Empty<ArmoryCardSlot>();
+        }
+
+        public void WirePhase19ShortRmbTacStanceToggle(
+            UnityEngine.UI.Toggle toggle,
+            TMP_Text stateText,
+            UnityEngine.UI.Image checkBg)
+        {
+            _shortRmbTacStanceToggle = toggle;
+            _shortRmbTacStanceStateText = stateText;
+            _shortRmbTacStanceCheckBg = checkBg;
+        }
+
         public void AppendLocalizedBindings(System.Collections.Generic.IList<LocalizedTextBinding> extraBindings)
         {
             if (extraBindings == null || extraBindings.Count == 0) return;
@@ -623,6 +649,7 @@ namespace TacOps.UI
             TacOpsEvents.OnWaveStatusChanged += HandleWaveStatusChanged;
             TacOpsEvents.OnFfaHudChanged += HandleFfaHudChanged;
             TacOpsEvents.OnArmorChanged += HandleArmorChanged;
+            TacOpsEvents.OnWeaponHudUpdated += HandleWeaponHudUpdated;
             TacOpsEvents.OnArmoryOpenChanged += HandleArmoryOpenChanged;
             TacOpsEvents.OnFfaMatchCompleted += HandleFfaMatchCompleted;
             TacOpsMatchSettings.OnMatchSettingsChanged += HandleMatchSettingsChanged;
@@ -638,6 +665,7 @@ namespace TacOps.UI
             TacOpsEvents.OnWaveStatusChanged -= HandleWaveStatusChanged;
             TacOpsEvents.OnFfaHudChanged -= HandleFfaHudChanged;
             TacOpsEvents.OnArmorChanged -= HandleArmorChanged;
+            TacOpsEvents.OnWeaponHudUpdated -= HandleWeaponHudUpdated;
             TacOpsEvents.OnArmoryOpenChanged -= HandleArmoryOpenChanged;
             TacOpsEvents.OnFfaMatchCompleted -= HandleFfaMatchCompleted;
             TacOpsMatchSettings.OnMatchSettingsChanged -= HandleMatchSettingsChanged;
@@ -791,6 +819,7 @@ namespace TacOps.UI
             if (_toggleAdsToggle != null) _toggleAdsToggle.onValueChanged.AddListener(OnToggleAdsChanged);
             if (_toggleCrouchToggle != null) _toggleCrouchToggle.onValueChanged.AddListener(OnToggleCrouchChanged);
             if (_toggleLeanToggle != null) _toggleLeanToggle.onValueChanged.AddListener(OnToggleLeanChanged);
+            if (_shortRmbTacStanceToggle != null) _shortRmbTacStanceToggle.onValueChanged.AddListener(OnShortRmbTacStanceChanged);
             if (_crosshairClassicButton != null) _crosshairClassicButton.onClick.AddListener(() => SelectCrosshairStyle(UserSettingsData.CrosshairStyleClassic));
             if (_crosshairDotButton != null) _crosshairDotButton.onClick.AddListener(() => SelectCrosshairStyle(UserSettingsData.CrosshairStyleDot));
             if (_crosshairCompactButton != null) _crosshairCompactButton.onClick.AddListener(() => SelectCrosshairStyle(UserSettingsData.CrosshairStyleCompact));
@@ -912,6 +941,16 @@ namespace TacOps.UI
         private void HandleArmorChanged(ArmorSnapshot snapshot)
         {
             _latestArmor = snapshot;
+            if (_isArmoryOpen)
+            {
+                RefreshArmoryVisuals();
+            }
+        }
+
+        private void HandleWeaponHudUpdated(WeaponHudState state)
+        {
+            _latestWeaponState = state;
+            _hasWeaponHudState = true;
             if (_isArmoryOpen)
             {
                 RefreshArmoryVisuals();
@@ -1431,6 +1470,16 @@ namespace TacOps.UI
             SavePersistedSettings();
         }
 
+        private void OnShortRmbTacStanceChanged(bool enabled)
+        {
+            if (_suppressUiCallbacks) return;
+            _settings.ShortRightClickTacStance = enabled;
+            TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.9f);
+            UpdateSettingsValueLabels();
+            PushSettingsLive();
+            SavePersistedSettings();
+        }
+
         private void SelectCrosshairStyle(int style)
         {
             _settings.CrosshairStyle = Mathf.Clamp(style, UserSettingsData.CrosshairStyleClassic, UserSettingsData.CrosshairStyleCompact);
@@ -1778,6 +1827,12 @@ namespace TacOps.UI
                 ArmoryCardSlot card = _armoryCards[i];
                 if (card == null) continue;
 
+                if (card.ItemId == ArmoryItemId.LaserAttachment)
+                {
+                    RefreshArmoryLaserCard(card, shop, credits, fullArsenal);
+                    continue;
+                }
+
                 int cost = shop != null ? shop.GetItemCost(card.ItemId) : GetDefaultArmoryCost(card.ItemId);
                 bool ownedWeapon = IsArmoryWeaponOwned(card.ItemId, shop);
                 bool armorFull = IsArmoryArmorFull(card.ItemId, shop);
@@ -1849,6 +1904,11 @@ namespace TacOps.UI
                         card.PriceText.text = TacOpsLoc.Get(LocKey.ArmoryFullTag);
                         card.PriceText.color = TacOpsPalette.FriendlyCyan;
                     }
+                    else if (cost <= 0)
+                    {
+                        card.PriceText.text = TacOpsLoc.Get(LocKey.ArmoryUnlockAllFreeTag);
+                        card.PriceText.color = new Color(0.20f, 0.90f, 0.62f, 1f);
+                    }
                     else
                     {
                         card.PriceText.text = TacOpsLoc.Format(LocKey.ArmoryCostFormat, cost);
@@ -1860,6 +1920,106 @@ namespace TacOps.UI
                 {
                     card.Tactile.SetActiveChoice(ownedWeapon);
                 }
+            }
+        }
+
+        private void RefreshArmoryLaserCard(ArmoryCardSlot card, IArmoryShopController shop, int credits, bool fullArsenal)
+        {
+            int cost = shop != null
+                ? shop.GetItemCost(ArmoryItemId.LaserAttachment)
+                : (fullArsenal ? 0 : LoadoutSlotRules.LaserAttachmentCost);
+            bool isFree = fullArsenal || cost <= 0;
+            bool affordable = isFree || credits >= cost;
+
+            WeaponId activeWpn = _hasWeaponHudState ? _latestWeaponState.WeaponId : WeaponId.M1911;
+            bool hasActiveFirearm = LoadoutSlotRules.IsFirearm(activeWpn);
+            bool installed = hasActiveFirearm && (
+                (shop != null && shop.IsItemOwned(ArmoryItemId.LaserAttachment))
+                || (_hasWeaponHudState && _latestWeaponState.HasLaserInstalled));
+
+            Color emerald = new Color(0.20f, 0.92f, 0.62f, 1f);
+
+            if (card.TitleText != null)
+            {
+                card.TitleText.text = TacOpsLoc.Get(LocKey.ArmoryItemLaserName);
+            }
+            if (card.DescText != null)
+            {
+                card.DescText.text = TacOpsLoc.Get(LocKey.ArmoryItemLaserDesc);
+            }
+            if (card.WeaponIconImage != null)
+            {
+                card.WeaponIconImage.enabled = card.WeaponIconImage.sprite != null;
+                card.WeaponIconImage.color = !hasActiveFirearm
+                    ? new Color(0.48f, 0.55f, 0.64f, 0.45f)
+                    : (installed ? emerald : TacOpsPalette.LaserBeamCrimson);
+            }
+            if (card.OwnedBadge != null)
+            {
+                card.OwnedBadge.SetActive(installed);
+                if (installed && card.OwnedBadgeText != null)
+                {
+                    card.OwnedBadgeText.text = TacOpsLoc.Get(LocKey.ArmoryLaserInstalledCheckTag);
+                    card.OwnedBadgeText.color = emerald;
+                }
+            }
+            if (card.PriceText != null)
+            {
+                if (installed && card.OwnedBadge != null)
+                {
+                    card.PriceText.text = string.Empty;
+                }
+                else if (installed)
+                {
+                    card.PriceText.text = TacOpsLoc.Get(LocKey.ArmoryLaserInstalledCheckTag);
+                    card.PriceText.color = emerald;
+                }
+                else if (!hasActiveFirearm)
+                {
+                    card.PriceText.text = TacOpsLoc.Get(LocKey.ArmoryLaserNoWeaponTag);
+                    card.PriceText.color = TacOpsPalette.HudTextMuted;
+                }
+                else if (isFree)
+                {
+                    card.PriceText.text = TacOpsLoc.Get(LocKey.ArmoryUnlockAllFreeTag);
+                    card.PriceText.color = emerald;
+                }
+                else
+                {
+                    card.PriceText.text = TacOpsLoc.Format(LocKey.ArmoryCostFormat, cost);
+                    card.PriceText.color = affordable ? TacOpsPalette.AccentAmber : TacOpsPalette.ThreatCrimson;
+                }
+            }
+            if (card.CategoryTagText != null)
+            {
+                if (!hasActiveFirearm)
+                {
+                    card.CategoryTagText.text = TacOpsLoc.Get(LocKey.ArmoryLaserNoWeaponTag);
+                    card.CategoryTagText.color = TacOpsPalette.HudTextMuted;
+                }
+                else
+                {
+                    string code = TacOpsLoc.GetWeaponShortCode(activeWpn);
+                    if (installed)
+                    {
+                        card.CategoryTagText.text = $"{code}  \u00B7  {TacOpsLoc.Get(LocKey.ArmoryLaserInstalledCheckTag)}";
+                        card.CategoryTagText.color = emerald;
+                    }
+                    else if (isFree)
+                    {
+                        card.CategoryTagText.text = $"{code}  \u00B7  {TacOpsLoc.Get(LocKey.ArmoryLaserInstallFreeTag)}";
+                        card.CategoryTagText.color = emerald;
+                    }
+                    else
+                    {
+                        card.CategoryTagText.text = $"{code}  \u00B7  {TacOpsLoc.Format(LocKey.ArmoryLaserInstallCostFormat, cost)}";
+                        card.CategoryTagText.color = affordable ? TacOpsPalette.AccentAmber : TacOpsPalette.ThreatCrimson;
+                    }
+                }
+            }
+            if (card.Tactile != null)
+            {
+                card.Tactile.SetActiveChoice(installed);
             }
         }
 
@@ -1875,13 +2035,13 @@ namespace TacOps.UI
             {
                 return false;
             }
-            if (TacOpsMatchSettings.IsFullArsenalUnlocked)
-            {
-                return true;
-            }
             if (shop != null)
             {
                 return shop.IsItemOwned(itemId);
+            }
+            if (TacOpsMatchSettings.IsFullArsenalUnlocked)
+            {
+                return true;
             }
             switch (itemId)
             {
@@ -1924,6 +2084,7 @@ namespace TacOps.UI
             switch (itemId)
             {
                 case ArmoryItemId.AmmoAndGrenades: return 150;
+                case ArmoryItemId.LaserAttachment: return LoadoutSlotRules.LaserAttachmentCost;
                 case ArmoryItemId.BodyArmorLight:  return 300;
                 case ArmoryItemId.HelmetArmor:     return 400;
                 case ArmoryItemId.BodyArmorHeavy:  return 600;
@@ -1973,6 +2134,7 @@ namespace TacOps.UI
             switch (itemId)
             {
                 case ArmoryItemId.AmmoAndGrenades: return TacOpsLoc.Get(LocKey.ArmoryItemAmmoName);
+                case ArmoryItemId.LaserAttachment: return TacOpsLoc.Get(LocKey.ArmoryItemLaserName);
                 case ArmoryItemId.HandCannonHc50:  return TacOpsLoc.Get(LocKey.ArmoryItemHc50Name);
                 case ArmoryItemId.SmgPdw7:         return TacOpsLoc.Get(LocKey.ArmoryItemSmgName);
                 case ArmoryItemId.ShotgunB12:      return TacOpsLoc.Get(LocKey.ArmoryItemShotgunName);
@@ -1992,6 +2154,7 @@ namespace TacOps.UI
             switch (itemId)
             {
                 case ArmoryItemId.AmmoAndGrenades: return TacOpsLoc.Get(LocKey.ArmoryItemAmmoDesc);
+                case ArmoryItemId.LaserAttachment: return TacOpsLoc.Get(LocKey.ArmoryItemLaserDesc);
                 case ArmoryItemId.HandCannonHc50:  return TacOpsLoc.Get(LocKey.ArmoryItemHc50Desc);
                 case ArmoryItemId.SmgPdw7:         return TacOpsLoc.Get(LocKey.ArmoryItemSmgDesc);
                 case ArmoryItemId.ShotgunB12:      return TacOpsLoc.Get(LocKey.ArmoryItemShotgunDesc);
@@ -2402,6 +2565,7 @@ namespace TacOps.UI
             if (_toggleAdsToggle != null) _toggleAdsToggle.SetIsOnWithoutNotify(_settings.ToggleAds);
             if (_toggleCrouchToggle != null) _toggleCrouchToggle.SetIsOnWithoutNotify(_settings.ToggleCrouch);
             if (_toggleLeanToggle != null) _toggleLeanToggle.SetIsOnWithoutNotify(_settings.ToggleLean);
+            if (_shortRmbTacStanceToggle != null) _shortRmbTacStanceToggle.SetIsOnWithoutNotify(_settings.ShortRightClickTacStance);
             if (_crosshairThicknessSlider != null) _crosshairThicknessSlider.SetValueWithoutNotify(Mathf.Clamp(_settings.CrosshairThickness > 0.01f ? _settings.CrosshairThickness : 1.0f, 0.6f, 1.8f));
             if (_crosshairOpacitySlider != null) _crosshairOpacitySlider.SetValueWithoutNotify(Mathf.Clamp(_settings.CrosshairOpacity > 0.01f ? _settings.CrosshairOpacity : 0.90f, 0.25f, 1.0f));
             if (_showDamageNumbersToggle != null) _showDamageNumbersToggle.SetIsOnWithoutNotify(_settings.ShowDamageNumbers);
@@ -2454,6 +2618,22 @@ namespace TacOps.UI
             UpdateHoldToggleVisual(_settings.ToggleAds, _toggleAdsStateText, _toggleAdsCheckBg, holdBg);
             UpdateHoldToggleVisual(_settings.ToggleCrouch, _toggleCrouchStateText, _toggleCrouchCheckBg, holdBg);
             UpdateHoldToggleVisual(_settings.ToggleLean, _toggleLeanStateText, _toggleLeanCheckBg, holdBg);
+
+            if (_shortRmbTacStanceStateText != null)
+            {
+                _shortRmbTacStanceStateText.text = _settings.ShortRightClickTacStance
+                    ? TacOpsLoc.Get(LocKey.StateOn)
+                    : TacOpsLoc.Get(LocKey.StateOff);
+                _shortRmbTacStanceStateText.color = _settings.ShortRightClickTacStance
+                    ? TacOpsPalette.AccentAmber
+                    : TacOpsPalette.HudTextMuted;
+            }
+            if (_shortRmbTacStanceCheckBg != null)
+            {
+                _shortRmbTacStanceCheckBg.color = _settings.ShortRightClickTacStance
+                    ? TacOpsPalette.AccentAmber
+                    : offBg;
+            }
 
             int style = Mathf.Clamp(_settings.CrosshairStyle, UserSettingsData.CrosshairStyleClassic, UserSettingsData.CrosshairStyleCompact);
             if (_crosshairClassicTactile != null) _crosshairClassicTactile.SetActiveChoice(style == UserSettingsData.CrosshairStyleClassic);
@@ -2756,6 +2936,7 @@ namespace TacOps.UI
                 ToggleAds = PlayerPrefs.GetInt(PrefToggleAds, def.ToggleAds ? 1 : 0) == 1,
                 ToggleCrouch = PlayerPrefs.GetInt(PrefToggleCrouch, def.ToggleCrouch ? 1 : 0) == 1,
                 ToggleLean = PlayerPrefs.GetInt(PrefToggleLean, def.ToggleLean ? 1 : 0) == 1,
+                ShortRightClickTacStance = PlayerPrefs.GetInt(PrefShortRmbTacStance, def.ShortRightClickTacStance ? 1 : 0) == 1,
                 ShowDamageNumbers = PlayerPrefs.GetInt(PrefShowDamageNumbers, def.ShowDamageNumbers ? 1 : 0) == 1,
                 ShowRadialReloadArc = PlayerPrefs.GetInt(PrefShowRadialReloadArc, def.ShowRadialReloadArc ? 1 : 0) == 1,
                 CrosshairStyle = Mathf.Clamp(PlayerPrefs.GetInt(PrefCrosshairStyle, def.CrosshairStyle), UserSettingsData.CrosshairStyleClassic, UserSettingsData.CrosshairStyleCompact),
@@ -2781,6 +2962,7 @@ namespace TacOps.UI
             PlayerPrefs.SetInt(PrefToggleAds, _settings.ToggleAds ? 1 : 0);
             PlayerPrefs.SetInt(PrefToggleCrouch, _settings.ToggleCrouch ? 1 : 0);
             PlayerPrefs.SetInt(PrefToggleLean, _settings.ToggleLean ? 1 : 0);
+            PlayerPrefs.SetInt(PrefShortRmbTacStance, _settings.ShortRightClickTacStance ? 1 : 0);
             PlayerPrefs.SetInt(PrefShowDamageNumbers, _settings.ShowDamageNumbers ? 1 : 0);
             PlayerPrefs.SetInt(PrefShowRadialReloadArc, _settings.ShowRadialReloadArc ? 1 : 0);
             PlayerPrefs.SetInt(PrefCrosshairStyle, _settings.CrosshairStyle);

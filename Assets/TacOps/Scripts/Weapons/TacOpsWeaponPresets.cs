@@ -12,6 +12,8 @@ namespace TacOps.Weapons
     /// </summary>
     public static class TacOpsWeaponPresets
     {
+        public const int CurrentPresetRevision = 16;
+
         public static readonly WeaponId[] ArsenalSlotOrder =
         {
             WeaponId.M1911, // [1] P45  — Starter Tactical Pistol
@@ -83,6 +85,33 @@ namespace TacOps.Weapons
                 case WeaponId.FragM67: return "FRAG GRENADE";
                 case WeaponId.Melee:   return "MELEE";
                 default:               return "FIREARM";
+            }
+        }
+
+        public static bool IsPistolWeapon(WeaponId weaponId)
+        {
+            return LoadoutSlotRules.IsPistolWeapon(weaponId);
+        }
+
+        /// <summary>
+        /// Tactical-rail rifles/SMG/LMG/sniper ship with a rail laser installed by default;
+        /// bare sidearms (P45, HC-50) and breacher shotgun (B12) start without a laser and can upgrade at [F] Armory.
+        /// </summary>
+        public static bool GetDefaultHasLaserAttachment(WeaponId weaponId)
+        {
+            switch (weaponId)
+            {
+                case WeaponId.M4A1:
+                case WeaponId.MP7:
+                case WeaponId.KR76:
+                case WeaponId.MG55:
+                case WeaponId.SR7:
+                    return true;
+                case WeaponId.M1911:
+                case WeaponId.HC50:
+                case WeaponId.M870:
+                default:
+                    return false;
             }
         }
 
@@ -227,6 +256,7 @@ namespace TacOps.Weapons
             string expectedCode = GetWeaponCode(expectedId);
             int expectedSlot = GetSlotNumber(expectedId);
             bool needsUpgrade = source.WeaponId != expectedId
+                || source.PresetRevision < CurrentPresetRevision
                 || !string.Equals(source.WeaponCode, expectedCode, System.StringComparison.OrdinalIgnoreCase)
                 || source.ArmorySlotNumber != expectedSlot
                 || source.TracerVelocityMetersPerSec < 300f
@@ -335,6 +365,15 @@ namespace TacOps.Weapons
             data.MaxSpreadDegrees = 4.2f;
             data.SpreadRecoveryPerSecond = 12.5f;
 
+            data.PresetRevision = CurrentPresetRevision;
+            data.HasDefaultLaserAttachment = false;
+            data.TacStanceLocalOffset = new Vector3(-0.134f, 0.070f, -0.115f);
+            data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 38.0f);
+            data.TacStanceFovZoomDeg = 8.0f;
+            data.TacStanceSpreadMultiplier = 0.45f;
+            data.TacStanceMoveSpeedMultiplier = 0.92f;
+            data.TacStanceRecoilScale = 0.78f;
+
             data.MuzzleSocketName = "MuzzleSocket";
             data.EjectSocketName = "EjectSocket";
             data.OpticSightAnchorName = "OpticSightAnchor";
@@ -430,6 +469,15 @@ namespace TacOps.Weapons
             data.SpreadPerShotDegrees = 0.88f;
             data.MaxSpreadDegrees = 5.4f;
             data.SpreadRecoveryPerSecond = 10.5f;
+
+            data.PresetRevision = CurrentPresetRevision;
+            data.HasDefaultLaserAttachment = false;
+            data.TacStanceLocalOffset = new Vector3(-0.135f, 0.062f, -0.150f);
+            data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 40.0f);
+            data.TacStanceFovZoomDeg = 8.5f;
+            data.TacStanceSpreadMultiplier = 0.46f;
+            data.TacStanceMoveSpeedMultiplier = 0.91f;
+            data.TacStanceRecoilScale = 0.78f;
 
             data.MuzzleSocketName = "MuzzleSocket";
             data.EjectSocketName = "EjectSocket";
@@ -533,6 +581,15 @@ namespace TacOps.Weapons
             data.MaxSpreadDegrees = 4.5f;
             data.SpreadRecoveryPerSecond = 11.8f;
 
+            data.PresetRevision = CurrentPresetRevision;
+            data.HasDefaultLaserAttachment = true;
+            data.TacStanceLocalOffset = new Vector3(-0.150f, 0.072f, -0.145f);
+            data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 46.0f);
+            data.TacStanceFovZoomDeg = 9.0f;
+            data.TacStanceSpreadMultiplier = 0.44f;
+            data.TacStanceMoveSpeedMultiplier = 0.92f;
+            data.TacStanceRecoilScale = 0.76f;
+
             data.MuzzleSocketName = "MuzzleSocket";
             data.EjectSocketName = "EjectSocket";
             data.OpticSightAnchorName = "OpticSightAnchor";
@@ -627,6 +684,15 @@ namespace TacOps.Weapons
             data.SpreadPerShotDegrees = 1.15f;
             data.MaxSpreadDegrees = 7.0f;
             data.SpreadRecoveryPerSecond = 9.2f;
+
+            data.PresetRevision = CurrentPresetRevision;
+            data.HasDefaultLaserAttachment = false;
+            data.TacStanceLocalOffset = new Vector3(-0.164f, 0.084f, -0.145f);
+            data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 46.0f);
+            data.TacStanceFovZoomDeg = 8.5f;
+            data.TacStanceSpreadMultiplier = 0.52f;
+            data.TacStanceMoveSpeedMultiplier = 0.90f;
+            data.TacStanceRecoilScale = 0.80f;
 
             data.MuzzleSocketName = "MuzzleSocket";
             data.EjectSocketName = "EjectSocket";
@@ -732,6 +798,15 @@ namespace TacOps.Weapons
             data.MaxSpreadDegrees = 5.8f;
             data.SpreadRecoveryPerSecond = 10.2f;
 
+            data.PresetRevision = CurrentPresetRevision;
+            data.HasDefaultLaserAttachment = true;
+            data.TacStanceLocalOffset = new Vector3(-0.154f, 0.076f, -0.163f);
+            data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 48.0f);
+            data.TacStanceFovZoomDeg = 10.5f;
+            data.TacStanceSpreadMultiplier = 0.46f;
+            data.TacStanceMoveSpeedMultiplier = 0.90f;
+            data.TacStanceRecoilScale = 0.78f;
+
             data.MuzzleSocketName = "MuzzleSocket";
             data.EjectSocketName = "EjectSocket";
             data.OpticSightAnchorName = "OpticSightAnchor";
@@ -834,6 +909,15 @@ namespace TacOps.Weapons
             data.MaxSpreadDegrees = 6.6f;
             data.SpreadRecoveryPerSecond = 9.4f;
 
+            data.PresetRevision = CurrentPresetRevision;
+            data.HasDefaultLaserAttachment = true;
+            data.TacStanceLocalOffset = new Vector3(-0.157f, 0.076f, -0.161f);
+            data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 47.0f);
+            data.TacStanceFovZoomDeg = 11.0f;
+            data.TacStanceSpreadMultiplier = 0.46f;
+            data.TacStanceMoveSpeedMultiplier = 0.89f;
+            data.TacStanceRecoilScale = 0.78f;
+
             data.MuzzleSocketName = "MuzzleSocket";
             data.EjectSocketName = "EjectSocket";
             data.OpticSightAnchorName = "OpticSightAnchor";
@@ -934,6 +1018,15 @@ namespace TacOps.Weapons
             data.MaxSpreadDegrees = 7.2f;
             data.SpreadRecoveryPerSecond = 8.4f;
 
+            data.PresetRevision = CurrentPresetRevision;
+            data.HasDefaultLaserAttachment = true;
+            data.TacStanceLocalOffset = new Vector3(-0.164f, 0.076f, -0.160f);
+            data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 45.0f);
+            data.TacStanceFovZoomDeg = 11.0f;
+            data.TacStanceSpreadMultiplier = 0.50f;
+            data.TacStanceMoveSpeedMultiplier = 0.88f;
+            data.TacStanceRecoilScale = 0.76f;
+
             data.MuzzleSocketName = "MuzzleSocket";
             data.EjectSocketName = "EjectSocket";
             data.OpticSightAnchorName = "OpticSightAnchor";
@@ -1031,6 +1124,15 @@ namespace TacOps.Weapons
             data.SpreadPerShotDegrees = 1.25f;
             data.MaxSpreadDegrees = 7.5f;
             data.SpreadRecoveryPerSecond = 8.5f;
+
+            data.PresetRevision = CurrentPresetRevision;
+            data.HasDefaultLaserAttachment = true;
+            data.TacStanceLocalOffset = new Vector3(-0.164f, 0.078f, -0.193f);
+            data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 49.0f);
+            data.TacStanceFovZoomDeg = 12.0f;
+            data.TacStanceSpreadMultiplier = 0.42f;
+            data.TacStanceMoveSpeedMultiplier = 0.88f;
+            data.TacStanceRecoilScale = 0.80f;
 
             data.MuzzleSocketName = "MuzzleSocket";
             data.EjectSocketName = "EjectSocket";

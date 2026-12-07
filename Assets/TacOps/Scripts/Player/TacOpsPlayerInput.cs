@@ -16,6 +16,7 @@ namespace TacOps.Player
         [Header("Input Asset")]
         [SerializeField] private InputActionAsset inputActions;
         [SerializeField] private float pauseToggleDebounceSeconds = 0.12f;
+        [SerializeField] private float shortRightClickMaxSeconds = 0.14f;
 
         private InputActionAsset _runtimeActions;
         private InputActionMap _gameplayMap;
@@ -45,6 +46,8 @@ namespace TacOps.Player
         private InputAction _weaponSlot3Action;
         private InputAction _weaponSlot4Action;
         private InputAction _fireModeToggleAction;
+        private InputAction _tacStanceToggleAction;
+        private InputAction _dropWeaponAction;
 
         private GameState _currentGameState = GameState.Playing;
         private float _lastPauseToggleUnscaledTime = -10f;
@@ -57,9 +60,16 @@ namespace TacOps.Player
         private bool _toggleAds;
         private bool _toggleCrouch;
         private bool _toggleLean;
+        private bool _shortRmbTacStanceEnabled;
         private bool _adsToggledOn;
         private bool _crouchToggledOn;
         private int _leanToggleState; // -1 = Left, 0 = Center, +1 = Right
+
+        // Short RMB tap tracking for Hold-to-ADS Tactical Stance toggle (disambiguated cleanly in weapon controller)
+        private bool _rmbHoldTracking;
+        private bool _wasRawAimHeld;
+        private float _rmbPressUnscaledTime;
+        private bool _tacStanceKeyPressedDuringRmbHold;
 
         public event Action OnPausePressed;
 
@@ -70,6 +80,7 @@ namespace TacOps.Player
         public bool IsToggleAdsEnabled => _toggleAds;
         public bool IsToggleCrouchEnabled => _toggleCrouch;
         public bool IsToggleLeanEnabled => _toggleLean;
+        public bool IsShortRightClickTacStanceEnabled => _shortRmbTacStanceEnabled;
         public bool RawCrouchHeld { get; private set; }
         public bool ScoreboardHeld { get; private set; }
 
@@ -82,6 +93,13 @@ namespace TacOps.Player
 
         public bool AimHeld { get; private set; }
         public bool AimPressedThisFrame { get; private set; }
+        public bool AimReleasedThisFrame { get; private set; }
+        public bool TacStanceTogglePressedThisFrame { get; private set; }
+        public bool ShortRightClickTacStancePressedThisFrame { get; private set; }
+        public float ShortRightClickMaxSeconds => Mathf.Max(0.05f, shortRightClickMaxSeconds);
+        public bool IsRmbHoldTracking => !_toggleAds && _shortRmbTacStanceEnabled && _rmbHoldTracking && AimHeld;
+        public float CurrentAimHoldSeconds => IsRmbHoldTracking ? Mathf.Max(0f, Time.unscaledTime - _rmbPressUnscaledTime) : 0f;
+        public bool DropWeaponPressedThisFrame { get; private set; }
 
         public bool ReloadPressedThisFrame { get; private set; }
 
@@ -103,7 +121,26 @@ namespace TacOps.Player
         public bool WeaponSlot3PressedThisFrame { get; private set; }
         public bool WeaponSlot4PressedThisFrame { get; private set; }
         public bool Weapon4PressedThisFrame => WeaponSlot4PressedThisFrame;
-        public int WeaponSlotPressedIndex { get; private set; } // 0 = none, 1..8 = slot hotkey
+        public int WeaponSlotPressedIndex { get; private set; } // 0 = none, 1..3 = combat loadout slot hotkey
+
+        /// <summary>
+        /// Reads numeric digit/numpad slot hotkeys (1..maxSlot) directly from Keyboard.current.
+        /// Available even while Armory Shop modal is open and gameplay actions are suppressed.
+        /// </summary>
+        public static int ReadNumericSlotHotkeyPressed(int maxSlot = 8)
+        {
+            Keyboard kb = Keyboard.current;
+            if (kb == null || maxSlot < 1) return 0;
+            if (maxSlot >= 1 && (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame)) return 1;
+            if (maxSlot >= 2 && (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame)) return 2;
+            if (maxSlot >= 3 && (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame)) return 3;
+            if (maxSlot >= 4 && (kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame)) return 4;
+            if (maxSlot >= 5 && (kb.digit5Key.wasPressedThisFrame || kb.numpad5Key.wasPressedThisFrame)) return 5;
+            if (maxSlot >= 6 && (kb.digit6Key.wasPressedThisFrame || kb.numpad6Key.wasPressedThisFrame)) return 6;
+            if (maxSlot >= 7 && (kb.digit7Key.wasPressedThisFrame || kb.numpad7Key.wasPressedThisFrame)) return 7;
+            if (maxSlot >= 8 && (kb.digit8Key.wasPressedThisFrame || kb.numpad8Key.wasPressedThisFrame)) return 8;
+            return 0;
+        }
         public bool QuickSwitchPressedThisFrame { get; private set; }
         public bool FireModeTogglePressedThisFrame { get; private set; }
         public float WeaponScrollDelta { get; private set; }
@@ -149,6 +186,8 @@ namespace TacOps.Player
             _adsToggledOn = false;
             _crouchToggledOn = false;
             _leanToggleState = 0;
+            _rmbHoldTracking = false;
+            _tacStanceKeyPressedDuringRmbHold = false;
         }
 
         /// <summary>
@@ -183,6 +222,11 @@ namespace TacOps.Player
 
         private void Awake()
         {
+            // Upgrade legacy cached 0.18s default from pre-disambiguation prefab/scene artifacts to 0.14s
+            if (Mathf.Abs(shortRightClickMaxSeconds - 0.18f) < 0.0005f)
+            {
+                shortRightClickMaxSeconds = 0.14f;
+            }
             BindActions();
         }
 
@@ -390,12 +434,11 @@ namespace TacOps.Player
             if (Weapon1PressedThisFrame || (kb != null && (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame))) slotPressed = 1;
             else if (Weapon2PressedThisFrame || (kb != null && (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame))) slotPressed = 2;
             else if (WeaponSlot3PressedThisFrame || (kb != null && (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame))) slotPressed = 3;
-            else if (WeaponSlot4PressedThisFrame || (kb != null && (kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame))) slotPressed = 4;
-            else if (kb != null && (kb.digit5Key.wasPressedThisFrame || kb.numpad5Key.wasPressedThisFrame)) slotPressed = 5;
-            else if (kb != null && (kb.digit6Key.wasPressedThisFrame || kb.numpad6Key.wasPressedThisFrame)) slotPressed = 6;
-            else if (kb != null && (kb.digit7Key.wasPressedThisFrame || kb.numpad7Key.wasPressedThisFrame)) slotPressed = 7;
-            else if (kb != null && (kb.digit8Key.wasPressedThisFrame || kb.numpad8Key.wasPressedThisFrame)) slotPressed = 8;
             WeaponSlotPressedIndex = slotPressed;
+
+            TacStanceTogglePressedThisFrame = WasPressed(_tacStanceToggleAction) || (kb != null && kb.nKey.wasPressedThisFrame);
+            DropWeaponPressedThisFrame = WasPressed(_dropWeaponAction)
+                || (kb != null && (kb.tKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame));
 
             FireModeTogglePressedThisFrame = WasPressed(_fireModeToggleAction) || (kb != null && kb.bKey.wasPressedThisFrame);
             WeaponScrollDelta = _weaponScrollAction != null ? _weaponScrollAction.ReadValue<float>() : 0f;
@@ -408,33 +451,89 @@ namespace TacOps.Player
             InteractPressedThisFrame = WasPressed(_interactAction);
             ToggleLaserPressed = WasPressed(_toggleLaserAction);
 
-            // ADS: default Hold, optional Toggle (auto-releases on forward sprint tap, reload, weapon switch, melee, or frag
+            // ADS: default Hold, optional Toggle (auto-releases on forward sprint tap, reload, weapon switch, drop, melee, or frag
             // while keeping stationary sniper Shift hold-breath 100% intact!).
+            // Short RMB tap (< shortRightClickMaxSeconds, default 0.14s in Hold-to-ADS mode, without [N] pressed during hold)
+            // toggles Tactical Stance. Weapon controller reads IsRmbHoldTracking / CurrentAimHoldSeconds on this same clock so
+            // laser-equipped guns hold steady during the brief disambiguation window instead of jerking into ADS and aborting.
             bool rawAimHeld = IsPressed(_aimAction);
             bool rawAimPressed = WasPressed(_aimAction);
+            bool rawAimReleased = WasReleased(_aimAction);
+            ShortRightClickTacStancePressedThisFrame = false;
+
+            bool interruptsAim = (SprintPressedThisFrame && Move.y > 0.55f)
+                || ReloadPressedThisFrame
+                || slotPressed > 0
+                || QuickSwitchPressedThisFrame
+                || DropWeaponPressedThisFrame
+                || MeleePressedThisFrame
+                || GrenadePressedThisFrame;
+
             if (_toggleAds)
             {
+                _rmbHoldTracking = false;
+                _wasRawAimHeld = rawAimHeld;
+                _tacStanceKeyPressedDuringRmbHold = false;
+                bool wasToggledOn = _adsToggledOn;
                 if (rawAimPressed)
                 {
                     _adsToggledOn = !_adsToggledOn;
                 }
-                if ((SprintPressedThisFrame && Move.y > 0.55f)
-                    || ReloadPressedThisFrame
-                    || slotPressed > 0
-                    || QuickSwitchPressedThisFrame
-                    || MeleePressedThisFrame
-                    || GrenadePressedThisFrame)
+                if (interruptsAim)
                 {
                     _adsToggledOn = false;
                 }
                 AimHeld = _adsToggledOn;
                 AimPressedThisFrame = rawAimPressed && _adsToggledOn;
+                AimReleasedThisFrame = wasToggledOn && !_adsToggledOn;
             }
             else
             {
                 _adsToggledOn = false;
+                bool aimRisingEdge = rawAimPressed || (rawAimHeld && !_wasRawAimHeld);
+                bool aimFallingEdge = rawAimReleased || (!rawAimHeld && _wasRawAimHeld);
                 AimHeld = rawAimHeld;
-                AimPressedThisFrame = rawAimPressed;
+                AimPressedThisFrame = aimRisingEdge;
+                AimReleasedThisFrame = aimFallingEdge;
+
+                if (!_shortRmbTacStanceEnabled)
+                {
+                    _rmbHoldTracking = false;
+                    _tacStanceKeyPressedDuringRmbHold = false;
+                }
+                else
+                {
+                    if (aimRisingEdge)
+                    {
+                        _rmbHoldTracking = true;
+                        _rmbPressUnscaledTime = Time.unscaledTime;
+                        _tacStanceKeyPressedDuringRmbHold = TacStanceTogglePressedThisFrame;
+                    }
+                    else if (_rmbHoldTracking && TacStanceTogglePressedThisFrame)
+                    {
+                        _tacStanceKeyPressedDuringRmbHold = true;
+                    }
+
+                    if (_rmbHoldTracking && interruptsAim)
+                    {
+                        _rmbHoldTracking = false;
+                        _tacStanceKeyPressedDuringRmbHold = false;
+                    }
+
+                    if (_rmbHoldTracking && (aimFallingEdge || !rawAimHeld))
+                    {
+                        float heldSeconds = Time.unscaledTime - _rmbPressUnscaledTime;
+                        float threshold = Mathf.Max(0.05f, shortRightClickMaxSeconds);
+                        if (!_tacStanceKeyPressedDuringRmbHold && heldSeconds < threshold)
+                        {
+                            ShortRightClickTacStancePressedThisFrame = true;
+                        }
+                        _rmbHoldTracking = false;
+                        _tacStanceKeyPressedDuringRmbHold = false;
+                    }
+                }
+
+                _wasRawAimHeld = rawAimHeld;
             }
         }
 
@@ -458,10 +557,16 @@ namespace TacOps.Player
             if (_toggleAds && !settings.ToggleAds) _adsToggledOn = false;
             if (_toggleCrouch && !settings.ToggleCrouch) _crouchToggledOn = false;
             if (_toggleLean && !settings.ToggleLean) _leanToggleState = 0;
+            if (_shortRmbTacStanceEnabled && !settings.ShortRightClickTacStance)
+            {
+                _rmbHoldTracking = false;
+                _tacStanceKeyPressedDuringRmbHold = false;
+            }
 
             _toggleAds = settings.ToggleAds;
             _toggleCrouch = settings.ToggleCrouch;
             _toggleLean = settings.ToggleLean;
+            _shortRmbTacStanceEnabled = settings.ShortRightClickTacStance;
         }
 
         private void HandlePlayerLifecycleReset()
@@ -517,8 +622,10 @@ namespace TacOps.Player
             _weaponSlot3Action = _gameplayMap.FindAction("WeaponSlot3", false);
             _weaponSlot4Action = _gameplayMap.FindAction("WeaponSlot4", false);
             _fireModeToggleAction = _gameplayMap.FindAction("FireModeToggle", false);
+            _tacStanceToggleAction = _gameplayMap.FindAction("TacStanceToggle", false);
+            _dropWeaponAction = _gameplayMap.FindAction("DropWeapon", false);
 
-            if (_gameplayMap != null && (_toggleLaserAction == null || _grabAction == null || _kickAction == null || _weaponSlot3Action == null || _weaponSlot4Action == null || _fireModeToggleAction == null))
+            if (_gameplayMap != null && (_toggleLaserAction == null || _grabAction == null || _kickAction == null || _weaponSlot3Action == null || _weaponSlot4Action == null || _fireModeToggleAction == null || _tacStanceToggleAction == null || _dropWeaponAction == null))
             {
                 // Defensive fallbacks if an older InputActionAsset lacks newly added actions
                 bool wasEnabled = _gameplayMap.enabled;
@@ -550,6 +657,16 @@ namespace TacOps.Player
                 {
                     _fireModeToggleAction = _gameplayMap.AddAction("FireModeToggle", InputActionType.Button, "<Keyboard>/b");
                     _fireModeToggleAction.AddBinding("<Gamepad>/dpad/down");
+                }
+                if (_tacStanceToggleAction == null)
+                {
+                    _tacStanceToggleAction = _gameplayMap.AddAction("TacStanceToggle", InputActionType.Button, "<Keyboard>/n");
+                    _tacStanceToggleAction.AddBinding("<Gamepad>/dpad/left");
+                }
+                if (_dropWeaponAction == null)
+                {
+                    _dropWeaponAction = _gameplayMap.AddAction("DropWeapon", InputActionType.Button, "<Keyboard>/t");
+                    _dropWeaponAction.AddBinding("<Keyboard>/backspace");
                 }
 
                 if (wasEnabled) _gameplayMap.Enable();
@@ -594,6 +711,11 @@ namespace TacOps.Player
             FireReleasedThisFrame = false;
             AimHeld = false;
             AimPressedThisFrame = false;
+            AimReleasedThisFrame = false;
+            _wasRawAimHeld = false;
+            TacStanceTogglePressedThisFrame = false;
+            ShortRightClickTacStancePressedThisFrame = false;
+            DropWeaponPressedThisFrame = false;
             ReloadPressedThisFrame = false;
             SprintHeld = false;
             SprintPressedThisFrame = false;
@@ -671,6 +793,9 @@ namespace TacOps.Player
             map.AddAction("Kick", InputActionType.Button, "<Keyboard>/f").AddBinding("<Mouse>/middleButton");
             map.AddAction("WeaponSlot3", InputActionType.Button, "<Keyboard>/3");
             map.AddAction("WeaponSlot4", InputActionType.Button, "<Keyboard>/4");
+            map.AddAction("TacStanceToggle", InputActionType.Button, "<Keyboard>/n").AddBinding("<Gamepad>/dpad/left");
+            InputAction dropWeapon = map.AddAction("DropWeapon", InputActionType.Button, "<Keyboard>/t");
+            dropWeapon.AddBinding("<Keyboard>/backspace");
 
             return map;
         }

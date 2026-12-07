@@ -34,6 +34,7 @@ namespace TacOps.Combat
         private const string PrefKeyToggleAds = "TacOps_ToggleAds_v1";
         private const string PrefKeyToggleCrouch = "TacOps_ToggleCrouch_v1";
         private const string PrefKeyToggleLean = "TacOps_ToggleLean_v1";
+        private const string PrefKeyShortRmbTacStance = "TacOps_ShortRmbTacStance_v1";
         private const string PrefKeyShowDamageNumbers = "TacOps_ShowDamageNumbers_v1";
         private const string PrefKeyShowRadialReloadArc = "TacOps_ShowRadialReloadArc_v1";
         private const string PrefKeyCrosshairStyle = "TacOps_CrosshairStyle_v1";
@@ -622,6 +623,7 @@ namespace TacOps.Combat
 
             EnsureArmoryShopComponent();
             ResolvePlayerModulesIfNeeded();
+            TacOpsWeaponPickup.ClearAllPickups();
             _armoryShop?.ResetForMatch();
             _cameraRig?.ResetFromDeath(immediatePostProcessClear: true);
             _weaponRig?.SetDeadState(false, playEquipAnim: false);
@@ -819,6 +821,7 @@ namespace TacOps.Combat
                 waveDirector.StopCampaignAndCleanup();
             }
             TacOpsEnemyRagdoll.PurgeAllActiveRagdolls();
+            TacOpsWeaponPickup.ClearAllPickups();
             TacOpsDebrisPool.ResetAll();
             TacOpsSmokeVolumeRegistry.ResetAll();
 
@@ -1311,6 +1314,7 @@ namespace TacOps.Combat
                 waveDirector.StopCampaignAndCleanup();
             }
             TacOpsEnemyRagdoll.PurgeAllActiveRagdolls();
+            TacOpsWeaponPickup.ClearAllPickups();
             TacOpsDebrisPool.ResetAll();
             TacOpsSmokeVolumeRegistry.ResetAll();
 
@@ -1345,6 +1349,7 @@ namespace TacOps.Combat
             }
 
             TacOpsEnemyRagdoll.PurgeAllActiveRagdolls();
+            TacOpsWeaponPickup.ClearAllPickups();
             TacOpsDebrisPool.ResetAll();
             TacOpsSmokeVolumeRegistry.ResetAll();
             TacOpsExplosiveBarrel.ResetAllBarrels();
@@ -1792,6 +1797,10 @@ namespace TacOps.Combat
             {
                 _currentSettings.ToggleLean = PlayerPrefs.GetInt(PrefKeyToggleLean, 0) == 1;
             }
+            if (PlayerPrefs.HasKey(PrefKeyShortRmbTacStance))
+            {
+                _currentSettings.ShortRightClickTacStance = PlayerPrefs.GetInt(PrefKeyShortRmbTacStance, 0) == 1;
+            }
             if (PlayerPrefs.HasKey(PrefKeyShowDamageNumbers))
             {
                 _currentSettings.ShowDamageNumbers = PlayerPrefs.GetInt(PrefKeyShowDamageNumbers, 1) == 1;
@@ -2077,6 +2086,7 @@ namespace TacOps.Combat
             PlayerPrefs.SetInt(PrefKeyToggleAds, settings.ToggleAds ? 1 : 0);
             PlayerPrefs.SetInt(PrefKeyToggleCrouch, settings.ToggleCrouch ? 1 : 0);
             PlayerPrefs.SetInt(PrefKeyToggleLean, settings.ToggleLean ? 1 : 0);
+            PlayerPrefs.SetInt(PrefKeyShortRmbTacStance, settings.ShortRightClickTacStance ? 1 : 0);
             PlayerPrefs.SetInt(PrefKeyShowDamageNumbers, settings.ShowDamageNumbers ? 1 : 0);
             PlayerPrefs.SetInt(PrefKeyShowRadialReloadArc, settings.ShowRadialReloadArc ? 1 : 0);
             PlayerPrefs.SetInt(PrefKeyCrosshairStyle, Mathf.Clamp(settings.CrosshairStyle, 0, 2));

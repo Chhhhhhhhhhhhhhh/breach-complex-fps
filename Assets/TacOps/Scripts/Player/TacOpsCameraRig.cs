@@ -57,6 +57,11 @@ namespace TacOps.Player
         [Header("SR-7 PiP Scope Peripheral DOF")]
         [SerializeField] private VolumeProfile scopeDofProfileAsset;
 
+        [Header("Tactical Stance Camera")]
+        [SerializeField] private float tacStanceCameraRollDeg = -1.6f;
+        [SerializeField] private float tacStanceRollSmoothSpeed = 12f;
+        [SerializeField] private float tacStanceViewmodelFovTightenDeg = 4.0f;
+
         [Header("Phase 8A Firing & Kill-Confirm Punch")]
         [SerializeField] private float microFovPunchM4A1 = 0.85f;
         [SerializeField] private float microFovPunchMP7 = 0.55f;
@@ -92,6 +97,9 @@ namespace TacOps.Player
         private float _worldFovBlend;
         private float _adsTargetFov = 66f;
         private float _adsTargetVmFov = 63f;
+        private float _tacStanceBlend;
+        private float _tacStanceZoomFovDeg = 8f;
+        private float _currentTacStanceRollDeg;
         private float _mobilityFovOffset;
         private float _fovPunchCurrent;
         private float _killFovPulse;
@@ -281,6 +289,7 @@ namespace TacOps.Player
         public float YawDegrees => _baseYaw;
         public float PitchDegrees => _basePitch;
         public float CurrentAdsBlend => _adsBlend;
+        public float CurrentTacStanceBlend => _tacStanceBlend;
         public float BaseHipFov => Mathf.Clamp(_settings.FieldOfView, 70f, 100f);
         public Vector2 CurrentRecoilDegrees => _recoilCurrent;
         public Vector2 CurrentScopeSwayDegrees => new Vector2(_scopeSwayYaw, _scopeSwayPitch);
@@ -322,6 +331,7 @@ namespace TacOps.Player
             if (viewmodelAdsFov <= 55f) viewmodelAdsFov = 63f;
             if (fovSmoothSpeed < 18f) fovSmoothSpeed = 20f;
             if (slideFovBonus < 6.0f) slideFovBonus = 6.5f;
+            if (tacStanceViewmodelFovTightenDeg < 3.5f) tacStanceViewmodelFovTightenDeg = 4.0f;
             _adsTargetVmFov = viewmodelAdsFov;
             EnsureRigDefaults();
             SyncAnglesFromTransforms();
@@ -365,6 +375,8 @@ namespace TacOps.Player
             CancelDeathSlowMoSafely();
             ClearDeathPostProcessingImmediate();
             DisablePipScopeImmediate();
+            _tacStanceBlend = 0f;
+            _currentTacStanceRollDeg = 0f;
         }
 
         private void OnDestroy()
@@ -509,6 +521,22 @@ namespace TacOps.Player
         }
 
         /// <summary>
+        /// Smoothly tightens MainCamera FOV (~7-9 deg, wider than full ADS) and applies a gentle,
+        /// eye-comfortable micro-roll (~ -1.6 deg) during canted Tactical Stance. Guarantees SR-7 PiP
+        /// ScopeRenderCamera and peripheral DOF stay strictly OFF while in Tac-Stance.
+        /// </summary>
+        public void SetTacStanceBlend(float blend, float zoomFovDeg = 8f)
+        {
+            _tacStanceBlend = Mathf.Clamp01(blend);
+            _tacStanceZoomFovDeg = Mathf.Clamp(zoomFovDeg, 0f, 18f);
+
+            if (_tacStanceBlend > 0.05f && (_pipScopeRequestedActive || (_scopeRenderCamera != null && _scopeRenderCamera.enabled)))
+            {
+                DisablePipScopeImmediate();
+            }
+        }
+
+        /// <summary>
         /// Drives additive aim-true Lissajous Figure-8 sniper breathing sway and [Shift] Hold-Breath micro-focus.
         /// </summary>
         public void SetScopeSwayState(
@@ -537,6 +565,7 @@ namespace TacOps.Player
             float peripheralDofWeight)
         {
             bool allowActive = active
+                && _tacStanceBlend <= 0.05f
                 && !_isDeathCamActive
                 && _currentGameState == GameState.Playing
                 && mainCamera != null;
@@ -839,6 +868,8 @@ namespace TacOps.Player
             _reloadCameraOffsetEuler = Vector3.zero;
             _adsBlend = 0f;
             _worldFovBlend = 0f;
+            _tacStanceBlend = 0f;
+            _currentTacStanceRollDeg = 0f;
             _scopeActiveBlend = 0f;
             _scopeHoldingBreath = false;
             _scopeBreathExhausted = false;
@@ -1189,6 +1220,12 @@ namespace TacOps.Player
             _currentEyeHeight = Mathf.Lerp(_currentEyeHeight, _targetEyeHeight, poseLerp);
             _currentLeanOffsetX = Mathf.Lerp(_currentLeanOffsetX, _targetLeanOffsetX, poseLerp);
             _currentRollDegrees = Mathf.Lerp(_currentRollDegrees, _targetRollDegrees, 1f - Mathf.Exp(-12f * dt));
+            float targetTacRoll = tacStanceCameraRollDeg * _tacStanceBlend * (1f - _adsBlend);
+            _currentTacStanceRollDeg = Mathf.Lerp(_currentTacStanceRollDeg, targetTacRoll, 1f - Mathf.Exp(-tacStanceRollSmoothSpeed * dt));
+            if (Mathf.Abs(_currentTacStanceRollDeg) < 0.001f && Mathf.Abs(targetTacRoll) < 0.001f)
+            {
+                _currentTacStanceRollDeg = 0f;
+            }
 
             // Critically damped spring for landing camera dip
             const float dipStiffness = 140f;
@@ -1313,10 +1350,12 @@ namespace TacOps.Player
             }
 
             float hipFov = Mathf.Clamp(_settings.FieldOfView, 70f, 100f);
-            float mobilityAdd = _mobilityFovOffset * (1f - _adsBlend);
+            float mobilityAdd = _mobilityFovOffset * (1f - Mathf.Max(_adsBlend, _tacStanceBlend * 0.65f));
             float mainBreathDelta = _pipScopeRequestedActive ? 0f : _breathFocusFovOffset;
-            float targetBaseMainFov = Mathf.Lerp(hipFov + mobilityAdd, _adsTargetFov + mainBreathDelta, _worldFovBlend);
-            float targetBaseVmFov = Mathf.Lerp(viewmodelHipFov, _adsTargetVmFov, _adsBlend);
+            float readyMainFov = Mathf.Max(52f, hipFov + mobilityAdd - (_tacStanceZoomFovDeg * _tacStanceBlend));
+            float targetBaseMainFov = Mathf.Lerp(readyMainFov, _adsTargetFov + mainBreathDelta, _worldFovBlend);
+            float readyVmFov = viewmodelHipFov - (tacStanceViewmodelFovTightenDeg * _tacStanceBlend);
+            float targetBaseVmFov = Mathf.Lerp(readyVmFov, _adsTargetVmFov, _adsBlend);
 
             if (!_baseFovInitialized)
             {
@@ -1376,7 +1415,7 @@ namespace TacOps.Player
 
             float finalPitch = Mathf.Clamp(_basePitch - _recoilCurrent.x + _scopeSwayPitch, minPitchDegrees, maxPitchDegrees);
             _lastAppliedPitch = finalPitch;
-            _lastAppliedRoll = _currentRollDegrees + _vaultCamRollDeg;
+            _lastAppliedRoll = _currentRollDegrees + _vaultCamRollDeg + _currentTacStanceRollDeg;
             _lastEffectsBaseEuler = shakeEuler + _damagePunchRot + _fireShakeEuler + new Vector3(_vaultCamPitchDeg, 0f, 0f);
             Vector3 totalEffectsPos = _headbobLocalOffset + shakePos + new Vector3(0f, _vaultCamOffsetY, _fireShakePosZ);
 
@@ -1450,6 +1489,8 @@ namespace TacOps.Player
                 }
                 if (next != GameState.Paused)
                 {
+                    _tacStanceBlend = 0f;
+                    _currentTacStanceRollDeg = 0f;
                     _isDeathCamActive = false;
                     _deathKillerTransform = null;
                     _currentDeathRollDeg = 0f;

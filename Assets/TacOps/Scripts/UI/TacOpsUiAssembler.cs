@@ -273,7 +273,7 @@ namespace TacOps.UI
             GameObject go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(parent, false);
             TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>();
-            if (assets.FontAsset != null)
+            if (assets != null && assets.FontAsset != null)
             {
                 tmp.font = assets.FontAsset;
             }
@@ -289,7 +289,8 @@ namespace TacOps.UI
             {
                 tmp.enableAutoSizing = true;
                 tmp.fontSizeMax = fontSize;
-                tmp.fontSizeMin = Mathf.Max(10f, Mathf.Round(fontSize * minFontScale));
+                float minFloor = fontSize < 12f ? 7.0f : 10f;
+                tmp.fontSizeMin = Mathf.Max(minFloor, Mathf.Round(fontSize * minFontScale));
             }
             return tmp;
         }
@@ -783,17 +784,17 @@ namespace TacOps.UI
             StretchFull(helmetArmorFill.rectTransform);
             helmetArmorFill.rectTransform.anchorMax = new Vector2(0f, 1f);
 
-            // --- H. Bottom-Right Frameless Weapon / Ammo Block + Auto-Fading 8-Slot Strip ---
+            // --- H. Bottom-Right Frameless Weapon / Ammo Block + Minimalist 3-Slot Loadout Strip ---
             RectTransform bottomRight = CreateRect(root, "BottomRightWeaponCard");
-            SetAnchorPosSize(bottomRight, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-28f, 26f), new Vector2(372f, 186f));
+            SetAnchorPosSize(bottomRight, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-28f, 26f), new Vector2(396f, 186f));
             CanvasGroup bottomRightGroup = bottomRight.gameObject.AddComponent<CanvasGroup>();
             bottomRightGroup.blocksRaycasts = false;
             bottomRightGroup.interactable = false;
 
-            // Sleek borderless Low-Ammo / Reloading Strip (glides down cleanly to Y=108 once slot strip auto-fades)
+            // Sleek borderless Low-Ammo / Reloading Strip (sits cleanly above the 3-slot loadout strip)
             UnityEngine.UI.Image reloadWarnBg = CreateImage(bottomRight, "ReloadWarningPill", null,
                 new Color(0.035f, 0.052f, 0.078f, 0.56f), sliced: false);
-            SetAnchorPosSize(reloadWarnBg.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 152f), new Vector2(224f, 24f));
+            SetAnchorPosSize(reloadWarnBg.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 140f), new Vector2(236f, 24f));
             CanvasGroup reloadWarnGroup = reloadWarnBg.gameObject.AddComponent<CanvasGroup>();
             reloadWarnGroup.alpha = 0f;
             reloadWarnGroup.blocksRaycasts = false;
@@ -805,61 +806,9 @@ namespace TacOps.UI
             AddHudShadow(reloadWarnText, 1.1f, -1.1f, 0.90f);
             StretchFull(reloadWarnText.rectTransform, 10f, 1f, 12f, 1f);
 
-            // Natural-order 8-Slot Strip (TOP row: [1] P45..[4] B12, BOTTOM row: [5] VX-4..[8] SR-7), auto-fades after 2.5s idle
-            RectTransform slotStripRoot = CreateRect(bottomRight, "WeaponSlotStrip8");
-            SetAnchorPosSize(slotStripRoot, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 108f), new Vector2(368f, 40f));
-            CanvasGroup slotStripGroup = slotStripRoot.gameObject.AddComponent<CanvasGroup>();
-            slotStripGroup.alpha = 1f;
-            slotStripGroup.blocksRaycasts = false;
-            slotStripGroup.interactable = false;
-
-            TacOpsHudController.WeaponSlotChip[] slotChips = new TacOpsHudController.WeaponSlotChip[8];
-            LocKey[] slotKeys =
-            {
-                LocKey.SlotLabelP45, LocKey.SlotLabelHc50, LocKey.SlotLabelPdw7, LocKey.SlotLabelB12,
-                LocKey.SlotLabelVx4, LocKey.SlotLabelKr76, LocKey.SlotLabelMg55, LocKey.SlotLabelSr7
-            };
-            const float chipW = 89f;
-            const float chipH = 18f;
-            const float chipGap = 4f;
-            const float rowStepY = 21f;
-            for (int i = 0; i < 8; i++)
-            {
-                int col = i % 4;
-                int row = 1 - (i / 4); // Natural reading order: top row = [1..4], bottom row = [5..8]
-                UnityEngine.UI.Image chipBg = CreateImage(slotStripRoot, $"SlotChip_{i + 1}", null, new Color(0.035f, 0.052f, 0.078f, 0.34f), sliced: false);
-                SetAnchorPosSize(chipBg.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(col * (chipW + chipGap), row * rowStepY), new Vector2(chipW, chipH));
-                CanvasGroup chipCg = chipBg.gameObject.AddComponent<CanvasGroup>();
-                chipCg.blocksRaycasts = false;
-                chipCg.interactable = false;
-
-                UnityEngine.UI.Image chipAccent = CreateImage(chipBg.transform, "Accent", null, TacOpsPalette.AccentAmber, sliced: false);
-                chipAccent.rectTransform.anchorMin = new Vector2(0f, 0f);
-                chipAccent.rectTransform.anchorMax = new Vector2(1f, 0f);
-                chipAccent.rectTransform.pivot = new Vector2(0.5f, 0f);
-                chipAccent.rectTransform.anchoredPosition = Vector2.zero;
-                chipAccent.rectTransform.sizeDelta = new Vector2(0f, 1.5f);
-
-                TextMeshProUGUI chipLbl = CreateTmp(
-                    chipBg.transform, "Label", assets,
-                    TacOpsLoc.Get(slotKeys[i], GameLanguage.ZhCn),
-                    11f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.Center, 0.4f, autoSize: true, minFontScale: 0.72f);
-                chipLbl.fontStyle = FontStyles.Bold;
-                AddHudShadow(chipLbl, 0.9f, -0.9f, 0.88f);
-                StretchFull(chipLbl.rectTransform, 2f, 1f, 2f, 0f);
-
-                slotChips[i] = new TacOpsHudController.WeaponSlotChip
-                {
-                    Group = chipCg,
-                    BgImage = chipBg,
-                    AccentImage = chipAccent,
-                    LabelText = chipLbl
-                };
-            }
-
-            // Compact Frameless Right-to-Left Gradient Weapon Card (368x102 vs legacy 430x162)
+            // Compact Frameless Right-to-Left Gradient Weapon Card (392x102)
             UnityEngine.UI.Image weaponCardBg = CreateImage(bottomRight, "WeaponCard", null, HudGlassCard, sliced: false);
-            SetAnchorPosSize(weaponCardBg.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(368f, 102f));
+            SetAnchorPosSize(weaponCardBg.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(392f, 102f));
 
             UnityEngine.UI.Image weaponRightHairline = CreateImage(weaponCardBg.transform, "RightAccent", null, new Color(0.84f, 0.91f, 0.98f, 0.24f), sliced: false);
             weaponRightHairline.rectTransform.anchorMin = new Vector2(1f, 0.08f);
@@ -870,37 +819,37 @@ namespace TacOps.UI
 
             TextMeshProUGUI weaponNameText = CreateTmp(
                 weaponCardBg.transform, "WeaponName", assets,
-                TacOpsLoc.Get(LocKey.WeaponM4A1Name, GameLanguage.ZhCn),
-                14.5f, new Color(0.92f, 0.95f, 0.98f, 0.94f), TextAlignmentOptions.MidlineLeft, 1.1f, autoSize: true, minFontScale: 0.74f);
+                TacOpsLoc.Get(LocKey.WeaponM1911Name, GameLanguage.ZhCn),
+                14.0f, new Color(0.92f, 0.95f, 0.98f, 0.94f), TextAlignmentOptions.MidlineLeft, 0.9f, autoSize: true, minFontScale: 0.70f);
             weaponNameText.fontStyle = FontStyles.Bold;
             AddHudShadow(weaponNameText, 1.1f, -1.1f, 0.88f);
-            SetAnchorPosSize(weaponNameText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -7f), new Vector2(174f, 22f));
+            SetAnchorPosSize(weaponNameText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -7f), new Vector2(138f, 22f));
 
-            // Frameless inline Tactical Laser readout (zero opaque pill box)
+            // Frameless inline Tactical Laser readout (zero opaque pill box; glides left when Tac-Stance badge appears)
             UnityEngine.UI.Image laserPillBg = CreateImage(
                 weaponCardBg.transform, "LaserStatusPill", null,
                 new Color(0f, 0f, 0f, 0f), sliced: false);
-            SetAnchorPosSize(laserPillBg.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-84f, -7f), new Vector2(82f, 20f));
+            SetAnchorPosSize(laserPillBg.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-80f, -7f), new Vector2(68f, 20f));
 
-            UnityEngine.UI.Image laserDot = CreateImage(laserPillBg.transform, "LaserDot", assets.BlipDot, TacOpsPalette.LaserBeamCrimson);
-            SetAnchorPosSize(laserDot.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(6.5f, 6.5f));
+            UnityEngine.UI.Image laserDot = CreateImage(laserPillBg.transform, "LaserDot", assets.BlipDot, new Color(0.42f, 0.49f, 0.58f, 0.20f));
+            SetAnchorPosSize(laserDot.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(5f, 0f), new Vector2(6f, 6f));
 
             TextMeshProUGUI laserStatusText = CreateTmp(
                 laserPillBg.transform, "LaserStatusText", assets,
-                "\u6FC0\u5149 [L]",
-                11.5f, Color.Lerp(TacOpsPalette.HudTextPrimary, TacOpsPalette.LaserBeamCrimson, 0.30f),
-                TextAlignmentOptions.MidlineLeft, 0.5f, autoSize: true, minFontScale: 0.76f);
+                TacOpsLoc.Get(LocKey.LaserStatusNone, GameLanguage.ZhCn),
+                11.0f, new Color(0.48f, 0.55f, 0.64f, 0.46f),
+                TextAlignmentOptions.MidlineLeft, 0.4f, autoSize: true, minFontScale: 0.72f);
             laserStatusText.fontStyle = FontStyles.Bold;
             AddHudShadow(laserStatusText, 0.95f, -0.95f, 0.88f);
-            StretchFull(laserStatusText.rectTransform, left: 19f, bottom: 0f, right: 2f, top: 0f);
+            StretchFull(laserStatusText.rectTransform, left: 15f, bottom: 0f, right: 2f, top: 0f);
 
             // Frameless inline Fire Mode readout (zero opaque pill box)
             UnityEngine.UI.Image fireModePill = CreateImage(weaponCardBg.transform, "FireModePill", null, new Color(0f, 0f, 0f, 0f), sliced: false);
-            SetAnchorPosSize(fireModePill.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -7f), new Vector2(68f, 20f));
+            SetAnchorPosSize(fireModePill.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -7f), new Vector2(64f, 20f));
             TextMeshProUGUI fireModeText = CreateTmp(
                 fireModePill.transform, "FireModeText", assets,
                 TacOpsLoc.Get(LocKey.FireModeAuto, GameLanguage.ZhCn),
-                11.5f, new Color(0.96f, 0.77f, 0.33f, 0.88f), TextAlignmentOptions.MidlineRight, 0.8f, autoSize: true, minFontScale: 0.74f);
+                11.0f, new Color(0.96f, 0.77f, 0.33f, 0.88f), TextAlignmentOptions.MidlineRight, 0.6f, autoSize: true, minFontScale: 0.72f);
             fireModeText.fontStyle = FontStyles.Bold;
             AddHudShadow(fireModeText, 0.95f, -0.95f, 0.88f);
             StretchFull(fireModeText.rectTransform, 2f, 0f, 2f, 0f);
@@ -941,13 +890,33 @@ namespace TacOps.UI
             TextMeshProUGUI keyHintText = CreateLocTmp(
                 weaponCardBg.transform, "SlotKeyHints", assets, hudBindings, LocKey.HudSlotKeyHints,
                 10.5f, new Color(0.84f, 0.89f, 0.95f, 0.72f),
-                TextAlignmentOptions.MidlineRight, zhCharSpacing: 0.3f, enCharSpacing: 0.6f, autoSize: true, minFontScale: 0.68f);
+                TextAlignmentOptions.MidlineRight, zhCharSpacing: 0.25f, enCharSpacing: 0.45f, autoSize: true, minFontScale: 0.64f);
             AddHudShadow(keyHintText, 0.95f, -0.95f, 0.86f);
-            SetAnchorPosSize(keyHintText.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-2f, -4f), new Vector2(366f, 16f));
+            SetAnchorPosSize(keyHintText.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-2f, -4f), new Vector2(390f, 16f));
             CanvasGroup keyHintGroup = keyHintText.gameObject.AddComponent<CanvasGroup>();
             keyHintGroup.alpha = 1f;
             keyHintGroup.blocksRaycasts = false;
             keyHintGroup.interactable = false;
+
+            // Phase 19 / v15: Minimalist 3-Slot Strip, inline Tac-Stance badge, Weapon Pickup Prompt & Combat Toast
+            EnsurePhase19HudElements(
+                root, bottomRight, weaponCardBg.rectTransform, assets, hudBindings,
+                out TacOpsHudController.WeaponSlotChip[] slotChips,
+                out CanvasGroup tacStanceGroup,
+                out TMP_Text tacStanceText,
+                out UnityEngine.UI.Image tacStancePip,
+                out CanvasGroup pickupPromptGroup,
+                out UnityEngine.UI.Image pickupBg,
+                out UnityEngine.UI.Image pickupAccent,
+                out TMP_Text pickupKeyText,
+                out TMP_Text pickupTitleText,
+                out TMP_Text pickupSubText,
+                out UnityEngine.UI.Image pickupLaserDot,
+                out TMP_Text pickupLaserTagText,
+                out CanvasGroup combatToastGroup,
+                out UnityEngine.UI.Image combatToastBg,
+                out UnityEngine.UI.Image combatToastAccent,
+                out TMP_Text combatToastText);
 
             // --- I. Top-Right Compact Kill Feed (max 4 slim rows — keeps right horizon & SR-7 turret clear) ---
             RectTransform killFeedRoot = CreateRect(root, "KillFeedStack");
@@ -1173,6 +1142,24 @@ namespace TacOps.UI
                 respawnFill,
                 bottomLeftGroup,
                 bottomRightGroup);
+
+            hud.WirePhase19Hud(
+                slotChips,
+                tacStanceGroup,
+                tacStanceText,
+                tacStancePip,
+                pickupPromptGroup,
+                pickupBg,
+                pickupAccent,
+                pickupKeyText,
+                pickupTitleText,
+                pickupSubText,
+                pickupLaserDot,
+                pickupLaserTagText,
+                combatToastGroup,
+                combatToastBg,
+                combatToastAccent,
+                combatToastText);
 
             return hud;
         }
@@ -1709,6 +1696,7 @@ namespace TacOps.UI
             UnityEngine.UI.Toggle toggleAdsToggle = BuildToggleRow(leftRowsRoot, "Row_ToggleAds", assets, shellBindings, LocKey.SettingToggleAds, initialOn: false, out TMP_Text toggleAdsStateTxt, out UnityEngine.UI.Image toggleAdsCheckBg, setColW, setRowH, LocKey.InputModeToggle, LocKey.InputModeHold);
             UnityEngine.UI.Toggle toggleCrouchToggle = BuildToggleRow(leftRowsRoot, "Row_ToggleCrouch", assets, shellBindings, LocKey.SettingToggleCrouch, initialOn: false, out TMP_Text toggleCrouchStateTxt, out UnityEngine.UI.Image toggleCrouchCheckBg, setColW, setRowH, LocKey.InputModeToggle, LocKey.InputModeHold);
             UnityEngine.UI.Toggle toggleLeanToggle = BuildToggleRow(leftRowsRoot, "Row_ToggleLean", assets, shellBindings, LocKey.SettingToggleLean, initialOn: false, out TMP_Text toggleLeanStateTxt, out UnityEngine.UI.Image toggleLeanCheckBg, setColW, setRowH, LocKey.InputModeToggle, LocKey.InputModeHold);
+            EnsureShortRmbTacStanceRowOnCard(settingsCard.rectTransform, assets, shellBindings, out UnityEngine.UI.Toggle shortRmbTacToggle, out TMP_Text shortRmbTacStateTxt, out UnityEngine.UI.Image shortRmbTacCheckBg);
 
             // RIGHT COLUMN: Reticle & Combat HUD (5 rows + live preview strip) + Audio Mix (3 rows) = 550px
             RectTransform rightRowsRoot = CreateRect(settingsCard.transform, "SettingRowsRight");
@@ -1933,9 +1921,9 @@ namespace TacOps.UI
             SetAnchorPosSize(gearHdr.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(352f, 24f));
 
             RectTransform gearListRoot = CreateRect(gearCol, "GearList");
-            SetAnchorPosSize(gearListRoot, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -28f), new Vector2(352f, 412f));
+            SetAnchorPosSize(gearListRoot, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -28f), new Vector2(352f, 446f));
             UnityEngine.UI.VerticalLayoutGroup gearVlg = gearListRoot.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
-            gearVlg.spacing = 10f;
+            gearVlg.spacing = 6f;
             gearVlg.childControlWidth = true;
             gearVlg.childControlHeight = false;
             gearVlg.childForceExpandWidth = true;
@@ -1944,6 +1932,7 @@ namespace TacOps.UI
             ArmoryItemId[] gearEntries =
             {
                 ArmoryItemId.AmmoAndGrenades,
+                ArmoryItemId.LaserAttachment,
                 ArmoryItemId.BodyArmorLight,
                 ArmoryItemId.HelmetArmor,
                 ArmoryItemId.BodyArmorHeavy
@@ -1958,26 +1947,26 @@ namespace TacOps.UI
             }
             for (int i = 0; i < gearEntries.Length; i++)
             {
-                armoryCards[weaponEntries.Length + i] = BuildArmoryGearCard(gearListRoot, assets, gearEntries[i]);
+                armoryCards[weaponEntries.Length + i] = BuildArmoryGearCard(gearListRoot, assets, gearEntries[i], cardHeight: 84f);
             }
 
             // Visual separation divider & distinct emerald sandbox accent for free Full-Arsenal Unlock button
             UnityEngine.UI.Image freeUnlockDiv = CreateImage(gearCol, "FreeUnlockDivider", assets.BarTac, new Color(SandboxEmeraldAccent.r, SandboxEmeraldAccent.g, SandboxEmeraldAccent.b, 0.45f));
-            SetAnchorPosSize(freeUnlockDiv.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -456f), new Vector2(352f, 2f));
+            SetAnchorPosSize(freeUnlockDiv.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -480f), new Vector2(352f, 2f));
 
             TextMeshProUGUI freeUnlockHdr = CreateLocTmp(
                 gearCol, "FreeUnlockSectionHeader", assets, shellBindings, LocKey.ArmoryFreeUnlockHeader,
                 12.5f, SandboxEmeraldAccent, TextAlignmentOptions.MidlineLeft, zhCharSpacing: 1.6f, enCharSpacing: 2.6f, autoSize: true, minFontScale: 0.78f);
             freeUnlockHdr.fontStyle = FontStyles.Bold;
-            SetAnchorPosSize(freeUnlockHdr.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(2f, -466f), new Vector2(348f, 18f));
+            SetAnchorPosSize(freeUnlockHdr.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(2f, -488f), new Vector2(348f, 18f));
 
             UnityEngine.UI.Image freeUnlockFrame = CreateImage(gearCol, "FreeUnlockAccentFrame", assets.BarTac, new Color(0.10f, 0.46f, 0.34f, 0.78f), sliced: true, raycastTarget: false);
-            SetAnchorPosSize(freeUnlockFrame.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(352f, 110f));
+            SetAnchorPosSize(freeUnlockFrame.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(352f, 90f));
 
             UnityEngine.UI.Button armoryUnlockAllBtn = BuildActionPillButton(
                 gearCol, "BtnArmoryUnlockAll", assets,
                 TacOpsLoc.Get(LocKey.ArmoryUnlockAllBtn, GameLanguage.ZhCn),
-                new Vector2(0.5f, 0f), new Vector2(0f, 7f), new Vector2(346f, 104f),
+                new Vector2(0.5f, 0f), new Vector2(0f, 7f), new Vector2(346f, 84f),
                 out TacOpsTactileButton armoryUnlockAllTac, out TMP_Text armoryUnlockAllLabel);
 
             UnityEngine.UI.Image freeTagPill = CreateImage(armoryUnlockAllBtn.transform, "FreeBadge", assets.BarTac, new Color(0.08f, 0.44f, 0.31f, 0.98f), sliced: true, raycastTarget: false);
@@ -2096,6 +2085,9 @@ namespace TacOps.UI
             shell.WirePhase18GraphicsSettings(
                 qualityPresetBtns, qualityPresetTacs,
                 fpsLimitBtns, fpsLimitTacs);
+
+            shell.WirePhase19ShortRmbTacStanceToggle(
+                shortRmbTacToggle, shortRmbTacStateTxt, shortRmbTacCheckBg);
 
             return shell;
         }
@@ -2789,15 +2781,21 @@ namespace TacOps.UI
         private static TacOpsShellController.ArmoryCardSlot BuildArmoryGearCard(
             Transform parent,
             TacOpsUiAssetsSO assets,
-            ArmoryItemId itemId)
+            ArmoryItemId itemId,
+            float cardHeight = 84f)
         {
+            bool isLaser = itemId == ArmoryItemId.LaserAttachment;
+            Color accentColor = isLaser
+                ? Color.Lerp(TacOpsPalette.LaserBeamCrimson, TacOpsPalette.AccentAmber, 0.32f)
+                : TacOpsPalette.FriendlyCyan;
+
             GameObject go = new GameObject($"ArmoryGear_{itemId}", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button), typeof(TacOpsTactileButton));
             go.transform.SetParent(parent, false);
             RectTransform rt = (RectTransform)go.transform;
-            rt.sizeDelta = new Vector2(352f, 94f);
+            rt.sizeDelta = new Vector2(352f, cardHeight);
             UnityEngine.UI.LayoutElement le = go.AddComponent<UnityEngine.UI.LayoutElement>();
-            le.preferredHeight = 94f;
-            le.minHeight = 94f;
+            le.preferredHeight = cardHeight;
+            le.minHeight = cardHeight;
 
             UnityEngine.UI.Image bg = go.GetComponent<UnityEngine.UI.Image>();
             bg.sprite = assets.ButtonTac;
@@ -2808,7 +2806,7 @@ namespace TacOps.UI
             btn.transition = UnityEngine.UI.Selectable.Transition.None;
             btn.targetGraphic = bg;
 
-            UnityEngine.UI.Image accent = CreateImage(go.transform, "AccentBar", assets.BarTac, TacOpsPalette.FriendlyCyan, sliced: true, raycastTarget: false);
+            UnityEngine.UI.Image accent = CreateImage(go.transform, "AccentBar", assets.BarTac, accentColor, sliced: true, raycastTarget: false);
             accent.rectTransform.anchorMin = new Vector2(0f, 0.14f);
             accent.rectTransform.anchorMax = new Vector2(0f, 0.86f);
             accent.rectTransform.pivot = new Vector2(0f, 0.5f);
@@ -2817,44 +2815,78 @@ namespace TacOps.UI
 
             bool hasKeycap1 = itemId == ArmoryItemId.AmmoAndGrenades;
             TMP_Text keycapTxt = null;
+            UnityEngine.UI.Image laserDotIcon = null;
             float titleX = 20f;
             if (hasKeycap1)
             {
                 UnityEngine.UI.Image keycapBg = CreateImage(go.transform, "KeycapBadge", assets.BarTac, new Color(0.105f, 0.195f, 0.265f, 0.98f), sliced: true, raycastTarget: false);
-                SetAnchorPosSize(keycapBg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -11f), new Vector2(24f, 22f));
+                SetAnchorPosSize(keycapBg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -9f), new Vector2(24f, 22f));
                 keycapTxt = CreateTmp(keycapBg.transform, "KeycapText", assets, "1", 13f, TacOpsPalette.FriendlyCyan, TextAlignmentOptions.Center, 0f);
                 keycapTxt.fontStyle = FontStyles.Bold;
                 StretchFull(keycapTxt.rectTransform);
                 titleX = 48f;
             }
+            else if (isLaser)
+            {
+                laserDotIcon = CreateImage(go.transform, "LaserDotIcon", assets.BlipDot, TacOpsPalette.LaserBeamCrimson, sliced: false, raycastTarget: false);
+                SetAnchorPosSize(laserDotIcon.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -16f), new Vector2(8.5f, 8.5f));
+                titleX = 34f;
+            }
 
+            float titleRightLimit = isLaser ? 240f : 248f;
             TextMeshProUGUI titleTxt = CreateTmp(
-                go.transform, "ItemTitle", assets, itemId.ToString(),
-                17f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft, 0.9f, autoSize: true, minFontScale: 0.72f);
+                go.transform, "ItemTitle", assets,
+                isLaser ? TacOpsLoc.Get(LocKey.ArmoryItemLaserName, GameLanguage.ZhCn) : itemId.ToString(),
+                16.5f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft, 0.8f, autoSize: true, minFontScale: 0.70f);
             titleTxt.fontStyle = FontStyles.Bold;
-            SetAnchorPosSize(titleTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(titleX, -10f), new Vector2(248f - titleX, 24f));
+            SetAnchorPosSize(titleTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(titleX, -8f), new Vector2(titleRightLimit - titleX, 24f));
 
+            bool compact = cardHeight <= 86f;
             TextMeshProUGUI descTxt = CreateTmp(
-                go.transform, "ItemDesc", assets, string.Empty,
-                12.5f, new Color(0.70f, 0.78f, 0.86f, 0.96f), TextAlignmentOptions.TopLeft, 0.5f, autoSize: true, minFontScale: 0.72f);
-            descTxt.textWrappingMode = TextWrappingModes.Normal;
-            SetAnchorPosSize(descTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -40f), new Vector2(314f, 44f));
+                go.transform, "ItemDesc", assets,
+                isLaser ? TacOpsLoc.Get(LocKey.ArmoryItemLaserDesc, GameLanguage.ZhCn) : string.Empty,
+                isLaser ? 11.5f : (compact ? 12f : 12.5f),
+                new Color(0.70f, 0.78f, 0.86f, 0.96f),
+                TextAlignmentOptions.TopLeft, 0.4f, autoSize: true, minFontScale: 0.68f);
+            descTxt.textWrappingMode = isLaser ? TextWrappingModes.NoWrap : TextWrappingModes.Normal;
+            SetAnchorPosSize(
+                descTxt.rectTransform,
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(20f, isLaser ? -34f : (compact ? -35f : -40f)),
+                new Vector2(316f, isLaser ? 20f : (compact ? 39f : 44f)));
 
-            UnityEngine.UI.Image ownedBadge = CreateImage(go.transform, "OwnedBadge", assets.BarTac, new Color(0.08f, 0.24f, 0.34f, 0.95f), sliced: true);
-            SetAnchorPosSize(ownedBadge.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-14f, -10f), new Vector2(78f, 24f));
+            TMP_Text statusSubTxt = null;
+            if (isLaser)
+            {
+                statusSubTxt = CreateTmp(
+                    go.transform, "LaserLiveStatus", assets,
+                    TacOpsLoc.Format(LocKey.ArmoryLaserInstallCostFormat, LoadoutSlotRules.LaserAttachmentCost),
+                    12f, TacOpsPalette.AccentAmber, TextAlignmentOptions.MidlineLeft, 0.6f, autoSize: true, minFontScale: 0.70f);
+                statusSubTxt.fontStyle = FontStyles.Bold;
+                SetAnchorPosSize(statusSubTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(20f, 8f), new Vector2(316f, 19f));
+            }
+
+            UnityEngine.UI.Image ownedBadge = CreateImage(
+                go.transform, "OwnedBadge", assets.BarTac,
+                isLaser ? new Color(0.068f, 0.275f, 0.215f, 0.96f) : new Color(0.08f, 0.24f, 0.34f, 0.95f),
+                sliced: true);
+            SetAnchorPosSize(ownedBadge.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-14f, -8f), new Vector2(isLaser ? 92f : 78f, 24f));
             TextMeshProUGUI ownedTxt = CreateTmp(
                 ownedBadge.transform, "OwnedText", assets,
-                TacOpsLoc.Get(LocKey.ArmoryFullTag, GameLanguage.ZhCn),
-                12.5f, TacOpsPalette.FriendlyCyan, TextAlignmentOptions.Center, 1.0f, autoSize: true, minFontScale: 0.76f);
+                TacOpsLoc.Get(isLaser ? LocKey.ArmoryLaserInstalledCheckTag : LocKey.ArmoryFullTag, GameLanguage.ZhCn),
+                12f, isLaser ? SandboxEmeraldAccent : TacOpsPalette.FriendlyCyan,
+                TextAlignmentOptions.Center, 0.8f, autoSize: true, minFontScale: 0.72f);
             ownedTxt.fontStyle = FontStyles.Bold;
             StretchFull(ownedTxt.rectTransform, 4f, 1f, 4f, 1f);
             ownedBadge.gameObject.SetActive(false);
 
             TextMeshProUGUI priceTxt = CreateTmp(
-                go.transform, "PriceText", assets, "$300",
-                18.5f, TacOpsPalette.AccentAmber, TextAlignmentOptions.MidlineRight, 1.0f, autoSize: true, minFontScale: 0.76f);
+                go.transform, "PriceText", assets,
+                isLaser ? $"${LoadoutSlotRules.LaserAttachmentCost}" : "$300",
+                18f, TacOpsPalette.AccentAmber, TextAlignmentOptions.MidlineRight, 0.9f, autoSize: true, minFontScale: 0.72f);
             priceTxt.fontStyle = FontStyles.Bold;
-            SetAnchorPosSize(priceTxt.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-14f, -9f), new Vector2(88f, 26f));
+            SetAnchorPosSize(priceTxt.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-14f, -8f), new Vector2(92f, 25f));
 
             TacOpsTactileButton tactile = go.GetComponent<TacOpsTactileButton>();
             tactile.Configure(bg, accent, titleTxt, isPrimaryEmphasis: false, clickSound: SoundEventId.UiClick);
@@ -2864,13 +2896,502 @@ namespace TacOps.UI
                 ItemId = itemId,
                 Button = btn,
                 Tactile = tactile,
+                CategoryTagText = statusSubTxt,
                 TitleText = titleTxt,
                 DescText = descTxt,
                 PriceText = priceTxt,
                 OwnedBadge = ownedBadge.gameObject,
                 OwnedBadgeText = ownedTxt,
-                KeycapText = keycapTxt
+                KeycapText = keycapTxt,
+                WeaponIconImage = laserDotIcon
             };
+        }
+
+        /// <summary>
+        /// Idempotently creates or replaces Phase 19 (v15) minimalist HUD elements:
+        /// 3-slot loadout strip (Primary/Secondary/Pistol with laser dots), inline Tac-Stance badge,
+        /// bottom-center borderless Weapon Pickup Prompt (y = 215px), and subtle Combat Toast (y = 276px).
+        /// Shared by fresh UI assembly, Editor scene patching, and runtime fallback.
+        /// </summary>
+        public static void EnsurePhase19HudElements(
+            Transform hudRoot,
+            RectTransform bottomRight,
+            RectTransform weaponCard,
+            TacOpsUiAssetsSO assets,
+            List<LocalizedTextBinding> bindings,
+            out TacOpsHudController.WeaponSlotChip[] slotChips,
+            out CanvasGroup tacStanceGroup,
+            out TMP_Text tacStanceText,
+            out UnityEngine.UI.Image tacStancePip,
+            out CanvasGroup pickupPromptGroup,
+            out UnityEngine.UI.Image pickupBg,
+            out UnityEngine.UI.Image pickupAccent,
+            out TMP_Text pickupKeyText,
+            out TMP_Text pickupTitleText,
+            out TMP_Text pickupSubText,
+            out UnityEngine.UI.Image pickupLaserDot,
+            out TMP_Text pickupLaserTagText,
+            out CanvasGroup combatToastGroup,
+            out UnityEngine.UI.Image combatToastBg,
+            out UnityEngine.UI.Image combatToastAccent,
+            out TMP_Text combatToastText)
+        {
+            slotChips = Array.Empty<TacOpsHudController.WeaponSlotChip>();
+            tacStanceGroup = null;
+            tacStanceText = null;
+            tacStancePip = null;
+            pickupPromptGroup = null;
+            pickupBg = null;
+            pickupAccent = null;
+            pickupKeyText = null;
+            pickupTitleText = null;
+            pickupSubText = null;
+            pickupLaserDot = null;
+            pickupLaserTagText = null;
+            combatToastGroup = null;
+            combatToastBg = null;
+            combatToastAccent = null;
+            combatToastText = null;
+
+            if (bottomRight != null)
+            {
+                bottomRight.sizeDelta = new Vector2(396f, Mathf.Max(bottomRight.sizeDelta.y, 186f));
+
+                DestroyChildSafe(bottomRight, "WeaponSlotStrip");
+                DestroyChildSafe(bottomRight, "WeaponSlotStrip8");
+                DestroyChildSafe(bottomRight, "WeaponSlotStrip3");
+
+                // Reposition ReloadWarningPill cleanly above the single-row 3-slot strip (y = 140)
+                Transform reloadWarnTf = bottomRight.Find("ReloadWarningPill");
+                if (reloadWarnTf is RectTransform rwRt)
+                {
+                    rwRt.anchoredPosition = new Vector2(0f, 140f);
+                    rwRt.sizeDelta = new Vector2(Mathf.Max(rwRt.sizeDelta.x, 236f), rwRt.sizeDelta.y > 1f ? rwRt.sizeDelta.y : 24f);
+                }
+
+                // Single-row sleek 3-Slot Strip: [1] Primary | [2] Secondary | [3] Pistol (flush 392px width)
+                RectTransform stripRoot = CreateRect(bottomRight, "WeaponSlotStrip3");
+                SetAnchorPosSize(stripRoot, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 108f), new Vector2(392f, 26f));
+                CanvasGroup stripCg = stripRoot.gameObject.AddComponent<CanvasGroup>();
+                stripCg.alpha = 1f;
+                stripCg.blocksRaycasts = false;
+                stripCg.interactable = false;
+
+                slotChips = new TacOpsHudController.WeaponSlotChip[LoadoutSlotRules.SlotCount];
+                const float chipW = 126f;
+                const float chipH = 26f;
+                const float chipGap = 7f;
+                string[] initialLabels = { "[1] \u2014", "[2] \u2014", "[3] P45" };
+
+                for (int i = 0; i < LoadoutSlotRules.SlotCount; i++)
+                {
+                    UnityEngine.UI.Image chipBg = CreateImage(
+                        stripRoot, $"SlotChip_{i + 1}", null,
+                        new Color(0.035f, 0.052f, 0.078f, i == 2 ? 0.44f : 0.16f), sliced: false);
+                    SetAnchorPosSize(
+                        chipBg.rectTransform,
+                        new Vector2(0f, 0f),
+                        new Vector2(0f, 0f),
+                        new Vector2(i * (chipW + chipGap), 0f),
+                        new Vector2(chipW, chipH));
+
+                    CanvasGroup chipCg = chipBg.gameObject.AddComponent<CanvasGroup>();
+                    chipCg.alpha = i == 2 ? 1f : 0.28f;
+                    chipCg.blocksRaycasts = false;
+                    chipCg.interactable = false;
+
+                    // Crisp amber left vertical tick (visible on active slot)
+                    UnityEngine.UI.Image chipAccent = CreateImage(chipBg.transform, "Accent", null, TacOpsPalette.AccentAmber, sliced: false);
+                    chipAccent.rectTransform.anchorMin = new Vector2(0f, 0.16f);
+                    chipAccent.rectTransform.anchorMax = new Vector2(0f, 0.84f);
+                    chipAccent.rectTransform.pivot = new Vector2(0f, 0.5f);
+                    chipAccent.rectTransform.anchoredPosition = Vector2.zero;
+                    chipAccent.rectTransform.sizeDelta = new Vector2(2.5f, 0f);
+                    chipAccent.color = i == 2 ? TacOpsPalette.AccentAmber : new Color(0f, 0f, 0f, 0f);
+
+                    // Weapon short code + keycap index ([1] VX-4 / [2] —)
+                    TextMeshProUGUI chipLbl = CreateTmp(
+                        chipBg.transform, "Label", assets,
+                        initialLabels[i],
+                        12.0f, i == 2 ? TacOpsPalette.HudTextPrimary : TacOpsPalette.HudTextMuted,
+                        TextAlignmentOptions.MidlineLeft, 0.45f, autoSize: true, minFontScale: 0.72f);
+                    chipLbl.fontStyle = FontStyles.Bold;
+                    AddHudShadow(chipLbl, 0.9f, -0.9f, 0.88f);
+                    StretchFull(chipLbl.rectTransform, left: 10f, bottom: 1f, right: 18f, top: 1f);
+
+                    // Tiny crimson/emerald laser indicator dot on right side (shown only when HasLaserInstalled)
+                    UnityEngine.UI.Image dotImg = CreateImage(
+                        chipBg.transform, "LaserDot",
+                        assets != null ? assets.BlipDot : null,
+                        TacOpsPalette.LaserBeamCrimson, sliced: false, raycastTarget: false);
+                    SetAnchorPosSize(dotImg.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-7f, 0f), new Vector2(5.5f, 5.5f));
+                    dotImg.enabled = false;
+
+                    slotChips[i] = new TacOpsHudController.WeaponSlotChip
+                    {
+                        Group = chipCg,
+                        BgImage = chipBg,
+                        AccentImage = chipAccent,
+                        LabelText = chipLbl,
+                        LaserDotImage = dotImg
+                    };
+                }
+
+                TacOpsLayers.SetLayerRecursively(stripRoot.gameObject, TacOpsLayers.UI);
+            }
+
+            if (weaponCard != null)
+            {
+                weaponCard.sizeDelta = new Vector2(392f, weaponCard.sizeDelta.y > 1f ? weaponCard.sizeDelta.y : 102f);
+
+                Transform nameTf = weaponCard.Find("WeaponName");
+                if (nameTf is RectTransform nameRt)
+                {
+                    nameRt.sizeDelta = new Vector2(138f, nameRt.sizeDelta.y > 1f ? nameRt.sizeDelta.y : 22f);
+                }
+                Transform fireTf = weaponCard.Find("FireModePill");
+                if (fireTf is RectTransform fireRt)
+                {
+                    SetAnchorPosSize(fireRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -7f), new Vector2(64f, 20f));
+                }
+                Transform laserTf = weaponCard.Find("LaserStatusPill");
+                if (laserTf is RectTransform laserRt)
+                {
+                    SetAnchorPosSize(laserRt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-80f, -7f), new Vector2(68f, 20f));
+                    Transform lDot = laserRt.Find("LaserDot");
+                    if (lDot is RectTransform lDotRt)
+                    {
+                        SetAnchorPosSize(lDotRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(5f, 0f), new Vector2(6f, 6f));
+                    }
+                    Transform lTxt = laserRt.Find("LaserStatusText");
+                    if (lTxt is RectTransform lTxtRt)
+                    {
+                        StretchFull(lTxtRt, left: 15f, bottom: 0f, right: 2f, top: 0f);
+                    }
+                }
+                Transform keyHintTf = weaponCard.Find("SlotKeyHints");
+                if (keyHintTf is RectTransform khRt)
+                {
+                    khRt.sizeDelta = new Vector2(390f, khRt.sizeDelta.y > 1f ? khRt.sizeDelta.y : 16f);
+                    TMP_Text khTmp = khRt.GetComponent<TMP_Text>();
+                    if (khTmp != null)
+                    {
+                        khTmp.text = TacOpsLoc.Get(LocKey.HudSlotKeyHints, TacOpsLoc.CurrentLanguage);
+                        khTmp.enableAutoSizing = true;
+                        khTmp.fontSizeMax = 10.5f;
+                        khTmp.fontSizeMin = 6.8f;
+                        AddOrUpdateBinding(bindings, khTmp, LocKey.HudSlotKeyHints, 0.25f, 0.45f);
+                    }
+                }
+
+                // Compact sleek inline Tac-Stance pill right beside FireModePill (fades in smoothly when active)
+                DestroyChildSafe(weaponCard, "TacStancePill");
+                UnityEngine.UI.Image tsBg = CreateImage(
+                    weaponCard, "TacStancePill", null,
+                    new Color(0.24f, 0.165f, 0.042f, 0.44f), sliced: false, raycastTarget: false);
+                SetAnchorPosSize(tsBg.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-80f, -7f), new Vector2(88f, 20f));
+                tacStanceGroup = tsBg.gameObject.AddComponent<CanvasGroup>();
+                tacStanceGroup.alpha = 0f;
+                tacStanceGroup.blocksRaycasts = false;
+                tacStanceGroup.interactable = false;
+
+                UnityEngine.UI.Image tsBottom = CreateImage(tsBg.transform, "Accent", null, new Color(TacOpsPalette.AccentAmber.r, TacOpsPalette.AccentAmber.g, TacOpsPalette.AccentAmber.b, 0.82f), sliced: false, raycastTarget: false);
+                tsBottom.rectTransform.anchorMin = new Vector2(0.08f, 0f);
+                tsBottom.rectTransform.anchorMax = new Vector2(0.92f, 0f);
+                tsBottom.rectTransform.pivot = new Vector2(0.5f, 0f);
+                tsBottom.rectTransform.anchoredPosition = Vector2.zero;
+                tsBottom.rectTransform.sizeDelta = new Vector2(0f, 1.25f);
+
+                tacStancePip = CreateImage(tsBg.transform, "CantedPip", null, TacOpsPalette.AccentAmber, sliced: false, raycastTarget: false);
+                SetAnchorPosSize(tacStancePip.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(7f, 0f), new Vector2(5f, 5f));
+                tacStancePip.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+
+                TextMeshProUGUI tsLbl = CreateTmp(
+                    tsBg.transform, "TacStanceText", assets,
+                    TacOpsLoc.Get(LocKey.TacStanceBadge, GameLanguage.ZhCn),
+                    10.5f, new Color(1.0f, 0.89f, 0.62f, 0.98f), TextAlignmentOptions.MidlineLeft, 0.35f, autoSize: true, minFontScale: 0.70f);
+                tsLbl.fontStyle = FontStyles.Bold;
+                AddHudShadow(tsLbl, 0.9f, -0.9f, 0.88f);
+                StretchFull(tsLbl.rectTransform, left: 16f, bottom: 0f, right: 4f, top: 0f);
+                AddOrUpdateBinding(bindings, tsLbl, LocKey.TacStanceBadge, 0.35f, 0.45f);
+                tacStanceText = tsLbl;
+
+                TacOpsLayers.SetLayerRecursively(tsBg.gameObject, TacOpsLayers.UI);
+            }
+
+            if (hudRoot != null)
+            {
+                // Minimalist borderless bottom-center Weapon Pickup Prompt (y = 215px above screen bottom)
+                DestroyChildSafe(hudRoot, "WeaponPickupPrompt");
+                RectTransform pickupRoot = CreateRect(hudRoot, "WeaponPickupPrompt");
+                SetAnchorPosSize(pickupRoot, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 215f), new Vector2(468f, 52f));
+                pickupPromptGroup = pickupRoot.gameObject.AddComponent<CanvasGroup>();
+                pickupPromptGroup.alpha = 0f;
+                pickupPromptGroup.blocksRaycasts = false;
+                pickupPromptGroup.interactable = false;
+
+                pickupBg = CreateImage(pickupRoot, "PromptBg", null, new Color(0.032f, 0.048f, 0.072f, 0.72f), sliced: false, raycastTarget: false);
+                StretchFull(pickupBg.rectTransform);
+
+                pickupAccent = CreateImage(
+                    pickupRoot, "PromptAccent", null,
+                    new Color(TacOpsPalette.AccentAmber.r, TacOpsPalette.AccentAmber.g, TacOpsPalette.AccentAmber.b, 0.82f),
+                    sliced: false, raycastTarget: false);
+                SetAnchorPosSize(pickupAccent.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(156f, 1.5f));
+
+                // Top primary row: [F] keycap + weapon name & ammo + laser indicator dot/tag
+                UnityEngine.UI.Image keycapBg = CreateImage(
+                    pickupRoot, "KeycapBadge",
+                    assets != null ? assets.BarTac : null,
+                    new Color(0.961f, 0.620f, 0.043f, 0.22f), sliced: assets != null && assets.BarTac != null, raycastTarget: false);
+                SetAnchorPosSize(keycapBg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(54f, -7f), new Vector2(24f, 22f));
+                UnityEngine.UI.Image keycapLine = CreateImage(keycapBg.transform, "KeycapUnderline", null, TacOpsPalette.AccentAmber, sliced: false, raycastTarget: false);
+                keycapLine.rectTransform.anchorMin = new Vector2(0f, 0f);
+                keycapLine.rectTransform.anchorMax = new Vector2(1f, 0f);
+                keycapLine.rectTransform.pivot = new Vector2(0.5f, 0f);
+                keycapLine.rectTransform.sizeDelta = new Vector2(0f, 1.5f);
+
+                TextMeshProUGUI keyTmp = CreateTmp(
+                    keycapBg.transform, "KeycapText", assets, "F",
+                    12.5f, TacOpsPalette.AccentAmber, TextAlignmentOptions.Center, 0f);
+                keyTmp.fontStyle = FontStyles.Bold;
+                AddHudShadow(keyTmp, 0.8f, -0.8f, 0.85f);
+                StretchFull(keyTmp.rectTransform);
+                pickupKeyText = keyTmp;
+
+                TextMeshProUGUI pTitle = CreateTmp(
+                    pickupRoot, "PickupTitleText", assets,
+                    string.Empty,
+                    15.0f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft, 0.55f, autoSize: true, minFontScale: 0.72f);
+                pTitle.fontStyle = FontStyles.Bold;
+                AddHudShadow(pTitle, 1.0f, -1.0f, 0.90f);
+                SetAnchorPosSize(pTitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(86f, -6f), new Vector2(256f, 24f));
+                pickupTitleText = pTitle;
+
+                pickupLaserDot = CreateImage(
+                    pickupRoot, "PickupLaserDot",
+                    assets != null ? assets.BlipDot : null,
+                    TacOpsPalette.LaserBeamCrimson, sliced: false, raycastTarget: false);
+                SetAnchorPosSize(pickupLaserDot.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-114f, -15f), new Vector2(6f, 6f));
+
+                TextMeshProUGUI pLaserTxt = CreateTmp(
+                    pickupRoot, "PickupLaserTag", assets,
+                    TacOpsLoc.Get(LocKey.PickupTagNoLaser, GameLanguage.ZhCn),
+                    11.5f, new Color(0.62f, 0.70f, 0.78f, 0.74f), TextAlignmentOptions.MidlineLeft, 0.4f, autoSize: true, minFontScale: 0.72f);
+                pLaserTxt.fontStyle = FontStyles.Bold;
+                AddHudShadow(pLaserTxt, 0.9f, -0.9f, 0.86f);
+                SetAnchorPosSize(pLaserTxt.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-46f, -8f), new Vector2(62f, 20f));
+                pickupLaserTagText = pLaserTxt;
+
+                TextMeshProUGUI pSub = CreateTmp(
+                    pickupRoot, "PickupSubText", assets,
+                    string.Empty,
+                    11.5f, new Color(0.76f, 0.83f, 0.90f, 0.82f), TextAlignmentOptions.Center, 0.65f, autoSize: true, minFontScale: 0.74f);
+                AddHudShadow(pSub, 0.9f, -0.9f, 0.86f);
+                SetAnchorPosSize(pSub.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 5f), new Vector2(360f, 17f));
+                pickupSubText = pSub;
+
+                TacOpsLayers.SetLayerRecursively(pickupRoot.gameObject, TacOpsLayers.UI);
+
+                // Subtle non-intrusive Combat Toast (right above pickup prompt, y = 276px)
+                DestroyChildSafe(hudRoot, "CombatToast");
+                RectTransform toastRoot = CreateRect(hudRoot, "CombatToast");
+                SetAnchorPosSize(toastRoot, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 276f), new Vector2(540f, 30f));
+                combatToastGroup = toastRoot.gameObject.AddComponent<CanvasGroup>();
+                combatToastGroup.alpha = 0f;
+                combatToastGroup.blocksRaycasts = false;
+                combatToastGroup.interactable = false;
+
+                combatToastBg = CreateImage(toastRoot, "ToastBg", null, new Color(0.035f, 0.052f, 0.078f, 0.68f), sliced: false, raycastTarget: false);
+                StretchFull(combatToastBg.rectTransform);
+
+                combatToastAccent = CreateImage(
+                    toastRoot, "ToastAccent", null,
+                    new Color(TacOpsPalette.AccentAmber.r, TacOpsPalette.AccentAmber.g, TacOpsPalette.AccentAmber.b, 0.78f),
+                    sliced: false, raycastTarget: false);
+                SetAnchorPosSize(combatToastAccent.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(124f, 1.5f));
+
+                TextMeshProUGUI tTxt = CreateTmp(
+                    toastRoot, "ToastText", assets,
+                    string.Empty,
+                    13.5f, new Color(0.98f, 0.91f, 0.74f, 0.98f), TextAlignmentOptions.Center, 0.6f, autoSize: true, minFontScale: 0.72f);
+                tTxt.fontStyle = FontStyles.Bold;
+                AddHudShadow(tTxt, 0.95f, -0.95f, 0.90f);
+                StretchFull(tTxt.rectTransform, left: 26f, bottom: 2f, right: 26f, top: 1f);
+                combatToastText = tTxt;
+
+                TacOpsLayers.SetLayerRecursively(toastRoot.gameObject, TacOpsLayers.UI);
+
+                // Keep pickup prompt & toast layered cleanly behind death overlay and scoreboard
+                Transform deathVig = hudRoot.Find("DeathBloodVignette");
+                if (deathVig != null)
+                {
+                    int targetIdx = deathVig.GetSiblingIndex();
+                    pickupRoot.SetSiblingIndex(Mathf.Max(0, targetIdx));
+                    toastRoot.SetSiblingIndex(Mathf.Max(0, targetIdx + 1));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Idempotently adds or refreshes the Tactical Laser Attachment ($150 / free in Full-Arsenal)
+        /// card inside ArmoryShopCard's right utility column and updates the ArmorySubtitle binding
+        /// without touching SettingsCard or GraphicsPerformanceStrip.
+        /// </summary>
+        public static TacOpsShellController.ArmoryCardSlot EnsurePhase19ArmoryLaserCard(
+            RectTransform armoryCardRect,
+            TacOpsUiAssetsSO assets,
+            List<LocalizedTextBinding> bindings,
+            TacOpsShellController.ArmoryCardSlot[] existingCards,
+            out TacOpsShellController.ArmoryCardSlot[] updatedCards)
+        {
+            updatedCards = existingCards ?? Array.Empty<TacOpsShellController.ArmoryCardSlot>();
+            if (armoryCardRect == null || assets == null)
+            {
+                return null;
+            }
+
+            // Refresh ArmorySubtitle localized text & binding for 3-slot carry rule
+            Transform subTf = armoryCardRect.Find("ArmorySubtitle");
+            if (subTf != null)
+            {
+                TMP_Text subTmp = subTf.GetComponent<TMP_Text>();
+                if (subTmp != null)
+                {
+                    subTmp.text = TacOpsLoc.Get(LocKey.ArmorySubtitle, TacOpsLoc.CurrentLanguage);
+                    subTmp.enableAutoSizing = true;
+                    subTmp.fontSizeMax = 13.5f;
+                    subTmp.fontSizeMin = 9.0f;
+                    AddOrUpdateBinding(bindings, subTmp, LocKey.ArmorySubtitle, 0.8f, 1.3f);
+                }
+            }
+
+            Transform gearColTf = armoryCardRect.Find("ArmoryGearColumn");
+            if (gearColTf == null)
+            {
+                return null;
+            }
+
+            RectTransform gearListRt = gearColTf.Find("GearList") as RectTransform;
+            if (gearListRt == null)
+            {
+                return null;
+            }
+
+            SetAnchorPosSize(gearListRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -28f), new Vector2(352f, 446f));
+            UnityEngine.UI.VerticalLayoutGroup gearVlg = gearListRt.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            if (gearVlg != null)
+            {
+                gearVlg.spacing = 6f;
+            }
+
+            // Remove any prior LaserAttachment card so repeated patching stays strictly idempotent
+            DestroyChildSafe(gearListRt, $"ArmoryGear_{ArmoryItemId.LaserAttachment}");
+
+            // Trim existing 4 gear cards cleanly from 94px -> 84px so all 5 fit with crisp spacing
+            const float targetCardH = 84f;
+            for (int i = 0; i < gearListRt.childCount; i++)
+            {
+                RectTransform childRt = gearListRt.GetChild(i) as RectTransform;
+                if (childRt == null) continue;
+                childRt.sizeDelta = new Vector2(352f, targetCardH);
+                UnityEngine.UI.LayoutElement le = childRt.GetComponent<UnityEngine.UI.LayoutElement>();
+                if (le != null)
+                {
+                    le.preferredHeight = targetCardH;
+                    le.minHeight = targetCardH;
+                }
+                Transform descTf = childRt.Find("ItemDesc");
+                if (descTf is RectTransform descRt)
+                {
+                    descRt.anchoredPosition = new Vector2(descRt.anchoredPosition.x, -35f);
+                    descRt.sizeDelta = new Vector2(descRt.sizeDelta.x, 39f);
+                }
+            }
+
+            // Build fresh Tactical Laser Attachment card and insert immediately after AmmoAndGrenades
+            TacOpsShellController.ArmoryCardSlot laserSlot = BuildArmoryGearCard(
+                gearListRt, assets, ArmoryItemId.LaserAttachment, cardHeight: targetCardH);
+            if (laserSlot != null && laserSlot.Button != null)
+            {
+                int insertIdx = gearListRt.childCount > 1 ? 1 : 0;
+                laserSlot.Button.transform.SetSiblingIndex(insertIdx);
+                TacOpsLayers.SetLayerRecursively(laserSlot.Button.gameObject, TacOpsLayers.UI);
+            }
+
+            // Gently slide bottom Free Full-Arsenal Unlock block down 20px to clear 5th gear card
+            if (gearColTf.Find("FreeUnlockDivider") is RectTransform divRt)
+            {
+                SetAnchorPosSize(divRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -480f), new Vector2(352f, 2f));
+            }
+            if (gearColTf.Find("FreeUnlockSectionHeader") is RectTransform hdrRt)
+            {
+                SetAnchorPosSize(hdrRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(2f, -488f), new Vector2(348f, 18f));
+            }
+            if (gearColTf.Find("FreeUnlockAccentFrame") is RectTransform frameRt)
+            {
+                SetAnchorPosSize(frameRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(352f, 90f));
+            }
+            if (gearColTf.Find("BtnArmoryUnlockAll") is RectTransform unlockRt)
+            {
+                SetAnchorPosSize(unlockRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 7f), new Vector2(346f, 84f));
+            }
+
+            // Merge into serialized _armoryCards cleanly with zero stale/duplicate LaserAttachment entries
+            List<TacOpsShellController.ArmoryCardSlot> merged = new List<TacOpsShellController.ArmoryCardSlot>((existingCards?.Length ?? 0) + 1);
+            if (existingCards != null)
+            {
+                for (int i = 0; i < existingCards.Length; i++)
+                {
+                    TacOpsShellController.ArmoryCardSlot c = existingCards[i];
+                    if (c == null || c.Button == null || c.ItemId == ArmoryItemId.LaserAttachment)
+                    {
+                        continue;
+                    }
+                    merged.Add(c);
+                }
+            }
+            if (laserSlot != null)
+            {
+                merged.Add(laserSlot);
+            }
+            updatedCards = merged.ToArray();
+            return laserSlot;
+        }
+
+        private static void DestroyChildSafe(Transform parent, string childName)
+        {
+            if (parent == null) return;
+            Transform child = parent.Find(childName);
+            if (child == null) return;
+            if (Application.isPlaying) UnityEngine.Object.Destroy(child.gameObject);
+            else UnityEngine.Object.DestroyImmediate(child.gameObject);
+        }
+
+        private static void AddOrUpdateBinding(
+            List<LocalizedTextBinding> bindings,
+            TMP_Text target,
+            LocKey key,
+            float zhSpacing,
+            float enSpacing)
+        {
+            if (bindings == null || target == null) return;
+            LocalizedTextBinding entry = new LocalizedTextBinding
+            {
+                Target = target,
+                Key = key,
+                ZhCharSpacing = zhSpacing,
+                EnCharSpacing = enSpacing
+            };
+            for (int i = 0; i < bindings.Count; i++)
+            {
+                if (ReferenceEquals(bindings[i].Target, target))
+                {
+                    bindings[i] = entry;
+                    return;
+                }
+            }
+            bindings.Add(entry);
         }
 
         private static void BuildSettingsSectionHeader(
@@ -2897,6 +3418,86 @@ namespace TacOps.UI
                 13f, accentColor, TextAlignmentOptions.MidlineLeft, zhCharSpacing: 1.8f, enCharSpacing: 3.0f, autoSize: true, minFontScale: 0.76f);
             hdr.fontStyle = FontStyles.Bold;
             SetAnchorPosSize(hdr.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(12f, 1f), new Vector2(540f, 20f));
+        }
+
+        /// <summary>
+        /// Idempotently inserts the optional "Short RMB Tactical Stance" (default OFF, [N] key default)
+        /// toggle row at the bottom of the left Settings column while compacting left rows to 44px
+        /// (543px total height, flush with the 542px right column above GraphicsPerformanceStrip).
+        /// </summary>
+        public static void EnsureShortRmbTacStanceRowOnCard(
+            RectTransform settingsCardRect,
+            TacOpsUiAssetsSO assets,
+            List<LocalizedTextBinding> bindings,
+            out UnityEngine.UI.Toggle shortRmbToggle,
+            out TMP_Text shortRmbStateText,
+            out UnityEngine.UI.Image shortRmbCheckBg)
+        {
+            shortRmbToggle = null;
+            shortRmbStateText = null;
+            shortRmbCheckBg = null;
+            if (settingsCardRect == null || assets == null) return;
+
+            Transform leftRowsTr = settingsCardRect.Find("SettingRows");
+            if (leftRowsTr == null) return;
+
+            const string rowName = "Row_ShortRmbTacStance";
+            Transform oldRow = leftRowsTr.Find(rowName);
+            if (oldRow != null)
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(oldRow.gameObject);
+                else UnityEngine.Object.DestroyImmediate(oldRow.gameObject);
+            }
+
+            const float colW = 556f;
+            const float compactRowH = 44f;
+
+            UnityEngine.UI.VerticalLayoutGroup vlg = leftRowsTr.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            if (vlg != null)
+            {
+                vlg.spacing = 5f;
+            }
+
+            for (int i = 0; i < leftRowsTr.childCount; i++)
+            {
+                Transform child = leftRowsTr.GetChild(i);
+                if (child == null) continue;
+                RectTransform crt = child as RectTransform;
+                UnityEngine.UI.LayoutElement cle = child.GetComponent<UnityEngine.UI.LayoutElement>();
+                if (child.name.StartsWith("Row_", System.StringComparison.Ordinal))
+                {
+                    if (crt != null) crt.sizeDelta = new Vector2(crt.sizeDelta.x, compactRowH);
+                    if (cle != null)
+                    {
+                        cle.preferredHeight = compactRowH;
+                        cle.minHeight = compactRowH;
+                    }
+                }
+                else if (child.name == "Header_Controls")
+                {
+                    const float hdrH = 26f;
+                    if (crt != null) crt.sizeDelta = new Vector2(crt.sizeDelta.x, hdrH);
+                    if (cle != null)
+                    {
+                        cle.preferredHeight = hdrH;
+                        cle.minHeight = hdrH;
+                    }
+                }
+            }
+
+            shortRmbToggle = BuildToggleRow(
+                leftRowsTr,
+                rowName,
+                assets,
+                bindings,
+                LocKey.SettingShortRmbTacStance,
+                initialOn: false,
+                out shortRmbStateText,
+                out shortRmbCheckBg,
+                colW,
+                compactRowH,
+                LocKey.StateOn,
+                LocKey.StateOff);
         }
 
         /// <summary>

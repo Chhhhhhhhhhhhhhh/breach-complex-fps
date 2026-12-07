@@ -6,6 +6,7 @@ using TacOps.Combat;
 using TacOps.Contracts;
 using TacOps.Destruction;
 using TacOps.UI;
+using TacOps.Weapons;
 
 namespace TacOps.Player
 {
@@ -256,8 +257,18 @@ namespace TacOps.Player
                 return;
             }
 
-            // 2. Check if aiming at a Resupply Station (IInteractable) — defer [F] cleanly to TacOpsPlayerMotor!
+            // 2. Check [F] priority chain:
+            //    (a) Armory Resupply Station (IInteractable) -> defer cleanly to TacOpsPlayerMotor
+            //    (b) Ground Weapon Pickup (<= 2.8m) -> defer cleanly to TacOpsWeaponController
+            //    (c) Kickable door / glass / grabbable prop
             bool aimingAtInteractable = IsAimingAtReadyInteractable(eye);
+            TacOpsWeaponController weaponController = TacOpsWeaponController.Instance;
+            bool aimingAtWeaponPickup = false;
+            if (!aimingAtInteractable && weaponController != null)
+            {
+                weaponController.RefreshHoveredPickupQuery();
+                aimingAtWeaponPickup = weaponController.HasHoveredPickup;
+            }
 
             // 3. Query contextual Grabbable or Kickable target under crosshair.
             // While actively ADSing or leaning/jiggle-peeking, never let a nearby prop hijack [E] LeanRight!
@@ -269,6 +280,7 @@ namespace TacOps.Player
             bool hoveredGlass = false;
 
             if (!aimingAtInteractable &&
+                !aimingAtWeaponPickup &&
                 Physics.Raycast(eye.position, eye.forward, out RaycastHit lookHit, grabRange, TacOpsLayers.GrabQueryMask, QueryTriggerInteraction.Ignore))
             {
                 ITacOpsGrabbable candidate = allowPropGrab
@@ -303,7 +315,7 @@ namespace TacOps.Player
             // grabs with zero camera twitch while preserving 100% instant Q/E leaning everywhere else.
             playerInput.SetGrabPromptSuppressesLeanRight(hoveredGrabbable != null);
 
-            if (aimingAtInteractable)
+            if (aimingAtInteractable || aimingAtWeaponPickup)
             {
                 TacOpsHudController.Instance?.ClearPhysicsPrompt();
             }
@@ -335,8 +347,10 @@ namespace TacOps.Player
                 return;
             }
 
-            // 5. [F] (or MMB) Kinetic Breach Kick (deferred when aiming at ready Resupply Station)
-            if (playerInput.KickPressedThisFrame && !aimingAtInteractable && _kickCooldownTimer <= 0f)
+            // 5. [F] (or MMB) Kinetic Breach Kick (deferred when aiming at ready Resupply Station or Weapon Pickup)
+            bool deferKickToPickup = weaponController != null
+                && weaponController.ShouldSuppressKickForPickup(playerInput.InteractPressedThisFrame);
+            if (playerInput.KickPressedThisFrame && !aimingAtInteractable && !deferKickToPickup && _kickCooldownTimer <= 0f)
             {
                 ExecuteBreachKick();
             }
@@ -694,7 +708,11 @@ namespace TacOps.Player
 
         private bool IsAimingAtReadyInteractable(Transform eye)
         {
-            if (Physics.Raycast(eye.position, eye.forward, out RaycastHit hit, 2.65f, TacOpsLayers.InteractQueryMask, QueryTriggerInteraction.Collide))
+            if (playerMotor != null && playerMotor.HasReadyInteractable)
+            {
+                return true;
+            }
+            if (Physics.Raycast(eye.position, eye.forward, out RaycastHit hit, 3.0f, TacOpsLayers.InteractQueryMask, QueryTriggerInteraction.Collide))
             {
                 IInteractable interactable = hit.collider.GetComponent<IInteractable>()
                     ?? hit.collider.GetComponentInParent<IInteractable>();

@@ -103,9 +103,11 @@ namespace TacOps.Weapons
         private Vector3 _emitterLocalOffset;
         private readonly List<Renderer> _peqLedRenderers = new List<Renderer>(4);
 
-        // Runtime toggle & color state
+        // Runtime toggle, attachment gate & color state
+        private bool _hasLaserInstalled = true;
         private bool _laserEnabled = true;
         private bool _isSuppressed;
+        private float _lastAppliedTacBoost = 1f;
         private GameState _currentGameState = GameState.Playing;
         private ReticleColorOption _currentReticleColor = ReticleColorOption.Crimson;
         private Color _activeBaseColor;
@@ -119,10 +121,31 @@ namespace TacOps.Weapons
         private Vector3 _lastWorldRayDirection = Vector3.forward;
         private float _convergeBlend = 1f;
 
-        public bool IsLaserEnabled => _laserEnabled;
-        public bool IsLaserSuppressed => _isSuppressed;
-        public bool IsLaserVisuallyActive => _laserEnabled && !_isSuppressed;
-        public float HipfireSpreadMultiplier => (_laserEnabled && !_isSuppressed) ? hipfireSpreadMultiplier : 1f;
+        public bool HasLaserInstalled => _hasLaserInstalled;
+        public bool IsLaserEnabled => _hasLaserInstalled && _laserEnabled;
+        public bool IsLaserSuppressed => _isSuppressed || !_hasLaserInstalled;
+        public bool IsLaserVisuallyActive => _hasLaserInstalled && _laserEnabled && !_isSuppressed;
+        public float HipfireSpreadMultiplier => (_hasLaserInstalled && _laserEnabled && !_isSuppressed) ? hipfireSpreadMultiplier : 1f;
+
+        /// <summary>
+        /// Sets whether the currently held weapon instance has a tactical laser attachment installed.
+        /// Default is true until notified by TacOpsWeaponController. When false, beam, flare, world dot,
+        /// surface glow light, and rail laser indicator emissive LEDs stay strictly OFF and [L] toggle refuses silently.
+        /// </summary>
+        public void SetWeaponHasLaserAttachment(bool installed)
+        {
+            _hasLaserInstalled = installed;
+            if (!_hasLaserInstalled)
+            {
+                _lastHitValid = false;
+                SetVisualsActive(false, false, false);
+                UpdatePeqIndicatorLeds(false);
+            }
+            else
+            {
+                UpdatePeqIndicatorLeds(_laserEnabled && _currentGameState == GameState.Playing);
+            }
+        }
         public bool HasWorldTargetHit => _lastHitValid;
         public Vector3 LastWorldHitPoint => _lastHitPoint;
         public float LastWorldHitDistance => _lastHitDistance;
@@ -244,6 +267,15 @@ namespace TacOps.Weapons
                 ApplyLaserColor(ResolveLaserColor(_currentReticleColor));
             }
 
+            if (!_hasLaserInstalled)
+            {
+                _isSuppressed = true;
+                _lastHitValid = false;
+                UpdatePeqIndicatorLeds(false);
+                SetVisualsActive(false, false, false);
+                return;
+            }
+
             _isSuppressed = ComputeIsSuppressed();
             bool showLaser = _laserEnabled && !_isSuppressed && _emitterReference != null && mainCamera != null && viewmodelCamera != null;
 
@@ -259,22 +291,35 @@ namespace TacOps.Weapons
             UpdateDualLayerLaserGeometry();
         }
 
-        public void ToggleLaser()
+        public bool ToggleLaser()
         {
+            if (!_hasLaserInstalled)
+            {
+                return false;
+            }
+
             SetLaserEnabled(!_laserEnabled, playSfx: true);
+            return true;
         }
 
         public void SetLaserEnabled(bool enabled, bool playSfx = false)
         {
+            if (enabled && !_hasLaserInstalled)
+            {
+                UpdatePeqIndicatorLeds(false);
+                SetVisualsActive(false, false, false);
+                return;
+            }
+
             if (_laserEnabled == enabled && !playSfx)
             {
                 return;
             }
 
             _laserEnabled = enabled;
-            UpdatePeqIndicatorLeds(_laserEnabled && _currentGameState == GameState.Playing);
+            UpdatePeqIndicatorLeds(_hasLaserInstalled && _laserEnabled && _currentGameState == GameState.Playing);
 
-            if (playSfx)
+            if (playSfx && _hasLaserInstalled)
             {
                 PlayLaserToggleAudio(_laserEnabled);
             }
@@ -286,7 +331,7 @@ namespace TacOps.Weapons
             _lastHitValid = false;
             _convergeBlend = 1f;
             SyncBoundWeaponIfChanged(force: true);
-            UpdatePeqIndicatorLeds(_laserEnabled);
+            UpdatePeqIndicatorLeds(_hasLaserInstalled && _laserEnabled);
         }
 
         /// <summary>
@@ -399,7 +444,7 @@ namespace TacOps.Weapons
                 }
             }
 
-            UpdatePeqIndicatorLeds(_laserEnabled && _currentGameState == GameState.Playing);
+            UpdatePeqIndicatorLeds(_hasLaserInstalled && _laserEnabled && _currentGameState == GameState.Playing);
         }
 
         // ------------------------------------------------------------------
@@ -658,8 +703,14 @@ namespace TacOps.Weapons
             _lastBeamDirection = beamDrawDir;
             _lastBeamEndPoint = beamEndPos;
 
-            // Steady optical output (removed 10.8 Hz sinusoidal flicker to prevent foveal eye strain when zeroed on crosshair)
+            // Steady optical output (v14.3 non-flickering baseline; subtle 1.18x crispness lift during canted Tac-Stance)
             const float shimmer = 1.0f;
+            float tacBlend = weaponRig != null ? Mathf.Clamp01(weaponRig.TacStanceBlend) : 0f;
+            float tacBoost = Mathf.Lerp(1.0f, 1.18f, tacBlend);
+            if (Mathf.Abs(tacBoost - _lastAppliedTacBoost) > 0.005f)
+            {
+                ApplyLaserMaterialIntensities(tacBoost, tacBlend);
+            }
 
             if (_vmBeamLine != null)
             {
@@ -673,7 +724,7 @@ namespace TacOps.Weapons
                 _vmBeamLine.SetPosition(2, Vector3.Lerp(visualOrigin, beamEndPos, 0.52f));
                 _vmBeamLine.SetPosition(3, beamEndPos);
 
-                UpdateBeamGradient(hitSurface, shimmer);
+                UpdateBeamGradient(hitSurface, shimmer, tacBlend);
             }
 
             if (_vmEmitterFlareGo != null && showEmitterFlare)
@@ -716,7 +767,7 @@ namespace TacOps.Weapons
                 {
                     _surfaceGlowLight.transform.position = hit.point + safeNormal * 0.055f;
                     _surfaceGlowLight.range = surfaceLightRange;
-                    _surfaceGlowLight.intensity = surfaceLightIntensity * shimmer;
+                    _surfaceGlowLight.intensity = surfaceLightIntensity * shimmer * Mathf.Lerp(1.0f, 1.12f, tacBlend);
                     _surfaceGlowLight.enabled = true;
                 }
 
@@ -875,13 +926,14 @@ namespace TacOps.Weapons
             }
 
             // Suppress tactical laser cleanly whenever SR-7 is aiming through its PiP optical scope
-            // so no red beam or dot cuts across the magnified circular lens.
+            // so no red beam or dot cuts across the magnified circular lens (stays ON in canted Tac-Stance!).
             if (weaponController != null
                 && weaponController.ActiveWeaponData != null
                 && (weaponController.ActiveWeaponData.OpticType == OpticType.MagnifiedScope
                     || weaponController.ActiveWeaponData.WeaponId == WeaponId.SR7)
                 && weaponRig != null
-                && weaponRig.AdsRawProgress > 0.25f)
+                && weaponRig.AdsRawProgress > 0.25f
+                && weaponRig.TacStanceBlend < 0.05f)
             {
                 return true;
             }
@@ -903,17 +955,32 @@ namespace TacOps.Weapons
         private void ApplyLaserColor(Color baseColor)
         {
             _activeBaseColor = baseColor;
+            float tacBlend = weaponRig != null ? Mathf.Clamp01(weaponRig.TacStanceBlend) : 0f;
+            float tacBoost = Mathf.Lerp(1.0f, 1.18f, tacBlend);
+            ApplyLaserMaterialIntensities(tacBoost, tacBlend);
 
-            Color beamHdr = baseColor * beamHdrIntensity;
+            if (_surfaceGlowLight != null)
+            {
+                _surfaceGlowLight.color = baseColor;
+            }
+
+            UpdatePeqIndicatorLeds(_hasLaserInstalled && _laserEnabled && _currentGameState == GameState.Playing);
+        }
+
+        private void ApplyLaserMaterialIntensities(float tacBoost, float tacBlend)
+        {
+            _lastAppliedTacBoost = tacBoost;
+
+            Color beamHdr = _activeBaseColor * (beamHdrIntensity * tacBoost);
             beamHdr.a = 1f;
 
-            Color coreHdr = baseColor * dotCoreHdrIntensity;
+            Color coreHdr = _activeBaseColor * (dotCoreHdrIntensity * tacBoost);
             coreHdr.a = 1f;
 
-            Color haloHdr = baseColor * dotHaloHdrIntensity;
+            Color haloHdr = _activeBaseColor * (dotHaloHdrIntensity * Mathf.Lerp(1.0f, 1.08f, tacBlend));
             haloHdr.a = 0.65f;
 
-            Color flareHdr = baseColor * (beamHdrIntensity * 1.15f);
+            Color flareHdr = _activeBaseColor * (beamHdrIntensity * 1.15f * tacBoost);
             flareHdr.a = 0.92f;
 
             if (_beamMat != null)
@@ -939,28 +1006,23 @@ namespace TacOps.Weapons
                 _emitterFlareMat.SetColor(BaseColorId, flareHdr);
                 _emitterFlareMat.SetColor(ColorId, flareHdr);
             }
-
-            if (_surfaceGlowLight != null)
-            {
-                _surfaceGlowLight.color = baseColor;
-            }
-
-            UpdatePeqIndicatorLeds(_laserEnabled && _currentGameState == GameState.Playing);
         }
 
-        private void UpdateBeamGradient(bool hitSurface, float shimmer)
+        private void UpdateBeamGradient(bool hitSurface, float shimmer, float tacBlend = 0f)
         {
             if (_vmBeamLine == null) return;
 
-            float tipAlpha = hitSurface ? 0.58f : 0.0f;
+            float tipAlpha = hitSurface ? Mathf.Lerp(0.58f, 0.68f, tacBlend) : 0.0f;
+            float midAlpha = Mathf.Lerp(0.68f, 0.78f, tacBlend);
+            float nearAlpha = Mathf.Lerp(0.86f, 0.93f, tacBlend);
             _beamColorKeys[0] = new GradientColorKey(new Color(1.0f, 0.96f, 0.96f), 0.00f);
             _beamColorKeys[1] = new GradientColorKey(Color.white, 0.14f);
             _beamColorKeys[2] = new GradientColorKey(Color.white, 1.00f);
 
-            _beamAlphaKeys[0] = new GradientAlphaKey(0.96f * shimmer, 0.00f);
-            _beamAlphaKeys[1] = new GradientAlphaKey(0.86f * shimmer, 0.10f);
-            _beamAlphaKeys[2] = new GradientAlphaKey(0.68f * shimmer, 0.55f);
-            _beamAlphaKeys[3] = new GradientAlphaKey(tipAlpha * shimmer, 1.00f);
+            _beamAlphaKeys[0] = new GradientAlphaKey(Mathf.Clamp01(0.96f * shimmer), 0.00f);
+            _beamAlphaKeys[1] = new GradientAlphaKey(Mathf.Clamp01(nearAlpha * shimmer), 0.10f);
+            _beamAlphaKeys[2] = new GradientAlphaKey(Mathf.Clamp01(midAlpha * shimmer), 0.55f);
+            _beamAlphaKeys[3] = new GradientAlphaKey(Mathf.Clamp01(tipAlpha * shimmer), 1.00f);
 
             _beamGradient.SetKeys(_beamColorKeys, _beamAlphaKeys);
             _vmBeamLine.colorGradient = _beamGradient;

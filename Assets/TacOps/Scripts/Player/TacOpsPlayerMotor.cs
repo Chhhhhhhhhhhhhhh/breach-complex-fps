@@ -145,6 +145,9 @@ namespace TacOps.Player
         private bool _isAiming;
         private float _adsBlend;
         private float _adsMoveSpeedMultiplier = 0.5625f;
+        private bool _isTacStance;
+        private float _tacStanceBlend;
+        private float _tacStanceMoveSpeedMultiplier = 0.90f;
 
         // Lean & Headbob
         private float _leanCurrent;
@@ -185,6 +188,9 @@ namespace TacOps.Player
         public float LastSlideDistanceMeters => _lastSlideDistanceMeters;
         public float SlideRollSign => _slideRollSign;
         public bool IsAiming => _isAiming;
+        public bool IsTacStance => _isTacStance;
+        public float TacStanceBlend => _tacStanceBlend;
+        public bool HasReadyInteractable => _currentInteractable != null;
         public float LeanNormalized => _leanCurrent;
         public float StaminaNormalized => _tacSprintStamina;
         public float BobPhase => _bobPhase;
@@ -335,9 +341,27 @@ namespace TacOps.Player
         /// </summary>
         public void SetCombatStance(bool isAiming, float adsBlend, float weaponAdsMoveSpeedMultiplier)
         {
+            SetCombatStance(isAiming, adsBlend, weaponAdsMoveSpeedMultiplier, false, 0f, 1f);
+        }
+
+        /// <summary>
+        /// Syncs full ADS and canted Tactical Stance blends + move speed multipliers from TacOpsWeaponController.
+        /// Tac-Stance retains fast CQB walk speed (~0.88-0.92x) and never blocks breaking into sprint.
+        /// </summary>
+        public void SetCombatStance(
+            bool isAiming,
+            float adsBlend,
+            float weaponAdsMoveSpeedMultiplier,
+            bool isTacStance,
+            float tacStanceBlend,
+            float weaponTacStanceMoveSpeedMultiplier)
+        {
             _isAiming = isAiming;
             _adsBlend = Mathf.Clamp01(adsBlend);
             _adsMoveSpeedMultiplier = Mathf.Clamp(weaponAdsMoveSpeedMultiplier, 0.3f, 1f);
+            _isTacStance = isTacStance && !isAiming;
+            _tacStanceBlend = Mathf.Clamp01(tacStanceBlend);
+            _tacStanceMoveSpeedMultiplier = Mathf.Clamp(weaponTacStanceMoveSpeedMultiplier, 0.5f, 1f);
             if (_isAiming)
             {
                 _isSprinting = false;
@@ -441,6 +465,10 @@ namespace TacOps.Player
             _tacSprintExhausted = false;
             _sprintSuppressTimer = 0f;
             _leanCurrent = 0f;
+            _isAiming = false;
+            _adsBlend = 0f;
+            _isTacStance = false;
+            _tacStanceBlend = 0f;
             _bobPhase = 0f;
             _lastFootstepHalfCycle = 0;
 
@@ -1395,7 +1423,13 @@ namespace TacOps.Player
         {
             if (_isCrouching)
             {
-                return _isAiming ? Mathf.Min(crouchSpeed, adsSpeed * 0.85f) : crouchSpeed;
+                if (_isAiming)
+                {
+                    return Mathf.Min(crouchSpeed, adsSpeed * 0.85f);
+                }
+                return _tacStanceBlend > 0.01f
+                    ? crouchSpeed * Mathf.Lerp(1f, Mathf.Clamp(_tacStanceMoveSpeedMultiplier, 0.84f, 1f), _tacStanceBlend)
+                    : crouchSpeed;
             }
 
             if (_isAiming)
@@ -1414,7 +1448,9 @@ namespace TacOps.Player
                 return sprintSpeed;
             }
 
-            return walkSpeed;
+            return _tacStanceBlend > 0.01f
+                ? walkSpeed * Mathf.Lerp(1f, _tacStanceMoveSpeedMultiplier, _tacStanceBlend)
+                : walkSpeed;
         }
 
         private void UpdateCapsuleHeight(float dt)
@@ -1631,7 +1667,8 @@ namespace TacOps.Player
             if (_isGrounded && !_isSliding && !_isVaulting && _planarVelocity.magnitude > 0.35f)
             {
                 float speedWeight = Mathf.Clamp01(_planarVelocity.magnitude / sprintSpeed);
-                float adsScale = Mathf.Lerp(1f, headbobAdsAttenuation, _adsBlend);
+                float baseStanceBob = Mathf.Lerp(1f, 0.58f, _tacStanceBlend);
+                float adsScale = Mathf.Lerp(baseStanceBob, headbobAdsAttenuation, _adsBlend);
                 float sprintBoost = _isTacSprinting ? 1.35f : (_isSprinting ? 1.15f : 1f);
                 float amp = speedWeight * adsScale * sprintBoost;
 

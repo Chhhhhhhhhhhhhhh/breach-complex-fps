@@ -49,6 +49,8 @@ namespace TacOps.Contracts
         public static event Action<EnemyHitVisualEvent> OnEnemyHitVisual;
         public static event Action<EnemyArmorBreakEvent> OnEnemyArmorBroken;
         public static event Action<FfaMatchCompletedEvent> OnFfaMatchCompleted;
+        public static event Action<WeaponPickupPromptSnapshot> OnWeaponPickupPromptChanged;
+        public static event Action<string, float> OnCombatToast;
 
         public static void RaiseGameStateChanged(GameState previous, GameState next)
             => OnGameStateChanged?.Invoke(previous, next);
@@ -131,6 +133,12 @@ namespace TacOps.Contracts
         public static void RaiseFfaMatchCompleted(in FfaMatchCompletedEvent completedEvent)
             => OnFfaMatchCompleted?.Invoke(completedEvent);
 
+        public static void RaiseWeaponPickupPromptChanged(in WeaponPickupPromptSnapshot snapshot)
+            => OnWeaponPickupPromptChanged?.Invoke(snapshot);
+
+        public static void RaiseCombatToast(string message, float durationSeconds = 1.8f)
+            => OnCombatToast?.Invoke(message, durationSeconds);
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ResetAll()
         {
@@ -161,6 +169,8 @@ namespace TacOps.Contracts
             OnEnemyHitVisual = null;
             OnEnemyArmorBroken = null;
             OnFfaMatchCompleted = null;
+            OnWeaponPickupPromptChanged = null;
+            OnCombatToast = null;
         }
     }
 }

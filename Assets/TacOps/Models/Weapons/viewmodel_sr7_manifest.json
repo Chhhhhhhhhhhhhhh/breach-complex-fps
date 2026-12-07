@@ -109,11 +109,11 @@
   "assets": {
     "VM_Rig_SR7": {
       "fbx_path": "Assets/TacOps/Models/Weapons/VM_Rig_SR7.fbx",
-      "size_kb": 8743.5,
+      "size_kb": 8582.4,
       "bones": 53,
-      "gun_triangles": 23818,
+      "gun_triangles": 21006,
       "arms_triangles": 66966,
-      "total_triangles": 90784,
+      "total_triangles": 87972,
       "fps": 60,
       "material_slots": [
         "Mat_ArmsV4_Sleeve",

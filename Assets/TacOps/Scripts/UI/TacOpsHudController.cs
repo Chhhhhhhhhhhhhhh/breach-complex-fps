@@ -30,6 +30,7 @@ namespace TacOps.UI
             public UnityEngine.UI.Image BgImage;
             public UnityEngine.UI.Image AccentImage;
             public TMP_Text LabelText;
+            public UnityEngine.UI.Image LaserDotImage;
         }
 
         [Serializable]
@@ -191,6 +192,23 @@ namespace TacOps.UI
         [SerializeField] private Vector4 _radarBoundsHarborDepot = new Vector4(-56f, -56f, 112f, 112f);
         [SerializeField] private Color _radarFloorplanTint = new Color(0.70f, 0.85f, 0.96f, 0.44f);
 
+        [Header("Phase 19 / v15 Minimalist 3-Slot, Tac-Stance, Pickup Prompt & Combat Toast")]
+        [SerializeField] private CanvasGroup _tacStancePillGroup;
+        [SerializeField] private TMP_Text _tacStancePillText;
+        [SerializeField] private UnityEngine.UI.Image _tacStancePillPip;
+        [SerializeField] private CanvasGroup _pickupPromptGroup;
+        [SerializeField] private UnityEngine.UI.Image _pickupPromptBg;
+        [SerializeField] private UnityEngine.UI.Image _pickupPromptAccent;
+        [SerializeField] private TMP_Text _pickupPromptKeyText;
+        [SerializeField] private TMP_Text _pickupPromptTitleText;
+        [SerializeField] private TMP_Text _pickupPromptSubText;
+        [SerializeField] private UnityEngine.UI.Image _pickupPromptLaserDot;
+        [SerializeField] private TMP_Text _pickupPromptLaserTagText;
+        [SerializeField] private CanvasGroup _combatToastGroup;
+        [SerializeField] private UnityEngine.UI.Image _combatToastBg;
+        [SerializeField] private UnityEngine.UI.Image _combatToastAccent;
+        [SerializeField] private TMP_Text _combatToastText;
+
         private static Texture2D s_ProceduralRadialReloadTex;
         private static Sprite s_ProceduralRadialReloadSprite;
         private static Texture2D s_ProceduralRadarMaskTex;
@@ -283,6 +301,11 @@ namespace TacOps.UI
         public string CurrentDeathKillerText => _deathKillerText != null ? _deathKillerText.text : string.Empty;
         public float BottomLeftHudAlpha => _bottomLeftHudGroup != null ? _bottomLeftHudGroup.alpha : 1f;
         public float BottomRightHudAlpha => _bottomRightHudGroup != null ? _bottomRightHudGroup.alpha : 1f;
+        public float CurrentTacStanceBlend => _smoothedTacStanceBlend;
+        public bool IsPickupPromptVisible => _pickupPromptGroup != null && _pickupPromptAlpha > 0.01f;
+        public bool IsCombatToastVisible => _combatToastGroup != null && _combatToastAlpha > 0.01f;
+        public string CurrentCombatToastText => _combatToastText != null ? _combatToastText.text : string.Empty;
+        public int WeaponSlotChipCount => _weaponSlotChips != null ? _weaponSlotChips.Length : 0;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticInstance()
@@ -1195,6 +1218,21 @@ namespace TacOps.UI
         private int _externalAdsFrame = -10;
         private bool _isCrosshairHiddenForAds;
         private float _crosshairFireKickPx;
+        private float _smoothedTacStanceBlend;
+        private float _lastAppliedTacTintBlend = -1f;
+        private float _tacStancePillAlpha;
+        private WeaponPickupPromptSnapshot _pickupSnapshot;
+        private float _pickupPromptAlpha;
+        private bool _pickupTextDirty;
+        private float _combatToastTimer;
+        private float _combatToastDuration = 1.8f;
+        private float _combatToastAlpha;
+        private bool _combatToastIsPositive;
+        private int _lastSlotStripHash;
+        private bool _hasLastSlotStripHash;
+        private bool _phase19ElementsBuilt;
+        private const float SlotStripRestingAlpha = 0.80f;
+        private const float CombatToastDefaultDuration = 1.8f;
 
         // Kinetic spring-animated multi-state Hitmarker & Double-X (100% independent of hipfire crosshair group)
         private float _hitmarkerTimer;
@@ -1472,12 +1510,85 @@ namespace TacOps.UI
             _bottomRightHudGroup = bottomRightHudGroup;
         }
 
+        public void WirePhase19Hud(
+            WeaponSlotChip[] threeSlotChips,
+            CanvasGroup tacStancePillGroup,
+            TMP_Text tacStancePillText,
+            UnityEngine.UI.Image tacStancePillPip,
+            CanvasGroup pickupPromptGroup,
+            UnityEngine.UI.Image pickupPromptBg,
+            UnityEngine.UI.Image pickupPromptAccent,
+            TMP_Text pickupPromptKeyText,
+            TMP_Text pickupPromptTitleText,
+            TMP_Text pickupPromptSubText,
+            UnityEngine.UI.Image pickupPromptLaserDot,
+            TMP_Text pickupPromptLaserTagText,
+            CanvasGroup combatToastGroup,
+            UnityEngine.UI.Image combatToastBg,
+            UnityEngine.UI.Image combatToastAccent,
+            TMP_Text combatToastText)
+        {
+            if (threeSlotChips != null && threeSlotChips.Length > 0)
+            {
+                _weaponSlotChips = threeSlotChips;
+            }
+            _tacStancePillGroup = tacStancePillGroup;
+            _tacStancePillText = tacStancePillText;
+            _tacStancePillPip = tacStancePillPip;
+            _pickupPromptGroup = pickupPromptGroup;
+            _pickupPromptBg = pickupPromptBg;
+            _pickupPromptAccent = pickupPromptAccent;
+            _pickupPromptKeyText = pickupPromptKeyText;
+            _pickupPromptTitleText = pickupPromptTitleText;
+            _pickupPromptSubText = pickupPromptSubText;
+            _pickupPromptLaserDot = pickupPromptLaserDot;
+            _pickupPromptLaserTagText = pickupPromptLaserTagText;
+            _combatToastGroup = combatToastGroup;
+            _combatToastBg = combatToastBg;
+            _combatToastAccent = combatToastAccent;
+            _combatToastText = combatToastText;
+        }
+
+        public void AppendLocalizedBindings(IList<LocalizedTextBinding> extraBindings)
+        {
+            if (extraBindings == null || extraBindings.Count == 0) return;
+            var merged = new List<LocalizedTextBinding>((_localizedTexts?.Length ?? 0) + extraBindings.Count);
+            if (_localizedTexts != null)
+            {
+                for (int i = 0; i < _localizedTexts.Length; i++)
+                {
+                    if (_localizedTexts[i].Target != null)
+                    {
+                        merged.Add(_localizedTexts[i]);
+                    }
+                }
+            }
+            for (int i = 0; i < extraBindings.Count; i++)
+            {
+                LocalizedTextBinding b = extraBindings[i];
+                if (b.Target == null) continue;
+                bool exists = false;
+                for (int j = 0; j < merged.Count; j++)
+                {
+                    if (ReferenceEquals(merged[j].Target, b.Target))
+                    {
+                        merged[j] = b;
+                        exists = true;
+                        break;
+                    }
+                }
+                if (!exists) merged.Add(b);
+            }
+            _localizedTexts = merged.ToArray();
+        }
+
         private void Awake()
         {
             Instance = this;
             EnsureKineticFeedbackElements();
             EnsureScopeOverlayElements();
             EnsurePhase10HudElements();
+            EnsurePhase19HudElements();
             EnsureDeathOverlayElements();
             EnsureWorldDamagePopup();
             ApplyMinimalistHudStyling();
@@ -1510,6 +1621,8 @@ namespace TacOps.UI
             TacOpsEvents.OnFfaHudChanged += HandleFfaHudChanged;
             TacOpsEvents.OnArmorChanged += HandleArmorChanged;
             TacOpsEvents.OnArmoryOpenChanged += HandleArmoryOpenChanged;
+            TacOpsEvents.OnWeaponPickupPromptChanged += HandleWeaponPickupPromptChanged;
+            TacOpsEvents.OnCombatToast += HandleCombatToast;
             TacOpsLoc.OnLanguageChanged += HandleLanguageChanged;
         }
 
@@ -1537,6 +1650,8 @@ namespace TacOps.UI
             TacOpsEvents.OnFfaHudChanged -= HandleFfaHudChanged;
             TacOpsEvents.OnArmorChanged -= HandleArmorChanged;
             TacOpsEvents.OnArmoryOpenChanged -= HandleArmoryOpenChanged;
+            TacOpsEvents.OnWeaponPickupPromptChanged -= HandleWeaponPickupPromptChanged;
+            TacOpsEvents.OnCombatToast -= HandleCombatToast;
             TacOpsLoc.OnLanguageChanged -= HandleLanguageChanged;
         }
 
@@ -1611,7 +1726,20 @@ namespace TacOps.UI
                 FragCount = 2,
                 MaxFrags = 2,
                 SpreadDegrees = 1.6f,
-                LaserEnabled = true
+                LaserEnabled = false,
+                HasLaserInstalled = false,
+                IsTacStanceActive = false,
+                TacStanceBlend = 0f,
+                ActiveLoadoutSlot = LoadoutSlotRules.PistolIndex,
+                SlotPistol = new LoadoutSlotHudEntry
+                {
+                    Occupied = true,
+                    WeaponId = WeaponId.M1911,
+                    AmmoInMag = 12,
+                    ReserveAmmo = 60,
+                    HasLaserInstalled = false,
+                    IsActive = true
+                }
             };
 
             _armorState = new ArmorSnapshot
@@ -1655,6 +1783,12 @@ namespace TacOps.UI
             RefreshArmorDisplay(force: true);
             RefreshWeaponDisplay();
             RefreshWeaponSlotStrip();
+            if (_tacStancePillText != null)
+            {
+                _tacStancePillText.text = TacOpsLoc.Get(LocKey.TacStanceBadge);
+            }
+            _pickupTextDirty = true;
+            RefreshPickupPromptContents();
             RefreshWaveDisplay();
             RefreshFfaTopBar(force: true);
             SetScoreDisplay(0, force: true);
@@ -1681,6 +1815,17 @@ namespace TacOps.UI
             _interactAlpha = 0f;
             _physicsPromptVisible = false;
             _physicsPromptText = string.Empty;
+            _smoothedTacStanceBlend = 0f;
+            _lastAppliedTacTintBlend = -1f;
+            _tacStancePillAlpha = 0f;
+            if (_tacStancePillGroup != null) _tacStancePillGroup.alpha = 0f;
+            _pickupSnapshot = default;
+            _pickupPromptAlpha = 0f;
+            _pickupTextDirty = false;
+            if (_pickupPromptGroup != null) _pickupPromptGroup.alpha = 0f;
+            _combatToastTimer = 0f;
+            _combatToastAlpha = 0f;
+            if (_combatToastGroup != null) _combatToastGroup.alpha = 0f;
             _hostilePings.Clear();
 
             if (_killPulseVignetteImage != null)
@@ -1761,6 +1906,12 @@ namespace TacOps.UI
             }
             if (_interactPromptGroup != null) _interactPromptGroup.alpha = 0f;
             if (_bannerGroup != null) _bannerGroup.alpha = 0f;
+            if (_laserPillBg != null)
+            {
+                Vector2 lp = _laserPillBg.rectTransform.anchoredPosition;
+                lp.x = -80f;
+                _laserPillBg.rectTransform.anchoredPosition = lp;
+            }
             if (_reloadWarningGroup != null) _reloadWarningGroup.alpha = 0f;
             if (_reloadBarContainer != null) _reloadBarContainer.SetActive(false);
             if (_spawnInvulnGroup != null) _spawnInvulnGroup.alpha = 0f;
@@ -1831,6 +1982,12 @@ namespace TacOps.UI
             RefreshArmorDisplay(force: true);
             RefreshWeaponDisplay();
             RefreshWeaponSlotStrip();
+            if (_tacStancePillText != null)
+            {
+                _tacStancePillText.text = TacOpsLoc.Get(LocKey.TacStanceBadge);
+            }
+            _pickupTextDirty = true;
+            RefreshPickupPromptContents();
             RefreshWaveDisplay();
             RefreshFfaTopBar(force: true);
             SetScoreDisplay(_lastKnownScore, force: true);
@@ -1878,18 +2035,86 @@ namespace TacOps.UI
 
         private void HandleWeaponHudUpdated(WeaponHudState state)
         {
-            if (_hasLastSlotWeapon && state.WeaponId != _lastSlotWeaponId)
+            int stripHash = ComputeLoadoutStripHash(state);
+            if ((_hasLastSlotWeapon && state.WeaponId != _lastSlotWeaponId)
+                || (_hasLastSlotStripHash && stripHash != _lastSlotStripHash))
             {
                 _slotStripVisibleTimer = WeaponSlotStripHoldSeconds;
             }
             _lastSlotWeaponId = state.WeaponId;
             _hasLastSlotWeapon = true;
+            _lastSlotStripHash = stripHash;
+            _hasLastSlotStripHash = true;
 
             _weaponState = state;
             _hasWeaponState = true;
             RefreshWeaponDisplay();
             RefreshWeaponSlotStrip();
+            RefreshHealthDisplay();
             ApplyCrosshairAdsVisibility(ResolveEffectiveAdsBlend());
+        }
+
+        private static int ComputeLoadoutStripHash(in WeaponHudState s)
+        {
+            unchecked
+            {
+                int h = s.ActiveLoadoutSlot * 31 + (s.HasLaserInstalled ? 1 : 0);
+                h = h * 31 + PackSlotHash(s.SlotPrimary);
+                h = h * 31 + PackSlotHash(s.SlotSecondary);
+                h = h * 31 + PackSlotHash(s.SlotPistol);
+                return h;
+            }
+        }
+
+        private static int PackSlotHash(in LoadoutSlotHudEntry e)
+        {
+            return (e.Occupied ? 1 : 0)
+                | ((int)e.WeaponId << 1)
+                | (e.HasLaserInstalled ? (1 << 8) : 0)
+                | (e.IsActive ? (1 << 9) : 0);
+        }
+
+        private void HandleWeaponPickupPromptChanged(WeaponPickupPromptSnapshot snapshot)
+        {
+            if (_pickupSnapshot.EqualsSnapshot(snapshot))
+            {
+                return;
+            }
+            _pickupSnapshot = snapshot;
+            _pickupTextDirty = true;
+            if (snapshot.Visible)
+            {
+                RefreshPickupPromptContents();
+            }
+        }
+
+        private void HandleCombatToast(string message, float durationSeconds)
+        {
+            if (string.IsNullOrEmpty(message))
+            {
+                _combatToastTimer = 0f;
+                return;
+            }
+            float dur = durationSeconds > 0.15f ? durationSeconds : CombatToastDefaultDuration;
+            _combatToastDuration = dur;
+            _combatToastTimer = dur;
+            _combatToastIsPositive = message.IndexOf("\u5DF2\u52A0\u88C5", StringComparison.Ordinal) >= 0
+                || (message.IndexOf("INSTALLED", StringComparison.OrdinalIgnoreCase) >= 0
+                    && message.IndexOf("ALREADY", StringComparison.OrdinalIgnoreCase) < 0
+                    && message.IndexOf("NO LASER", StringComparison.OrdinalIgnoreCase) < 0);
+            if (_combatToastText != null)
+            {
+                _combatToastText.text = message;
+                _combatToastText.color = _combatToastIsPositive
+                    ? new Color(0.42f, 0.96f, 0.72f, 0.98f)
+                    : new Color(0.99f, 0.91f, 0.72f, 0.98f);
+            }
+            if (_combatToastAccent != null)
+            {
+                _combatToastAccent.color = _combatToastIsPositive
+                    ? new Color(0.18f, 0.88f, 0.62f, 0.86f)
+                    : new Color(TacOpsPalette.AccentAmber.r, TacOpsPalette.AccentAmber.g, TacOpsPalette.AccentAmber.b, 0.82f);
+            }
         }
 
         private void HandleFfaHudChanged(FfaHudSnapshot snapshot)
@@ -3434,12 +3659,55 @@ namespace TacOps.UI
                 }
                 if (_weaponCardBg.transform.parent != null)
                 {
-                    Transform stripTf = _weaponCardBg.transform.parent.Find("WeaponSlotStrip8");
+                    Transform stripTf = _weaponCardBg.transform.parent.Find("WeaponSlotStrip3")
+                        ?? _weaponCardBg.transform.parent.Find("WeaponSlotStrip8");
                     if (stripTf != null)
                     {
                         _weaponSlotStripGroup = EnsureNonBlockingCanvasGroup(stripTf.gameObject);
                     }
                 }
+            }
+
+            // 9b. Phase 19 sleek 3-slot pills (left-to-right feather from crisp amber left tick) + Tac-Stance inline glow
+            if (_weaponSlotChips != null && _weaponSlotChips.Length == LoadoutSlotRules.SlotCount)
+            {
+                for (int i = 0; i < _weaponSlotChips.Length; i++)
+                {
+                    WeaponSlotChip chip = _weaponSlotChips[i];
+                    if (chip != null && chip.BgImage != null)
+                    {
+                        chip.BgImage.sprite = ltrGrad;
+                        chip.BgImage.type = UnityEngine.UI.Image.Type.Simple;
+                    }
+                }
+            }
+            if (_tacStancePillGroup != null)
+            {
+                UnityEngine.UI.Image tsBg = _tacStancePillGroup.GetComponent<UnityEngine.UI.Image>();
+                if (tsBg != null)
+                {
+                    AssignGradientSprite(tsBg, centerGrad, new Color(0.24f, 0.165f, 0.042f, 0.52f));
+                }
+            }
+
+            // 9c. Phase 19 borderless soft-gradient Weapon Pickup Prompt & Combat Toast
+            if (_pickupPromptBg != null)
+            {
+                AssignGradientSprite(_pickupPromptBg, centerGrad, new Color(0.032f, 0.048f, 0.072f, 0.74f));
+            }
+            if (_pickupPromptAccent != null)
+            {
+                _pickupPromptAccent.sprite = centerGrad;
+                _pickupPromptAccent.type = UnityEngine.UI.Image.Type.Simple;
+            }
+            if (_combatToastBg != null)
+            {
+                AssignGradientSprite(_combatToastBg, centerGrad, new Color(0.035f, 0.052f, 0.078f, 0.70f));
+            }
+            if (_combatToastAccent != null)
+            {
+                _combatToastAccent.sprite = centerGrad;
+                _combatToastAccent.type = UnityEngine.UI.Image.Type.Simple;
             }
 
             if (_reloadWarningBg != null)
@@ -3563,13 +3831,24 @@ namespace TacOps.UI
                 _keyHintsGroup.alpha = _isArmoryOpen ? 0.78f : Mathf.Clamp01(_introKeyHintsTimer / 1.2f);
             }
 
-            // Contextual 8-slot weapon chip strip (visible on deploy, weapon switch, purchase, or while Armory is open)
+            // Minimalist 3-slot loadout strip (calmly readable at 0.80 alpha; brightens to 1.0 on deploy/swap/pickup/drop/armory)
             if (_weaponSlotStripGroup != null)
             {
+                bool isThreeSlot = _weaponSlotChips != null && _weaponSlotChips.Length == LoadoutSlotRules.SlotCount;
                 float targetStripAlpha;
                 if (_isArmoryOpen)
                 {
                     targetStripAlpha = 0.96f;
+                }
+                else if (isThreeSlot)
+                {
+                    if (activeCombat && _slotStripVisibleTimer > 0f)
+                    {
+                        _slotStripVisibleTimer = Mathf.Max(0f, _slotStripVisibleTimer - dt);
+                    }
+                    float highlightT = Mathf.Clamp01(_slotStripVisibleTimer / 0.45f);
+                    float baseAlpha = Mathf.Lerp(SlotStripRestingAlpha, 1.0f, highlightT);
+                    targetStripAlpha = Mathf.Lerp(baseAlpha, 0.16f, _scopeOverlayAlpha);
                 }
                 else
                 {
@@ -3586,7 +3865,9 @@ namespace TacOps.UI
 
                 if (_reloadWarningRect != null && _reloadWarnBottomAnchored)
                 {
-                    float targetWarnY = Mathf.Lerp(108f, 152f, _slotStripCurrentAlpha);
+                    float targetWarnY = isThreeSlot
+                        ? 140f
+                        : Mathf.Lerp(108f, 152f, _slotStripCurrentAlpha);
                     Vector2 wPos = _reloadWarningRect.anchoredPosition;
                     if (Mathf.Abs(wPos.y - targetWarnY) > 0.1f)
                     {
@@ -3893,103 +4174,134 @@ namespace TacOps.UI
                 TacOpsLayers.SetLayerRecursively(rspGo, TacOpsLayers.UI);
             }
 
-            // 6. 8-Slot Arsenal Weapon Strip above Bottom-Right Weapon Card (2 crisp 4-column rows: [5..8] top, [1..4] bottom)
-            if ((_weaponSlotChips == null || _weaponSlotChips.Length < 8) && _weaponCardBg != null && _weaponCardBg.transform.parent != null)
+            // 6. Phase 19 replaces legacy 8-slot strip with minimalist 3-slot strip in EnsurePhase19HudElements().
+        }
+
+        private void EnsurePhase19HudElements()
+        {
+            if (_phase19ElementsBuilt)
             {
-                Transform brRoot = _weaponCardBg.transform.parent;
-
-                // Cleanly hide any legacy 4-chip strip when upgrading an older serialized scene at runtime
-                Transform oldStrip = brRoot.Find("WeaponSlotStrip");
-                if (oldStrip != null)
-                {
-                    oldStrip.gameObject.SetActive(false);
-                }
-
-                GameObject stripGo = new GameObject("WeaponSlotStrip8", typeof(RectTransform), typeof(CanvasGroup));
-                stripGo.transform.SetParent(brRoot, false);
-                RectTransform sRt = (RectTransform)stripGo.transform;
-                sRt.anchorMin = new Vector2(1f, 0f);
-                sRt.anchorMax = new Vector2(1f, 0f);
-                sRt.pivot = new Vector2(1f, 0f);
-                sRt.anchoredPosition = new Vector2(0f, 108f);
-                sRt.sizeDelta = new Vector2(368f, 40f);
-
-                _weaponSlotChips = new WeaponSlotChip[8];
-                string[] defaults =
-                {
-                    "[1] P45", "[2] HC-50", "[3] PDW-7", "[4] B12",
-                    "[5] VX-4", "[6] KR-76", "[7] MG-55", "[8] SR-7"
-                };
-                const float chipW = 89f;
-                const float chipH = 18f;
-                const float gapX = 4f;
-                const float rowStepY = 21f;
-
-                for (int i = 0; i < 8; i++)
-                {
-                    int col = i % 4;
-                    int row = 1 - (i / 4); // Natural order: top row = [1..4], bottom row = [5..8]
-
-                    GameObject chipGo = new GameObject($"SlotChip_{i + 1}", typeof(RectTransform), typeof(CanvasGroup), typeof(UnityEngine.UI.Image));
-                    chipGo.transform.SetParent(stripGo.transform, false);
-                    RectTransform cRt = (RectTransform)chipGo.transform;
-                    cRt.anchorMin = new Vector2(0f, 0f);
-                    cRt.anchorMax = new Vector2(0f, 0f);
-                    cRt.pivot = new Vector2(0f, 0f);
-                    cRt.anchoredPosition = new Vector2(col * (chipW + gapX), row * rowStepY);
-                    cRt.sizeDelta = new Vector2(chipW, chipH);
-
-                    CanvasGroup cg = chipGo.GetComponent<CanvasGroup>();
-                    cg.blocksRaycasts = false;
-                    cg.interactable = false;
-
-                    UnityEngine.UI.Image bg = chipGo.GetComponent<UnityEngine.UI.Image>();
-                    bg.sprite = null;
-                    bg.type = UnityEngine.UI.Image.Type.Simple;
-                    bg.color = new Color(0.035f, 0.052f, 0.078f, 0.34f);
-                    bg.raycastTarget = false;
-
-                    GameObject accGo = new GameObject("Accent", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-                    accGo.transform.SetParent(chipGo.transform, false);
-                    RectTransform aRt = (RectTransform)accGo.transform;
-                    aRt.anchorMin = new Vector2(0f, 0f);
-                    aRt.anchorMax = new Vector2(1f, 0f);
-                    aRt.pivot = new Vector2(0.5f, 0f);
-                    aRt.anchoredPosition = Vector2.zero;
-                    aRt.sizeDelta = new Vector2(0f, 1.5f);
-                    UnityEngine.UI.Image acc = accGo.GetComponent<UnityEngine.UI.Image>();
-                    acc.sprite = null;
-                    acc.color = TacOpsPalette.AccentAmber;
-                    acc.raycastTarget = false;
-
-                    GameObject lblGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
-                    lblGo.transform.SetParent(chipGo.transform, false);
-                    RectTransform lRt = (RectTransform)lblGo.transform;
-                    lRt.anchorMin = Vector2.zero;
-                    lRt.anchorMax = Vector2.one;
-                    lRt.offsetMin = new Vector2(2f, 1f);
-                    lRt.offsetMax = new Vector2(-2f, 0f);
-                    TextMeshProUGUI lbl = lblGo.GetComponent<TextMeshProUGUI>();
-                    if (hudFont != null) lbl.font = hudFont;
-                    lbl.fontSize = 11f;
-                    lbl.fontStyle = FontStyles.Bold;
-                    lbl.alignment = TextAlignmentOptions.Center;
-                    lbl.color = TacOpsPalette.HudTextPrimary;
-                    lbl.text = defaults[i];
-                    lbl.raycastTarget = false;
-                    lbl.textWrappingMode = TextWrappingModes.NoWrap;
-
-                    _weaponSlotChips[i] = new WeaponSlotChip
-                    {
-                        Group = cg,
-                        BgImage = bg,
-                        AccentImage = acc,
-                        LabelText = lbl
-                    };
-                }
-
-                TacOpsLayers.SetLayerRecursively(stripGo, TacOpsLayers.UI);
+                return;
             }
+            _phase19ElementsBuilt = true;
+
+            Transform hudRoot = _hudRootGroup != null ? _hudRootGroup.transform : transform;
+            RectTransform weaponCardRt = _weaponCardBg != null ? _weaponCardBg.rectTransform : null;
+            RectTransform bottomRightRt = weaponCardRt != null ? weaponCardRt.parent as RectTransform : null;
+
+            bool needsThreeSlotStrip = _weaponSlotChips == null || _weaponSlotChips.Length != LoadoutSlotRules.SlotCount;
+            if (!needsThreeSlotStrip)
+            {
+                for (int i = 0; i < _weaponSlotChips.Length; i++)
+                {
+                    WeaponSlotChip c = _weaponSlotChips[i];
+                    if (c == null || c.BgImage == null || c.LabelText == null)
+                    {
+                        needsThreeSlotStrip = true;
+                        break;
+                    }
+                    if (c.LaserDotImage == null)
+                    {
+                        Transform dotTf = c.BgImage.transform.Find("LaserDot");
+                        if (dotTf != null)
+                        {
+                            c.LaserDotImage = dotTf.GetComponent<UnityEngine.UI.Image>();
+                        }
+                    }
+                }
+            }
+
+            // Hide any stale legacy 4-slot or 8-slot strip if present in an unpatched scene
+            if (bottomRightRt != null)
+            {
+                Transform legacy4 = bottomRightRt.Find("WeaponSlotStrip");
+                if (legacy4 != null) legacy4.gameObject.SetActive(false);
+                Transform legacy8 = bottomRightRt.Find("WeaponSlotStrip8");
+                if (legacy8 != null) legacy8.gameObject.SetActive(false);
+            }
+
+            bool needsAnyOverlay = _tacStancePillGroup == null || _pickupPromptGroup == null || _combatToastGroup == null;
+            if (!needsThreeSlotStrip && !needsAnyOverlay)
+            {
+                return;
+            }
+
+            var extraBindings = new List<LocalizedTextBinding>(4);
+            TacOpsUiAssembler.EnsurePhase19HudElements(
+                needsAnyOverlay ? hudRoot : null,
+                needsThreeSlotStrip ? bottomRightRt : null,
+                _tacStancePillGroup == null ? weaponCardRt : null,
+                _assets,
+                extraBindings,
+                out WeaponSlotChip[] builtChips,
+                out CanvasGroup builtTacGroup,
+                out TMP_Text builtTacText,
+                out UnityEngine.UI.Image builtTacPip,
+                out CanvasGroup builtPickupGroup,
+                out UnityEngine.UI.Image builtPickupBg,
+                out UnityEngine.UI.Image builtPickupAccent,
+                out TMP_Text builtPickupKey,
+                out TMP_Text builtPickupTitle,
+                out TMP_Text builtPickupSub,
+                out UnityEngine.UI.Image builtPickupLaserDot,
+                out TMP_Text builtPickupLaserTag,
+                out CanvasGroup builtToastGroup,
+                out UnityEngine.UI.Image builtToastBg,
+                out UnityEngine.UI.Image builtToastAccent,
+                out TMP_Text builtToastText);
+
+            if (needsThreeSlotStrip && builtChips != null && builtChips.Length == LoadoutSlotRules.SlotCount)
+            {
+                _weaponSlotChips = builtChips;
+            }
+            if (builtTacGroup != null)
+            {
+                _tacStancePillGroup = builtTacGroup;
+                _tacStancePillText = builtTacText;
+                _tacStancePillPip = builtTacPip;
+            }
+            if (builtPickupGroup != null)
+            {
+                _pickupPromptGroup = builtPickupGroup;
+                _pickupPromptBg = builtPickupBg;
+                _pickupPromptAccent = builtPickupAccent;
+                _pickupPromptKeyText = builtPickupKey;
+                _pickupPromptTitleText = builtPickupTitle;
+                _pickupPromptSubText = builtPickupSub;
+                _pickupPromptLaserDot = builtPickupLaserDot;
+                _pickupPromptLaserTagText = builtPickupLaserTag;
+            }
+            if (builtToastGroup != null)
+            {
+                _combatToastGroup = builtToastGroup;
+                _combatToastBg = builtToastBg;
+                _combatToastAccent = builtToastAccent;
+                _combatToastText = builtToastText;
+            }
+
+            // Ensure runtime-created TMP labels inherit the active HUD font if _assets was null
+            TMP_FontAsset fallbackFont = ResolveHudFont();
+            if (fallbackFont != null)
+            {
+                if (_tacStancePillText != null && _tacStancePillText.font == null) _tacStancePillText.font = fallbackFont;
+                if (_pickupPromptKeyText != null && _pickupPromptKeyText.font == null) _pickupPromptKeyText.font = fallbackFont;
+                if (_pickupPromptTitleText != null && _pickupPromptTitleText.font == null) _pickupPromptTitleText.font = fallbackFont;
+                if (_pickupPromptSubText != null && _pickupPromptSubText.font == null) _pickupPromptSubText.font = fallbackFont;
+                if (_pickupPromptLaserTagText != null && _pickupPromptLaserTagText.font == null) _pickupPromptLaserTagText.font = fallbackFont;
+                if (_combatToastText != null && _combatToastText.font == null) _combatToastText.font = fallbackFont;
+                if (_weaponSlotChips != null)
+                {
+                    for (int i = 0; i < _weaponSlotChips.Length; i++)
+                    {
+                        if (_weaponSlotChips[i]?.LabelText != null && _weaponSlotChips[i].LabelText.font == null)
+                        {
+                            _weaponSlotChips[i].LabelText.font = fallbackFont;
+                        }
+                    }
+                }
+            }
+
+            AppendLocalizedBindings(extraBindings);
         }
 
         private void EnsureScopeOverlayElements()
@@ -4691,6 +5003,8 @@ namespace TacOps.UI
             UpdateRadar(dt, heading, playerPos);
             UpdateKillFeed(dt);
             UpdateInteractPrompt(dt);
+            UpdatePickupPrompt(dt);
+            UpdateCombatToast(dt);
             UpdateBanner(dt);
             UpdateSpawnInvulnBanner(dt);
             UpdateMinimalistAutoFades(dt);
@@ -4739,13 +5053,26 @@ namespace TacOps.UI
 
         private void ApplyReticleTint()
         {
+            ApplyReticleTintWithTacStance(_smoothedTacStanceBlend);
+        }
+
+        private void ApplyReticleTintWithTacStance(float tacBlend)
+        {
+            float tb = Mathf.Clamp01(tacBlend);
+            _lastAppliedTacTintBlend = tb;
+
             Color reticle = TacOpsPalette.GetReticleColor(_reticleColorOption);
             float opacity = Mathf.Clamp(_crosshairOpacity, 0.25f, 1.0f);
-            Color dotColor = reticle;
-            dotColor.a = opacity;
+            Color warmAmberGlow = new Color(1.000f, 0.890f, 0.650f, 1f);
+            Color dotColor = Color.Lerp(reticle, new Color(1.000f, 0.840f, 0.450f, 1f), tb * 0.28f);
+            dotColor.a = opacity * Mathf.Lerp(1.0f, 0.88f, tb);
+
             Color brightProngBase = new Color(0.941f, 0.957f, 0.973f, 1f); // #F0F4F8 crisp core over sunlit concrete
-            Color prongColor = Color.Lerp(brightProngBase, reticle, 0.16f);
-            prongColor.a = opacity;
+            Color baseProng = Color.Lerp(brightProngBase, reticle, 0.16f);
+            Color prongColor = Color.Lerp(baseProng, warmAmberGlow, tb * 0.48f);
+            bool shotgunTicks = IsShotgunEquipped() && tb > 0.04f;
+            float tacProngAlphaMult = Mathf.Lerp(1.0f, 0.64f, tb);
+            prongColor.a = shotgunTicks ? (opacity * tb * 0.60f) : (opacity * tacProngAlphaMult);
 
             if (_crosshairDotImg != null) _crosshairDotImg.color = dotColor;
             if (_crosshairTopImg != null) _crosshairTopImg.color = prongColor;
@@ -4754,8 +5081,9 @@ namespace TacOps.UI
             if (_crosshairRightImg != null) _crosshairRightImg.color = prongColor;
             if (_shotgunRingImage != null)
             {
-                Color ringCol = Color.Lerp(new Color(0.975f, 0.985f, 1.0f, 1f), reticle, 0.12f);
-                ringCol.a = opacity;
+                Color baseRing = Color.Lerp(new Color(0.975f, 0.985f, 1.0f, 1f), reticle, 0.12f);
+                Color ringCol = Color.Lerp(baseRing, warmAmberGlow, tb * 0.44f);
+                ringCol.a = opacity * Mathf.Lerp(1.0f, 0.74f, tb);
                 _shotgunRingImage.color = ringCol;
             }
         }
@@ -4793,7 +5121,9 @@ namespace TacOps.UI
         private void ApplyCrosshairAdsVisibility(float adsBlend)
         {
             float clampedAds = Mathf.Clamp01(adsBlend);
-            bool hideCompletely = clampedAds >= 0.20f
+            bool isTacStance = _hasWeaponState && _weaponState.IsTacStanceActive;
+            float effectiveHideAds = isTacStance ? 0f : clampedAds;
+            bool hideCompletely = effectiveHideAds >= 0.20f
                 || _isArmoryOpen
                 || _isDeathOverlayActive
                 || (_hasFfaState && _ffaState.IsRespawning);
@@ -4828,7 +5158,9 @@ namespace TacOps.UI
             }
 
             bool useShotgunRing = IsShotgunEquipped();
-            bool showCrossBars = !useShotgunRing && _crosshairStyle != UserSettingsData.CrosshairStyleDot;
+            bool showShotgunTacTicks = useShotgunRing && _smoothedTacStanceBlend > 0.04f;
+            bool showCrossBars = (!useShotgunRing && _crosshairStyle != UserSettingsData.CrosshairStyleDot)
+                || showShotgunTacTicks;
 
             if (_crosshairTopImg != null) _crosshairTopImg.enabled = showCrossBars;
             if (_crosshairBottomImg != null) _crosshairBottomImg.enabled = showCrossBars;
@@ -4838,7 +5170,9 @@ namespace TacOps.UI
             if (_crosshairDotImg != null)
             {
                 _crosshairDotImg.enabled = true;
-                float dotScale = useShotgunRing ? 0.56f : 1.0f;
+                float dotScale = useShotgunRing
+                    ? Mathf.Lerp(0.56f, 0.64f, _smoothedTacStanceBlend)
+                    : Mathf.Lerp(1.0f, 0.86f, _smoothedTacStanceBlend);
                 _crosshairDotImg.rectTransform.localScale = new Vector3(dotScale, dotScale, 1f);
             }
 
@@ -4855,8 +5189,8 @@ namespace TacOps.UI
 
             if (_crosshairGroup != null)
             {
-                // Smoothly fade from 1 -> 0 across adsBlend 0.05 -> 0.20 so zero pop occurs right when hidden at 0.20
-                float fadeT = Mathf.Clamp01((clampedAds - 0.05f) / 0.15f);
+                // Smoothly fade from 1 -> 0 across adsBlend 0.05 -> 0.20 (stays crisp in 45° Tac-Stance)
+                float fadeT = Mathf.Clamp01((effectiveHideAds - 0.05f) / 0.15f);
                 float adsAlpha = 1f - (fadeT * fadeT * (3f - 2f * fadeT));
                 float reloadFade = (_hasWeaponState && _weaponState.IsReloading) ? 0.35f : 1f;
                 _crosshairGroup.alpha = adsAlpha * reloadFade;
@@ -4868,9 +5202,29 @@ namespace TacOps.UI
             float effectiveAds = ResolveEffectiveAdsBlend();
             _smoothedAdsBlend = effectiveAds;
 
+            // Smooth 0..1 blend for 45° canted Tactical Stance reticle (uses live blend when supplied)
+            float targetTacBlend = 0f;
+            if (_hasWeaponState && !_weaponState.IsReloading)
+            {
+                targetTacBlend = _weaponState.TacStanceBlend > 0.001f
+                    ? Mathf.Clamp01(_weaponState.TacStanceBlend)
+                    : (_weaponState.IsTacStanceActive ? 1f : 0f);
+            }
+            float tacSpeed = targetTacBlend > _smoothedTacStanceBlend ? 18f : 14f;
+            _smoothedTacStanceBlend = Mathf.Lerp(_smoothedTacStanceBlend, targetTacBlend, 1f - Mathf.Exp(-tacSpeed * dt));
+            if (Mathf.Abs(_smoothedTacStanceBlend - targetTacBlend) < 0.001f)
+            {
+                _smoothedTacStanceBlend = targetTacBlend;
+            }
+
             bool wasHidden = _isCrosshairHiddenForAds;
             ApplyCrosshairAdsVisibility(effectiveAds);
             UpdateMagnifiedScopeOverlay(effectiveAds, dt);
+
+            if (Mathf.Abs(_smoothedTacStanceBlend - _lastAppliedTacTintBlend) > 0.004f)
+            {
+                ApplyReticleTintWithTacStance(_smoothedTacStanceBlend);
+            }
 
             // Fast decay on per-shot hipfire expansion pulse
             if (_crosshairFireKickPx > 0.01f)
@@ -4897,13 +5251,22 @@ namespace TacOps.UI
                 if (!_playerState.IsGrounded) spreadDeg += 1.6f;
             }
 
+            float cantDeg = _smoothedTacStanceBlend * 45f;
+            float cantRad = cantDeg * Mathf.Deg2Rad;
+            float cosA = Mathf.Cos(cantRad);
+            float sinA = Mathf.Sin(cantRad);
+
             if (IsShotgunEquipped())
             {
-                float targetDiameterPx = Mathf.Clamp(78f + spreadDeg * 14.5f + _crosshairFireKickPx * 2.5f, 86f, 240f);
-                targetDiameterPx = Mathf.Lerp(targetDiameterPx, 62f, Mathf.Clamp01(effectiveAds / 0.20f));
+                float tacRingMult = Mathf.Lerp(1.0f, 0.78f, _smoothedTacStanceBlend);
+                float targetDiameterPx = Mathf.Clamp((78f + spreadDeg * 14.5f + _crosshairFireKickPx * 2.5f) * tacRingMult, 68f, 240f);
+                if (!(_hasWeaponState && _weaponState.IsTacStanceActive))
+                {
+                    targetDiameterPx = Mathf.Lerp(targetDiameterPx, 62f, Mathf.Clamp01(effectiveAds / 0.20f));
+                }
                 if (wasHidden)
                 {
-                    _smoothedShotgunDiameterPx = Mathf.Min(targetDiameterPx, Mathf.Max(82f, targetDiameterPx * 0.80f));
+                    _smoothedShotgunDiameterPx = Mathf.Min(targetDiameterPx, Mathf.Max(70f, targetDiameterPx * 0.80f));
                 }
 
                 float ringSpeed = targetDiameterPx > _smoothedShotgunDiameterPx ? 26f : 16f;
@@ -4912,27 +5275,68 @@ namespace TacOps.UI
                 if (_shotgunRingRect != null)
                 {
                     _shotgunRingRect.sizeDelta = new Vector2(_smoothedShotgunDiameterPx, _smoothedShotgunDiameterPx);
+                    _shotgunRingRect.localRotation = Quaternion.Euler(0f, 0f, cantDeg);
+                }
+
+                // Subtle 45° canted outer tick marks flanking the tightened B12 hairline ring during Tac-Stance
+                if (_smoothedTacStanceBlend > 0.04f)
+                {
+                    float tickRadius = _smoothedShotgunDiameterPx * 0.415f;
+                    Vector3 tickScale = new Vector3(0.32f, 0.60f, 1f);
+                    PositionCantedCrosshairProngs(tickRadius, cantDeg, cosA, sinA, tickScale);
                 }
                 return;
             }
 
             float styleGapScale = _crosshairStyle == UserSettingsData.CrosshairStyleCompact ? 0.68f : 1.0f;
-            float targetGapPx = Mathf.Clamp((9f + spreadDeg * 10.5f + _crosshairFireKickPx) * styleGapScale, 4.5f, 82f);
-            targetGapPx = Mathf.Lerp(targetGapPx, 4.0f, Mathf.Clamp01(effectiveAds / 0.20f));
+            float tacGapScale = Mathf.Lerp(1.0f, 0.62f, _smoothedTacStanceBlend);
+            float targetGapPx = Mathf.Clamp((9f + spreadDeg * 10.5f + _crosshairFireKickPx) * styleGapScale * tacGapScale, 3.8f, 82f);
+            if (!(_hasWeaponState && _weaponState.IsTacStanceActive))
+            {
+                targetGapPx = Mathf.Lerp(targetGapPx, 4.0f, Mathf.Clamp01(effectiveAds / 0.20f));
+            }
 
             if (wasHidden)
             {
-                // Snappy contraction/snap-in when returning from ADS back to hipfire
-                _smoothedSpreadPx = Mathf.Min(targetGapPx, Mathf.Max(7f, targetGapPx * 0.72f));
+                // Snappy contraction/snap-in when returning from ADS back to hipfire / Tac-Stance
+                _smoothedSpreadPx = Mathf.Min(targetGapPx, Mathf.Max(6f, targetGapPx * 0.72f));
             }
 
             float responseSpeed = targetGapPx > _smoothedSpreadPx ? 28f : 19f;
             _smoothedSpreadPx = Mathf.Lerp(_smoothedSpreadPx, targetGapPx, 1f - Mathf.Exp(-responseSpeed * dt));
 
-            if (_crosshairTop != null) _crosshairTop.anchoredPosition = new Vector2(0f, _smoothedSpreadPx);
-            if (_crosshairBottom != null) _crosshairBottom.anchoredPosition = new Vector2(0f, -_smoothedSpreadPx);
-            if (_crosshairLeft != null) _crosshairLeft.anchoredPosition = new Vector2(-_smoothedSpreadPx, 0f);
-            if (_crosshairRight != null) _crosshairRight.anchoredPosition = new Vector2(_smoothedSpreadPx, 0f);
+            // Smoothly rotate & slim 4 crosshair prongs 0° -> 45° (subtle unobstructed 'x' framing centerline laser)
+            float tacLenScale = Mathf.Lerp(1.0f, 0.66f, _smoothedTacStanceBlend);
+            float tacThickScale = Mathf.Lerp(1.0f, 0.72f, _smoothedTacStanceBlend);
+            PositionCantedCrosshairProngs(_smoothedSpreadPx, cantDeg, cosA, sinA, new Vector3(tacLenScale, tacThickScale, 1f));
+        }
+
+        private void PositionCantedCrosshairProngs(float gapPx, float angleDeg, float cosA, float sinA, Vector3 localScale)
+        {
+            if (_crosshairTop != null)
+            {
+                _crosshairTop.anchoredPosition = new Vector2(-sinA * gapPx, cosA * gapPx);
+                _crosshairTop.localRotation = Quaternion.Euler(0f, 0f, 90f + angleDeg);
+                _crosshairTop.localScale = localScale;
+            }
+            if (_crosshairBottom != null)
+            {
+                _crosshairBottom.anchoredPosition = new Vector2(sinA * gapPx, -cosA * gapPx);
+                _crosshairBottom.localRotation = Quaternion.Euler(0f, 0f, -90f + angleDeg);
+                _crosshairBottom.localScale = localScale;
+            }
+            if (_crosshairLeft != null)
+            {
+                _crosshairLeft.anchoredPosition = new Vector2(-cosA * gapPx, -sinA * gapPx);
+                _crosshairLeft.localRotation = Quaternion.Euler(0f, 0f, angleDeg);
+                _crosshairLeft.localScale = localScale;
+            }
+            if (_crosshairRight != null)
+            {
+                _crosshairRight.anchoredPosition = new Vector2(cosA * gapPx, sinA * gapPx);
+                _crosshairRight.localRotation = Quaternion.Euler(0f, 0f, angleDeg);
+                _crosshairRight.localScale = localScale;
+            }
         }
 
         private void UpdateMagnifiedScopeOverlay(float effectiveAds, float dt)
@@ -4942,7 +5346,9 @@ namespace TacOps.UI
                 return;
             }
 
+            bool isTacStance = _hasWeaponState && _weaponState.IsTacStanceActive;
             bool isMagnifiedOptic = _hasWeaponState
+                && !isTacStance
                 && (_weaponState.OpticType == OpticType.MagnifiedScope || _weaponState.WeaponId == WeaponId.SR7)
                 && !_weaponState.IsReloading
                 && !_isArmoryOpen
@@ -4960,13 +5366,15 @@ namespace TacOps.UI
                 }
                 else
                 {
-                    targetAlpha = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.32f, 0.68f, effectiveAds));
+                    targetAlpha = SmoothStepEdge(0.32f, 0.68f, effectiveAds);
                 }
             }
 
-            _scopeOverlayAlpha = targetAlpha;
-            UpdateTopCompassScopeDim(targetAlpha);
-            bool shouldBeActive = targetAlpha > 0.005f;
+            _scopeOverlayAlpha = isTacStance && _scopeOverlayAlpha > 0.005f
+                ? Mathf.MoveTowards(_scopeOverlayAlpha, 0f, dt * 11f)
+                : targetAlpha;
+            UpdateTopCompassScopeDim(_scopeOverlayAlpha);
+            bool shouldBeActive = _scopeOverlayAlpha > 0.005f;
             if (_scopeOverlayGroup.gameObject.activeSelf != shouldBeActive)
             {
                 _scopeOverlayGroup.gameObject.SetActive(shouldBeActive);
@@ -4993,7 +5401,7 @@ namespace TacOps.UI
                 }
             }
 
-            _scopeOverlayGroup.alpha = targetAlpha;
+            _scopeOverlayGroup.alpha = _scopeOverlayAlpha;
 
             // Minimal lower-center PiP scope magnification & Hold-Breath telemetry
             if (_scopeZoomBadgeText != null)
@@ -5342,6 +5750,24 @@ namespace TacOps.UI
                 if (_weaponCardRightAccent != null) _weaponCardRightAccent.color = HudWeaponAccentTint;
             }
 
+            // Phase 19: smoothly reveal sleek inline Tac-Stance badge beside FireModePill & glide LaserStatusPill left
+            float targetTacPill = (_hasWeaponState && _weaponState.IsTacStanceActive && !_weaponState.IsReloading) ? 1f : 0f;
+            _tacStancePillAlpha = Mathf.MoveTowards(_tacStancePillAlpha, targetTacPill, dt * 8.5f);
+            if (_tacStancePillGroup != null)
+            {
+                _tacStancePillGroup.alpha = _tacStancePillAlpha;
+            }
+            if (_laserPillBg != null)
+            {
+                float targetLaserX = Mathf.Lerp(-80f, -172f, _tacStancePillAlpha);
+                Vector2 lp = _laserPillBg.rectTransform.anchoredPosition;
+                if (Mathf.Abs(lp.x - targetLaserX) > 0.1f)
+                {
+                    lp.x = targetLaserX;
+                    _laserPillBg.rectTransform.anchoredPosition = lp;
+                }
+            }
+
             if (_reloadWarningGroup != null)
             {
                 if (_hasWeaponState && _weaponState.IsReloading)
@@ -5669,6 +6095,154 @@ namespace TacOps.UI
             }
         }
 
+        private void RefreshPickupPromptContents()
+        {
+            if (!_pickupTextDirty || !_pickupSnapshot.Visible)
+            {
+                return;
+            }
+            _pickupTextDirty = false;
+
+            string weaponName = TacOpsLoc.GetWeaponName(_pickupSnapshot.WeaponId);
+            string ammoTag = $"<color=#A3B3C6> ({_pickupSnapshot.AmmoInMag} / {_pickupSnapshot.ReserveAmmo})</color>";
+            int slotNum = Mathf.Clamp(_pickupSnapshot.TargetSlotIndex, 0, LoadoutSlotRules.SlotCount - 1) + 1;
+
+            if (_pickupPromptKeyText != null)
+            {
+                _pickupPromptKeyText.text = "F";
+            }
+
+            if (_pickupPromptTitleText != null)
+            {
+                string raw = _pickupSnapshot.WillSwap
+                    ? TacOpsLoc.Format(LocKey.PickupPromptSwapFormat, weaponName, slotNum)
+                    : TacOpsLoc.Format(LocKey.PickupPromptTakeFormat, weaponName);
+                // Strip leading "[F] " because the crisp [F] keycap badge already renders beside the label
+                if (raw.StartsWith("[F] ", StringComparison.Ordinal))
+                {
+                    raw = raw.Substring(4);
+                }
+                _pickupPromptTitleText.text = raw + ammoTag;
+            }
+
+            if (_pickupPromptSubText != null)
+            {
+                if (_pickupSnapshot.IsSameWeapon)
+                {
+                    _pickupPromptSubText.text = TacOpsLoc.Get(LocKey.PickupSubSameWeapon);
+                    _pickupPromptSubText.color = new Color(0.56f, 0.88f, 0.98f, 0.86f);
+                }
+                else if (_pickupSnapshot.WillSwap)
+                {
+                    string replacedCode = TacOpsLoc.GetWeaponShortCode(_pickupSnapshot.ReplacedWeaponId);
+                    _pickupPromptSubText.text = TacOpsLoc.Format(LocKey.PickupSubSwapFormat, slotNum, replacedCode);
+                    _pickupPromptSubText.color = new Color(0.96f, 0.82f, 0.52f, 0.86f);
+                }
+                else
+                {
+                    _pickupPromptSubText.text = TacOpsLoc.Format(LocKey.PickupSubStoreFormat, slotNum);
+                    _pickupPromptSubText.color = new Color(0.76f, 0.84f, 0.92f, 0.80f);
+                }
+            }
+
+            bool hasLaser = _pickupSnapshot.HasLaserInstalled;
+            Color laserAccent = _reticleColorOption == ReticleColorOption.Green
+                ? TacOpsPalette.LaserBeamGreen
+                : Color.Lerp(TacOpsPalette.LaserBeamCrimson, TacOpsPalette.AccentAmber, 0.25f);
+            if (_pickupPromptLaserDot != null)
+            {
+                _pickupPromptLaserDot.color = hasLaser
+                    ? new Color(laserAccent.r, laserAccent.g, laserAccent.b, 0.96f)
+                    : new Color(0.45f, 0.52f, 0.60f, 0.28f);
+            }
+            if (_pickupPromptLaserTagText != null)
+            {
+                _pickupPromptLaserTagText.text = TacOpsLoc.Get(hasLaser ? LocKey.PickupTagHasLaser : LocKey.PickupTagNoLaser);
+                _pickupPromptLaserTagText.color = hasLaser
+                    ? Color.Lerp(TacOpsPalette.HudTextPrimary, laserAccent, 0.36f)
+                    : new Color(0.56f, 0.63f, 0.72f, 0.54f);
+            }
+            if (_pickupPromptAccent != null)
+            {
+                _pickupPromptAccent.color = _pickupSnapshot.WillSwap
+                    ? new Color(TacOpsPalette.AccentAmber.r, TacOpsPalette.AccentAmber.g, TacOpsPalette.AccentAmber.b, 0.84f)
+                    : new Color(TacOpsPalette.FriendlyCyan.r, TacOpsPalette.FriendlyCyan.g, TacOpsPalette.FriendlyCyan.b, 0.76f);
+            }
+        }
+
+        private void UpdatePickupPrompt(float dt)
+        {
+            if (_pickupPromptGroup == null) return;
+
+            bool suppress = _isArmoryOpen
+                || _isDeathOverlayActive
+                || (_hasFfaState && _ffaState.IsRespawning)
+                || _currentGameState != GameState.Playing
+                || _scopeOverlayAlpha > 0.35f;
+
+            bool show = !suppress && _pickupSnapshot.Visible;
+            if (show && _pickupTextDirty)
+            {
+                RefreshPickupPromptContents();
+            }
+
+            float target = show ? 1f : 0f;
+            float speed = show ? 10.5f : 7.5f;
+            _pickupPromptAlpha = Mathf.MoveTowards(_pickupPromptAlpha, target, dt * speed);
+            _pickupPromptGroup.alpha = _pickupPromptAlpha;
+        }
+
+        private void UpdateCombatToast(float dt)
+        {
+            if (_combatToastGroup == null) return;
+
+            bool suppress = _isArmoryOpen
+                || _isDeathOverlayActive
+                || (_hasFfaState && _ffaState.IsRespawning)
+                || _currentGameState != GameState.Playing;
+
+            if (suppress)
+            {
+                _combatToastAlpha = Mathf.MoveTowards(_combatToastAlpha, 0f, dt * 10f);
+                _combatToastGroup.alpha = _combatToastAlpha;
+                return;
+            }
+
+            float targetAlpha = 0f;
+            if (_combatToastTimer > 0f)
+            {
+                _combatToastTimer = Mathf.Max(0f, _combatToastTimer - dt);
+                const float fadeOutWindow = 0.42f;
+                targetAlpha = _combatToastTimer < fadeOutWindow
+                    ? Mathf.Clamp01(_combatToastTimer / fadeOutWindow)
+                    : 1f;
+            }
+
+            float rate = targetAlpha > _combatToastAlpha ? 12f : 8f;
+            _combatToastAlpha = Mathf.MoveTowards(_combatToastAlpha, targetAlpha, dt * rate);
+            _combatToastGroup.alpha = _combatToastAlpha;
+
+            // Glide cleanly between y = 248 (no pickup prompt) and y = 286 (clear above pickup prompt at y = 215..267)
+            if (_combatToastGroup.transform is RectTransform toastRt)
+            {
+                float targetY = Mathf.Lerp(248f, 286f, _pickupPromptAlpha);
+                Vector2 pos = toastRt.anchoredPosition;
+                if (_combatToastAlpha <= 0.005f)
+                {
+                    if (Mathf.Abs(pos.y - targetY) > 0.1f)
+                    {
+                        pos.y = targetY;
+                        toastRt.anchoredPosition = pos;
+                    }
+                }
+                else if (Mathf.Abs(pos.y - targetY) > 0.1f)
+                {
+                    pos.y = Mathf.MoveTowards(pos.y, targetY, dt * 360f);
+                    toastRt.anchoredPosition = pos;
+                }
+            }
+        }
+
         private void UpdateBanner(float dt)
         {
             if (_bannerGroup == null) return;
@@ -5838,14 +6412,18 @@ namespace TacOps.UI
             if (_stanceStatusText != null)
             {
                 bool isCritical = hpNorm < 0.30f;
+                bool isTacStance = _hasWeaponState && _weaponState.IsTacStanceActive && !_weaponState.IsReloading;
                 string stance = isCritical ? TacOpsLoc.Get(LocKey.StanceCritical) :
                                 _playerState.IsSliding ? TacOpsLoc.Get(LocKey.StanceSlide) :
                                 _playerState.IsTacticalSprinting ? TacOpsLoc.Get(LocKey.StanceTacSprint) :
                                 _playerState.IsSprinting ? TacOpsLoc.Get(LocKey.StanceSprint) :
                                 _playerState.IsCrouching ? TacOpsLoc.Get(LocKey.StanceCrouch) :
+                                isTacStance ? TacOpsLoc.Get(LocKey.TacStanceBadge) :
                                 (_playerState.IsAiming ? TacOpsLoc.Get(LocKey.StanceAds) : string.Empty);
                 if (_stanceStatusText.text != stance) _stanceStatusText.text = stance;
-                _stanceStatusText.color = isCritical ? TacOpsPalette.ThreatCrimson : TacOpsPalette.FriendlyCyan;
+                _stanceStatusText.color = isCritical
+                    ? TacOpsPalette.ThreatCrimson
+                    : (isTacStance ? TacOpsPalette.AccentAmber : TacOpsPalette.FriendlyCyan);
             }
         }
 
@@ -5913,25 +6491,32 @@ namespace TacOps.UI
 
         private void RefreshLaserBadge()
         {
-            bool enabled = _weaponState.LaserEnabled;
+            bool installed = _weaponState.HasLaserInstalled;
+            bool enabled = installed && _weaponState.LaserEnabled;
             Color laserAccent = _reticleColorOption == ReticleColorOption.Green
                 ? TacOpsPalette.LaserBeamGreen
-                : TacOpsPalette.LaserBeamCrimson;
+                : Color.Lerp(TacOpsPalette.LaserBeamCrimson, TacOpsPalette.AccentAmber, 0.22f);
 
             if (_laserStatusText != null)
             {
-                string label = TacOpsLoc.IsChinese ? "\u6FC0\u5149 [L]" : "LASER [L]";
+                string label = !installed
+                    ? TacOpsLoc.Get(LocKey.LaserStatusNone)
+                    : (enabled ? TacOpsLoc.Get(LocKey.LaserStatusOn) : TacOpsLoc.Get(LocKey.LaserStatusOff));
                 if (_laserStatusText.text != label) _laserStatusText.text = label;
-                _laserStatusText.color = enabled
-                    ? Color.Lerp(TacOpsPalette.HudTextPrimary, laserAccent, 0.30f)
-                    : new Color(0.56f, 0.64f, 0.73f, 0.62f);
+                _laserStatusText.color = !installed
+                    ? new Color(0.80f, 0.85f, 0.91f, 0.84f)
+                    : (enabled
+                        ? Color.Lerp(TacOpsPalette.HudTextPrimary, laserAccent, 0.34f)
+                        : new Color(0.84f, 0.89f, 0.94f, 0.90f));
             }
 
             if (_laserDotImg != null)
             {
-                _laserDotImg.color = enabled
-                    ? new Color(laserAccent.r, laserAccent.g, laserAccent.b, 0.96f)
-                    : new Color(0.42f, 0.49f, 0.58f, 0.42f);
+                _laserDotImg.color = !installed
+                    ? new Color(0.58f, 0.65f, 0.74f, 0.40f)
+                    : (enabled
+                        ? new Color(laserAccent.r, laserAccent.g, laserAccent.b, 0.96f)
+                        : new Color(0.62f, 0.70f, 0.78f, 0.56f));
             }
 
             if (_laserPillBg != null)
@@ -6148,7 +6733,56 @@ namespace TacOps.UI
 
         private void RefreshWeaponSlotStrip()
         {
-            if (_weaponSlotChips == null || _weaponSlotChips.Length < 4)
+            if (_weaponSlotChips == null || _weaponSlotChips.Length == 0)
+            {
+                return;
+            }
+
+            // Phase 19: minimalist 3-slot loadout pills ([1] Primary, [2] Secondary, [3] Pistol)
+            if (_weaponSlotChips.Length == LoadoutSlotRules.SlotCount)
+            {
+                bool hasLiveSlots = _weaponState.SlotPrimary.Occupied
+                    || _weaponState.SlotSecondary.Occupied
+                    || _weaponState.SlotPistol.Occupied;
+
+                Color laserAccent = _reticleColorOption == ReticleColorOption.Green
+                    ? TacOpsPalette.LaserBeamGreen
+                    : TacOpsPalette.LaserBeamCrimson;
+
+                for (int i = 0; i < LoadoutSlotRules.SlotCount; i++)
+                {
+                    LoadoutSlotHudEntry entry;
+                    if (hasLiveSlots)
+                    {
+                        entry = _weaponState.GetLoadoutSlot(i);
+                    }
+                    else
+                    {
+                        WeaponId activeFallback = _hasWeaponState ? _weaponState.WeaponId : WeaponId.M1911;
+                        bool isPistol = LoadoutSlotRules.IsPistolWeapon(activeFallback);
+                        bool matchSlot = (isPistol && i == LoadoutSlotRules.PistolIndex)
+                            || (!isPistol && i == LoadoutSlotRules.PrimaryIndex);
+                        entry = matchSlot
+                            ? new LoadoutSlotHudEntry
+                            {
+                                Occupied = true,
+                                WeaponId = activeFallback,
+                                AmmoInMag = _weaponState.AmmoInMag,
+                                ReserveAmmo = _weaponState.ReserveAmmo,
+                                HasLaserInstalled = _weaponState.HasLaserInstalled,
+                                IsActive = true
+                            }
+                            : default;
+                    }
+
+                    bool isActive = entry.Occupied
+                        && (entry.IsActive || (hasLiveSlots && _weaponState.ActiveLoadoutSlot == i));
+                    ApplyThreeSlotChip(_weaponSlotChips[i], i + 1, entry, isActive, laserAccent);
+                }
+                return;
+            }
+
+            if (_weaponSlotChips.Length < 4)
             {
                 return;
             }
@@ -6188,6 +6822,73 @@ namespace TacOps.UI
             ApplySlotChip(_weaponSlotChips[1], TacOpsLoc.Get(LocKey.SlotLabelPdw7), hasSmg, activeId == WeaponId.MP7);
             ApplySlotChip(_weaponSlotChips[2], TacOpsLoc.Get(LocKey.SlotLabelB12), hasShotgun, activeId == WeaponId.M870);
             ApplySlotChip(_weaponSlotChips[3], TacOpsLoc.Get(LocKey.SlotLabelP45), hasPistol, activeId == WeaponId.M1911);
+        }
+
+        private static void ApplyThreeSlotChip(
+            WeaponSlotChip chip,
+            int displaySlotNum,
+            in LoadoutSlotHudEntry entry,
+            bool isActive,
+            Color laserAccent)
+        {
+            if (chip == null) return;
+
+            bool occupied = entry.Occupied && entry.WeaponId != WeaponId.None;
+            if (chip.LabelText != null)
+            {
+                string label;
+                if (!occupied)
+                {
+                    label = $"[{displaySlotNum}] \u2014";
+                    chip.LabelText.color = new Color(0.78f, 0.84f, 0.90f, 0.88f);
+                }
+                else
+                {
+                    string code = TacOpsLoc.GetWeaponShortCode(entry.WeaponId);
+                    label = isActive
+                        ? $"<color=#F59E0B>[{displaySlotNum}]</color> {code}"
+                        : $"<color=#CBD5E1>[{displaySlotNum}]</color> {code}";
+                    chip.LabelText.color = isActive
+                        ? new Color(0.97f, 0.98f, 1.00f, 0.98f)
+                        : new Color(0.90f, 0.94f, 0.98f, 0.94f);
+                }
+
+                if (chip.LabelText.text != label)
+                {
+                    chip.LabelText.text = label;
+                }
+            }
+
+            if (chip.Group != null)
+            {
+                chip.Group.alpha = isActive ? 1.0f : (occupied ? 0.88f : 0.50f);
+            }
+
+            if (chip.BgImage != null)
+            {
+                chip.BgImage.color = isActive
+                    ? new Color(0.195f, 0.138f, 0.044f, 0.62f)
+                    : (occupied ? new Color(0.035f, 0.052f, 0.078f, 0.56f) : new Color(0.030f, 0.044f, 0.064f, 0.32f));
+            }
+
+            if (chip.AccentImage != null)
+            {
+                chip.AccentImage.color = isActive
+                    ? TacOpsPalette.AccentAmber
+                    : (occupied ? new Color(0.72f, 0.80f, 0.89f, 0.30f) : new Color(0f, 0f, 0f, 0f));
+            }
+
+            if (chip.LaserDotImage != null)
+            {
+                bool showDot = occupied && entry.HasLaserInstalled;
+                chip.LaserDotImage.enabled = showDot;
+                if (showDot)
+                {
+                    chip.LaserDotImage.color = isActive
+                        ? new Color(laserAccent.r, laserAccent.g, laserAccent.b, 0.96f)
+                        : new Color(laserAccent.r, laserAccent.g, laserAccent.b, 0.62f);
+                }
+            }
         }
 
         private static void ApplySlotChip(WeaponSlotChip chip, string label, bool owned, bool equipped)
@@ -7009,19 +7710,8 @@ namespace TacOps.UI
                 return;
             }
 
-            // If weapon is already owned, pressing [2]-[8] immediately equips it cleanly.
-            if (equipWeapon != WeaponId.None && shop != null && shop.IsItemOwned(itemId))
-            {
-                TacOpsWeaponController wc = TacOpsWeaponController.Instance;
-                if (wc != null && wc.ActiveWeaponId != equipWeapon)
-                {
-                    wc.TryEquipOwnedWeapon(equipWeapon);
-                }
-                return;
-            }
-
-            // TacOpsShellController already executes OnArmoryItemClicked + feedback banner for unowned [1]-[8]
-            // when active; execute TryPurchase directly only if ShellController is absent/inactive to avoid double-buying.
+            // TacOpsShellController routes [1]-[8] quick-buy + 3-slot swap + feedback banner whenever active.
+            // Execute TryPurchase directly here only when ShellController is absent/inactive to avoid double-triggering.
             TacOpsShellController shell = ResolveShellController();
             if (shell == null || !shell.isActiveAndEnabled)
             {
@@ -7030,6 +7720,7 @@ namespace TacOps.UI
                     TacOpsServices.Audio?.PlayUI(SoundEventId.ResupplyPickup, 0.92f);
                 }
             }
+            _ = equipWeapon;
         }
 
         private void EnsureRadarFloorplanAndChevrons()

@@ -81,6 +81,16 @@ namespace TacOps.Contracts
         [Min(0.1f)] public float MaxSpreadDegrees = 6.5f;
         [Min(0.5f)] public float SpreadRecoveryPerSecond = 8.5f;
 
+        [Header("Tactical Laser & Canted Stance")]
+        [HideInInspector] public int PresetRevision = 0;
+        public bool HasDefaultLaserAttachment = true;
+        public Vector3 TacStanceLocalOffset = new Vector3(-0.154f, 0.076f, -0.163f);
+        public Vector3 TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 48.0f);
+        [Range(0f, 18f)] public float TacStanceFovZoomDeg = 10.5f;
+        [Range(0.25f, 1f)] public float TacStanceSpreadMultiplier = 0.46f;
+        [Range(0.5f, 1f)] public float TacStanceMoveSpeedMultiplier = 0.90f;
+        [Range(0.4f, 1f)] public float TacStanceRecoilScale = 0.78f;
+
         [Header("Prefab, Sockets & Audio")]
         public GameObject ViewmodelPrefab;
         public string MuzzleSocketName = "MuzzleSocket";
