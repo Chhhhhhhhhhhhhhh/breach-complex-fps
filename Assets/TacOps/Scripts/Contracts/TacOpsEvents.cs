@@ -49,6 +49,11 @@ namespace TacOps.Contracts
         public static event Action<EnemyHitVisualEvent> OnEnemyHitVisual;
         public static event Action<EnemyArmorBreakEvent> OnEnemyArmorBroken;
         public static event Action<FfaMatchCompletedEvent> OnFfaMatchCompleted;
+        public static event Action<KillhouseClearSnapshot> OnKillhouseClearHudChanged;
+        public static event Action<KillhouseClearCompletedEvent> OnKillhouseClearCompleted;
+        public static event Action<WeaponId, WeaponAttachmentConfig> OnWeaponAttachmentsChanged;
+        public static event Action<Vector3, float, bool> OnAudibleThreatEmitted;
+        public static event Action<string> OnModeSplitTriggered;
         public static event Action<WeaponPickupPromptSnapshot> OnWeaponPickupPromptChanged;
         public static event Action<string, float> OnCombatToast;
 
@@ -133,6 +138,21 @@ namespace TacOps.Contracts
         public static void RaiseFfaMatchCompleted(in FfaMatchCompletedEvent completedEvent)
             => OnFfaMatchCompleted?.Invoke(completedEvent);
 
+        public static void RaiseKillhouseClearHudChanged(in KillhouseClearSnapshot snapshot)
+            => OnKillhouseClearHudChanged?.Invoke(snapshot);
+
+        public static void RaiseKillhouseClearCompleted(in KillhouseClearCompletedEvent completedEvent)
+            => OnKillhouseClearCompleted?.Invoke(completedEvent);
+
+        public static void RaiseWeaponAttachmentsChanged(WeaponId weaponId, in WeaponAttachmentConfig config)
+            => OnWeaponAttachmentsChanged?.Invoke(weaponId, config);
+
+        public static void RaiseAudibleThreatEmitted(Vector3 worldOrigin, float audibleRadius, bool isPlayerSource)
+            => OnAudibleThreatEmitted?.Invoke(worldOrigin, audibleRadius, isPlayerSource);
+
+        public static void RaiseModeSplitTriggered(string splitLabel)
+            => OnModeSplitTriggered?.Invoke(splitLabel);
+
         public static void RaiseWeaponPickupPromptChanged(in WeaponPickupPromptSnapshot snapshot)
             => OnWeaponPickupPromptChanged?.Invoke(snapshot);
 
@@ -169,6 +189,11 @@ namespace TacOps.Contracts
             OnEnemyHitVisual = null;
             OnEnemyArmorBroken = null;
             OnFfaMatchCompleted = null;
+            OnKillhouseClearHudChanged = null;
+            OnKillhouseClearCompleted = null;
+            OnWeaponAttachmentsChanged = null;
+            OnAudibleThreatEmitted = null;
+            OnModeSplitTriggered = null;
             OnWeaponPickupPromptChanged = null;
             OnCombatToast = null;
         }

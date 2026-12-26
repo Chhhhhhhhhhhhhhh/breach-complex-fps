@@ -18,7 +18,8 @@
       "UI",
       "Ambience",
       "Music"
-    ]
+    ],
+    "ambienceParam": "AmbienceVol"
   },
   "events": [
     {
@@ -31,7 +32,7 @@
         "Assets/TacOps/Audio/Weapons/SFX_Shot_M4A1_04.wav"
       ],
       "bus": "SFX",
-      "volume": 0.94,
+      "volume": 0.84,
       "pitchMin": 0.97,
       "pitchMax": 1.03,
       "spatialBlend": 0.25,
@@ -60,7 +61,7 @@
         "Assets/TacOps/Audio/Weapons/SFX_Shot_MP7_04.wav"
       ],
       "bus": "SFX",
-      "volume": 0.88,
+      "volume": 0.8,
       "pitchMin": 0.97,
       "pitchMax": 1.04,
       "spatialBlend": 0.25,
@@ -89,7 +90,7 @@
         "Assets/TacOps/Audio/Weapons/SFX_Shot_M1911_04.wav"
       ],
       "bus": "SFX",
-      "volume": 0.92,
+      "volume": 0.82,
       "pitchMin": 0.97,
       "pitchMax": 1.03,
       "spatialBlend": 0.25,
@@ -118,7 +119,7 @@
         "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyRifle_04.wav"
       ],
       "bus": "SFX",
-      "volume": 0.84,
+      "volume": 0.78,
       "pitchMin": 0.95,
       "pitchMax": 1.05,
       "spatialBlend": 1.0,
@@ -147,7 +148,7 @@
         "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemySMG_04.wav"
       ],
       "bus": "SFX",
-      "volume": 0.78,
+      "volume": 0.74,
       "pitchMin": 0.95,
       "pitchMax": 1.06,
       "spatialBlend": 1.0,
@@ -176,7 +177,7 @@
         "Assets/TacOps/Audio/Weapons/SFX_Shot_EnemyLMG_04.wav"
       ],
       "bus": "SFX",
-      "volume": 0.9,
+      "volume": 0.8,
       "pitchMin": 0.94,
       "pitchMax": 1.04,
       "spatialBlend": 1.0,
@@ -365,7 +366,7 @@
         "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_Body_02.wav"
       ],
       "bus": "Feedback",
-      "volume": 0.88,
+      "volume": 0.78,
       "pitchMin": 0.97,
       "pitchMax": 1.04,
       "spatialBlend": 0.0,
@@ -392,7 +393,7 @@
         "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_Headshot_02.wav"
       ],
       "bus": "Feedback",
-      "volume": 0.96,
+      "volume": 0.8,
       "pitchMin": 0.98,
       "pitchMax": 1.03,
       "spatialBlend": 0.0,
@@ -419,7 +420,7 @@
         "Assets/TacOps/Audio/Feedback/SFX_KillConfirm_02.wav"
       ],
       "bus": "Feedback",
-      "volume": 0.92,
+      "volume": 0.8,
       "pitchMin": 0.98,
       "pitchMax": 1.02,
       "spatialBlend": 0.0,
@@ -724,7 +725,7 @@
         "Assets/TacOps/Audio/Explosives/SFX_Explosion_Frag_03.wav"
       ],
       "bus": "SFX",
-      "volume": 1.0,
+      "volume": 0.74,
       "pitchMin": 0.94,
       "pitchMax": 1.04,
       "spatialBlend": 0.85,
@@ -751,7 +752,7 @@
         "Assets/TacOps/Audio/Explosives/SFX_Explosion_Barrel_02.wav"
       ],
       "bus": "SFX",
-      "volume": 1.0,
+      "volume": 0.74,
       "pitchMin": 0.93,
       "pitchMax": 1.03,
       "spatialBlend": 0.85,
@@ -779,7 +780,7 @@
         "Assets/TacOps/Audio/Feedback/SFX_Player_Hurt_03.wav"
       ],
       "bus": "Feedback",
-      "volume": 0.86,
+      "volume": 0.78,
       "pitchMin": 0.95,
       "pitchMax": 1.05,
       "spatialBlend": 0.0,
@@ -858,7 +859,7 @@
         "Assets/TacOps/Audio/UI/UI_WaveStart_01.wav"
       ],
       "bus": "UI",
-      "volume": 0.84,
+      "volume": 0.62,
       "pitchMin": 1.0,
       "pitchMax": 1.0,
       "spatialBlend": 0.0,
@@ -884,7 +885,7 @@
         "Assets/TacOps/Audio/UI/UI_WaveClear_01.wav"
       ],
       "bus": "UI",
-      "volume": 0.84,
+      "volume": 0.62,
       "pitchMin": 1.0,
       "pitchMax": 1.0,
       "spatialBlend": 0.0,
@@ -907,10 +908,10 @@
       "soundEventId": "VictorySting",
       "enumValue": 33,
       "clips": [
-        "Assets/TacOps/Audio/UI/UI_VictorySting_01.wav"
+        "Assets/TacOps/Audio/Loops/Music_Stinger_Victory.wav"
       ],
-      "bus": "UI",
-      "volume": 0.88,
+      "bus": "Music",
+      "volume": 0.66,
       "pitchMin": 1.0,
       "pitchMax": 1.0,
       "spatialBlend": 0.0,
@@ -933,10 +934,10 @@
       "soundEventId": "DefeatSting",
       "enumValue": 34,
       "clips": [
-        "Assets/TacOps/Audio/UI/UI_DefeatSting_01.wav"
+        "Assets/TacOps/Audio/Loops/Music_Stinger_Defeat.wav"
       ],
-      "bus": "UI",
-      "volume": 0.88,
+      "bus": "Music",
+      "volume": 0.66,
       "pitchMin": 1.0,
       "pitchMax": 1.0,
       "spatialBlend": 0.0,
@@ -1014,7 +1015,7 @@
         "Assets/TacOps/Audio/UI/UI_Deploy_01.wav"
       ],
       "bus": "UI",
-      "volume": 0.86,
+      "volume": 0.6,
       "pitchMin": 1.0,
       "pitchMax": 1.0,
       "spatialBlend": 0.0,
@@ -1040,7 +1041,7 @@
         "Assets/TacOps/Audio/Weapons/SFX_LaserToggle.wav"
       ],
       "bus": "SFX",
-      "volume": 0.64,
+      "volume": 0.44,
       "pitchMin": 0.96,
       "pitchMax": 1.04,
       "spatialBlend": 0.0,
@@ -1054,6 +1055,113 @@
         "loadType": "DecompressOnLoad",
         "compressionFormat": "PCM",
         "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "ShotSuppressed",
+      "enumValue": 53,
+      "clips": [
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_Suppressed_01.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_Suppressed_02.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_Suppressed_03.wav",
+        "Assets/TacOps/Audio/Weapons/SFX_Shot_Suppressed_04.wav"
+      ],
+      "bus": "SFX",
+      "volume": 0.78,
+      "pitchMin": 0.97,
+      "pitchMax": 1.03,
+      "spatialBlend": 0.14,
+      "minDistance": 1.6,
+      "maxDistance": 42.0,
+      "priority": 8,
+      "duckStrength": 0.18,
+      "duckDuration": 0.14,
+      "importer": {
+        "forceToMono": true,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "ADPCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "HostagePenalty",
+      "enumValue": 54,
+      "clips": [
+        "Assets/TacOps/Audio/Feedback/SFX_HostagePenalty.wav"
+      ],
+      "bus": "Feedback",
+      "volume": 0.78,
+      "pitchMin": 0.99,
+      "pitchMax": 1.01,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 20.0,
+      "priority": 2,
+      "duckStrength": 0.28,
+      "duckDuration": 0.3,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "SplitCheckpoint",
+      "enumValue": 55,
+      "clips": [
+        "Assets/TacOps/Audio/Feedback/SFX_SplitCheckpoint.wav"
+      ],
+      "bus": "Feedback",
+      "volume": 0.76,
+      "pitchMin": 0.99,
+      "pitchMax": 1.01,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 20.0,
+      "priority": 4,
+      "duckStrength": 0.12,
+      "duckDuration": 0.18,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "DecompressOnLoad",
+        "compressionFormat": "PCM",
+        "quality": 1.0,
+        "preloadAudioData": true,
+        "loadInBackground": false,
+        "loop": false
+      }
+    },
+    {
+      "soundEventId": "DrawSting",
+      "enumValue": 56,
+      "clips": [
+        "Assets/TacOps/Audio/Loops/Music_Stinger_Draw.wav"
+      ],
+      "bus": "Music",
+      "volume": 0.66,
+      "pitchMin": 1.0,
+      "pitchMax": 1.0,
+      "spatialBlend": 0.0,
+      "minDistance": 1.0,
+      "maxDistance": 10.0,
+      "priority": 10,
+      "duckStrength": 0.45,
+      "duckDuration": 0.65,
+      "importer": {
+        "forceToMono": false,
+        "loadType": "CompressedInMemory",
+        "compressionFormat": "Vorbis",
+        "quality": 0.88,
         "preloadAudioData": true,
         "loadInBackground": false,
         "loop": false
@@ -1234,7 +1342,7 @@
         "Assets/TacOps/Audio/Feedback/SFX_Hitmarker_ArmorVisor_02.wav"
       ],
       "bus": "Feedback",
-      "volume": 0.95,
+      "volume": 0.78,
       "pitchMin": 0.97,
       "pitchMax": 1.03,
       "spatialBlend": 0.0,
@@ -1255,9 +1363,9 @@
         "Assets/TacOps/Audio/Weapons/SFX_ShellCasing_04.wav"
       ],
       "bus": "SFX",
-      "volume": 0.34,
-      "pitchMin": 0.9,
-      "pitchMax": 1.12,
+      "volume": 0.24,
+      "pitchMin": 0.84,
+      "pitchMax": 0.98,
       "spatialBlend": 0.85,
       "minDistance": 0.8,
       "maxDistance": 14.0,
@@ -1275,7 +1383,7 @@
     "ambienceKillhouseDusk": {
       "clip": "Assets/TacOps/Audio/Loops/Ambience_KillhouseDusk_Loop.wav",
       "bus": "Ambience",
-      "baseVolume": 0.42,
+      "baseVolume": 0.55,
       "importer": {
         "forceToMono": false,
         "loadType": "Streaming",
@@ -1288,7 +1396,7 @@
     "musicCombatPulse": {
       "clip": "Assets/TacOps/Audio/Loops/Music_CombatPulse_Loop.wav",
       "bus": "Music",
-      "baseVolume": 0.56,
+      "baseVolume": 0.66,
       "importer": {
         "forceToMono": false,
         "loadType": "Streaming",
@@ -1301,7 +1409,7 @@
     "musicTensionBed": {
       "clip": "Assets/TacOps/Audio/Loops/Music_TensionBed_Loop.wav",
       "bus": "Music",
-      "baseVolume": 0.46,
+      "baseVolume": 0.62,
       "importer": {
         "forceToMono": false,
         "loadType": "Streaming",
@@ -1314,7 +1422,7 @@
     "playerHeartbeat": {
       "clip": "Assets/TacOps/Audio/Feedback/SFX_Player_Heartbeat_Loop.wav",
       "bus": "Feedback",
-      "baseVolume": 0.72,
+      "baseVolume": 0.68,
       "importer": {
         "forceToMono": false,
         "loadType": "DecompressOnLoad",
@@ -1322,6 +1430,20 @@
         "quality": 1.0,
         "preloadAudioData": true,
         "loadInBackground": false
+      }
+    },
+    "musicMenuTheme": {
+      "clip": "Assets/TacOps/Audio/Loops/Music_MenuTheme_Loop.wav",
+      "baseVolume": 0.66,
+      "bus": "Music",
+      "importer": {
+        "forceToMono": false,
+        "loadType": "Streaming",
+        "compressionFormat": "Vorbis",
+        "quality": 0.82,
+        "preloadAudioData": false,
+        "loadInBackground": false,
+        "loop": true
       }
     }
   },

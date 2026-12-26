@@ -62,6 +62,8 @@ namespace TacOps.UI
         /// </summary>
         public Sprite GetWeaponSprite(WeaponId weaponId)
         {
+            if (Application.isPlaying && EncoreDesign.Portrait(weaponId) is Sprite portrait)
+                return portrait;
             switch (weaponId)
             {
                 case WeaponId.M4A1:    return WeaponM4A1;

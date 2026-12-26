@@ -135,7 +135,7 @@ namespace TacOps.Destruction
                 };
             }
 
-            float mult = info.WeaponId == WeaponId.M870 ? 2.8f : (info.IsExplosive ? 2.5f : 1.0f);
+            float mult = (info.WeaponId == WeaponId.M870 || info.WeaponId == WeaponId.Chigurh) ? 2.8f : (info.IsExplosive ? 2.5f : 1.0f);
             float dmg = Mathf.Max(0f, info.Amount) * mult;
             _currentHealth = Mathf.Max(0f, _currentHealth - dmg);
             bool killed = _currentHealth <= 0.001f;

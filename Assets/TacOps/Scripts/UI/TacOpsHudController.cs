@@ -21,7 +21,7 @@ namespace TacOps.UI
     /// animated kill feed, interaction prompt, and world-projected damage popups.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class TacOpsHudController : MonoBehaviour
+    public sealed partial class TacOpsHudController : MonoBehaviour
     {
         [Serializable]
         public sealed class WeaponSlotChip
@@ -233,8 +233,6 @@ namespace TacOps.UI
         private static Sprite s_ProceduralCrackedShieldSprite;
         private static Texture2D s_ProceduralKillPulseVigTex;
         private static Sprite s_ProceduralKillPulseVigSprite;
-        private static Texture2D s_ProceduralBannerEmblemTex;
-        private static Sprite s_ProceduralBannerEmblemSprite;
         private static Texture2D s_ProceduralThickXTex;
         private static Sprite s_ProceduralThickXSprite;
         private static Texture2D s_HudGradCenterTex;
@@ -246,11 +244,11 @@ namespace TacOps.UI
 
         private static readonly Color HudWeaponCardTint     = new Color(0.035f, 0.052f, 0.078f, 0.58f);
         private static readonly Color HudWeaponAccentTint   = new Color(0.840f, 0.910f, 0.980f, 0.24f);
-        private static readonly Color HudGlassCompassTint   = new Color(0.035f, 0.052f, 0.078f, 0.40f);
-        private static readonly Color HudGlassSoftTint      = new Color(0.035f, 0.052f, 0.078f, 0.50f);
-        private static readonly Color HudGlassVitalsTint    = new Color(0.035f, 0.052f, 0.078f, 0.56f);
-        private static readonly Color HudGlassFaintTint     = new Color(0.035f, 0.052f, 0.078f, 0.38f);
-        private static readonly Color HudGlassKillFeedTint  = new Color(0.035f, 0.052f, 0.078f, 0.46f);
+        private static readonly Color HudGlassCompassTint   = new Color(0.025f, 0.040f, 0.062f, 0.72f);
+        private static readonly Color HudGlassSoftTint      = new Color(0.025f, 0.040f, 0.062f, 0.78f);
+        private static readonly Color HudGlassVitalsTint    = new Color(0.025f, 0.040f, 0.062f, 0.82f);
+        private static readonly Color HudGlassFaintTint     = new Color(0.025f, 0.040f, 0.062f, 0.68f);
+        private static readonly Color HudGlassKillFeedTint  = new Color(0.025f, 0.040f, 0.062f, 0.78f);
 
         private static Texture2D s_ProceduralShotgunRingTex;
         private static Sprite s_ProceduralShotgunRingSprite;
@@ -274,9 +272,7 @@ namespace TacOps.UI
         private RectTransform _scopeOverlayRect;
         private RectTransform _scopeTelemetryRootRect;
         private TMP_Text _scopeZoomBadgeText;
-        private TMP_Text _scopeBreathLabelText;
-        private RectTransform _scopeBreathFillRect;
-        private UnityEngine.UI.Image _scopeBreathFillImg;
+        private float _displayedZoom;
         private float _scopeOverlayAlpha;
         private float _lastScopeCanvasDim;
 
@@ -286,10 +282,6 @@ namespace TacOps.UI
         private bool _scopeTargetActive;
         private float _scopeTargetAlpha;
         private float _scopeZoomFactor = 4.0f;
-        private float _scopeBreathStamina = 1f;
-        private bool _scopeHoldingBreath;
-        private bool _scopeBreathExhausted;
-
         public static TacOpsHudController Instance { get; private set; }
         public float CurrentAdsBlend => _smoothedAdsBlend;
         public float ScopeOverlayAlpha => _scopeOverlayAlpha;
@@ -333,8 +325,6 @@ namespace TacOps.UI
             s_ProceduralCrackedShieldTex = null;
             s_ProceduralKillPulseVigSprite = null;
             s_ProceduralKillPulseVigTex = null;
-            s_ProceduralBannerEmblemSprite = null;
-            s_ProceduralBannerEmblemTex = null;
             s_ProceduralThickXSprite = null;
             s_ProceduralThickXTex = null;
             s_HudGradCenterSprite = null;
@@ -1231,7 +1221,6 @@ namespace TacOps.UI
         private int _lastSlotStripHash;
         private bool _hasLastSlotStripHash;
         private bool _phase19ElementsBuilt;
-        private const float SlotStripRestingAlpha = 0.80f;
         private const float CombatToastDefaultDuration = 1.8f;
 
         // Kinetic spring-animated multi-state Hitmarker & Double-X (100% independent of hipfire crosshair group)
@@ -1260,7 +1249,7 @@ namespace TacOps.UI
         private int _lastDirectHitmarkerFrame = -10;
         private int _lastHitmarkerPriorityFrame = -10;
         private int _lastHitmarkerPriority;
-        private int _lastArmorBreakBannerFrame = -10;
+        private int _lastArmorFeedbackFrame = -10;
 
         private Sprite _defaultHitmarkerSprite;
         private RectTransform _hitmarkerOuterRect;
@@ -1275,29 +1264,10 @@ namespace TacOps.UI
         private float _killPulsePeakAlpha = 0.30f;
         private Color _killPulseColor = new Color(1f, 0.18f, 0.20f, 1f);
 
-        // Sleek Animated Lower-Center Kill & Armor-Break Banner (Y = -194..-176, clear of crosshair & SR-7 PiP pill at -428)
+        // One confirmed elimination per enemy. Weapon contacts only drive the reticle.
         private RectTransform _killPopRoot;
         private CanvasGroup _killPopGroup;
-        private UnityEngine.UI.Image _killPopBg;
-        private UnityEngine.UI.Image _killPopLeftAccent;
-        private UnityEngine.UI.Image _killPopRightAccent;
-        private UnityEngine.UI.Image _killPopEmblemImg;
-        private TMP_Text _killPopText;
-        private TMP_Text _killPopSubText;
-        private RectTransform _multiKillPillRoot;
-        private UnityEngine.UI.Image _multiKillPillBg;
-        private TMP_Text _multiKillPillText;
-        private float _killPopTimer;
-        private float _killPopElapsed;
-        private float _killPopActiveDuration = 1.05f;
-        private float _killPopScale = 1f;
-        private float _killPopScaleVel;
-        private const float KillPopDuration = 1.05f;
-        private const float ArmorBreakPopDuration = 0.78f;
-        private const float HudMultiKillWindowSeconds = 5.0f;
-        private int _hudMultiKillCount;
-        private float _lastHudKillUnscaledTime = -99f;
-        private int _lastKillPopFrame = -10;
+        private float _killPopTimer, _killPopElapsed;
         private bool _kineticElementsBuilt;
 
         // Cached TopCompassAndWaveHeader CanvasGroup for subtle fade (~0.14) during SR-7 3D PiP ADS
@@ -1306,9 +1276,7 @@ namespace TacOps.UI
         private Camera _cachedMainCamera;
 
         // Minimalist HUD auto-fade groups & timers (intro hints + contextual weapon slot strip)
-        private const float IntroObjectiveHintSeconds = 5.5f;
-        private const float IntroKeyHintsSeconds = 6.5f;
-        private const float WeaponSlotStripHoldSeconds = 2.5f;
+        private const float WeaponSlotStripHoldSeconds = 1.35f;
         private const int MaxVisibleKillFeedSlots = 4;
         private CanvasGroup _objectiveHintGroup;
         private CanvasGroup _weaponSlotStripGroup;
@@ -1316,9 +1284,6 @@ namespace TacOps.UI
         private UnityEngine.UI.Image _weaponCardRightAccent;
         private RectTransform _reloadWarningRect;
         private RectTransform _spawnInvulnRect;
-        private bool _reloadWarnBottomAnchored;
-        private float _introObjectiveHintTimer = IntroObjectiveHintSeconds;
-        private float _introKeyHintsTimer = IntroKeyHintsSeconds;
         private float _slotStripVisibleTimer = WeaponSlotStripHoldSeconds;
         private float _slotStripCurrentAlpha = 1f;
         private bool _hasLastSlotWeapon;
@@ -1339,6 +1304,8 @@ namespace TacOps.UI
         private float _bannerTimer;
         private float _bannerDuration = 2.6f;
         private float _bannerElapsed;
+        private bool _hasBannerDefaultY;
+        private float _bannerDefaultY = -108f;
         private int _lastAnnouncedWave;
 
         private int _cachedHealthInt = -1;
@@ -1348,17 +1315,65 @@ namespace TacOps.UI
         private int _cachedFrags = -1;
         private int _cachedScore = -1;
         private int _lastKnownScore;
-        private int _lastAnnouncedStreak;
+        private int _lifeEliminations;
         private int _cachedWaveNum = -1;
         private int _cachedEnemiesRem = -1;
         private int _killFeedOrderCounter;
-        private float _lastKillEventUnscaledTime = -10f;
-        private int _lastKillScoreAwarded;
 
         private readonly List<HostilePing> _hostilePings = new List<HostilePing>(16);
         private readonly List<RadarBlip> _pushedBlips = new List<RadarBlip>(32);
         private float _lastPushedBlipsTime = -10f;
         private int _damageArcCursor;
+
+        // Overhaul v3.0: 3D World-Space Armory Waypoints + Killhouse Tactical Clear HUD
+        private const int MaxArmoryWaypoints = 1;
+        private sealed class ArmoryWaypointMarker
+        {
+            public RectTransform Root;
+            public CanvasGroup Group;
+            public UnityEngine.UI.Image DiamondImg;
+            public UnityEngine.UI.Image PillBg;
+            public UnityEngine.UI.Image TopAccent;
+            public TMP_Text LabelText;
+        }
+        private RectTransform _armoryWaypointsContainer;
+        private ArmoryWaypointMarker[] _armoryWaypoints = Array.Empty<ArmoryWaypointMarker>();
+        private RectTransform _hudCanvasRect;
+
+        private bool _v30HudBuilt;
+        private bool _hasKillhouseClearState;
+        private KillhouseClearSnapshot _killhouseClearState;
+        private GameObject _killhouseClearRoot;
+        private TMP_Text _clearBadgeText;
+        private TMP_Text _clearTimerText;
+        private UnityEngine.UI.Image _clearGradeBg;
+        private TMP_Text _clearGradeText;
+        private RectTransform _clearPaceFillRect;
+        private UnityEngine.UI.Image _clearPaceFillImg;
+        private RectTransform _clearParTickS;
+        private RectTransform _clearParTickA;
+        private TMP_Text _clearParLegendText;
+        private TMP_Text _clearHostilesText;
+        private TMP_Text _clearRoomsText;
+        private TMP_Text _clearHostagesText;
+        private UnityEngine.UI.Image _clearHostagesBg;
+        private CanvasGroup _clearDeltaPopupGroup;
+        private RectTransform _clearDeltaPopupRect;
+        private UnityEngine.UI.Image _clearDeltaPopupBg;
+        private TMP_Text _clearDeltaPopupText;
+        private float _clearDeltaPopupTimer;
+        private float _clearDeltaPopupDuration = 1.6f;
+        private float _lastClearBonusSeconds;
+        private float _lastClearPenaltySeconds;
+        private CanvasGroup _clearSplitGroup;
+        private TMP_Text _clearSplitText;
+        private float _clearSplitTimer;
+        private float _clearSplitDuration = 2.4f;
+        private int _cachedClearHostiles = -1;
+        private int _cachedClearRooms = -1;
+        private int _cachedClearHostages = -1;
+        private int _cachedClearPenalties = -1;
+        private string _cachedClearGrade = string.Empty;
 
         // Exposed wire-up helper for TacOpsUiAssembler (editor & runtime safe)
         public void WireReferences(
@@ -1593,6 +1608,7 @@ namespace TacOps.UI
             EnsureWorldDamagePopup();
             ApplyMinimalistHudStyling();
             EnsureV13HudElements();
+            EnsureV30HudElements();
             InitializeDefaultVisuals();
         }
 
@@ -1611,7 +1627,6 @@ namespace TacOps.UI
             TacOpsEvents.OnPlayerRespawned += HandlePlayerRespawned;
             TacOpsEvents.OnEnemyKilled += HandleEnemyKilled;
             TacOpsEvents.OnEnemyArmorBroken += HandleEnemyArmorBroken;
-            TacOpsEvents.OnScoreAwarded += HandleScoreAwarded;
             TacOpsEvents.OnWaveStatusChanged += HandleWaveStatusChanged;
             TacOpsEvents.OnMatchStatsUpdated += HandleMatchStatsUpdated;
             TacOpsEvents.OnHostileShotFired += HandleHostileShotFired;
@@ -1623,6 +1638,8 @@ namespace TacOps.UI
             TacOpsEvents.OnArmoryOpenChanged += HandleArmoryOpenChanged;
             TacOpsEvents.OnWeaponPickupPromptChanged += HandleWeaponPickupPromptChanged;
             TacOpsEvents.OnCombatToast += HandleCombatToast;
+            TacOpsEvents.OnKillhouseClearHudChanged += HandleKillhouseClearHudChanged;
+            TacOpsEvents.OnModeSplitTriggered += HandleModeSplitTriggered;
             TacOpsLoc.OnLanguageChanged += HandleLanguageChanged;
         }
 
@@ -1640,7 +1657,6 @@ namespace TacOps.UI
             TacOpsEvents.OnPlayerRespawned -= HandlePlayerRespawned;
             TacOpsEvents.OnEnemyKilled -= HandleEnemyKilled;
             TacOpsEvents.OnEnemyArmorBroken -= HandleEnemyArmorBroken;
-            TacOpsEvents.OnScoreAwarded -= HandleScoreAwarded;
             TacOpsEvents.OnWaveStatusChanged -= HandleWaveStatusChanged;
             TacOpsEvents.OnMatchStatsUpdated -= HandleMatchStatsUpdated;
             TacOpsEvents.OnHostileShotFired -= HandleHostileShotFired;
@@ -1652,6 +1668,8 @@ namespace TacOps.UI
             TacOpsEvents.OnArmoryOpenChanged -= HandleArmoryOpenChanged;
             TacOpsEvents.OnWeaponPickupPromptChanged -= HandleWeaponPickupPromptChanged;
             TacOpsEvents.OnCombatToast -= HandleCombatToast;
+            TacOpsEvents.OnKillhouseClearHudChanged -= HandleKillhouseClearHudChanged;
+            TacOpsEvents.OnModeSplitTriggered -= HandleModeSplitTriggered;
             TacOpsLoc.OnLanguageChanged -= HandleLanguageChanged;
         }
 
@@ -1665,6 +1683,8 @@ namespace TacOps.UI
 
         private void Start()
         {
+            ResolveShellController();
+            StyleFieldHud();
             IGameLoopController loop = TacOpsServices.GameLoop;
             if (loop != null)
             {
@@ -1696,10 +1716,11 @@ namespace TacOps.UI
             }
             if (_hudRootGroup != null)
             {
-                _hudRootGroup.alpha = _hudAlpha;
+                _hudRootGroup.alpha = _isArmoryOpen || (_cachedShellController && _cachedShellController.HasModal) ? 0f : _hudAlpha;
                 _hudRootGroup.blocksRaycasts = false;
                 _hudRootGroup.interactable = false;
             }
+            ScaleCornerDisplays();
         }
 
         private void InitializeDefaultVisuals()
@@ -1807,8 +1828,7 @@ namespace TacOps.UI
             _armorShieldTimer = 0f;
             _killPulseTimer = 0f;
             _headshotPopTimer = 0f;
-            _killPopTimer = 0f;
-            _killPopElapsed = 0f;
+            ClearElimination();
             _crosshairFireKickPx = 0f;
             _damageVignetteSpike = 0f;
             _bannerTimer = 0f;
@@ -1851,10 +1871,6 @@ namespace TacOps.UI
                 Color c = _hitmarkerArmorTickImage.color;
                 c.a = 0f;
                 _hitmarkerArmorTickImage.color = c;
-            }
-            if (_killPopGroup != null)
-            {
-                _killPopGroup.alpha = 0f;
             }
             if (_headshotPopImage != null)
             {
@@ -1945,24 +1961,37 @@ namespace TacOps.UI
             {
                 ClearSniperScopeImmediate();
                 HideScoreboardImmediate();
+                ForceSnapHideDeathOverlay();
+                HideAllArmoryWaypoints();
             }
             if (next == GameState.Playing && (previous == GameState.Title || previous == GameState.Loadout || previous == GameState.Victory || previous == GameState.Defeat))
             {
                 _lastAnnouncedWave = 0;
-                _lastAnnouncedStreak = 0;
-                _hudMultiKillCount = 0;
-                _lastHudKillUnscaledTime = -99f;
+                _lifeEliminations = 0;
+                ClearElimination();
                 _killPulseTimer = 0f;
                 _armorShieldTimer = 0f;
                 _hitmarkerShowArmorShield = false;
+                _lastClearBonusSeconds = 0f;
+                _lastClearPenaltySeconds = 0f;
+                _clearDeltaPopupTimer = 0f;
+                _clearSplitTimer = 0f;
+                if (!TacOpsMatchSettings.IsKillhouseClearMode)
+                {
+                    _hasKillhouseClearState = false;
+                    _killhouseClearState = default;
+                    if (_killhouseClearRoot != null) _killhouseClearRoot.SetActive(false);
+                }
                 if (_killPulseVignetteImage != null)
                 {
                     Color vc = _killPulseVignetteImage.color;
                     vc.a = 0f;
                     _killPulseVignetteImage.color = vc;
                 }
+                ForceSnapHideDeathOverlay();
                 ClearTransientIndicators();
                 ResetMinimalistIntroTimers();
+                RefreshFfaTopBar(force: true);
             }
         }
 
@@ -1990,6 +2019,7 @@ namespace TacOps.UI
             RefreshPickupPromptContents();
             RefreshWaveDisplay();
             RefreshFfaTopBar(force: true);
+            RefreshKillhouseClearDisplay(force: true);
             SetScoreDisplay(_lastKnownScore, force: true);
             RefreshDeathTypography();
             _scoreboardForceRefresh = true;
@@ -2161,6 +2191,8 @@ namespace TacOps.UI
 
         private void HandlePlayerDeathDetailed(PlayerDeathEvent deathEvent)
         {
+            _lifeEliminations = 0;
+            ClearElimination();
             BeginDeathOverlay(
                 deathEvent.KillerName,
                 deathEvent.KilledByHeadshot,
@@ -2220,16 +2252,29 @@ namespace TacOps.UI
             ApplyCrosshairAdsVisibility(ResolveEffectiveAdsBlend());
         }
 
-        private void EndDeathOverlay()
+        private void ForceSnapHideDeathOverlay()
         {
             _isDeathOverlayActive = false;
             _displayRespawnRemaining = 0f;
+            _deathOverlayElapsed = 0f;
+            _deathBloodAlpha = 0f;
+            if (_deathBloodVignetteImage != null)
+            {
+                _deathBloodVignetteImage.color = new Color(1f, 1f, 1f, 0f);
+            }
+            if (_respawnOverlayGroup != null)
+            {
+                _respawnOverlayGroup.alpha = 0f;
+            }
             _hudDimAlpha = 1f;
-            _slotStripVisibleTimer = Mathf.Max(_slotStripVisibleTimer, 2.0f);
-
             if (_bottomLeftHudGroup != null) _bottomLeftHudGroup.alpha = 1f;
             if (_bottomRightHudGroup != null) _bottomRightHudGroup.alpha = 1f;
+        }
 
+        private void EndDeathOverlay()
+        {
+            ForceSnapHideDeathOverlay();
+            _slotStripVisibleTimer = Mathf.Max(_slotStripVisibleTimer, 2.0f);
             ApplyCrosshairAdsVisibility(ResolveEffectiveAdsBlend());
         }
 
@@ -2287,7 +2332,9 @@ namespace TacOps.UI
             float kick;
             switch (weapon)
             {
+                case WeaponId.Chigurh:
                 case WeaponId.M870:  kick = 13.5f; break;
+                case WeaponId.Oryx:
                 case WeaponId.SR7:   kick = 15.0f; break;
                 case WeaponId.HC50:  kick = 13.0f; break;
                 case WeaponId.M1911: kick = 10.5f; break;
@@ -2322,10 +2369,7 @@ namespace TacOps.UI
 
         private void HandleEnemyKilled(KillFeedEntry entry)
         {
-            bool isBotVsBot = entry.ScoreAwarded <= 0
-                && !string.IsNullOrEmpty(entry.KillerName)
-                && !string.Equals(entry.KillerName, "OPERATOR", StringComparison.OrdinalIgnoreCase);
-
+            bool isBotVsBot = entry.ScoreAwarded <= 0;
             if (isBotVsBot)
             {
                 string killer = TacOpsLoc.LocalizeEnemyName(entry.KillerName);
@@ -2333,91 +2377,37 @@ namespace TacOps.UI
                 string botLabel = entry.IsHeadshot
                     ? TacOpsLoc.Format(LocKey.KillBotVsBotHeadshotFormat, killer, botVictim)
                     : TacOpsLoc.Format(LocKey.KillBotVsBotFormat, killer, botVictim);
-                PushKillFeedEntry(botLabel, string.Empty, entry.IsHeadshot, new Color(0.84f, 0.50f, 0.24f, 1f));
+                PushKillFeedEntry(botLabel, string.Empty, entry.IsHeadshot, EncoreUI.RGB(0xA4B1BB, .8f));
                 return;
             }
 
-            _lastKillEventUnscaledTime = Time.unscaledTime;
-            _lastKillScoreAwarded = entry.ScoreAwarded;
-
+            // Score components arrive before the death event. Only this event has the final
+            // total, target and kill type. A grenade can confirm multiple victims in one frame.
             string victim = TacOpsLoc.LocalizeEnemyName(entry.VictimName);
-            string label = entry.IsHeadshot ? TacOpsLoc.Format(LocKey.KillHeadshotFormat, victim) :
-                           entry.IsExplosive ? TacOpsLoc.Format(LocKey.KillBlastFormat, victim) :
-                           entry.IsMelee ? TacOpsLoc.Format(LocKey.KillMeleeFormat, victim) :
-                           TacOpsLoc.Format(LocKey.KillEliminationFormat, victim);
-            int pts = entry.ScoreAwarded > 0 ? entry.ScoreAwarded : (entry.IsHeadshot ? 150 : 100);
-            PushKillFeedEntry(label, $"+{pts}", entry.IsHeadshot, entry.IsHeadshot ? TacOpsPalette.AccentAmber : TacOpsPalette.ThreatCrimson);
-
-            // Also ensure explosion/frag/indirect kills trigger the lower-center kill banner, multi-kill streak & edge pulse!
-            if (_lastKillPopFrame != Time.frameCount)
-            {
-                int streak = AdvanceHudMultiKillStreak();
-                TriggerKillPopBanner(entry.IsHeadshot, entry.IsExplosive, entry.IsMelee, pts, victim, streak);
-                TriggerKillPulseVignette(entry.IsHeadshot ? HitColorHeadshot : HitColorKill, entry.IsHeadshot ? 0.36f : 0.28f, 0.15f);
-            }
+            _lifeEliminations++;
+            string actor = _lifeEliminations >= 3
+                ? TacOpsLoc.Format(LocKey.ScoreStreakFormat, _lifeEliminations)
+                : EncoreUI.L("你", "YOU");
+            string label = $"{actor}   /   {victim}";
+            PushKillFeedEntry(label, string.Empty, entry.IsHeadshot, entry.IsHeadshot ? PrecisionTint : EncoreUI.Gold);
+            ConfirmElimination(entry.IsHeadshot);
         }
 
         private void HandleEnemyArmorBroken(EnemyArmorBreakEvent evt)
         {
-            if (!evt.FromPlayer)
+            if (!evt.FromPlayer || evt.IsKill)
             {
                 return;
             }
 
-            if (_lastArmorBreakBannerFrame == Time.frameCount)
+            if (_lastArmorFeedbackFrame == Time.frameCount)
             {
                 return;
             }
-            _lastArmorBreakBannerFrame = Time.frameCount;
+            _lastArmorFeedbackFrame = Time.frameCount;
 
             TriggerArmorShieldIndicator(isBroken: true);
             TriggerKillPulseVignette(HitColorArmor, 0.20f, 0.11f);
-
-            if (!evt.IsKill && _lastKillPopFrame != Time.frameCount)
-            {
-                string victim = TacOpsLoc.LocalizeEnemyName(evt.TargetName);
-                TriggerArmorBreakBanner(35, victim);
-            }
-        }
-
-        private int AdvanceHudMultiKillStreak(int externalMultiKillOverride = 0)
-        {
-            float now = Time.unscaledTime;
-            if (externalMultiKillOverride > 0)
-            {
-                _hudMultiKillCount = externalMultiKillOverride;
-                _lastHudKillUnscaledTime = now;
-                return _hudMultiKillCount;
-            }
-
-            if (now - _lastHudKillUnscaledTime <= HudMultiKillWindowSeconds)
-            {
-                _hudMultiKillCount++;
-            }
-            else
-            {
-                _hudMultiKillCount = 1;
-            }
-            _lastHudKillUnscaledTime = now;
-            return _hudMultiKillCount;
-        }
-
-        private void HandleScoreAwarded(int points, string reasonLabel)
-        {
-            if (points <= 0 && string.IsNullOrEmpty(reasonLabel)) return;
-
-            // Avoid duplicate toast if OnEnemyKilled just emitted the base kill score in the exact same frame
-            bool isDuplicateBaseKill = (Time.unscaledTime - _lastKillEventUnscaledTime) < 0.05f
-                && points == _lastKillScoreAwarded
-                && (string.IsNullOrEmpty(reasonLabel)
-                    || reasonLabel.IndexOf("ELIM", StringComparison.OrdinalIgnoreCase) >= 0
-                    || reasonLabel.IndexOf("击杀", StringComparison.Ordinal) >= 0);
-            if (isDuplicateBaseKill) return;
-
-            string clean = TacOpsLoc.LocalizeScoreReason(reasonLabel, out bool isHeadshot, out bool isStreak);
-            Color accent = isHeadshot || isStreak ? TacOpsPalette.AccentAmber : TacOpsPalette.FriendlyCyan;
-            string ptsStr = points > 0 ? $"+{points}" : string.Empty;
-            PushKillFeedEntry(clean, ptsStr, isHeadshot, accent);
         }
 
         private void HandleWaveStatusChanged(WaveStatus status)
@@ -2442,15 +2432,6 @@ namespace TacOps.UI
         private void HandleMatchStatsUpdated(MatchStats stats)
         {
             SetScoreDisplay(stats.Score);
-            if (stats.CurrentStreak < 3)
-            {
-                _lastAnnouncedStreak = stats.CurrentStreak;
-            }
-            else if (stats.CurrentStreak > _lastAnnouncedStreak && _currentGameState == GameState.Playing)
-            {
-                _lastAnnouncedStreak = stats.CurrentStreak;
-                PushKillFeedEntry(TacOpsLoc.Format(LocKey.ScoreStreakFormat, stats.CurrentStreak), string.Empty, false, TacOpsPalette.AccentAmber);
-            }
         }
 
         private void HandleHostileShotFired(Vector3 worldOrigin)
@@ -2551,7 +2532,7 @@ namespace TacOps.UI
             if (instant)
             {
                 _hudAlpha = state == GameState.Playing ? 1f : 0f;
-                if (_hudRootGroup != null) _hudRootGroup.alpha = _hudAlpha;
+                if (_hudRootGroup != null) _hudRootGroup.alpha = _isArmoryOpen || (_cachedShellController && _cachedShellController.HasModal) ? 0f : _hudAlpha;
             }
         }
 
@@ -2587,9 +2568,6 @@ namespace TacOps.UI
             _scopeTargetActive = active;
             _scopeTargetAlpha = Mathf.Clamp01(alpha);
             _scopeZoomFactor = zoomFactor > 1.05f ? zoomFactor : 4.0f;
-            _scopeBreathStamina = Mathf.Clamp01(breathStamina);
-            _scopeHoldingBreath = isHoldingBreath;
-            _scopeBreathExhausted = isBreathExhausted;
         }
 
         /// <summary>
@@ -2665,32 +2643,20 @@ namespace TacOps.UI
             if (isKill)
             {
                 _hitmarkerIsKillStyle = true;
-                _hitmarkerColor = HitColorKill;
-                _hitmarkerDuration = 0.38f;
-                _hitmarkerScale = 1.94f;
-                _hitmarkerScaleVel = 5.5f;
-                _hitmarkerTargetScale = 1.16f;
-                _hitmarkerAngleDeg = UnityEngine.Random.Range(-3.6f, 3.6f);
-                _hitmarkerShowOuter = true;
-                _hitmarkerOuterColor = isHeadshot ? Color.Lerp(HitColorKill, HitColorHeadshotOuter, 0.28f) : HitColorKill;
-                _hitmarkerOuterScale = 2.32f;
-                _hitmarkerOuterScaleVel = 8.2f;
-                _hitmarkerOuterTargetScale = 1.34f;
+                _hitmarkerColor = isHeadshot ? PrecisionTint : HitColorKill;
+                _hitmarkerDuration = .26f;
+                _hitmarkerScale = 1.32f;
+                _hitmarkerScaleVel = 0f;
+                _hitmarkerTargetScale = .92f;
+                _hitmarkerAngleDeg = 0;
+                _hitmarkerJitterPx = Vector2.zero;
+                _headshotPopTimer = 0;
 
-                if (isArmorBreak)
-                {
-                    _lastArmorBreakBannerFrame = Time.frameCount;
-                    TriggerArmorShieldIndicator(isBroken: true);
-                }
-
-                int pts = scoreAwarded > 0 ? scoreAwarded : (isHeadshot ? 150 : 100);
-                int streak = AdvanceHudMultiKillStreak(multiKillCount);
-                string localizedVictim = !string.IsNullOrEmpty(targetName) ? TacOpsLoc.LocalizeEnemyName(targetName) : string.Empty;
-                TriggerKillPopBanner(isHeadshot, false, false, pts, localizedVictim, streak);
-                TriggerKillPulseVignette(
-                    isHeadshot ? HitColorHeadshot : HitColorKill,
-                    isHeadshot ? 0.36f : 0.28f,
-                    0.15f);
+                // A fatal shot supersedes the last contact, including a still-visible cracked shield.
+                _lastArmorFeedbackFrame = Time.frameCount;
+                _hitmarkerShowArmorShield = false;
+                _armorShieldTimer = 0f;
+                _killPulseTimer = 0f;
             }
             else if (isHeadshot)
             {
@@ -2708,11 +2674,9 @@ namespace TacOps.UI
 
                 if (isArmorBreak || isHelmetBreak)
                 {
-                    _lastArmorBreakBannerFrame = Time.frameCount;
+                    _lastArmorFeedbackFrame = Time.frameCount;
                     TriggerArmorShieldIndicator(isBroken: true);
                     TriggerKillPulseVignette(HitColorArmor, 0.22f, 0.11f);
-                    string localizedVictim = !string.IsNullOrEmpty(targetName) ? TacOpsLoc.LocalizeEnemyName(targetName) : string.Empty;
-                    TriggerArmorBreakBanner(35, localizedVictim);
                 }
                 else if (isArmorHit)
                 {
@@ -2733,11 +2697,9 @@ namespace TacOps.UI
                 _hitmarkerOuterScaleVel = 7.4f;
                 _hitmarkerOuterTargetScale = 1.26f;
 
-                _lastArmorBreakBannerFrame = Time.frameCount;
+                _lastArmorFeedbackFrame = Time.frameCount;
                 TriggerArmorShieldIndicator(isBroken: true);
                 TriggerKillPulseVignette(HitColorArmor, 0.22f, 0.11f);
-                string localizedVictim = !string.IsNullOrEmpty(targetName) ? TacOpsLoc.LocalizeEnemyName(targetName) : string.Empty;
-                TriggerArmorBreakBanner(35, localizedVictim);
             }
             else if (isArmorHit)
             {
@@ -2779,11 +2741,11 @@ namespace TacOps.UI
                 _hitmarkerRect.gameObject.SetActive(true);
             }
 
-            if (isHeadshot)
+            if (isHeadshot && !isKill)
             {
-                _headshotPopDuration = isKill ? 0.46f : 0.34f;
+                _headshotPopDuration = .34f;
                 _headshotPopTimer = _headshotPopDuration;
-                _headshotPopColor = isKill ? HitColorKill : HitColorHeadshot;
+                _headshotPopColor = HitColorHeadshot;
             }
         }
 
@@ -2822,155 +2784,6 @@ namespace TacOps.UI
         public void TriggerHitmarker(bool isHeadshot, bool isKill)
         {
             ShowHitmarker(isHeadshot, false, isKill, isKill ? (isHeadshot ? 150 : 100) : 0);
-        }
-
-        private void TriggerArmorBreakBanner(int bonusPoints, string targetName)
-        {
-            EnsureKineticFeedbackElements();
-            if (_killPopRoot == null || _killPopGroup == null || _killPopText == null)
-            {
-                return;
-            }
-
-            // Never override an active Kill Banner fired within the last 0.45s
-            if (_killPopTimer > 0.45f && _killPopActiveDuration >= KillPopDuration - 0.05f)
-            {
-                return;
-            }
-
-            _killPopActiveDuration = ArmorBreakPopDuration;
-            _killPopTimer = ArmorBreakPopDuration;
-            _killPopElapsed = 0f;
-            _killPopScale = 1.24f;
-            _killPopScaleVel = 3.2f;
-
-            _killPopText.text = TacOpsLoc.Format(LocKey.KillBannerArmorBreakFormat, bonusPoints);
-            _killPopText.color = HitColorArmorBreak;
-            if (_killPopSubText != null)
-            {
-                _killPopSubText.text = targetName ?? string.Empty;
-                _killPopSubText.color = new Color(0.68f, 0.90f, 0.98f, 0.92f);
-            }
-            if (_killPopEmblemImg != null)
-            {
-                _killPopEmblemImg.sprite = GetOrCreateCrackedShieldSprite();
-                _killPopEmblemImg.color = HitColorArmor;
-            }
-            if (_killPopLeftAccent != null) _killPopLeftAccent.color = HitColorArmor;
-            if (_killPopRightAccent != null) _killPopRightAccent.color = HitColorArmor;
-            if (_killPopBg != null) _killPopBg.color = new Color(0.025f, 0.075f, 0.115f, 0.88f);
-            if (_multiKillPillRoot != null) _multiKillPillRoot.gameObject.SetActive(false);
-
-            _killPopRoot.anchoredPosition = new Vector2(0f, -194f);
-            _killPopRoot.localScale = new Vector3(_killPopScale, _killPopScale, 1f);
-            _killPopGroup.alpha = 1f;
-        }
-
-        private void TriggerKillPopBanner(bool isHeadshot, bool isExplosive, bool isMelee, int points, string targetName, int multiKillCount)
-        {
-            EnsureKineticFeedbackElements();
-            if (_killPopRoot == null || _killPopGroup == null || _killPopText == null)
-            {
-                return;
-            }
-
-            _lastKillPopFrame = Time.frameCount;
-            _killPopActiveDuration = multiKillCount >= 2 ? 1.32f : KillPopDuration;
-            _killPopTimer = _killPopActiveDuration;
-            _killPopElapsed = 0f;
-            _killPopScale = multiKillCount >= 2 ? 1.42f : (isHeadshot ? 1.36f : 1.28f);
-            _killPopScaleVel = 4.2f;
-
-            int safePts = points > 0 ? points : (isHeadshot ? 150 : 100);
-            if (isHeadshot)
-            {
-                _killPopText.text = TacOpsLoc.Format(LocKey.KillBannerHeadshotFormat, safePts);
-            }
-            else if (isExplosive)
-            {
-                _killPopText.text = TacOpsLoc.Format(LocKey.KillBannerBlastFormat, safePts);
-            }
-            else if (isMelee)
-            {
-                _killPopText.text = TacOpsLoc.Format(LocKey.KillBannerMeleeFormat, safePts);
-            }
-            else
-            {
-                _killPopText.text = TacOpsLoc.Format(LocKey.KillBannerElimFormat, safePts);
-            }
-
-            Color accent = isHeadshot ? HitColorHeadshot : HitColorKill;
-            _killPopText.color = isHeadshot ? HitColorHeadshotOuter : HitColorBody;
-            if (_killPopSubText != null)
-            {
-                _killPopSubText.text = !string.IsNullOrEmpty(targetName) ? targetName : string.Empty;
-                _killPopSubText.color = isHeadshot
-                    ? new Color(1.0f, 0.86f, 0.56f, 0.92f)
-                    : new Color(0.86f, 0.89f, 0.94f, 0.90f);
-            }
-            if (_killPopEmblemImg != null)
-            {
-                _killPopEmblemImg.sprite = GetOrCreateBannerEmblemSprite();
-                _killPopEmblemImg.color = accent;
-            }
-            if (_killPopLeftAccent != null) _killPopLeftAccent.color = accent;
-            if (_killPopRightAccent != null) _killPopRightAccent.color = accent;
-            if (_killPopBg != null)
-            {
-                _killPopBg.color = isHeadshot
-                    ? new Color(0.115f, 0.078f, 0.020f, 0.92f)
-                    : new Color(0.120f, 0.026f, 0.034f, 0.92f);
-            }
-
-            if (_multiKillPillRoot != null && _multiKillPillText != null)
-            {
-                if (multiKillCount >= 2)
-                {
-                    _multiKillPillRoot.gameObject.SetActive(true);
-                    string streakLabel;
-                    Color pillAccent;
-                    if (multiKillCount == 2)
-                    {
-                        streakLabel = TacOpsLoc.Get(LocKey.MultiKillDouble);
-                        pillAccent = new Color(1.00f, 0.78f, 0.22f, 1f);
-                    }
-                    else if (multiKillCount == 3)
-                    {
-                        streakLabel = TacOpsLoc.Get(LocKey.MultiKillTriple);
-                        pillAccent = new Color(1.00f, 0.54f, 0.14f, 1f);
-                    }
-                    else if (multiKillCount == 4)
-                    {
-                        streakLabel = TacOpsLoc.Get(LocKey.MultiKillQuad);
-                        pillAccent = new Color(1.00f, 0.30f, 0.16f, 1f);
-                    }
-                    else if (multiKillCount == 5)
-                    {
-                        streakLabel = TacOpsLoc.Get(LocKey.MultiKillPenta);
-                        pillAccent = new Color(1.00f, 0.16f, 0.22f, 1f);
-                    }
-                    else
-                    {
-                        streakLabel = $"{TacOpsLoc.Get(LocKey.MultiKillGodlike)} \u00D7{multiKillCount}";
-                        pillAccent = new Color(1.00f, 0.84f, 0.28f, 1f);
-                    }
-
-                    _multiKillPillText.text = streakLabel;
-                    _multiKillPillText.color = pillAccent;
-                    if (_multiKillPillBg != null)
-                    {
-                        _multiKillPillBg.color = new Color(pillAccent.r * 0.18f, pillAccent.g * 0.10f, pillAccent.b * 0.08f, 0.92f);
-                    }
-                }
-                else
-                {
-                    _multiKillPillRoot.gameObject.SetActive(false);
-                }
-            }
-
-            _killPopRoot.anchoredPosition = new Vector2(0f, -196f);
-            _killPopRoot.localScale = new Vector3(_killPopScale, _killPopScale, 1f);
-            _killPopGroup.alpha = 1f;
         }
 
         private void EnsureKineticFeedbackElements()
@@ -3077,169 +2890,7 @@ namespace TacOps.UI
                 TacOpsLayers.SetLayerRecursively(tickGo, TacOpsLayers.UI);
             }
 
-            // 3. Sleek Animated Lower-Center Kill / Armor-Break Banner + Multi-Kill Streak Pill (Y = -194..-176)
-            if (_killPopRoot == null)
-            {
-                TMP_FontAsset bannerFont = ResolveHudFont();
-                GameObject popGo = new GameObject("KillConfirmPopBadge", typeof(RectTransform), typeof(CanvasGroup));
-                popGo.transform.SetParent(hudContainer, false);
-                _killPopRoot = (RectTransform)popGo.transform;
-                _killPopRoot.anchorMin = new Vector2(0.5f, 0.5f);
-                _killPopRoot.anchorMax = new Vector2(0.5f, 0.5f);
-                _killPopRoot.pivot = new Vector2(0.5f, 0.5f);
-                _killPopRoot.anchoredPosition = new Vector2(0f, -194f);
-                _killPopRoot.sizeDelta = new Vector2(276f, 44f);
-
-                _killPopGroup = popGo.GetComponent<CanvasGroup>();
-                _killPopGroup.alpha = 0f;
-                _killPopGroup.blocksRaycasts = false;
-                _killPopGroup.interactable = false;
-
-                Sprite barSprite = _assets != null ? _assets.BarTac : null;
-
-                GameObject bgGo = new GameObject("Bg", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-                bgGo.transform.SetParent(popGo.transform, false);
-                RectTransform bgRt = (RectTransform)bgGo.transform;
-                bgRt.anchorMin = Vector2.zero;
-                bgRt.anchorMax = Vector2.one;
-                bgRt.offsetMin = Vector2.zero;
-                bgRt.offsetMax = Vector2.zero;
-                _killPopBg = bgGo.GetComponent<UnityEngine.UI.Image>();
-                _killPopBg.sprite = barSprite;
-                _killPopBg.type = barSprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
-                _killPopBg.color = new Color(0.12f, 0.028f, 0.036f, 0.90f);
-                _killPopBg.raycastTarget = false;
-
-                GameObject leftTickGo = new GameObject("LeftAccent", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-                leftTickGo.transform.SetParent(popGo.transform, false);
-                RectTransform ltRt = (RectTransform)leftTickGo.transform;
-                ltRt.anchorMin = new Vector2(0f, 0.12f);
-                ltRt.anchorMax = new Vector2(0f, 0.88f);
-                ltRt.pivot = new Vector2(0f, 0.5f);
-                ltRt.anchoredPosition = new Vector2(3f, 0f);
-                ltRt.sizeDelta = new Vector2(4f, 0f);
-                _killPopLeftAccent = leftTickGo.GetComponent<UnityEngine.UI.Image>();
-                _killPopLeftAccent.sprite = barSprite;
-                _killPopLeftAccent.color = HitColorKill;
-                _killPopLeftAccent.raycastTarget = false;
-
-                GameObject rightTickGo = new GameObject("RightAccent", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-                rightTickGo.transform.SetParent(popGo.transform, false);
-                RectTransform rtRt = (RectTransform)rightTickGo.transform;
-                rtRt.anchorMin = new Vector2(1f, 0.12f);
-                rtRt.anchorMax = new Vector2(1f, 0.88f);
-                rtRt.pivot = new Vector2(1f, 0.5f);
-                rtRt.anchoredPosition = new Vector2(-3f, 0f);
-                rtRt.sizeDelta = new Vector2(4f, 0f);
-                _killPopRightAccent = rightTickGo.GetComponent<UnityEngine.UI.Image>();
-                _killPopRightAccent.sprite = barSprite;
-                _killPopRightAccent.color = HitColorKill;
-                _killPopRightAccent.raycastTarget = false;
-
-                GameObject emblemGo = new GameObject("Emblem", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-                emblemGo.transform.SetParent(popGo.transform, false);
-                RectTransform emRt = (RectTransform)emblemGo.transform;
-                emRt.anchorMin = new Vector2(0f, 0.5f);
-                emRt.anchorMax = new Vector2(0f, 0.5f);
-                emRt.pivot = new Vector2(0f, 0.5f);
-                emRt.anchoredPosition = new Vector2(14f, 0f);
-                emRt.sizeDelta = new Vector2(22f, 22f);
-                _killPopEmblemImg = emblemGo.GetComponent<UnityEngine.UI.Image>();
-                _killPopEmblemImg.sprite = GetOrCreateBannerEmblemSprite();
-                _killPopEmblemImg.preserveAspect = true;
-                _killPopEmblemImg.color = HitColorKill;
-                _killPopEmblemImg.raycastTarget = false;
-
-                GameObject txtGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
-                txtGo.transform.SetParent(popGo.transform, false);
-                RectTransform txtRt = (RectTransform)txtGo.transform;
-                txtRt.anchorMin = new Vector2(0f, 0.42f);
-                txtRt.anchorMax = new Vector2(1f, 0.96f);
-                txtRt.offsetMin = new Vector2(40f, 0f);
-                txtRt.offsetMax = new Vector2(-14f, 0f);
-                TextMeshProUGUI tmp = txtGo.GetComponent<TextMeshProUGUI>();
-                if (bannerFont != null) tmp.font = bannerFont;
-                tmp.fontSize = 19f;
-                tmp.fontStyle = FontStyles.Bold;
-                tmp.alignment = TextAlignmentOptions.Center;
-                tmp.characterSpacing = 1.6f;
-                tmp.color = HitColorBody;
-                tmp.raycastTarget = false;
-                tmp.textWrappingMode = TextWrappingModes.NoWrap;
-                tmp.overflowMode = TextOverflowModes.Overflow;
-                tmp.text = string.Empty;
-                UnityEngine.UI.Shadow kpShadow = txtGo.AddComponent<UnityEngine.UI.Shadow>();
-                kpShadow.effectColor = new Color(0.01f, 0.015f, 0.025f, 0.94f);
-                kpShadow.effectDistance = new Vector2(1.4f, -1.4f);
-                kpShadow.useGraphicAlpha = true;
-                _killPopText = tmp;
-
-                GameObject subGo = new GameObject("SubLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
-                subGo.transform.SetParent(popGo.transform, false);
-                RectTransform subRt = (RectTransform)subGo.transform;
-                subRt.anchorMin = new Vector2(0f, 0.04f);
-                subRt.anchorMax = new Vector2(1f, 0.44f);
-                subRt.offsetMin = new Vector2(40f, 0f);
-                subRt.offsetMax = new Vector2(-14f, 0f);
-                TextMeshProUGUI subTmp = subGo.GetComponent<TextMeshProUGUI>();
-                if (bannerFont != null) subTmp.font = bannerFont;
-                subTmp.fontSize = 12.5f;
-                subTmp.fontStyle = FontStyles.Bold;
-                subTmp.alignment = TextAlignmentOptions.Center;
-                subTmp.characterSpacing = 1.1f;
-                subTmp.color = new Color(0.86f, 0.90f, 0.95f, 0.90f);
-                subTmp.raycastTarget = false;
-                subTmp.textWrappingMode = TextWrappingModes.NoWrap;
-                subTmp.overflowMode = TextOverflowModes.Overflow;
-                subTmp.text = string.Empty;
-                UnityEngine.UI.Shadow subShadow = subGo.AddComponent<UnityEngine.UI.Shadow>();
-                subShadow.effectColor = new Color(0.01f, 0.015f, 0.025f, 0.90f);
-                subShadow.effectDistance = new Vector2(1.1f, -1.1f);
-                subShadow.useGraphicAlpha = true;
-                _killPopSubText = subTmp;
-
-                // Escalating Multi-Kill Streak Callout Pill mounted cleanly above main banner (双杀/三杀/四杀/五杀/超神连杀)
-                GameObject mkGo = new GameObject("MultiKillPill", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-                mkGo.transform.SetParent(popGo.transform, false);
-                _multiKillPillRoot = (RectTransform)mkGo.transform;
-                _multiKillPillRoot.anchorMin = new Vector2(0.5f, 1f);
-                _multiKillPillRoot.anchorMax = new Vector2(0.5f, 1f);
-                _multiKillPillRoot.pivot = new Vector2(0.5f, 0f);
-                _multiKillPillRoot.anchoredPosition = new Vector2(0f, 4f);
-                _multiKillPillRoot.sizeDelta = new Vector2(168f, 22f);
-                _multiKillPillBg = mkGo.GetComponent<UnityEngine.UI.Image>();
-                _multiKillPillBg.sprite = barSprite;
-                _multiKillPillBg.type = barSprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
-                _multiKillPillBg.color = new Color(0.18f, 0.08f, 0.02f, 0.92f);
-                _multiKillPillBg.raycastTarget = false;
-
-                GameObject mkTxtGo = new GameObject("MultiKillLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
-                mkTxtGo.transform.SetParent(mkGo.transform, false);
-                RectTransform mkTxtRt = (RectTransform)mkTxtGo.transform;
-                mkTxtRt.anchorMin = Vector2.zero;
-                mkTxtRt.anchorMax = Vector2.one;
-                mkTxtRt.offsetMin = new Vector2(8f, 0f);
-                mkTxtRt.offsetMax = new Vector2(-8f, 0f);
-                TextMeshProUGUI mkTmp = mkTxtGo.GetComponent<TextMeshProUGUI>();
-                if (bannerFont != null) mkTmp.font = bannerFont;
-                mkTmp.fontSize = 14f;
-                mkTmp.fontStyle = FontStyles.Bold;
-                mkTmp.alignment = TextAlignmentOptions.Center;
-                mkTmp.characterSpacing = 2.0f;
-                mkTmp.color = HitColorHeadshotOuter;
-                mkTmp.raycastTarget = false;
-                mkTmp.textWrappingMode = TextWrappingModes.NoWrap;
-                mkTmp.overflowMode = TextOverflowModes.Overflow;
-                mkTmp.text = string.Empty;
-                UnityEngine.UI.Shadow mkShadow = mkTxtGo.AddComponent<UnityEngine.UI.Shadow>();
-                mkShadow.effectColor = new Color(0.01f, 0.015f, 0.025f, 0.94f);
-                mkShadow.effectDistance = new Vector2(1.2f, -1.2f);
-                mkShadow.useGraphicAlpha = true;
-                _multiKillPillText = mkTmp;
-                mkGo.SetActive(false);
-
-                TacOpsLayers.SetLayerRecursively(popGo, TacOpsLayers.UI);
-            }
+            MountElimination(hudContainer);
         }
 
         private static float SmoothStep01(float edge0, float edge1, float x)
@@ -3368,36 +3019,6 @@ namespace TacOps.UI
             return Mathf.Max(topCap, Mathf.Max(sideDist, botCap));
         }
 
-        private static Sprite GetOrCreateBannerEmblemSprite()
-        {
-            if (s_ProceduralBannerEmblemSprite != null) return s_ProceduralBannerEmblemSprite;
-            const int size = 48;
-            s_ProceduralBannerEmblemTex = new Texture2D(size, size, TextureFormat.RGBA32, false)
-            {
-                name = "UI_KillBannerEmblem_Procedural",
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear
-            };
-            Color[] px = new Color[size * size];
-            for (int y = 0; y < size; y++)
-            {
-                float ny = ((y + 0.5f) / size) * 2f - 1f;
-                for (int x = 0; x < size; x++)
-                {
-                    float nx = ((x + 0.5f) / size) * 2f - 1f;
-                    float d = Mathf.Abs(nx) + Mathf.Abs(ny);
-                    float outerRing = SmoothStep01(0.56f, 0.64f, d) * (1f - SmoothStep01(0.84f, 0.92f, d));
-                    float core = 1f - SmoothStep01(0.28f, 0.36f, d);
-                    px[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(Mathf.Max(outerRing, core)));
-                }
-            }
-            s_ProceduralBannerEmblemTex.SetPixels(px);
-            s_ProceduralBannerEmblemTex.Apply(false, true);
-            s_ProceduralBannerEmblemSprite = Sprite.Create(s_ProceduralBannerEmblemTex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
-            s_ProceduralBannerEmblemSprite.name = "UI_KillBannerEmblem_Sprite";
-            return s_ProceduralBannerEmblemSprite;
-        }
-
         private static Sprite GetOrCreateKillPulseVignetteSprite()
         {
             if (s_ProceduralKillPulseVigSprite != null) return s_ProceduralKillPulseVigSprite;
@@ -3443,8 +3064,8 @@ namespace TacOps.UI
             for (int x = 0; x < width; x++)
             {
                 float u = (x + 0.5f) / width;
-                float left = SmoothStep01(0.0f, 0.19f, u);
-                float right = 1f - SmoothStep01(0.81f, 1.0f, u);
+                float left = SmoothStep01(0.0f, 0.11f, u);
+                float right = 1f - SmoothStep01(0.89f, 1.0f, u);
                 Color c = new Color(1f, 1f, 1f, left * right);
                 for (int y = 0; y < height; y++)
                 {
@@ -3474,7 +3095,7 @@ namespace TacOps.UI
             for (int x = 0; x < width; x++)
             {
                 float u = (x + 0.5f) / width;
-                float a = 1f - SmoothStep01(0.50f, 1.0f, u);
+                float a = 1f - SmoothStep01(0.76f, 1.0f, u);
                 Color c = new Color(1f, 1f, 1f, a);
                 for (int y = 0; y < height; y++)
                 {
@@ -3504,7 +3125,7 @@ namespace TacOps.UI
             for (int x = 0; x < width; x++)
             {
                 float u = (x + 0.5f) / width;
-                float a = SmoothStep01(0.0f, 0.50f, u);
+                float a = SmoothStep01(0.0f, 0.24f, u);
                 Color c = new Color(1f, 1f, 1f, a);
                 for (int y = 0; y < height; y++)
                 {
@@ -3555,13 +3176,11 @@ namespace TacOps.UI
 
         private void ResetMinimalistIntroTimers()
         {
-            _introObjectiveHintTimer = IntroObjectiveHintSeconds;
-            _introKeyHintsTimer = IntroKeyHintsSeconds;
-            _slotStripVisibleTimer = WeaponSlotStripHoldSeconds;
-            _slotStripCurrentAlpha = 1f;
-            if (_objectiveHintGroup != null) _objectiveHintGroup.alpha = 1f;
-            if (_keyHintsGroup != null) _keyHintsGroup.alpha = 1f;
-            if (_weaponSlotStripGroup != null) _weaponSlotStripGroup.alpha = 1f;
+            _slotStripVisibleTimer = 0f;
+            _slotStripCurrentAlpha = 0f;
+            if (_objectiveHintGroup != null) _objectiveHintGroup.alpha = 0f;
+            if (_keyHintsGroup != null) _keyHintsGroup.alpha = 0f;
+            if (_weaponSlotStripGroup != null) _weaponSlotStripGroup.alpha = 0f;
         }
 
         private void ApplyMinimalistHudStyling()
@@ -3610,16 +3229,61 @@ namespace TacOps.UI
                 }
             }
 
-            // 5. Slim spawn protection badge
+            // 5. High-contrast Spawn Protection pill backdrop (100% legible over bright daylight clouds in CN & EN)
             if (_spawnInvulnGroup != null)
             {
-                AssignGradientSprite(_spawnInvulnGroup.GetComponent<UnityEngine.UI.Image>(), centerGrad, new Color(0.045f, 0.135f, 0.195f, 0.48f));
+                UnityEngine.UI.Image invBg = _spawnInvulnGroup.GetComponent<UnityEngine.UI.Image>();
+                if (invBg != null)
+                {
+                    Sprite barSp = _assets != null ? _assets.BarTac : null;
+                    invBg.sprite = barSp;
+                    invBg.type = barSp != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+                    invBg.color = new Color(0.020f, 0.045f, 0.080f, 0.90f);
+                }
                 _spawnInvulnRect = _spawnInvulnGroup.transform as RectTransform;
+                if (_spawnInvulnRect != null)
+                {
+                    _spawnInvulnRect.sizeDelta = new Vector2(Mathf.Max(_spawnInvulnRect.sizeDelta.x, 316f), Mathf.Max(_spawnInvulnRect.sizeDelta.y, 34f));
+                    if (_spawnInvulnRect.Find("TopCyanAccent") == null)
+                    {
+                        GameObject accGo = new GameObject("TopCyanAccent", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                        accGo.transform.SetParent(_spawnInvulnRect, false);
+                        RectTransform accRt = (RectTransform)accGo.transform;
+                        accRt.anchorMin = new Vector2(0f, 1f);
+                        accRt.anchorMax = new Vector2(1f, 1f);
+                        accRt.pivot = new Vector2(0.5f, 1f);
+                        accRt.anchoredPosition = Vector2.zero;
+                        accRt.sizeDelta = new Vector2(0f, 2.5f);
+                        UnityEngine.UI.Image accImg = accGo.GetComponent<UnityEngine.UI.Image>();
+                        accImg.color = TacOpsPalette.FriendlyCyan;
+                        accImg.raycastTarget = false;
+                        TacOpsLayers.SetLayerRecursively(accGo, TacOpsLayers.UI);
+                    }
+                }
+                if (_spawnInvulnText != null)
+                {
+                    _spawnInvulnText.fontSize = 16.5f;
+                    _spawnInvulnText.fontSizeMin = 13.5f;
+                    _spawnInvulnText.fontSizeMax = 17.0f;
+                    _spawnInvulnText.fontStyle = FontStyles.Bold;
+                    _spawnInvulnText.color = new Color(0.94f, 0.99f, 1.00f, 1f);
+                    if (_spawnInvulnText.GetComponent<UnityEngine.UI.Outline>() == null)
+                    {
+                        UnityEngine.UI.Outline ol = _spawnInvulnText.gameObject.AddComponent<UnityEngine.UI.Outline>();
+                        ol.effectColor = new Color(0.01f, 0.02f, 0.04f, 0.95f);
+                        ol.effectDistance = new Vector2(1.2f, -1.2f);
+                    }
+                }
             }
 
             // 6. Wave notification banner backdrop
             if (_bannerRect != null)
             {
+                if (!_hasBannerDefaultY)
+                {
+                    _bannerDefaultY = _bannerRect.anchoredPosition.y;
+                    _hasBannerDefaultY = true;
+                }
                 Transform bannerBgTf = _bannerRect.Find("BannerBg");
                 if (bannerBgTf != null)
                 {
@@ -3656,6 +3320,37 @@ namespace TacOps.UI
                 if (keyHintTf != null)
                 {
                     _keyHintsGroup = EnsureNonBlockingCanvasGroup(keyHintTf.gameObject);
+                    if (keyHintTf is RectTransform khRt)
+                    {
+                        khRt.sizeDelta = new Vector2(Mathf.Max(khRt.sizeDelta.x, 700f), 26f);
+                        khRt.anchoredPosition = new Vector2(-2f, -4f);
+                        if (khRt.Find("KeyHintsBackdrop") == null)
+                        {
+                            GameObject bgGo = new GameObject("KeyHintsBackdrop", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                            bgGo.transform.SetParent(khRt, false);
+                            bgGo.transform.SetAsFirstSibling();
+                            RectTransform bgRt = (RectTransform)bgGo.transform;
+                            bgRt.anchorMin = Vector2.zero;
+                            bgRt.anchorMax = Vector2.one;
+                            bgRt.offsetMin = new Vector2(-10f, -2f);
+                            bgRt.offsetMax = new Vector2(6f, 2f);
+                            UnityEngine.UI.Image bgImg = bgGo.GetComponent<UnityEngine.UI.Image>();
+                            bgImg.sprite = _assets != null ? _assets.BarTac : null;
+                            bgImg.type = bgImg.sprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+                            bgImg.color = new Color(0.022f, 0.036f, 0.056f, 0.72f);
+                            bgImg.raycastTarget = false;
+                            TacOpsLayers.SetLayerRecursively(bgGo, TacOpsLayers.UI);
+                        }
+                    }
+                    TMP_Text khTmp = keyHintTf.GetComponent<TMP_Text>();
+                    if (khTmp != null)
+                    {
+                        khTmp.enableAutoSizing = true;
+                        khTmp.fontSize = 14.5f;
+                        khTmp.fontSizeMin = 13.0f;
+                        khTmp.fontSizeMax = 15.0f;
+                        khTmp.color = new Color(0.90f, 0.94f, 0.98f, 0.96f);
+                    }
                 }
                 if (_weaponCardBg.transform.parent != null)
                 {
@@ -3714,7 +3409,6 @@ namespace TacOps.UI
             {
                 AssignGradientSprite(_reloadWarningBg, rtlGrad, new Color(0.035f, 0.052f, 0.078f, 0.56f));
                 _reloadWarningRect = _reloadWarningBg.rectTransform;
-                _reloadWarnBottomAnchored = _reloadWarningRect != null && _reloadWarningRect.anchorMin.y < 0.5f;
             }
 
             // 10. Top-right sleek killfeed gradient rows
@@ -3740,142 +3434,78 @@ namespace TacOps.UI
                 }
             }
 
-            // 12. Soft feathered wide ribbon behind lower-center kill banner (keeps core dark & legible over sunlit props)
-            if (_killPopBg != null)
+            ResetMinimalistIntroTimers();
+        }
+
+        private bool IsKillhouseClearHudLayoutActive()
+        {
+            return (_killhouseClearRoot != null && _killhouseClearRoot.activeSelf)
+                || (_hasKillhouseClearState && _killhouseClearState.IsActive)
+                || TacOpsMatchSettings.IsKillhouseClearMode;
+        }
+
+        private float ComputeNotificationBannerTargetY()
+        {
+            if (!_hasBannerDefaultY && _bannerRect != null)
             {
-                _killPopBg.sprite = centerGrad;
-                _killPopBg.type = UnityEngine.UI.Image.Type.Simple;
-            }
-            if (_killPopRoot != null)
-            {
-                _killPopRoot.sizeDelta = new Vector2(332f, 44f);
-            }
-            if (_killPopLeftAccent != null)
-            {
-                RectTransform lt = _killPopLeftAccent.rectTransform;
-                lt.anchoredPosition = new Vector2(32f, 0f);
-                lt.sizeDelta = new Vector2(2f, 0f);
-            }
-            if (_killPopRightAccent != null)
-            {
-                RectTransform rt = _killPopRightAccent.rectTransform;
-                rt.anchoredPosition = new Vector2(-32f, 0f);
-                rt.sizeDelta = new Vector2(2f, 0f);
-            }
-            if (_killPopEmblemImg != null)
-            {
-                _killPopEmblemImg.rectTransform.anchoredPosition = new Vector2(44f, 0f);
-            }
-            if (_killPopText != null)
-            {
-                _killPopText.rectTransform.offsetMin = new Vector2(68f, 0f);
-                _killPopText.rectTransform.offsetMax = new Vector2(-38f, 0f);
-            }
-            if (_killPopSubText != null)
-            {
-                _killPopSubText.rectTransform.offsetMin = new Vector2(68f, 0f);
-                _killPopSubText.rectTransform.offsetMax = new Vector2(-38f, 0f);
-            }
-            if (_multiKillPillBg != null)
-            {
-                _multiKillPillBg.sprite = centerGrad;
-                _multiKillPillBg.type = UnityEngine.UI.Image.Type.Simple;
+                _bannerDefaultY = _bannerRect.anchoredPosition.y;
+                _hasBannerDefaultY = true;
             }
 
-            ResetMinimalistIntroTimers();
+            if (!IsKillhouseClearHudLayoutActive())
+            {
+                return _bannerDefaultY;
+            }
+
+            // Place cleanly below KillhouseClearHudRoot's counter strip (PillRooms bottom = -166)
+            float targetY = -182f;
+            if (_clearSplitGroup != null && _clearSplitGroup.alpha > 0.05f)
+            {
+                targetY = Mathf.Min(targetY, -210f);
+            }
+            if (_spawnInvulnGroup != null && _spawnInvulnGroup.alpha > 0.05f)
+            {
+                targetY = Mathf.Min(targetY, -222f);
+            }
+            return targetY;
+        }
+
+        private void SyncNotificationBannerPosition(float dt, bool snap)
+        {
+            if (_bannerRect == null) return;
+            float targetY = ComputeNotificationBannerTargetY();
+            Vector2 pos = _bannerRect.anchoredPosition;
+            if (Mathf.Abs(pos.y - targetY) <= 0.1f) return;
+
+            bool shouldSnap = snap
+                || (_bannerGroup != null && _bannerGroup.alpha <= 0.01f)
+                || Mathf.Abs(pos.y - targetY) > 40f;
+            pos.y = shouldSnap ? targetY : Mathf.MoveTowards(pos.y, targetY, dt * 360f);
+            _bannerRect.anchoredPosition = pos;
         }
 
         private void UpdateMinimalistAutoFades(float dt)
         {
             bool activeCombat = _currentGameState == GameState.Playing && !_isDeathOverlayActive;
+            bool clearHudActive = IsKillhouseClearHudLayoutActive();
 
-            // Intro objective hint (fades out cleanly after 5.5s; stays visible during Wave intermissions)
-            float objAlpha = 0f;
-            if (_objectiveHintGroup != null)
+            if (_objectiveHintGroup)
+                _objectiveHintGroup.alpha = !clearHudActive && !_hasFfaState && _waveState.IsIntermission ? 1f : 0f;
+
+            if (_spawnInvulnGroup)
             {
-                bool forceWaveIntermission = !_hasFfaState && _waveState.IsIntermission;
-                if (forceWaveIntermission)
-                {
-                    objAlpha = 1f;
-                }
-                else
-                {
-                    if (activeCombat && !_isArmoryOpen && _introObjectiveHintTimer > 0f)
-                    {
-                        _introObjectiveHintTimer = Mathf.Max(0f, _introObjectiveHintTimer - dt);
-                    }
-                    objAlpha = Mathf.Clamp01(_introObjectiveHintTimer / 1.0f);
-                }
-                _objectiveHintGroup.alpha = objAlpha;
+                if (!_spawnInvulnRect) _spawnInvulnRect = (RectTransform)_spawnInvulnGroup.transform;
+                _spawnInvulnRect.anchoredPosition = new Vector2(0, clearHudActive ? -119f : -72f);
             }
 
-            // Nudge spawn invulnerability badge up tightly beneath compass bearing once intro hint fades
-            if (_spawnInvulnRect != null && _spawnInvulnGroup != null && _spawnInvulnGroup.alpha > 0.001f)
-            {
-                float targetY = Mathf.Lerp(-54f, -78f, objAlpha);
-                Vector2 pos = _spawnInvulnRect.anchoredPosition;
-                if (Mathf.Abs(pos.y - targetY) > 0.1f)
-                {
-                    pos.y = Mathf.MoveTowards(pos.y, targetY, dt * 140f);
-                    _spawnInvulnRect.anchoredPosition = pos;
-                }
-            }
-
-            // Bottom-right footer hotkey hints (auto-fades out cleanly after 6.5s)
-            if (_keyHintsGroup != null)
-            {
-                if (activeCombat && !_isArmoryOpen && _introKeyHintsTimer > 0f)
-                {
-                    _introKeyHintsTimer = Mathf.Max(0f, _introKeyHintsTimer - dt);
-                }
-                _keyHintsGroup.alpha = _isArmoryOpen ? 0.78f : Mathf.Clamp01(_introKeyHintsTimer / 1.2f);
-            }
-
-            // Minimalist 3-slot loadout strip (calmly readable at 0.80 alpha; brightens to 1.0 on deploy/swap/pickup/drop/armory)
-            if (_weaponSlotStripGroup != null)
-            {
-                bool isThreeSlot = _weaponSlotChips != null && _weaponSlotChips.Length == LoadoutSlotRules.SlotCount;
-                float targetStripAlpha;
-                if (_isArmoryOpen)
-                {
-                    targetStripAlpha = 0.96f;
-                }
-                else if (isThreeSlot)
-                {
-                    if (activeCombat && _slotStripVisibleTimer > 0f)
-                    {
-                        _slotStripVisibleTimer = Mathf.Max(0f, _slotStripVisibleTimer - dt);
-                    }
-                    float highlightT = Mathf.Clamp01(_slotStripVisibleTimer / 0.45f);
-                    float baseAlpha = Mathf.Lerp(SlotStripRestingAlpha, 1.0f, highlightT);
-                    targetStripAlpha = Mathf.Lerp(baseAlpha, 0.16f, _scopeOverlayAlpha);
-                }
-                else
-                {
-                    if (activeCombat && _slotStripVisibleTimer > 0f)
-                    {
-                        _slotStripVisibleTimer = Mathf.Max(0f, _slotStripVisibleTimer - dt);
-                    }
-                    targetStripAlpha = Mathf.Clamp01(_slotStripVisibleTimer / 0.40f);
-                }
-
-                float speed = targetStripAlpha > _slotStripCurrentAlpha ? 10.0f : 3.2f;
-                _slotStripCurrentAlpha = Mathf.MoveTowards(_slotStripCurrentAlpha, targetStripAlpha, dt * speed);
-                _weaponSlotStripGroup.alpha = _slotStripCurrentAlpha;
-
-                if (_reloadWarningRect != null && _reloadWarnBottomAnchored)
-                {
-                    float targetWarnY = isThreeSlot
-                        ? 140f
-                        : Mathf.Lerp(108f, 152f, _slotStripCurrentAlpha);
-                    Vector2 wPos = _reloadWarningRect.anchoredPosition;
-                    if (Mathf.Abs(wPos.y - targetWarnY) > 0.1f)
-                    {
-                        wPos.y = targetWarnY;
-                        _reloadWarningRect.anchoredPosition = wPos;
-                    }
-                }
-            }
+            // Show inventory only when it changes. Never compete with reload warnings.
+            if (activeCombat && !_isArmoryOpen)
+                _slotStripVisibleTimer = Mathf.Max(0f, _slotStripVisibleTimer - dt);
+            bool stripAllowed = activeCombat && !_isArmoryOpen && !_weaponState.IsReloading
+                && !_weaponState.LowAmmo && !_weaponState.EmptyAmmo && _scopeOverlayAlpha < .08f;
+            float target = stripAllowed ? Mathf.Clamp01(_slotStripVisibleTimer / .35f) : 0f;
+            _slotStripCurrentAlpha = Mathf.MoveTowards(_slotStripCurrentAlpha, target, dt * 9f);
+            if (_weaponSlotStripGroup) _weaponSlotStripGroup.alpha = _slotStripCurrentAlpha;
         }
 
         private void EnsureWorldDamagePopup()
@@ -4313,8 +3943,6 @@ namespace TacOps.UI
 
             Transform hudRoot = _hudRootGroup != null ? _hudRootGroup.transform : transform;
             TMP_FontAsset hudFont = ResolveHudFont();
-            Sprite barSprite = _assets != null ? _assets.BarTac : null;
-            Sprite panelSprite = _assets != null && _assets.PanelChamfer != null ? _assets.PanelChamfer : barSprite;
 
             // Minimal PiP Optical Scope Telemetry Container: ZERO full-screen black surround, ZERO aperture mask,
             // ZERO UI reticle (magnified view, etched mil-dot crosshair & eye-relief shadow render natively on the 3D PiP lens!).
@@ -4343,113 +3971,16 @@ namespace TacOps.UI
             _scopeTelemetryRootRect.anchoredPosition = Vector2.zero;
             _scopeTelemetryRootRect.sizeDelta = new Vector2(1080f, 1080f);
 
-            // Compact translucent lower-center pill: [ 4.0X [B] | [Shift] 屏息稳镜 + Steadiness Bar ]
-            GameObject pillGo = new GameObject("ScopeTelemetryPill", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            pillGo.transform.SetParent(telRootGo.transform, false);
-            RectTransform pillRt = (RectTransform)pillGo.transform;
-            pillRt.anchorMin = new Vector2(0.5f, 0.5f);
-            pillRt.anchorMax = new Vector2(0.5f, 0.5f);
-            pillRt.pivot = new Vector2(0.5f, 0.5f);
-            pillRt.anchoredPosition = new Vector2(0f, -428f);
-            pillRt.sizeDelta = new Vector2(316f, 40f);
-            UnityEngine.UI.Image pillBg = pillGo.GetComponent<UnityEngine.UI.Image>();
-            pillBg.sprite = panelSprite;
-            pillBg.type = panelSprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
-            pillBg.color = new Color(0.039f, 0.059f, 0.086f, 0.74f);
-            pillBg.raycastTarget = false;
-
-            // Left segment: Crisp Variable Zoom Readout ("4.0X [B]" / "8.0X [B]")
-            GameObject zoomGo = new GameObject("ScopeZoomBadge", typeof(RectTransform), typeof(TextMeshProUGUI));
-            zoomGo.transform.SetParent(pillGo.transform, false);
-            RectTransform zRt = (RectTransform)zoomGo.transform;
-            zRt.anchorMin = new Vector2(0f, 0f);
-            zRt.anchorMax = new Vector2(0f, 1f);
-            zRt.pivot = new Vector2(0f, 0.5f);
-            zRt.anchoredPosition = new Vector2(14f, 0f);
-            zRt.sizeDelta = new Vector2(96f, 0f);
-            TextMeshProUGUI zTmp = zoomGo.GetComponent<TextMeshProUGUI>();
-            if (hudFont != null) zTmp.font = hudFont;
-            zTmp.fontSize = 15.5f;
-            zTmp.fontStyle = FontStyles.Bold;
-            zTmp.characterSpacing = 1.1f;
-            zTmp.alignment = TextAlignmentOptions.MidlineLeft;
-            zTmp.color = new Color(0.847f, 0.886f, 0.925f, 0.94f);
-            zTmp.text = "4.0X [B]";
-            zTmp.raycastTarget = false;
-            zTmp.textWrappingMode = TextWrappingModes.NoWrap;
-            _scopeZoomBadgeText = zTmp;
-
-            // Subtle vertical divider between zoom readout & hold-breath steadiness bar
-            GameObject divGo = new GameObject("ScopeTelemetryDivider", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            divGo.transform.SetParent(pillGo.transform, false);
-            RectTransform divRt = (RectTransform)divGo.transform;
-            divRt.anchorMin = new Vector2(0f, 0.22f);
-            divRt.anchorMax = new Vector2(0f, 0.78f);
-            divRt.pivot = new Vector2(0.5f, 0.5f);
-            divRt.anchoredPosition = new Vector2(114f, 0f);
-            divRt.sizeDelta = new Vector2(1.5f, 0f);
-            UnityEngine.UI.Image divImg = divGo.GetComponent<UnityEngine.UI.Image>();
-            divImg.sprite = barSprite;
-            divImg.color = new Color(0.55f, 0.65f, 0.76f, 0.42f);
-            divImg.raycastTarget = false;
-
-            // Right segment: Hold-Breath Steadiness Bar + Localized Prompt
-            GameObject breathGroupGo = new GameObject("ScopeBreathGroup", typeof(RectTransform));
-            breathGroupGo.transform.SetParent(pillGo.transform, false);
-            RectTransform bgRt = (RectTransform)breathGroupGo.transform;
-            bgRt.anchorMin = new Vector2(1f, 0.5f);
-            bgRt.anchorMax = new Vector2(1f, 0.5f);
-            bgRt.pivot = new Vector2(1f, 0.5f);
-            bgRt.anchoredPosition = new Vector2(-14f, 0f);
-            bgRt.sizeDelta = new Vector2(174f, 30f);
-
-            GameObject breathLblGo = new GameObject("ScopeBreathLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
-            breathLblGo.transform.SetParent(breathGroupGo.transform, false);
-            RectTransform blRt = (RectTransform)breathLblGo.transform;
-            blRt.anchorMin = new Vector2(0f, 1f);
-            blRt.anchorMax = new Vector2(1f, 1f);
-            blRt.pivot = new Vector2(0.5f, 1f);
-            blRt.anchoredPosition = new Vector2(0f, 0f);
-            blRt.sizeDelta = new Vector2(0f, 18f);
-            TextMeshProUGUI bTmp = breathLblGo.GetComponent<TextMeshProUGUI>();
-            if (hudFont != null) bTmp.font = hudFont;
-            bTmp.fontSize = 13f;
-            bTmp.fontStyle = FontStyles.Bold;
-            bTmp.characterSpacing = 0.7f;
-            bTmp.alignment = TextAlignmentOptions.MidlineRight;
-            bTmp.color = new Color(0.80f, 0.86f, 0.92f, 0.92f);
-            bTmp.text = TacOpsLoc.Get(LocKey.ScopeHoldBreathPrompt);
-            bTmp.raycastTarget = false;
-            bTmp.textWrappingMode = TextWrappingModes.NoWrap;
-            bTmp.enableAutoSizing = true;
-            bTmp.fontSizeMax = 13f;
-            bTmp.fontSizeMin = 9.5f;
-            _scopeBreathLabelText = bTmp;
-
-            GameObject breathTrackGo = new GameObject("ScopeBreathTrack", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            breathTrackGo.transform.SetParent(breathGroupGo.transform, false);
-            RectTransform btRt = (RectTransform)breathTrackGo.transform;
-            btRt.anchorMin = new Vector2(1f, 0f);
-            btRt.anchorMax = new Vector2(1f, 0f);
-            btRt.pivot = new Vector2(1f, 0f);
-            btRt.anchoredPosition = new Vector2(0f, 2f);
-            btRt.sizeDelta = new Vector2(146f, 4f);
-            UnityEngine.UI.Image btImg = breathTrackGo.GetComponent<UnityEngine.UI.Image>();
-            btImg.sprite = barSprite;
-            btImg.color = new Color(0.14f, 0.19f, 0.25f, 0.88f);
-            btImg.raycastTarget = false;
-
-            GameObject breathFillGo = new GameObject("ScopeBreathFill", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            breathFillGo.transform.SetParent(breathTrackGo.transform, false);
-            _scopeBreathFillRect = (RectTransform)breathFillGo.transform;
-            _scopeBreathFillRect.anchorMin = Vector2.zero;
-            _scopeBreathFillRect.anchorMax = Vector2.one;
-            _scopeBreathFillRect.offsetMin = Vector2.zero;
-            _scopeBreathFillRect.offsetMax = Vector2.zero;
-            _scopeBreathFillImg = breathFillGo.GetComponent<UnityEngine.UI.Image>();
-            _scopeBreathFillImg.sprite = barSprite;
-            _scopeBreathFillImg.color = TacOpsPalette.FriendlyCyan;
-            _scopeBreathFillImg.raycastTarget = false;
+            // Keep magnification readable without putting the breathing mechanic over the sight.
+            var zoom = EncoreUI.Center(telRootGo.transform, "ScopeZoomBadge", 92f, 30f);
+            zoom.anchoredPosition = new Vector2(0f, -428f);
+            var tint = zoom.gameObject.AddComponent<UnityEngine.UI.Image>();
+            tint.sprite = GetOrCreateCenterFadeGradientSprite();
+            tint.color = EncoreUI.RGB(0x050A10, .71f);
+            tint.raycastTarget = false;
+            _scopeZoomBadgeText = EncoreUI.Type(zoom, hudFont, string.Empty, 0, 0, 92, 30,
+                18, EncoreUI.Frost, TextAlignmentOptions.Midline);
+            _scopeZoomBadgeText.fontStyle = FontStyles.Bold;
 
             TacOpsLayers.SetLayerRecursively(scopeGo, TacOpsLayers.UI);
             scopeGo.SetActive(false);
@@ -4943,6 +4474,17 @@ namespace TacOps.UI
                         : (showHeadshotIcon ? 28f : 11f);
                     RectTransform rRt = chosen.ReasonText.rectTransform;
                     rRt.offsetMax = new Vector2(-rightPad, rRt.offsetMax.y);
+                    if (chosen.ContentRect != null)
+                    {
+                        RectTransform band = chosen.ContentRect;
+                        band.anchorMin = Vector2.right;
+                        band.anchorMax = Vector2.one;
+                        band.pivot = new Vector2(1f, .5f);
+                        float labelWidth = chosen.ReasonText.GetPreferredValues(reason, 600f, 60f).x;
+                        float width = hasPoints ? 310f : Mathf.Clamp(labelWidth + rightPad + 46f, 132f, 310f);
+                        band.sizeDelta = new Vector2(width, 0);
+                        band.anchoredPosition = Vector2.zero;
+                    }
                 }
             }
             if (chosen.AccentBar != null) chosen.AccentBar.color = accentColor;
@@ -4959,6 +4501,7 @@ namespace TacOps.UI
             if (_bannerSubtitleText != null) _bannerSubtitleText.text = subtitle;
             if (_bannerLeftAccent != null) _bannerLeftAccent.color = accentColor;
             if (_bannerRightAccent != null) _bannerRightAccent.color = accentColor;
+            SyncNotificationBannerPosition(0f, snap: true);
         }
 
         // --- Per-Frame Update ---
@@ -4969,11 +4512,12 @@ namespace TacOps.UI
             float udt = Time.unscaledDeltaTime;
 
             // Smooth HUD visibility fade on unscaled time
-            float targetHudAlpha = _currentGameState == GameState.Playing ? 1f : 0f;
+            float targetHudAlpha = _currentGameState == GameState.Playing && !TacOpsMatchSettings.IsCircuit ? 1f : 0f;
+            if (TacOpsMatchSettings.IsCircuit) _hudAlpha=0;
             _hudAlpha = Mathf.MoveTowards(_hudAlpha, targetHudAlpha, udt / 0.16f);
             if (_hudRootGroup != null)
             {
-                _hudRootGroup.alpha = _hudAlpha;
+                _hudRootGroup.alpha = _isArmoryOpen || (_cachedShellController && _cachedShellController.HasModal) ? 0f : _hudAlpha;
             }
 
             if (_hudAlpha <= 0.002f)
@@ -4999,7 +4543,7 @@ namespace TacOps.UI
             UpdateDamageArcs(dt, heading, playerPos);
             UpdateDamageVignette(dt);
             UpdateWeaponCardEffects(dt);
-            UpdateCompass(dt, heading, playerPos);
+            // North and enemy bearings are drawn on the minimap.
             UpdateRadar(dt, heading, playerPos);
             UpdateKillFeed(dt);
             UpdateInteractPrompt(dt);
@@ -5009,8 +4553,11 @@ namespace TacOps.UI
             UpdateSpawnInvulnBanner(dt);
             UpdateMinimalistAutoFades(dt);
             UpdateRespawnOverlay(dt, udt);
+            UpdateArmoryWaypoints(playerPos);
+            UpdateKillhouseClearHud(dt, udt);
             UpdateScoreboardOverlay(udt);
             TickFfaTopBarClock();
+            FocusField();
         }
 
         private float GetPlayerHeadingDegrees()
@@ -5290,7 +4837,7 @@ namespace TacOps.UI
 
             float styleGapScale = _crosshairStyle == UserSettingsData.CrosshairStyleCompact ? 0.68f : 1.0f;
             float tacGapScale = Mathf.Lerp(1.0f, 0.62f, _smoothedTacStanceBlend);
-            float targetGapPx = Mathf.Clamp((9f + spreadDeg * 10.5f + _crosshairFireKickPx) * styleGapScale * tacGapScale, 3.8f, 82f);
+            float targetGapPx = Mathf.Clamp((6f + spreadDeg * 9f + _crosshairFireKickPx) * styleGapScale * tacGapScale, 3.8f, 82f);
             if (!(_hasWeaponState && _weaponState.IsTacStanceActive))
             {
                 targetGapPx = Mathf.Lerp(targetGapPx, 4.0f, Mathf.Clamp01(effectiveAds / 0.20f));
@@ -5403,45 +4950,15 @@ namespace TacOps.UI
 
             _scopeOverlayGroup.alpha = _scopeOverlayAlpha;
 
-            // Minimal lower-center PiP scope magnification & Hold-Breath telemetry
             if (_scopeZoomBadgeText != null)
             {
-                float zoom = hasFreshExternalFeed
-                    ? _scopeZoomFactor
-                    : (_weaponState.OpticZoomFactor > 1.05f ? _weaponState.OpticZoomFactor : 4.0f);
-                string zoomLabel = $"{zoom:0.0}X [B]";
-                if (_scopeZoomBadgeText.text != zoomLabel)
+                float zoom = hasFreshExternalFeed ? _scopeZoomFactor :
+                    (_weaponState.OpticZoomFactor > 1.05f ? _weaponState.OpticZoomFactor : 4.0f);
+                if (!Mathf.Approximately(zoom, _displayedZoom))
                 {
-                    _scopeZoomBadgeText.text = zoomLabel;
-                }
-                _scopeZoomBadgeText.color = zoom >= 6.0f
-                    ? new Color(0.961f, 0.620f, 0.043f, 0.96f) // Crisp tactical amber #F59E0B on 8.0X
-                    : new Color(0.847f, 0.886f, 0.925f, 0.94f); // Ice-white #D8E2EC on 4.0X
-            }
-
-            if (_scopeBreathLabelText != null)
-            {
-                string breathText = _scopeBreathExhausted
-                    ? TacOpsLoc.Get(LocKey.ScopeBreathRecovering)
-                    : (_scopeHoldingBreath ? TacOpsLoc.Get(LocKey.ScopeHoldingBreath) : TacOpsLoc.Get(LocKey.ScopeHoldBreathPrompt));
-                if (_scopeBreathLabelText.text != breathText)
-                {
-                    _scopeBreathLabelText.text = breathText;
-                }
-                _scopeBreathLabelText.color = _scopeBreathExhausted
-                    ? new Color(0.92f, 0.42f, 0.42f, 0.94f)
-                    : (_scopeHoldingBreath ? TacOpsPalette.FriendlyCyan : new Color(0.80f, 0.86f, 0.92f, 0.92f));
-            }
-
-            if (_scopeBreathFillRect != null)
-            {
-                float stam = hasFreshExternalFeed ? _scopeBreathStamina : 1f;
-                _scopeBreathFillRect.anchorMax = new Vector2(Mathf.Clamp01(stam), 1f);
-                if (_scopeBreathFillImg != null)
-                {
-                    _scopeBreathFillImg.color = _scopeBreathExhausted
-                        ? TacOpsPalette.ThreatCrimson
-                        : (stam < 0.30f ? TacOpsPalette.AccentAmber : TacOpsPalette.FriendlyCyan);
+                    _displayedZoom = zoom;
+                    _scopeZoomBadgeText.text = $"{zoom:0.#}×";
+                    _scopeZoomBadgeText.color = zoom >= 6f ? EncoreUI.Gold : EncoreUI.Frost;
                 }
             }
         }
@@ -5625,30 +5142,7 @@ namespace TacOps.UI
                 _headshotPopImage.color = c;
             }
 
-            if (_killPopTimer > 0f && _killPopGroup != null && _killPopRoot != null)
-            {
-                _killPopTimer = Mathf.Max(0f, _killPopTimer - tickDt);
-                _killPopElapsed += tickDt;
-
-                float kAcc = -360f * (_killPopScale - 1.0f) - 25f * _killPopScaleVel;
-                _killPopScaleVel += kAcc * tickDt;
-                _killPopScale = Mathf.Clamp(_killPopScale + _killPopScaleVel * tickDt, 0.88f, 1.85f);
-                _killPopRoot.localScale = new Vector3(_killPopScale, _killPopScale, 1f);
-
-                float dur = Mathf.Max(0.15f, _killPopActiveDuration);
-                float lifeT = Mathf.Clamp01(_killPopElapsed / dur);
-                float slideUp = 1f - Mathf.Pow(1f - Mathf.Clamp01(_killPopElapsed / 0.22f), 3f);
-                float yPos = Mathf.Lerp(-204f, -178f, slideUp);
-                _killPopRoot.anchoredPosition = new Vector2(0f, yPos);
-
-                float fadeIn = Mathf.Lerp(0.76f, 1.0f, Mathf.Clamp01(_killPopElapsed / 0.030f));
-                float fadeOut = lifeT < 0.68f ? 1f : Mathf.Clamp01((1f - lifeT) / 0.32f);
-                _killPopGroup.alpha = fadeIn * fadeOut;
-            }
-            else if (_killPopGroup != null && _killPopGroup.alpha > 0f)
-            {
-                _killPopGroup.alpha = 0f;
-            }
+            TickElimination(tickDt);
         }
 
         private void UpdateDamageArcs(float dt, float playerHeadingDeg, Vector3 playerPos)
@@ -5772,16 +5266,8 @@ namespace TacOps.UI
             {
                 if (_hasWeaponState && _weaponState.IsReloading)
                 {
-                    _reloadWarningGroup.alpha = 0.94f;
-                    if (_reloadWarningText != null)
-                    {
-                        _reloadWarningText.text = TacOpsLoc.Get(LocKey.ReloadingText);
-                        _reloadWarningText.color = TacOpsPalette.AccentAmber;
-                    }
-                    if (_reloadWarningBg != null)
-                    {
-                        _reloadWarningBg.color = new Color(0.035f, 0.052f, 0.078f, 0.56f);
-                    }
+                    // Reload progress is shown either at the reticle or under the ammo count.
+                    _reloadWarningGroup.alpha = 0f;
                     return;
                 }
 
@@ -5890,7 +5376,7 @@ namespace TacOps.UI
         {
             UpdateRadarFloorplanTransform(headingDeg, playerPos);
 
-            if (_radarSweepRect != null)
+            if (_radarSweepRect != null && _radarSweepRect.gameObject.activeSelf)
             {
                 _radarSweepRect.Rotate(0f, 0f, -72f * dt);
             }
@@ -6246,6 +5732,7 @@ namespace TacOps.UI
         private void UpdateBanner(float dt)
         {
             if (_bannerGroup == null) return;
+            SyncNotificationBannerPosition(dt, snap: false);
 
             if (_bannerTimer > 0f)
             {
@@ -6293,7 +5780,13 @@ namespace TacOps.UI
 
         private void UpdateRespawnOverlay(float dt, float udt)
         {
-            float tickDt = _currentGameState == GameState.Playing ? Mathf.Max(dt, udt) : 0f;
+            if (_currentGameState != GameState.Playing)
+            {
+                ForceSnapHideDeathOverlay();
+                return;
+            }
+
+            float tickDt = Mathf.Max(dt, udt);
             bool show = _isDeathOverlayActive || (_hasFfaState && _ffaState.IsRespawning);
 
             if (show)
@@ -6402,7 +5895,7 @@ namespace TacOps.UI
             {
                 _healthBarFillImage.color = hpNorm < 0.30f
                     ? TacOpsPalette.ThreatCrimson
-                    : (hpNorm < 0.55f ? TacOpsPalette.AccentAmber : TacOpsPalette.FriendlyCyan);
+                    : (hpNorm < 0.55f ? TacOpsPalette.AccentAmber : EncoreUI.Gold);
             }
             if (_healthBarFillRect != null)
             {
@@ -6436,16 +5929,15 @@ namespace TacOps.UI
 
             if (_weaponNameText != null)
             {
-                string wName = TacOpsLoc.GetWeaponName(_weaponState.WeaponId, _weaponState.WeaponName);
+                string wName = TacOpsLoc.GetWeaponShortCode(_weaponState.WeaponId);
+                if (_weaponState.IsSuppressed)
+                    wName += "  <size=82%>" + TacOpsLoc.Get(LocKey.SuppressedBadge) + "</size>";
                 if (_weaponNameText.text != wName) _weaponNameText.text = wName;
             }
 
             if (_fireModeText != null)
             {
-                string baseMode = TacOpsLoc.GetFireModeLabel(_weaponState.FireMode);
-                string mode = _weaponState.SupportsAutoToggle
-                    ? TacOpsLoc.Format(LocKey.FireModeToggleHintFormat, baseMode)
-                    : baseMode;
+                string mode = TacOpsLoc.GetFireModeLabel(_weaponState.FireMode);
                 if (_fireModeText.text != mode) _fireModeText.text = mode;
             }
 
@@ -6467,7 +5959,7 @@ namespace TacOps.UI
             if (_weaponState.ReserveAmmo != _cachedReserve)
             {
                 _cachedReserve = _weaponState.ReserveAmmo;
-                if (_reserveAmmoText != null) _reserveAmmoText.text = "/ " + _cachedReserve.ToString("000");
+                if (_reserveAmmoText != null) _reserveAmmoText.text = "/ " + _cachedReserve.ToString();
             }
 
             if (_weaponState.FragCount != _cachedFrags)
@@ -6481,7 +5973,7 @@ namespace TacOps.UI
 
             if (_reloadBarContainer != null)
             {
-                _reloadBarContainer.SetActive(_weaponState.IsReloading);
+                _reloadBarContainer.SetActive(_weaponState.IsReloading && !_showRadialReloadArc);
             }
             if (_reloadBarFillRect != null && _weaponState.IsReloading)
             {
@@ -6493,6 +5985,12 @@ namespace TacOps.UI
         {
             bool installed = _weaponState.HasLaserInstalled;
             bool enabled = installed && _weaponState.LaserEnabled;
+            if (fieldLaser)
+            {
+                fieldLaser.enabled = installed;
+                fieldLaser.text = enabled ? EncoreUI.L("镭射", "LASER") : EncoreUI.L("镭射关", "LASER OFF");
+                fieldLaser.color = enabled ? EncoreUI.Gold : EncoreUI.Soft;
+            }
             Color laserAccent = _reticleColorOption == ReticleColorOption.Green
                 ? TacOpsPalette.LaserBeamGreen
                 : Color.Lerp(TacOpsPalette.LaserBeamCrimson, TacOpsPalette.AccentAmber, 0.22f);
@@ -6591,7 +6089,7 @@ namespace TacOps.UI
                 if (_bodyArmorValueText != null)
                 {
                     _bodyArmorValueText.text = bodyInt.ToString();
-                    _bodyArmorValueText.color = bodyInt > 0 ? BodyArmorSteelBlue : TacOpsPalette.HudTextMuted;
+                    _bodyArmorValueText.color = bodyInt > 0 ? EncoreUI.Frost : TacOpsPalette.HudTextMuted;
                 }
             }
             if (_bodyArmorBarFillRect != null)
@@ -6607,13 +6105,14 @@ namespace TacOps.UI
 
             int helmInt = Mathf.Clamp(Mathf.CeilToInt(_armorState.HelmetArmor), 0, 999);
             float helmNorm = _armorState.HelmetArmorNormalized;
+            UpdateArmorSlots(bodyInt, helmInt);
             if (force || helmInt != _cachedHelmetArmorInt)
             {
                 _cachedHelmetArmorInt = helmInt;
                 if (_helmetArmorValueText != null)
                 {
                     _helmetArmorValueText.text = helmInt.ToString();
-                    _helmetArmorValueText.color = helmInt > 0 ? HelmetGoldAccent : TacOpsPalette.HudTextMuted;
+                    _helmetArmorValueText.color = helmInt > 0 ? EncoreUI.Frost : TacOpsPalette.HudTextMuted;
                 }
             }
             if (_helmetArmorBarFillRect != null)
@@ -6636,9 +6135,11 @@ namespace TacOps.UI
 
         private void RefreshFfaTopBar(bool force = false)
         {
+            bool clearActive = (_hasKillhouseClearState && _killhouseClearState.IsActive) || TacOpsMatchSettings.IsKillhouseClearMode;
+
             if (_waveRowContainer != null)
             {
-                bool showWaveRow = !_hasFfaState;
+                bool showWaveRow = !_hasFfaState && !clearActive;
                 if (_waveRowContainer.activeSelf != showWaveRow)
                 {
                     _waveRowContainer.SetActive(showWaveRow);
@@ -6647,14 +6148,14 @@ namespace TacOps.UI
 
             if (_ffaTopBarRoot != null)
             {
-                bool showFfa = _hasFfaState;
+                bool showFfa = _hasFfaState && !clearActive;
                 if (_ffaTopBarRoot.activeSelf != showFfa)
                 {
                     _ffaTopBarRoot.SetActive(showFfa);
                 }
             }
 
-            if (!_hasFfaState || _ffaTopBarText == null)
+            if (clearActive || !_hasFfaState || _ffaTopBarText == null)
             {
                 return;
             }
@@ -6662,17 +6163,15 @@ namespace TacOps.UI
             int credits = _ffaState.Credits;
             int kills = _ffaState.Kills;
             int alive = _ffaState.AliveBots;
-            int target = Mathf.Max(1, _ffaState.TargetBotCount > 0 ? _ffaState.TargetBotCount : TacOpsMatchSettings.BotCount);
+            int target = Mathf.Max(0, _ffaState.TargetBotCount >= 0 ? _ffaState.TargetBotCount : TacOpsMatchSettings.BotCount);
             BotDifficulty diff = _ffaState.Difficulty;
 
             TacOpsGameLoop liveLoop = TacOpsGameLoop.Instance;
             int killTarget = _ffaState.KillTarget > 0 ? _ffaState.KillTarget : TacOpsMatchSettings.FfaKillTarget;
-            int rank = liveLoop != null && liveLoop.PlayerRank > 0
-                ? liveLoop.PlayerRank
-                : (_ffaState.PlayerRank > 0 ? _ffaState.PlayerRank : 1);
-            int participants = liveLoop != null && liveLoop.TotalParticipants > 0
-                ? liveLoop.TotalParticipants
-                : (_ffaState.TotalParticipants > 0 ? _ffaState.TotalParticipants : target + 1);
+            // The event already carries a consistent standings snapshot. Do not sort
+            // all participants again for each individual label on every frame.
+            int rank = Mathf.Max(1, _ffaState.PlayerRank);
+            int participants = _ffaState.TotalParticipants > 0 ? _ffaState.TotalParticipants : target + 1;
             float timeRem = liveLoop != null
                 ? liveLoop.MatchTimeRemainingSeconds
                 : (_ffaState.TimeLimitSeconds > 0 ? _ffaState.MatchTimeRemainingSeconds : -1f);
@@ -6684,6 +6183,7 @@ namespace TacOps.UI
                 && alive == _cachedFfaAlive
                 && target == _cachedFfaTarget
                 && killTarget == _cachedFfaKillTarget
+                && lastLeader == _ffaState.LeaderKills
                 && rank == _cachedFfaRank
                 && participants == _cachedFfaParticipants
                 && timeSec == _cachedFfaTimerSec
@@ -6702,32 +6202,16 @@ namespace TacOps.UI
             _cachedFfaTimerSec = timeSec;
             _cachedFfaDiff = diff;
 
-            string killPart = killTarget > 0
-                ? $"<color=#F8FAFC>{kills}</color><color=#94A3B8>/{killTarget}</color>"
-                : $"<color=#F8FAFC>{kills}</color>";
-            string rankColor = rank == 1 ? "#F6C453" : "#7DD3FC";
-            string sep = "  <color=#8EA0B5>\u00B7</color>  ";
-            string killLabel = TacOpsLoc.IsChinese ? "\u51FB\u6740" : "KILLS";
-
-            if (timeSec >= 0)
-            {
-                string clockStr = FormatMatchClock(timeSec);
-                string clockColor = timeSec <= 30 ? "#FB7185" : "#E2E8F0";
-                _ffaTopBarText.text =
-                    $"<color=#F6C453>${credits}</color>{sep}<color=#CBD5E1>{killLabel}</color> {killPart}{sep}<color={rankColor}>#{rank}</color>{sep}<color={clockColor}>{clockStr}</color>";
-            }
-            else
-            {
-                string aliveLabel = TacOpsLoc.IsChinese ? "\u5B58\u6D3B" : "ALIVE";
-                _ffaTopBarText.text =
-                    $"<color=#F6C453>${credits}</color>{sep}<color=#CBD5E1>{killLabel}</color> {killPart}{sep}<color={rankColor}>#{rank}</color>{sep}<color=#CBD5E1>{aliveLabel}</color> <color=#F8FAFC>{alive}</color>";
-            }
+            UpdateScore(credits, kills, killTarget, rank, participants, timeSec);
 
             if (_objectiveSubText != null)
             {
-                string hint = TacOpsLoc.Get(LocKey.FfaObjectiveHint);
+                LocKey hintKey = target <= 0
+                    ? LocKey.FfaObjectiveHintSoloPractice
+                    : (TacOpsMatchSettings.IsFullArsenalUnlocked ? LocKey.FfaObjectiveHintFullArsenal : LocKey.FfaObjectiveHint);
+                string hint = TacOpsLoc.Get(hintKey);
                 if (_objectiveSubText.text != hint) _objectiveSubText.text = hint;
-                _objectiveSubText.color = new Color(0.929f, 0.949f, 0.969f, 1.0f);
+                _objectiveSubText.color = new Color(0.945f, 0.965f, 0.985f, 1.0f);
             }
         }
 
@@ -6834,49 +6318,19 @@ namespace TacOps.UI
             if (chip == null) return;
 
             bool occupied = entry.Occupied && entry.WeaponId != WeaponId.None;
+            if (chip.Group && chip.Group.gameObject.activeSelf != occupied)
+                chip.Group.gameObject.SetActive(occupied);
+            if (!occupied) return;
             if (chip.LabelText != null)
             {
-                string label;
-                if (!occupied)
-                {
-                    label = $"[{displaySlotNum}] \u2014";
-                    chip.LabelText.color = new Color(0.78f, 0.84f, 0.90f, 0.88f);
-                }
-                else
-                {
-                    string code = TacOpsLoc.GetWeaponShortCode(entry.WeaponId);
-                    label = isActive
-                        ? $"<color=#F59E0B>[{displaySlotNum}]</color> {code}"
-                        : $"<color=#CBD5E1>[{displaySlotNum}]</color> {code}";
-                    chip.LabelText.color = isActive
-                        ? new Color(0.97f, 0.98f, 1.00f, 0.98f)
-                        : new Color(0.90f, 0.94f, 0.98f, 0.94f);
-                }
-
-                if (chip.LabelText.text != label)
-                {
-                    chip.LabelText.text = label;
-                }
+                string code = TacOpsLoc.GetWeaponShortCode(entry.WeaponId);
+                string label = $"<color=#CED6D7>{displaySlotNum}</color>   {code}";
+                if (chip.LabelText.text != label) chip.LabelText.text = label;
+                chip.LabelText.color = isActive ? EncoreUI.Gold : EncoreUI.Frost;
             }
-
-            if (chip.Group != null)
-            {
-                chip.Group.alpha = isActive ? 1.0f : (occupied ? 0.88f : 0.50f);
-            }
-
-            if (chip.BgImage != null)
-            {
-                chip.BgImage.color = isActive
-                    ? new Color(0.195f, 0.138f, 0.044f, 0.62f)
-                    : (occupied ? new Color(0.035f, 0.052f, 0.078f, 0.56f) : new Color(0.030f, 0.044f, 0.064f, 0.32f));
-            }
-
-            if (chip.AccentImage != null)
-            {
-                chip.AccentImage.color = isActive
-                    ? TacOpsPalette.AccentAmber
-                    : (occupied ? new Color(0.72f, 0.80f, 0.89f, 0.30f) : new Color(0f, 0f, 0f, 0f));
-            }
+            if (chip.Group) chip.Group.alpha = isActive ? 1f : .84f;
+            if (chip.BgImage) chip.BgImage.color = EncoreUI.RGB(0x081015,.62f);
+            if (chip.AccentImage) chip.AccentImage.color = isActive ? EncoreUI.Gold : Color.clear;
 
             if (chip.LaserDotImage != null)
             {
@@ -7021,8 +6475,8 @@ namespace TacOps.UI
 
             float thickness = Mathf.Clamp(_crosshairThickness, 0.6f, 1.8f);
             float prongLen = _crosshairStyle == UserSettingsData.CrosshairStyleCompact
-                ? _baseProngLengthPx * 0.58f
-                : _baseProngLengthPx;
+                ? _baseProngLengthPx * 0.44f
+                : _baseProngLengthPx * 0.66f;
             float prongThick = (_crosshairStyle == UserSettingsData.CrosshairStyleCompact
                 ? _baseProngThicknessPx * 0.92f
                 : _baseProngThicknessPx) * thickness;
@@ -7039,7 +6493,7 @@ namespace TacOps.UI
                     ? 1.15f
                     : (_crosshairStyle == UserSettingsData.CrosshairStyleCompact ? 0.86f : 1.0f);
                 float thickDotMult = Mathf.Lerp(0.80f, 1.35f, (thickness - 0.6f) / 1.2f);
-                float dotPx = _baseDotSizePx * styleDotMult * thickDotMult;
+                float dotPx = _baseDotSizePx * styleDotMult * thickDotMult * (_crosshairStyle == UserSettingsData.CrosshairStyleDot ? 1f : 0.84f);
                 _crosshairDotImg.rectTransform.sizeDelta = new Vector2(dotPx, dotPx);
             }
         }
@@ -7182,7 +6636,7 @@ namespace TacOps.UI
             {
                 _radialReloadFillImage.fillAmount = progress;
                 Color baseFill = new Color(0.93f, 0.97f, 1.0f, 0.92f);
-                Color readyFill = TacOpsPalette.AccentAmber;
+                Color readyFill = EncoreUI.Gold;
                 readyFill.a = 0.96f;
                 float readyT = SmoothStepEdge(0.84f, 0.98f, progress);
                 _radialReloadFillImage.color = Color.Lerp(baseFill, readyFill, readyT);
@@ -7292,6 +6746,7 @@ namespace TacOps.UI
             Transform cardTf = overlayTf.Find("ScoreboardCard");
             if (cardTf != null)
             {
+                StyleStandings(cardTf);
                 _scoreboardMapNameText = cardTf.Find("ScoreboardMapNameText")?.GetComponent<TMP_Text>();
                 _scoreboardGoalText = cardTf.Find("ScoreboardGoalText")?.GetComponent<TMP_Text>();
                 _scoreboardTimeText = cardTf.Find("ScoreboardTimeText")?.GetComponent<TMP_Text>();
@@ -7469,7 +6924,7 @@ namespace TacOps.UI
                 if (timeSec >= 0)
                 {
                     _scoreboardTimeText.text = TacOpsLoc.Format(LocKey.ScoreboardTimeLeftFormat, FormatMatchClock(timeSec));
-                    _scoreboardTimeText.color = timeSec <= 30 ? TacOpsPalette.ThreatCrimson : TacOpsPalette.AccentAmber;
+                    _scoreboardTimeText.color = timeSec <= 30 ? TacOpsPalette.ThreatCrimson : EncoreUI.Gold;
                 }
                 else
                 {
@@ -7493,15 +6948,16 @@ namespace TacOps.UI
 
             _sbCachedLang = lang;
 
-            Color evenBg = new Color(0.052f, 0.076f, 0.112f, 0.72f);
-            Color oddBg = new Color(0.076f, 0.110f, 0.158f, 0.72f);
-            Color playerBg = new Color(0.115f, 0.205f, 0.285f, 0.90f);
-            Color leaderAccent = TacOpsPalette.AccentAmber;
-            Color botAccent = new Color(0.32f, 0.44f, 0.58f, 0.55f);
-            Color deadDot = new Color(0.42f, 0.46f, 0.52f, 0.45f);
-            Color aliveBotDot = new Color(0.30f, 0.86f, 0.54f, 0.92f);
+            Color evenBg = Color.clear;
+            Color oddBg = EncoreUI.RGB(0x8997A2,.045f);
+            Color playerBg = EncoreUI.RGB(0x344031);
+            Color leaderAccent = EncoreUI.Gold;
+            Color botAccent = Color.clear;
+            Color deadDot = EncoreUI.RGB(0x616B71);
+            Color aliveBotDot = EncoreUI.Soft;
 
             int clampedCount = Mathf.Min(count, MaxScoreboardRows);
+            FitStandings(clampedCount);
             for (int i = 0; i < MaxScoreboardRows; i++)
             {
                 ScoreboardRowRef row = _scoreboardRows[i];
@@ -7538,14 +6994,14 @@ namespace TacOps.UI
                     if (row.RowAccent != null)
                     {
                         row.RowAccent.color = entry.IsPlayer
-                            ? TacOpsPalette.FriendlyCyan
+                            ? EncoreUI.Gold
                             : (displayRank == 1 ? leaderAccent : botAccent);
                     }
                     if (row.AliveDot != null)
                     {
                         row.AliveDot.color = !entry.IsAlive
                             ? deadDot
-                            : (entry.IsPlayer ? TacOpsPalette.FriendlyCyan : (displayRank == 1 ? leaderAccent : aliveBotDot));
+                            : (entry.IsPlayer ? EncoreUI.Gold : (displayRank == 1 ? leaderAccent : aliveBotDot));
                     }
 
                     Color primaryText = entry.IsPlayer
@@ -7556,12 +7012,12 @@ namespace TacOps.UI
                         : new Color(0.52f, 0.58f, 0.66f, 0.68f);
 
                     if (row.RankText != null) row.RankText.color = displayRank == 1 ? leaderAccent : primaryText;
-                    if (row.CallsignText != null) row.CallsignText.color = entry.IsPlayer ? TacOpsPalette.FriendlyCyan : primaryText;
+                    if (row.CallsignText != null) row.CallsignText.color = entry.IsPlayer ? EncoreUI.Gold : primaryText;
                     if (row.WeaponText != null) row.WeaponText.color = secondaryText;
                     if (row.WeaponIcon != null) row.WeaponIcon.color = entry.IsAlive ? new Color(0.90f, 0.94f, 0.98f, 0.90f) : new Color(0.54f, 0.59f, 0.66f, 0.52f);
                     if (row.KillsText != null) row.KillsText.color = primaryText;
                     if (row.KdText != null) row.KdText.color = secondaryText;
-                    if (row.ScoreText != null) row.ScoreText.color = entry.IsAlive ? TacOpsPalette.AccentAmber : new Color(0.76f, 0.62f, 0.34f, 0.72f);
+                    if (row.ScoreText != null) row.ScoreText.color = entry.IsPlayer ? EncoreUI.Gold : primaryText;
 
                     row.CachedIsPlayer = entry.IsPlayer;
                     row.CachedIsAlive = entry.IsAlive;
@@ -7594,7 +7050,7 @@ namespace TacOps.UI
                     }
                     if (row.WeaponText != null)
                     {
-                        row.WeaponText.text = GetShortWeaponCode(entry.CurrentWeaponId);
+                        row.WeaponText.text = TacOpsLoc.GetWeaponShortCode(entry.CurrentWeaponId);
                     }
                 }
 
@@ -7628,7 +7084,7 @@ namespace TacOps.UI
 
         private void TickFfaTopBarClock()
         {
-            if (!_hasFfaState)
+            if (!_hasFfaState || TacOpsMatchSettings.IsKillhouseClearMode || TacOpsMatchSettings.IsCircuit)
             {
                 return;
             }
@@ -7639,7 +7095,7 @@ namespace TacOps.UI
             }
             float rem = loop.MatchTimeRemainingSeconds;
             int sec = rem >= 0f ? Mathf.Max(0, Mathf.CeilToInt(rem)) : -1;
-            if (sec != _cachedFfaTimerSec || loop.PlayerRank != _cachedFfaRank)
+            if (sec != _cachedFfaTimerSec)
             {
                 RefreshFfaTopBar(force: false);
             }
@@ -7704,6 +7160,16 @@ namespace TacOps.UI
             {
                 itemId = ArmoryItemId.SniperSr7;
                 equipWeapon = WeaponId.SR7;
+            }
+            else if (kb.digit9Key.wasPressedThisFrame || kb.numpad9Key.wasPressedThisFrame)
+            {
+                itemId = ArmoryItemId.ShotgunChigurh;
+                equipWeapon = WeaponId.Chigurh;
+            }
+            else if (kb.digit0Key.wasPressedThisFrame || kb.numpad0Key.wasPressedThisFrame)
+            {
+                itemId = ArmoryItemId.SniperOryx;
+                equipWeapon = WeaponId.Oryx;
             }
             else
             {
@@ -8036,20 +7502,712 @@ namespace TacOps.UI
             return $"{mins:00}:{secs:00}";
         }
 
-        private static string GetShortWeaponCode(WeaponId id)
+
+
+        // =========================================================================
+        // Overhaul v3.0: 3D World-Space Armory Waypoints & Killhouse Tactical Clear HUD
+        // =========================================================================
+
+        private void EnsureV30HudElements()
         {
-            switch (id)
+            if (_v30HudBuilt)
             {
-                case WeaponId.M1911: return "P45";
-                case WeaponId.HC50:  return "HC-50";
-                case WeaponId.MP7:   return "PDW-7";
-                case WeaponId.M870:  return "B12";
-                case WeaponId.M4A1:  return "VX-4";
-                case WeaponId.KR76:  return "KR-76";
-                case WeaponId.MG55:  return "MG-55";
-                case WeaponId.SR7:   return "SR-7";
-                default:             return "P45";
+                return;
             }
+            _v30HudBuilt = true;
+
+            Transform hudRoot = _hudRootGroup != null ? _hudRootGroup.transform : transform;
+            _hudCanvasRect = hudRoot as RectTransform ?? transform as RectTransform;
+            TMP_FontAsset font = ResolveHudFont();
+            Sprite barSprite = _assets != null ? _assets.BarTac : null;
+
+            // 1. 3D World-Space Armory Waypoints Container (placed behind crosshair/overlays)
+            if (_armoryWaypointsContainer == null)
+            {
+                GameObject wpContainerGo = new GameObject("ArmoryWaypointsContainer", typeof(RectTransform));
+                wpContainerGo.transform.SetParent(hudRoot, false);
+                wpContainerGo.transform.SetAsFirstSibling();
+                _armoryWaypointsContainer = (RectTransform)wpContainerGo.transform;
+                _armoryWaypointsContainer.anchorMin = Vector2.zero;
+                _armoryWaypointsContainer.anchorMax = Vector2.one;
+                _armoryWaypointsContainer.offsetMin = Vector2.zero;
+                _armoryWaypointsContainer.offsetMax = Vector2.zero;
+
+                _armoryWaypoints = new ArmoryWaypointMarker[MaxArmoryWaypoints];
+                for (int i = 0; i < MaxArmoryWaypoints; i++)
+                {
+                    GameObject itemGo = new GameObject($"ArmoryWaypoint_{i}", typeof(RectTransform), typeof(CanvasGroup));
+                    itemGo.transform.SetParent(_armoryWaypointsContainer, false);
+                    RectTransform rt = (RectTransform)itemGo.transform;
+                    rt.anchorMin = new Vector2(0.5f, 0.5f);
+                    rt.anchorMax = new Vector2(0.5f, 0.5f);
+                    rt.pivot = new Vector2(0.5f, 0.5f);
+                    rt.sizeDelta = new Vector2(146f, 48f);
+
+                    CanvasGroup cg = itemGo.GetComponent<CanvasGroup>();
+                    cg.alpha = 0f;
+                    cg.blocksRaycasts = false;
+                    cg.interactable = false;
+
+                    // Crisp rotated tactical diamond above the station
+                    GameObject diaGo = new GameObject("Diamond", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                    diaGo.transform.SetParent(rt, false);
+                    RectTransform diaRt = (RectTransform)diaGo.transform;
+                    diaRt.anchorMin = new Vector2(0.5f, 0f);
+                    diaRt.anchorMax = new Vector2(0.5f, 0f);
+                    diaRt.pivot = new Vector2(0.5f, 0.5f);
+                    diaRt.anchoredPosition = new Vector2(0f, 8f);
+                    diaRt.sizeDelta = new Vector2(13f, 13f);
+                    diaRt.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                    UnityEngine.UI.Image diaImg = diaGo.GetComponent<UnityEngine.UI.Image>();
+                    diaImg.color = TacOpsPalette.FriendlyCyan;
+                    diaImg.raycastTarget = false;
+                    UnityEngine.UI.Outline diaOl = diaGo.AddComponent<UnityEngine.UI.Outline>();
+                    diaOl.effectColor = new Color(0.015f, 0.025f, 0.045f, 0.95f);
+                    diaOl.effectDistance = new Vector2(1.4f, -1.4f);
+
+                    // Dark high-contrast pill badge above diamond
+                    GameObject pillGo = new GameObject("BadgePill", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                    pillGo.transform.SetParent(rt, false);
+                    RectTransform pillRt = (RectTransform)pillGo.transform;
+                    pillRt.anchorMin = new Vector2(0.5f, 1f);
+                    pillRt.anchorMax = new Vector2(0.5f, 1f);
+                    pillRt.pivot = new Vector2(0.5f, 1f);
+                    pillRt.anchoredPosition = Vector2.zero;
+                    pillRt.sizeDelta = new Vector2(142f, 24f);
+                    UnityEngine.UI.Image pillBg = pillGo.GetComponent<UnityEngine.UI.Image>();
+                    pillBg.sprite = barSprite;
+                    pillBg.type = barSprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+                    pillBg.color = new Color(0.024f, 0.044f, 0.072f, 0.86f);
+                    pillBg.raycastTarget = false;
+
+                    GameObject topAccGo = new GameObject("TopAccent", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                    topAccGo.transform.SetParent(pillRt, false);
+                    RectTransform accRt = (RectTransform)topAccGo.transform;
+                    accRt.anchorMin = new Vector2(0f, 1f);
+                    accRt.anchorMax = new Vector2(1f, 1f);
+                    accRt.pivot = new Vector2(0.5f, 1f);
+                    accRt.anchoredPosition = Vector2.zero;
+                    accRt.sizeDelta = new Vector2(0f, 2f);
+                    UnityEngine.UI.Image topAcc = topAccGo.GetComponent<UnityEngine.UI.Image>();
+                    topAcc.color = TacOpsPalette.FriendlyCyan;
+                    topAcc.raycastTarget = false;
+
+                    GameObject lblGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+                    lblGo.transform.SetParent(pillRt, false);
+                    RectTransform lblRt = (RectTransform)lblGo.transform;
+                    lblRt.anchorMin = Vector2.zero;
+                    lblRt.anchorMax = Vector2.one;
+                    lblRt.offsetMin = new Vector2(6f, 0f);
+                    lblRt.offsetMax = new Vector2(-6f, 0f);
+                    TextMeshProUGUI lblTmp = lblGo.GetComponent<TextMeshProUGUI>();
+                    if (font != null) lblTmp.font = font;
+                    lblTmp.fontSize = 13f;
+                    lblTmp.fontStyle = FontStyles.Bold;
+                    lblTmp.color = new Color(0.94f, 0.98f, 1.00f, 1f);
+                    lblTmp.alignment = TextAlignmentOptions.Center;
+                    lblTmp.textWrappingMode = TextWrappingModes.NoWrap;
+                    lblTmp.enableAutoSizing = true;
+                    lblTmp.fontSizeMin = 10.5f;
+                    lblTmp.fontSizeMax = 13.5f;
+                    lblTmp.raycastTarget = false;
+
+                    itemGo.SetActive(false);
+                    _armoryWaypoints[i] = new ArmoryWaypointMarker
+                    {
+                        Root = rt,
+                        Group = cg,
+                        DiamondImg = diaImg,
+                        PillBg = pillBg,
+                        TopAccent = topAcc,
+                        LabelText = lblTmp
+                    };
+                }
+
+                TacOpsLayers.SetLayerRecursively(wpContainerGo, TacOpsLayers.UI);
+            }
+
+            // 2. Killhouse Tactical Clear HUD (top-center millisecond timer, pace bar, counters & delta popups)
+            if (_killhouseClearRoot == null)
+            {
+                GameObject rootGo = new GameObject("KillhouseClearHudRoot", typeof(RectTransform));
+                rootGo.transform.SetParent(hudRoot, false);
+                RectTransform rootRt = (RectTransform)rootGo.transform;
+                rootRt.anchorMin = new Vector2(0.5f, 1f);
+                rootRt.anchorMax = new Vector2(0.5f, 1f);
+                rootRt.pivot = new Vector2(0.5f, 1f);
+                rootRt.anchoredPosition = new Vector2(0f, -54f);
+                rootRt.sizeDelta = new Vector2(490f, 118f);
+                _killhouseClearRoot = rootGo;
+
+                // Main timer backdrop card
+                GameObject cardGo = new GameObject("ClearTimerCard", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                cardGo.transform.SetParent(rootRt, false);
+                RectTransform cardRt = (RectTransform)cardGo.transform;
+                cardRt.anchorMin = new Vector2(0.5f, 1f);
+                cardRt.anchorMax = new Vector2(0.5f, 1f);
+                cardRt.pivot = new Vector2(0.5f, 1f);
+                cardRt.anchoredPosition = Vector2.zero;
+                cardRt.sizeDelta = new Vector2(364f, 52f);
+                UnityEngine.UI.Image cardBg = cardGo.GetComponent<UnityEngine.UI.Image>();
+                cardBg.sprite = barSprite;
+                cardBg.type = barSprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+                cardBg.color = new Color(0.022f, 0.038f, 0.064f, 0.88f);
+                cardBg.raycastTarget = false;
+
+                GameObject cardTop = new GameObject("TopAccent", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                cardTop.transform.SetParent(cardRt, false);
+                RectTransform cardTopRt = (RectTransform)cardTop.transform;
+                cardTopRt.anchorMin = new Vector2(0f, 1f);
+                cardTopRt.anchorMax = new Vector2(1f, 1f);
+                cardTopRt.pivot = new Vector2(0.5f, 1f);
+                cardTopRt.anchoredPosition = Vector2.zero;
+                cardTopRt.sizeDelta = new Vector2(0f, 3f);
+                UnityEngine.UI.Image cardTopImg = cardTop.GetComponent<UnityEngine.UI.Image>();
+                cardTopImg.color = TacOpsPalette.AccentAmber;
+                cardTopImg.raycastTarget = false;
+
+                _clearBadgeText = CreateRuntimeClearTmp(cardRt, "ClearBadge", font, 12.5f, TacOpsPalette.AccentAmber, TextAlignmentOptions.MidlineLeft);
+                _clearBadgeText.fontStyle = FontStyles.Bold;
+                RectTransform cbRt = _clearBadgeText.rectTransform;
+                cbRt.anchorMin = new Vector2(0f, 0.5f);
+                cbRt.anchorMax = new Vector2(0f, 0.5f);
+                cbRt.pivot = new Vector2(0f, 0.5f);
+                cbRt.anchoredPosition = new Vector2(14f, 0f);
+                cbRt.sizeDelta = new Vector2(96f, 26f);
+
+                _clearTimerText = CreateRuntimeClearTmp(cardRt, "ClearTimer", font, 32f, new Color(0.96f, 0.98f, 1f, 1f), TextAlignmentOptions.Center);
+                _clearTimerText.fontStyle = FontStyles.Bold;
+                _clearTimerText.characterSpacing = 1.6f;
+                RectTransform ctRt = _clearTimerText.rectTransform;
+                ctRt.anchorMin = new Vector2(0.5f, 0.5f);
+                ctRt.anchorMax = new Vector2(0.5f, 0.5f);
+                ctRt.pivot = new Vector2(0.5f, 0.5f);
+                ctRt.anchoredPosition = new Vector2(6f, -1f);
+                ctRt.sizeDelta = new Vector2(174f, 42f);
+
+                // Live S/A/B pace grade badge
+                GameObject gradeGo = new GameObject("ClearGradePill", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                gradeGo.transform.SetParent(cardRt, false);
+                RectTransform gRt = (RectTransform)gradeGo.transform;
+                gRt.anchorMin = new Vector2(1f, 0.5f);
+                gRt.anchorMax = new Vector2(1f, 0.5f);
+                gRt.pivot = new Vector2(1f, 0.5f);
+                gRt.anchoredPosition = new Vector2(-10f, 0f);
+                gRt.sizeDelta = new Vector2(44f, 34f);
+                _clearGradeBg = gradeGo.GetComponent<UnityEngine.UI.Image>();
+                _clearGradeBg.sprite = barSprite;
+                _clearGradeBg.type = barSprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+                _clearGradeBg.color = new Color(0.24f, 0.18f, 0.04f, 0.94f);
+                _clearGradeBg.raycastTarget = false;
+
+                _clearGradeText = CreateRuntimeClearTmp(gRt, "GradeText", font, 22f, TacOpsPalette.AccentAmber, TextAlignmentOptions.Center);
+                _clearGradeText.fontStyle = FontStyles.Bold;
+                _clearGradeText.rectTransform.anchorMin = Vector2.zero;
+                _clearGradeText.rectTransform.anchorMax = Vector2.one;
+                _clearGradeText.rectTransform.offsetMin = Vector2.zero;
+                _clearGradeText.rectTransform.offsetMax = Vector2.zero;
+
+                // S/A/B Par-Time Pace Bar right under the timer
+                GameObject paceTrackGo = new GameObject("ClearPaceBar", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                paceTrackGo.transform.SetParent(rootRt, false);
+                RectTransform paceRt = (RectTransform)paceTrackGo.transform;
+                paceRt.anchorMin = new Vector2(0.5f, 1f);
+                paceRt.anchorMax = new Vector2(0.5f, 1f);
+                paceRt.pivot = new Vector2(0.5f, 1f);
+                paceRt.anchoredPosition = new Vector2(0f, -55f);
+                paceRt.sizeDelta = new Vector2(364f, 10f);
+                UnityEngine.UI.Image paceTrackImg = paceTrackGo.GetComponent<UnityEngine.UI.Image>();
+                paceTrackImg.color = new Color(0.05f, 0.08f, 0.12f, 0.86f);
+                paceTrackImg.raycastTarget = false;
+
+                GameObject paceFillGo = new GameObject("Fill", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                paceFillGo.transform.SetParent(paceRt, false);
+                _clearPaceFillRect = (RectTransform)paceFillGo.transform;
+                _clearPaceFillRect.anchorMin = Vector2.zero;
+                _clearPaceFillRect.anchorMax = new Vector2(0f, 1f);
+                _clearPaceFillRect.offsetMin = Vector2.zero;
+                _clearPaceFillRect.offsetMax = Vector2.zero;
+                _clearPaceFillImg = paceFillGo.GetComponent<UnityEngine.UI.Image>();
+                _clearPaceFillImg.color = TacOpsPalette.AccentAmber;
+                _clearPaceFillImg.raycastTarget = false;
+
+                _clearParTickS = CreateParTick(paceRt, "ParTickS", TacOpsPalette.AccentAmber);
+                _clearParTickA = CreateParTick(paceRt, "ParTickA", TacOpsPalette.FriendlyCyan);
+
+                _clearParLegendText = CreateRuntimeClearTmp(rootRt, "ParLegend", font, 11.5f, new Color(0.82f, 0.89f, 0.95f, 0.92f), TextAlignmentOptions.Center);
+                RectTransform plRt = _clearParLegendText.rectTransform;
+                plRt.anchorMin = new Vector2(0.5f, 1f);
+                plRt.anchorMax = new Vector2(0.5f, 1f);
+                plRt.pivot = new Vector2(0.5f, 1f);
+                plRt.anchoredPosition = new Vector2(0f, -66f);
+                plRt.sizeDelta = new Vector2(364f, 16f);
+
+                // Tactical Counter Strip: Hostiles | Sectors | Hostages Intact
+                _clearHostilesText = CreateClearCounterPill(rootRt, "PillHostiles", barSprite, font, new Vector2(-162f, -86f), new Vector2(154f, 26f),
+                    new Color(0.16f, 0.045f, 0.055f, 0.86f), new Color(1.00f, 0.82f, 0.78f, 1f), out _);
+                _clearRoomsText = CreateClearCounterPill(rootRt, "PillRooms", barSprite, font, new Vector2(0f, -86f), new Vector2(146f, 26f),
+                    new Color(0.035f, 0.065f, 0.105f, 0.86f), new Color(0.95f, 0.86f, 0.56f, 1f), out _);
+                _clearHostagesText = CreateClearCounterPill(rootRt, "PillHostages", barSprite, font, new Vector2(162f, -86f), new Vector2(154f, 26f),
+                    new Color(0.032f, 0.115f, 0.165f, 0.88f), new Color(0.68f, 0.94f, 1.00f, 1f), out _clearHostagesBg);
+
+                // Live Green Bonus (-1.5s) / Red Penalty (+5.0s) Floating Delta Popup right beside timer
+                GameObject deltaGo = new GameObject("ClearDeltaPopup", typeof(RectTransform), typeof(CanvasGroup), typeof(UnityEngine.UI.Image));
+                deltaGo.transform.SetParent(rootRt, false);
+                _clearDeltaPopupRect = (RectTransform)deltaGo.transform;
+                _clearDeltaPopupRect.anchorMin = new Vector2(1f, 1f);
+                _clearDeltaPopupRect.anchorMax = new Vector2(1f, 1f);
+                _clearDeltaPopupRect.pivot = new Vector2(0f, 0.5f);
+                _clearDeltaPopupRect.anchoredPosition = new Vector2(-54f, -26f);
+                _clearDeltaPopupRect.sizeDelta = new Vector2(154f, 32f);
+                _clearDeltaPopupGroup = deltaGo.GetComponent<CanvasGroup>();
+                _clearDeltaPopupGroup.alpha = 0f;
+                _clearDeltaPopupGroup.blocksRaycasts = false;
+                _clearDeltaPopupGroup.interactable = false;
+                _clearDeltaPopupBg = deltaGo.GetComponent<UnityEngine.UI.Image>();
+                _clearDeltaPopupBg.sprite = barSprite;
+                _clearDeltaPopupBg.type = barSprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+                _clearDeltaPopupBg.color = new Color(0.04f, 0.18f, 0.10f, 0.92f);
+                _clearDeltaPopupBg.raycastTarget = false;
+
+                _clearDeltaPopupText = CreateRuntimeClearTmp(_clearDeltaPopupRect, "DeltaText", font, 16f, new Color(0.32f, 0.98f, 0.62f, 1f), TextAlignmentOptions.Center);
+                _clearDeltaPopupText.fontStyle = FontStyles.Bold;
+                _clearDeltaPopupText.rectTransform.anchorMin = Vector2.zero;
+                _clearDeltaPopupText.rectTransform.anchorMax = Vector2.one;
+                _clearDeltaPopupText.rectTransform.offsetMin = new Vector2(6f, 0f);
+                _clearDeltaPopupText.rectTransform.offsetMax = new Vector2(-6f, 0f);
+
+                // Split checkpoint announcement banner beneath counters
+                GameObject splitGo = new GameObject("ClearSplitToast", typeof(RectTransform), typeof(CanvasGroup), typeof(UnityEngine.UI.Image));
+                splitGo.transform.SetParent(rootRt, false);
+                RectTransform splitRt = (RectTransform)splitGo.transform;
+                splitRt.anchorMin = new Vector2(0.5f, 1f);
+                splitRt.anchorMax = new Vector2(0.5f, 1f);
+                splitRt.pivot = new Vector2(0.5f, 1f);
+                splitRt.anchoredPosition = new Vector2(0f, -118f);
+                splitRt.sizeDelta = new Vector2(380f, 28f);
+                _clearSplitGroup = splitGo.GetComponent<CanvasGroup>();
+                _clearSplitGroup.alpha = 0f;
+                _clearSplitGroup.blocksRaycasts = false;
+                _clearSplitGroup.interactable = false;
+                UnityEngine.UI.Image splitBg = splitGo.GetComponent<UnityEngine.UI.Image>();
+                splitBg.sprite = barSprite;
+                splitBg.type = barSprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+                splitBg.color = new Color(0.03f, 0.11f, 0.17f, 0.90f);
+                splitBg.raycastTarget = false;
+
+                _clearSplitText = CreateRuntimeClearTmp(splitRt, "SplitText", font, 14f, TacOpsPalette.FriendlyCyan, TextAlignmentOptions.Center);
+                _clearSplitText.fontStyle = FontStyles.Bold;
+                _clearSplitText.rectTransform.anchorMin = Vector2.zero;
+                _clearSplitText.rectTransform.anchorMax = Vector2.one;
+                _clearSplitText.rectTransform.offsetMin = new Vector2(10f, 0f);
+                _clearSplitText.rectTransform.offsetMax = new Vector2(-10f, 0f);
+
+                rootGo.SetActive(false);
+                TacOpsLayers.SetLayerRecursively(rootGo, TacOpsLayers.UI);
+            }
+        }
+
+        private static RectTransform CreateParTick(RectTransform parent, string name, Color color)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            go.transform.SetParent(parent, false);
+            RectTransform rt = (RectTransform)go.transform;
+            rt.anchorMin = new Vector2(0.5f, 0f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(2.5f, 4f);
+            UnityEngine.UI.Image img = go.GetComponent<UnityEngine.UI.Image>();
+            img.color = color;
+            img.raycastTarget = false;
+            return rt;
+        }
+
+        private static TMP_Text CreateClearCounterPill(
+            RectTransform parent,
+            string name,
+            Sprite barSprite,
+            TMP_FontAsset font,
+            Vector2 anchoredPos,
+            Vector2 size,
+            Color bgColor,
+            Color textColor,
+            out UnityEngine.UI.Image bgImg)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            go.transform.SetParent(parent, false);
+            RectTransform rt = (RectTransform)go.transform;
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = size;
+            bgImg = go.GetComponent<UnityEngine.UI.Image>();
+            bgImg.sprite = barSprite;
+            bgImg.type = barSprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+            bgImg.color = bgColor;
+            bgImg.raycastTarget = false;
+
+            TMP_Text txt = CreateRuntimeClearTmp(rt, "Value", font, 13.5f, textColor, TextAlignmentOptions.Center);
+            txt.fontStyle = FontStyles.Bold;
+            txt.rectTransform.anchorMin = Vector2.zero;
+            txt.rectTransform.anchorMax = Vector2.one;
+            txt.rectTransform.offsetMin = new Vector2(6f, 0f);
+            txt.rectTransform.offsetMax = new Vector2(-6f, 0f);
+            return txt;
+        }
+
+        private static TMP_Text CreateRuntimeClearTmp(Transform parent, string name, TMP_FontAsset font, float size, Color color, TextAlignmentOptions align)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>();
+            if (font != null) tmp.font = font;
+            tmp.fontSize = size;
+            tmp.color = color;
+            tmp.alignment = align;
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMin = Mathf.Max(9.5f, size * 0.72f);
+            tmp.fontSizeMax = size;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.raycastTarget = false;
+            return tmp;
+        }
+
+        private void HandleKillhouseClearHudChanged(KillhouseClearSnapshot snapshot)
+        {
+            bool wasActive = _hasKillhouseClearState && _killhouseClearState.IsActive;
+            if (!wasActive && snapshot.IsActive)
+            {
+                _lastClearBonusSeconds = snapshot.TimeBonusSeconds;
+                _lastClearPenaltySeconds = snapshot.TimePenaltySeconds;
+            }
+            else if (snapshot.IsActive)
+            {
+                float bonusDelta = snapshot.TimeBonusSeconds - _lastClearBonusSeconds;
+                if (bonusDelta >= 0.05f)
+                {
+                    TriggerClearDeltaPopup(isPenalty: false, bonusDelta);
+                    _lastClearBonusSeconds = snapshot.TimeBonusSeconds;
+                }
+                float penaltyDelta = snapshot.TimePenaltySeconds - _lastClearPenaltySeconds;
+                if (penaltyDelta >= 0.05f)
+                {
+                    TriggerClearDeltaPopup(isPenalty: true, penaltyDelta);
+                    _lastClearPenaltySeconds = snapshot.TimePenaltySeconds;
+                }
+            }
+
+            _killhouseClearState = snapshot;
+            _hasKillhouseClearState = true;
+            RefreshFfaTopBar(force: false);
+            RefreshKillhouseClearDisplay(force: false);
+        }
+
+        private void HandleModeSplitTriggered(string splitLabel)
+        {
+            if (string.IsNullOrEmpty(splitLabel) || _clearSplitText == null || _clearSplitGroup == null)
+            {
+                return;
+            }
+
+            string formattedTime = FormatClearMilliseconds(_killhouseClearState.NetTimeSeconds);
+            _clearSplitText.text = TacOpsLoc.Format(LocKey.ClearSplitRoomClearedFormat, splitLabel, formattedTime);
+            _clearSplitTimer = _clearSplitDuration;
+            _clearSplitGroup.alpha = 1f;
+        }
+
+        private void TriggerClearDeltaPopup(bool isPenalty, float deltaSeconds)
+        {
+            if (_clearDeltaPopupGroup == null || _clearDeltaPopupText == null) return;
+
+            _clearDeltaPopupDuration = isPenalty ? 2.2f : 1.55f;
+            _clearDeltaPopupTimer = _clearDeltaPopupDuration;
+
+            if (isPenalty)
+            {
+                _clearDeltaPopupText.text = TacOpsLoc.Format(LocKey.ClearPenaltyFormat, deltaSeconds);
+                _clearDeltaPopupText.color = new Color(1.00f, 0.36f, 0.38f, 1f);
+                if (_clearDeltaPopupBg != null) _clearDeltaPopupBg.color = new Color(0.24f, 0.04f, 0.05f, 0.94f);
+            }
+            else
+            {
+                _clearDeltaPopupText.text = TacOpsLoc.Format(LocKey.ClearBonusFormat, deltaSeconds);
+                _clearDeltaPopupText.color = new Color(0.32f, 0.98f, 0.62f, 1f);
+                if (_clearDeltaPopupBg != null) _clearDeltaPopupBg.color = new Color(0.04f, 0.20f, 0.11f, 0.92f);
+            }
+
+            _clearDeltaPopupGroup.alpha = 1f;
+            if (_clearDeltaPopupRect != null)
+            {
+                _clearDeltaPopupRect.anchoredPosition = new Vector2(-54f, -26f);
+                _clearDeltaPopupRect.localScale = new Vector3(1.18f, 1.18f, 1f);
+            }
+        }
+
+        private void RefreshKillhouseClearDisplay(bool force)
+        {
+            if (_killhouseClearRoot == null) return;
+
+            bool show = _hasKillhouseClearState && _killhouseClearState.IsActive && _currentGameState == GameState.Playing;
+            if (_killhouseClearRoot.activeSelf != show)
+            {
+                _killhouseClearRoot.SetActive(show);
+            }
+            if (!show) return;
+
+            KillhouseClearSnapshot s = _killhouseClearState;
+            if (_clearBadgeText != null)
+            {
+                _clearBadgeText.text = TacOpsLoc.Get(LocKey.ClearHudBadge);
+            }
+
+            float parS = s.TargetParSecondsS > 1f ? s.TargetParSecondsS : 35f;
+            float parA = s.TargetParSecondsA > parS ? s.TargetParSecondsA : parS + 15f;
+            float parB = s.TargetParSecondsB > parA ? s.TargetParSecondsB : parA + 20f;
+            float netSec = Mathf.Max(0f, s.NetTimeSeconds);
+
+            string liveGrade;
+            Color paceColor;
+            if (s.HostagePenalties == 0 && netSec <= parS)
+            {
+                liveGrade = "S";
+                paceColor = TacOpsPalette.AccentAmber;
+            }
+            else if (s.HostagePenalties <= 1 && netSec <= parA)
+            {
+                liveGrade = "A";
+                paceColor = TacOpsPalette.FriendlyCyan;
+            }
+            else if (netSec <= parB)
+            {
+                liveGrade = "B";
+                paceColor = TacOpsPalette.HudTextPrimary;
+            }
+            else
+            {
+                liveGrade = s.HostagePenalties >= 2 ? "D" : "C";
+                paceColor = new Color(0.95f, 0.48f, 0.30f, 1f);
+            }
+
+            if (_clearTimerText != null)
+            {
+                _clearTimerText.text = FormatClearMilliseconds(netSec);
+                _clearTimerText.color = liveGrade == "S"
+                    ? new Color(1.00f, 0.95f, 0.78f, 1f)
+                    : (liveGrade == "A" ? new Color(0.84f, 0.96f, 1.00f, 1f) : TacOpsPalette.HudTextPrimary);
+            }
+
+            if (force || liveGrade != _cachedClearGrade)
+            {
+                _cachedClearGrade = liveGrade;
+                if (_clearGradeText != null)
+                {
+                    _clearGradeText.text = liveGrade;
+                    _clearGradeText.color = liveGrade == "S" ? EncoreUI.Gold : paceColor;
+                }
+                if (_clearGradeBg != null)
+                {
+                    _clearGradeBg.color = new Color(paceColor.r * 0.22f, paceColor.g * 0.22f, paceColor.b * 0.22f, 0.94f);
+                }
+            }
+
+            // Pace bar fill and S/A threshold ticks relative to Par B * 1.15 ceiling
+            float scaleMax = Mathf.Max(10f, parB * 1.15f);
+            float fillT = Mathf.Clamp01(netSec / scaleMax);
+            if (_clearPaceFillRect != null) _clearPaceFillRect.anchorMax = new Vector2(fillT, 1f);
+            if (_clearPaceFillImg != null) _clearPaceFillImg.color = paceColor;
+            if (_clearParTickS != null)
+            {
+                float sx = Mathf.Clamp01(parS / scaleMax);
+                _clearParTickS.anchorMin = new Vector2(sx, 0f);
+                _clearParTickS.anchorMax = new Vector2(sx, 1f);
+                _clearParTickS.anchoredPosition = Vector2.zero;
+            }
+            if (_clearParTickA != null)
+            {
+                float ax = Mathf.Clamp01(parA / scaleMax);
+                _clearParTickA.anchorMin = new Vector2(ax, 0f);
+                _clearParTickA.anchorMax = new Vector2(ax, 1f);
+                _clearParTickA.anchoredPosition = Vector2.zero;
+            }
+            if (_clearParLegendText != null)
+            {
+                _clearParLegendText.text = $"<color=#F59E0B>S {parS:0}s</color>  \u00B7  <color=#38BDF8>A {parA:0}s</color>  \u00B7  B {parB:0}s";
+            }
+
+            if (force || s.HostilesRemaining != _cachedClearHostiles)
+            {
+                _cachedClearHostiles = s.HostilesRemaining;
+                if (_clearHostilesText != null)
+                {
+                    _clearHostilesText.text = TacOpsLoc.Format(LocKey.ClearHostilesFormat, s.HostilesRemaining, Mathf.Max(s.HostilesRemaining, s.HostilesTotal));
+                }
+            }
+            if (force || s.RoomsCleared != _cachedClearRooms)
+            {
+                _cachedClearRooms = s.RoomsCleared;
+                if (_clearRoomsText != null)
+                {
+                    _clearRoomsText.text = TacOpsLoc.Format(LocKey.ClearRoomsFormat, s.RoomsCleared, Mathf.Max(1, s.RoomsTotal));
+                }
+            }
+            if (force || s.HostagesIntact != _cachedClearHostages || s.HostagePenalties != _cachedClearPenalties)
+            {
+                _cachedClearHostages = s.HostagesIntact;
+                _cachedClearPenalties = s.HostagePenalties;
+                if (_clearHostagesText != null)
+                {
+                    _clearHostagesText.text = TacOpsLoc.Format(LocKey.ClearHostagesFormat, s.HostagesIntact, Mathf.Max(s.HostagesIntact, s.HostagesTotal));
+                    _clearHostagesText.color = s.HostagePenalties > 0
+                        ? new Color(1.00f, 0.56f, 0.56f, 1f)
+                        : EncoreUI.Frost;
+                }
+                if (_clearHostagesBg != null)
+                {
+                    _clearHostagesBg.color = s.HostagePenalties > 0
+                        ? new Color(0.24f, 0.045f, 0.055f, 0.90f)
+                        : new Color(0.032f, 0.115f, 0.165f, 0.88f);
+                }
+            }
+
+            if (_objectiveSubText != null)
+            {
+                string clearHint = TacOpsLoc.Get(LocKey.ClearObjectiveHint);
+                if (_objectiveSubText.text != clearHint) _objectiveSubText.text = clearHint;
+            }
+        }
+
+        private void UpdateKillhouseClearHud(float dt, float udt)
+        {
+            if (_killhouseClearRoot == null) return;
+
+            bool active = _hasKillhouseClearState && _killhouseClearState.IsActive && _currentGameState == GameState.Playing;
+            if (_killhouseClearRoot.activeSelf != active)
+            {
+                _killhouseClearRoot.SetActive(active);
+            }
+            if (!active) return;
+
+            if (_clearDeltaPopupTimer > 0f && _clearDeltaPopupGroup != null)
+            {
+                _clearDeltaPopupTimer = Mathf.Max(0f, _clearDeltaPopupTimer - udt);
+                float t = 1f - (_clearDeltaPopupTimer / Mathf.Max(0.1f, _clearDeltaPopupDuration));
+                float fadeOut = _clearDeltaPopupTimer < 0.35f ? Mathf.Clamp01(_clearDeltaPopupTimer / 0.35f) : 1f;
+                _clearDeltaPopupGroup.alpha = fadeOut;
+                if (_clearDeltaPopupRect != null)
+                {
+                    _clearDeltaPopupRect.anchoredPosition = new Vector2(-54f, -26f + t * 18f);
+                    float sc = Mathf.Lerp(1.18f, 1.0f, Mathf.Clamp01(t * 5f));
+                    _clearDeltaPopupRect.localScale = new Vector3(sc, sc, 1f);
+                }
+            }
+
+            if (_clearSplitTimer > 0f && _clearSplitGroup != null)
+            {
+                _clearSplitTimer = Mathf.Max(0f, _clearSplitTimer - udt);
+                _clearSplitGroup.alpha = _clearSplitTimer < 0.4f ? Mathf.Clamp01(_clearSplitTimer / 0.4f) : 1f;
+            }
+        }
+
+        private void HideAllArmoryWaypoints()
+        {
+            if (_armoryWaypoints == null) return;
+            for (int i = 0; i < _armoryWaypoints.Length; i++)
+            {
+                if (_armoryWaypoints[i] != null && _armoryWaypoints[i].Root != null && _armoryWaypoints[i].Root.gameObject.activeSelf)
+                {
+                    _armoryWaypoints[i].Root.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void UpdateArmoryWaypoints(Vector3 playerPos)
+        {
+            if (_armoryWaypoints == null || _armoryWaypoints.Length == 0) return;
+
+            bool clearActive = (_hasKillhouseClearState && _killhouseClearState.IsActive) || TacOpsMatchSettings.IsKillhouseClearMode;
+            if (_currentGameState != GameState.Playing
+                || _isArmoryOpen
+                || _isDeathOverlayActive
+                || _scopeOverlayAlpha > 0.35f
+                || clearActive)
+            {
+                HideAllArmoryWaypoints();
+                return;
+            }
+
+            IReadOnlyList<TacOpsResupplyStation> stations = TacOpsResupplyStation.ActiveStations;
+            Camera cam = ResolveMainCamera();
+            if (stations == null || stations.Count == 0 || cam == null || _hudCanvasRect == null)
+            {
+                HideAllArmoryWaypoints();
+                return;
+            }
+
+            bool urgent = _weaponState.EmptyAmmo || (_weaponState.LowAmmo && _weaponState.ReserveAmmo <= 0);
+            float aim=ResolveEffectiveAdsBlend();
+            if (aim > .25f || _scoreboardAlpha > .05f || _weaponState.IsReloading)
+            {
+                HideAllArmoryWaypoints();
+                return;
+            }
+
+            // The map covers distant stations. A single subtle callout is enough up close.
+            TacOpsResupplyStation nearest = null;
+            float best = urgent ? float.MaxValue : 17f*17f;
+            for(int i=0;i<stations.Count;i++)
+            {
+                var station=stations[i];
+                if (!station || !station.isActiveAndEnabled) continue;
+                float sq=(playerPos-station.WorldPosition).sqrMagnitude;
+                if(sq>=best)continue;
+                nearest=station;
+                best=sq;
+            }
+            if (!nearest || best<3.2f*3.2f)
+            {
+                HideAllArmoryWaypoints();
+                return;
+            }
+            var vp=cam.WorldToViewportPoint(nearest.WorldPosition+Vector3.up*1.85f);
+            bool behind=vp.z<=0;
+            bool inView=!behind && vp.x>.06f && vp.x<.94f && vp.y>.15f && vp.y<.87f;
+            if (!inView && !urgent)
+            {
+                HideAllArmoryWaypoints();
+                return;
+            }
+            float x=Mathf.Clamp(behind?1-vp.x:vp.x,.075f,.925f);
+            float y=Mathf.Clamp(behind?.16f:vp.y,.16f,.84f);
+            if (x<.16f && y>.72f)y=.72f;
+            if (Mathf.Abs(x-.5f)<.09f && Mathf.Abs(y-.5f)<.085f)y=.60f;
+            var marker=_armoryWaypoints[0];
+            marker.Root.gameObject.SetActive(true);
+            var size=_hudCanvasRect.rect;
+            marker.Root.anchoredPosition=new Vector2((x-.5f)*size.width,(y-.5f)*size.height);
+            marker.Root.localScale=Vector3.one;
+            float distance=Mathf.Sqrt(best);
+            marker.Group.alpha=(urgent?.9f:Mathf.SmoothStep(.83f,0f,Mathf.InverseLerp(12f,17f,distance)))*(1-aim*4f);
+            marker.DiamondImg.color=urgent?EncoreUI.Gold:EncoreUI.Frost;
+            marker.TopAccent.enabled=false;
+            int meters=Mathf.RoundToInt(distance);
+            if(_stationMeters!=meters||_stationZh!=TacOpsLoc.IsChinese)
+            {
+                _stationMeters=meters;_stationZh=TacOpsLoc.IsChinese;
+                marker.LabelText.text=EncoreUI.L("补给  ","SUPPLY  ")+meters+" m";
+            }
+        }
+        int _stationMeters=-1;
+        bool _stationZh;
+
+        private static string FormatClearMilliseconds(float seconds)
+        {
+            float clamped = Mathf.Max(0f, seconds);
+            int mins = Mathf.FloorToInt(clamped / 60f);
+            float rem = clamped - mins * 60f;
+            return $"{mins:00}:{rem:00.00}";
         }
     }
 }

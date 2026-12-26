@@ -202,41 +202,41 @@ namespace TacOps.AI
             asset.Role = EnemyRole.HeavyGunner;
             asset.DisplayName = "HEAVY GUNNER";
 
-            asset.MaxHealth = 240f;
+            asset.MaxHealth = 145f;
             asset.HeadDamageMultiplier = 2.0f;
             asset.VisorDamageMultiplier = 2.5f;
-            asset.LimbDamageMultiplier = 0.65f;
-            asset.StaggerDamageThreshold = 75f;
-            asset.StaggerDuration = 0.22f;
+            asset.LimbDamageMultiplier = 0.70f;
+            asset.StaggerDamageThreshold = 45f;
+            asset.StaggerDuration = 0.26f;
 
-            asset.WalkSpeed = 2.4f;
-            asset.SprintSpeed = 3.5f;
-            asset.AngularSpeed = 300f;
+            asset.WalkSpeed = 2.35f;
+            asset.SprintSpeed = 3.4f;
+            asset.AngularSpeed = 290f;
             asset.Acceleration = 8.5f;
 
-            asset.SightRange = 50f;
+            asset.SightRange = 48f;
             asset.SightFovDegrees = 120f;
-            asset.PreferredEngageDistance = 14f;
-            asset.MinEngageDistance = 6.0f;
-            asset.MaxAttackRange = 45f;
+            asset.PreferredEngageDistance = 15f;
+            asset.MinEngageDistance = 6.5f;
+            asset.MaxAttackRange = 42f;
 
             asset.WeaponId = WeaponId.MG55;
             asset.FireSound = SoundEventId.ShotEnemyLMG;
-            asset.BurstMinShots = 6;
-            asset.BurstMaxShots = 10;
-            asset.TimeBetweenBurstShots = 0.095f;
-            asset.BurstCooldownMin = 1.05f;
-            asset.BurstCooldownMax = 1.80f;
+            asset.BurstMinShots = 4;
+            asset.BurstMaxShots = 7;
+            asset.TimeBetweenBurstShots = 0.112f;
+            asset.BurstCooldownMin = 1.38f;
+            asset.BurstCooldownMax = 2.25f;
             asset.MagazineCapacity = 60;
-            asset.ReloadSeconds = 3.2f;
-            asset.ShotDamage = 12f;
-            asset.AimSpreadDegrees = 3.6f;
-            asset.TelegraphSeconds = 0.40f;
+            asset.ReloadSeconds = 3.4f;
+            asset.ShotDamage = 9.0f;
+            asset.AimSpreadDegrees = 4.4f;
+            asset.TelegraphSeconds = 0.46f;
 
-            asset.CoverPreference = 0.35f;
+            asset.CoverPreference = 0.40f;
             asset.FlankWeight = 0.05f;
             asset.GrenadeEvadeRadius = 7.0f;
-            asset.SuppressionTolerance = 0.90f;
+            asset.SuppressionTolerance = 0.75f;
 
             asset.KillScore = 250;
             asset.HeadshotBonusScore = 100;
@@ -250,36 +250,36 @@ namespace TacOps.AI
             asset.Role = EnemyRole.Commander;
             asset.DisplayName = "ELITE COMMANDER";
 
-            asset.MaxHealth = 210f;
+            asset.MaxHealth = 155f;
             asset.HeadDamageMultiplier = 2.0f;
             asset.VisorDamageMultiplier = 2.5f;
             asset.LimbDamageMultiplier = 0.75f;
-            asset.StaggerDamageThreshold = 55f;
-            asset.StaggerDuration = 0.24f;
+            asset.StaggerDamageThreshold = 42f;
+            asset.StaggerDuration = 0.26f;
 
-            asset.WalkSpeed = 3.7f;
-            asset.SprintSpeed = 5.9f;
-            asset.AngularSpeed = 480f;
-            asset.Acceleration = 14f;
+            asset.WalkSpeed = 3.6f;
+            asset.SprintSpeed = 5.7f;
+            asset.AngularSpeed = 460f;
+            asset.Acceleration = 13.5f;
 
-            asset.SightRange = 54f;
-            asset.SightFovDegrees = 150f;
+            asset.SightRange = 52f;
+            asset.SightFovDegrees = 145f;
             asset.PreferredEngageDistance = 16f;
             asset.MinEngageDistance = 6.5f;
-            asset.MaxAttackRange = 48f;
+            asset.MaxAttackRange = 46f;
 
             asset.WeaponId = WeaponId.M4A1;
             asset.FireSound = SoundEventId.ShotEnemyRifle;
-            asset.BurstMinShots = 4;
-            asset.BurstMaxShots = 6;
-            asset.TimeBetweenBurstShots = 0.095f;
-            asset.BurstCooldownMin = 0.70f;
-            asset.BurstCooldownMax = 1.30f;
-            asset.MagazineCapacity = 40;
-            asset.ReloadSeconds = 1.9f;
-            asset.ShotDamage = 13f;
-            asset.AimSpreadDegrees = 2.2f;
-            asset.TelegraphSeconds = 0.35f;
+            asset.BurstMinShots = 3;
+            asset.BurstMaxShots = 5;
+            asset.TimeBetweenBurstShots = 0.105f;
+            asset.BurstCooldownMin = 0.85f;
+            asset.BurstCooldownMax = 1.50f;
+            asset.MagazineCapacity = 30;
+            asset.ReloadSeconds = 2.0f;
+            asset.ShotDamage = 10.5f;
+            asset.AimSpreadDegrees = 2.8f;
+            asset.TelegraphSeconds = 0.40f;
 
             asset.CoverPreference = 0.75f;
             asset.FlankWeight = 0.55f;
@@ -500,30 +500,30 @@ namespace TacOps.AI
                     return new BotWeaponCombatProfile(
                         weaponId: WeaponId.MG55,
                         audioWeaponCode: "MG55",
-                        burstMinShots: 7,
-                        burstMaxShots: 12,
-                        fireIntervalSeconds: 0.092f,
-                        burstCooldownMin: 1.18f,
-                        burstCooldownMax: 1.98f,
+                        burstMinShots: 4,
+                        burstMaxShots: 7,
+                        fireIntervalSeconds: 0.115f,
+                        burstCooldownMin: 1.48f,
+                        burstCooldownMax: 2.38f,
                         pelletsPerShot: 1,
                         pelletConeDegrees: 0f,
-                        damagePerPellet: 8.4f,
-                        botVsBotDamageScale: 1.38f,
+                        damagePerPellet: 6.4f,
+                        botVsBotDamageScale: 1.20f,
                         magazineCapacity: 75,
-                        reloadSeconds: 3.35f,
-                        preferredEngageDistance: 17f,
-                        minEngageDistance: 6.5f,
-                        maxAttackRange: 54f,
-                        falloffStartMeters: 20f,
-                        falloffEndMeters: 54f,
-                        minDamageScale: 0.70f,
-                        spreadMultiplier: 1.28f,
-                        telegraphMultiplier: 1.12f,
+                        reloadSeconds: 3.55f,
+                        preferredEngageDistance: 18f,
+                        minEngageDistance: 7.0f,
+                        maxAttackRange: 50f,
+                        falloffStartMeters: 18f,
+                        falloffEndMeters: 50f,
+                        minDamageScale: 0.64f,
+                        spreadMultiplier: 1.48f,
+                        telegraphMultiplier: 1.24f,
                         recoilAnimStrength: 1.32f,
-                        tracerSpeed: 510f,
+                        tracerSpeed: 500f,
                         tracerWidth: 0.016f,
-                        tracerStreakLength: 5.2f,
-                        destructibleDamageMultiplier: 1.50f);
+                        tracerStreakLength: 5.0f,
+                        destructibleDamageMultiplier: 1.45f);
 
                 case WeaponId.SR7:
                     return new BotWeaponCombatProfile(
@@ -583,6 +583,163 @@ namespace TacOps.AI
                         tracerWidth: 0.013f,
                         tracerStreakLength: 4.6f,
                         destructibleDamageMultiplier: 1.15f);
+            }
+        }
+
+        /// <summary>
+        /// Fair Economy-Buy progression for AI bots: bots start with $300 + P45 + 0 armor just like the player,
+        /// earn curbed credits from kills/respawns, and progress smoothly through Pistol -> SMG/Shotgun -> Rifle -> Heavy
+        /// tiers without ever ambushing players with $2100 MG-55 heavy kits early in a match.
+        /// </summary>
+        public static void ResolveBotEconomyLoadout(
+            EnemyRole role,
+            int slotId,
+            ref int credits,
+            ref WeaponId currentWeapon,
+            ref float bodyArmor,
+            ref float helmetArmor)
+        {
+            ResolveBotEconomyLoadout(
+                role,
+                slotId,
+                matchElapsedSeconds: 120f,
+                allowHeavyTier: true,
+                ref credits,
+                ref currentWeapon,
+                ref bodyArmor,
+                ref helmetArmor);
+        }
+
+        public static void ResolveBotEconomyLoadout(
+            EnemyRole role,
+            int slotId,
+            float matchElapsedSeconds,
+            bool allowHeavyTier,
+            ref int credits,
+            ref WeaponId currentWeapon,
+            ref float bodyArmor,
+            ref float helmetArmor)
+        {
+            if (currentWeapon == WeaponId.None)
+            {
+                currentWeapon = WeaponId.M1911;
+            }
+
+            // Tier 1 (0..18s): Pure opening pistol round — both player and bots deploy with P45 and zero armor.
+            if (matchElapsedSeconds < 18f)
+            {
+                currentWeapon = WeaponId.M1911;
+                bodyArmor = 0f;
+                helmetArmor = 0f;
+                return;
+            }
+
+            // Determine maximum weapon cost unlocked by match progression phase so early rounds feel crisp & fair:
+            //   18..52s : Tier 2 (HC-50 $650 / PDW-7 $900 / B12 $1100) + Light Armor ($300)
+            //   52..95s : Tier 3 (VX-4 $1400 / KR-76 $1600) + Helmet ($400)
+            //   95s+    : Tier 4 (heavy gun $2100 or designated rifle $2400) + Heavy Armor ($500)
+            int maxAllowedWeaponCost;
+            if (matchElapsedSeconds < 52f)
+            {
+                maxAllowedWeaponCost = 1100;
+            }
+            else if (matchElapsedSeconds < 95f || (!allowHeavyTier && slotId != 7))
+            {
+                maxAllowedWeaponCost = 1600;
+            }
+            else
+            {
+                maxAllowedWeaponCost = 2400;
+            }
+
+            // The designated marksman saves for the rifle. He pays the normal price and
+            // respects the time gate, but doesn't consume a heavy gunner population slot.
+            if (slotId == 7 && currentWeapon != WeaponId.SR7 &&
+                (maxAllowedWeaponCost < GetEconomyWeaponCost(WeaponId.SR7) ||
+                 credits < GetEconomyWeaponCost(WeaponId.SR7))) return;
+            if (role == EnemyRole.HeavyGunner && bodyArmor < 49f && credits >= 300)
+            {
+                credits -= 300;
+                bodyArmor = 50f;
+            }
+            WeaponId targetWeapon = slotId == 7 ? WeaponId.SR7 : PickVariedBotWeapon(role, slotId);
+            int targetCost = GetEconomyWeaponCost(targetWeapon);
+            int currentTierCost = GetEconomyWeaponCost(currentWeapon);
+
+            // 1. Stepwise weapon upgrade (never skip straight to MG-55/SR-7 before late match)
+            if (targetCost > currentTierCost && targetCost <= maxAllowedWeaponCost && credits >= targetCost)
+            {
+                credits -= targetCost;
+                currentWeapon = targetWeapon;
+            }
+            else if (currentWeapon == WeaponId.M1911)
+            {
+                if (maxAllowedWeaponCost >= 1100 && role == EnemyRole.Rusher && (slotId % 3 == 0) && credits >= 1100)
+                {
+                    credits -= 1100;
+                    currentWeapon = WeaponId.M870;
+                }
+                else if (maxAllowedWeaponCost >= 900 && credits >= 900)
+                {
+                    credits -= 900;
+                    currentWeapon = WeaponId.MP7;
+                }
+                else if (maxAllowedWeaponCost >= 650 && credits >= 650 && (slotId & 1) == 0)
+                {
+                    credits -= 650;
+                    currentWeapon = WeaponId.HC50;
+                }
+            }
+            else if (maxAllowedWeaponCost >= 1400 && currentTierCost < 1400 && role != EnemyRole.Rusher)
+            {
+                if (maxAllowedWeaponCost >= 1600 && (slotId & 1) == 1 && credits >= 1600)
+                {
+                    credits -= 1600;
+                    currentWeapon = WeaponId.KR76;
+                }
+                else if (credits >= 1400)
+                {
+                    credits -= 1400;
+                    currentWeapon = WeaponId.M4A1;
+                }
+            }
+
+            // 2. Progressive armor purchases matching exact Armory prices ($300 Light +50 / $400 Helmet / $500 Heavy)
+            if (currentWeapon != WeaponId.M1911)
+            {
+                if (bodyArmor < 49f && credits >= 300)
+                {
+                    credits -= 300;
+                    bodyArmor = 50f;
+                }
+                if (matchElapsedSeconds >= 52f && helmetArmor < 49f && credits >= 400
+                    && (role == EnemyRole.HeavyGunner || role == EnemyRole.Commander || credits >= 750))
+                {
+                    credits -= 400;
+                    helmetArmor = 50f;
+                }
+                if (matchElapsedSeconds >= 95f && allowHeavyTier && bodyArmor < 99f && credits >= 500
+                    && (role == EnemyRole.HeavyGunner || role == EnemyRole.Commander))
+                {
+                    credits -= 500;
+                    bodyArmor = 100f;
+                }
+            }
+        }
+
+        private static int GetEconomyWeaponCost(WeaponId weaponId)
+        {
+            switch (weaponId)
+            {
+                case WeaponId.M1911: return 0;
+                case WeaponId.HC50:  return 650;
+                case WeaponId.MP7:   return 900;
+                case WeaponId.M870:  return 1100;
+                case WeaponId.M4A1:  return 1400;
+                case WeaponId.KR76:  return 1600;
+                case WeaponId.MG55:  return 2100;
+                case WeaponId.SR7:   return 2400;
+                default:             return 0;
             }
         }
     }

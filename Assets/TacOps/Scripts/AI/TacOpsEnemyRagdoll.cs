@@ -32,9 +32,7 @@ namespace TacOps.AI
         [SerializeField] private float boneAngularDamping = 0.65f;
         [SerializeField] private bool detachWeaponOnDeath = true;
 
-        [Header("Phase 8A / V10 Directional Bone Impulse & Velocity Safety")]
-        [SerializeField] private float lethalBoneImpulseMultiplier = 3.45f;
-        [SerializeField] private float headshotImpulseMultiplier = 1.72f;
+        [Header("Impact safety limits")]
         [SerializeField] private float maxRagdollLinearSpeed = 11.8f;
         [SerializeField] private float maxRagdollAngularSpeed = 16.5f;
 
@@ -44,9 +42,11 @@ namespace TacOps.AI
             public Rigidbody Body;
             public Collider Collider;
             public CharacterJoint Joint;
+            public Vector3 PreviousOffset, Stride;
         }
 
         private readonly List<RagdollBoneEntry> _ragdollBones = new List<RagdollBoneEntry>(12);
+        private readonly List<SphereCollider> _endContacts = new List<SphereCollider>(6);
         private Transform _hips;
         private Transform _spine;
         private Transform _chest;
@@ -62,6 +62,8 @@ namespace TacOps.AI
         private bool _isRagdollActive;
         private bool _hasAnimatorConsumer;
         private float _ragdollVelocityClampRemaining;
+        private bool _strideReady, _landed;
+        private float _settleAfter;
         private Coroutine _despawnCoroutine;
         private GameObject _detachedWeapon;
 
@@ -96,8 +98,6 @@ namespace TacOps.AI
         {
             // Upgrade legacy serialized ragdoll/flinch defaults on enemy prefabs for crisp directional kill impacts
             if (maxFlinchAngleDeg < 28f) maxFlinchAngleDeg = 30f;
-            if (lethalBoneImpulseMultiplier < 3.2f) lethalBoneImpulseMultiplier = 3.45f;
-            if (headshotImpulseMultiplier < 1.6f) headshotImpulseMultiplier = 1.72f;
             if (maxRagdollLinearSpeed < 11.0f) maxRagdollLinearSpeed = 11.8f;
             if (maxRagdollAngularSpeed < 15.5f) maxRagdollAngularSpeed = 16.5f;
 
@@ -129,8 +129,25 @@ namespace TacOps.AI
             StepSpring(ref _headFlinchEuler, ref _headFlinchVel, dt);
         }
 
+        internal void BodyLanded(Vector3 point, float speed)
+        {
+            if (_landed) return;
+            _landed = true;
+            _settleAfter = Time.time + .38f;
+            float weight = Mathf.InverseLerp(1.2f, 7.5f, speed);
+            TacOpsServices.Audio?.PlayOneShot(SoundEventId.PropImpact, point, .17f + .32f * weight, .73f);
+        }
+
         private void FixedUpdate()
         {
+            if (_landed && _settleAfter > 0f && Time.time >= _settleAfter)
+            {
+                _settleAfter = 0f;
+                // Let gravity continue to act if a limb rolls off a stair or a platform.
+                foreach (var entry in _ragdollBones)
+                    if (entry.Body && !entry.Body.isKinematic)
+                        entry.Body.angularDamping = Mathf.Max(1.65f, boneAngularDamping);
+            }
             if (!_isRagdollActive || _ragdollVelocityClampRemaining <= 0f)
             {
                 return;
@@ -163,12 +180,28 @@ namespace TacOps.AI
 
         private void LateUpdate()
         {
-            // When TacOpsEnemyAnimator is present, it consumes CurrentTorsoFlinchEuler / CurrentHeadFlinchEuler
-            // inside its single bone-composition pass to avoid competing LateUpdate writes.
-            if (_isRagdollActive || _hasAnimatorConsumer)
+            if (_isRagdollActive) return;
+            float dt = Time.deltaTime;
+            if (dt > .0001f)
             {
-                return;
+                Vector3 root = transform.position;
+                float blend = 1f - Mathf.Exp(-25f * dt);
+                for (int i = 0; i < _ragdollBones.Count; i++)
+                {
+                    var part = _ragdollBones[i];
+                    if (!part.Bone) continue;
+                    Vector3 offset = part.Bone.position - root;
+                    if (_strideReady)
+                    {
+                        Vector3 localSpeed = Vector3.ClampMagnitude((offset - part.PreviousOffset) / dt, 3.6f);
+                        part.Stride = Vector3.Lerp(part.Stride, localSpeed, blend);
+                    }
+                    part.PreviousOffset = offset;
+                    _ragdollBones[i] = part;
+                }
+                _strideReady = true;
             }
+            if (_hasAnimatorConsumer) return;
 
             if (_torsoFlinchEuler.sqrMagnitude > 0.001f && _chest != null)
             {
@@ -186,6 +219,18 @@ namespace TacOps.AI
                     Quaternion.AngleAxis(_headFlinchEuler.z, transform.forward);
                 _head.rotation = delta * _head.rotation;
             }
+        }
+
+        // Hitboxes usually resolve a bone. Fall back to impact height on alternate rigs.
+        internal static bool IsLeg(Transform bone, Vector3 point, Transform root)
+        {
+            for (Transform t = bone; t != null && t != root; t = t.parent)
+            {
+                string n = t.name;
+                if (n.StartsWith("Thigh") || n.StartsWith("Shin") || n.StartsWith("Foot")) return true;
+                if (n.StartsWith("UpperArm") || n.StartsWith("Forearm") || n.StartsWith("Hand")) return false;
+            }
+            return point != Vector3.zero && root.InverseTransformPoint(point).y < .91f;
         }
 
         /// <summary>
@@ -271,9 +316,8 @@ namespace TacOps.AI
                 return;
             }
 
-            // Shrunk, non-overlapping anatomical capsule clearances (~3-5cm joint gap -> zero frame-1 explosions!),
-            // tuned against enemy_materials_manifest.json so even the leanest Rusher rig has clean clearance.
-            Rigidbody hipsRb = RegisterRagdollSegment(_hips, null, null, 18f, 0.108f, 0.22f, Vector3.zero, 1, 0f, 0f, 0f);
+            Rigidbody hipsRb = RegisterRagdollSegment(_hips, null, null, 18f, .135f, .31f, Vector3.zero,
+                GetDominantAxis(_hips.InverseTransformDirection(transform.right)), 0f, 0f, 0f);
 
             Transform torsoParentBone = _chest != null ? _chest : _spine;
             Rigidbody chestRb = hipsRb;
@@ -288,9 +332,9 @@ namespace TacOps.AI
                     hipsRb,
                     _head,
                     22f,
-                    0.118f,
-                    0.30f,
-                    torsoUp * 0.14f,
+                    .155f,
+                    .39f,
+                    torsoUp * .11f,
                     GetDominantAxis(torsoUp),
                     -22f,
                     22f,
@@ -303,27 +347,71 @@ namespace TacOps.AI
                 if (headUp.sqrMagnitude < 0.0001f) headUp = Vector3.up;
                 headUp.Normalize();
 
-                RegisterRagdollSegment(_head, chestRb, null, 5.5f, 0.085f, 0.18f, headUp * 0.10f, GetDominantAxis(headUp), -35f, 35f, 35f);
+                RegisterRagdollSegment(_head, chestRb, null, 5.5f, .112f, .242f, headUp * .075f, GetDominantAxis(headUp), -35f, 35f, 35f);
             }
 
             // Arms
-            Rigidbody upperArmLRb = RegisterLimbSegment(upperArmL, chestRb, forearmL, 3.2f, 0.038f, -60f, 60f, 75f);
-            RegisterLimbSegment(forearmL, upperArmLRb, handL, 2.2f, 0.032f, -15f, 95f, 25f);
+            Rigidbody upperArmLRb = RegisterLimbSegment(upperArmL, chestRb, forearmL, 3.2f, .055f, -60f, 60f, 75f);
+            RegisterLimbSegment(forearmL, upperArmLRb, handL, 2.2f, .046f, -105f, 12f, 23f);
 
-            Rigidbody upperArmRRb = RegisterLimbSegment(upperArmR, chestRb, forearmR, 3.2f, 0.038f, -60f, 60f, 75f);
-            RegisterLimbSegment(forearmR, upperArmRRb, handR, 2.2f, 0.032f, -15f, 95f, 25f);
+            Rigidbody upperArmRRb = RegisterLimbSegment(upperArmR, chestRb, forearmR, 3.2f, .055f, -60f, 60f, 75f);
+            RegisterLimbSegment(forearmR, upperArmRRb, handR, 2.2f, .046f, -105f, 12f, 23f);
 
             // Legs
-            Rigidbody thighLRb = RegisterLimbSegment(thighL, hipsRb, shinL, 7.5f, 0.054f, -70f, 45f, 40f);
-            RegisterLimbSegment(shinL, thighLRb, footL, 5.0f, 0.043f, -95f, 8f, 15f);
+            Rigidbody thighLRb = RegisterLimbSegment(thighL, hipsRb, shinL, 7.5f, .078f, -76f, 30f, 32f);
+            RegisterLimbSegment(shinL, thighLRb, footL, 5.0f, .061f, -6f, 112f, 12f);
 
-            Rigidbody thighRRb = RegisterLimbSegment(thighR, hipsRb, shinR, 7.5f, 0.054f, -70f, 45f, 40f);
-            RegisterLimbSegment(shinR, thighRRb, footR, 5.0f, 0.043f, -95f, 8f, 15f);
+            Rigidbody thighRRb = RegisterLimbSegment(thighR, hipsRb, shinR, 7.5f, .078f, -76f, 30f, 32f);
+            RegisterLimbSegment(shinR, thighRRb, footR, 5.0f, .061f, -6f, 112f, 12f);
+        }
+
+        // Boots and gloves should slide under the falling body's weight. High-grip
+        // extremities otherwise hold a folded body upright against walls.
+        private static PhysicsMaterial _cloth;
+        private static PhysicsMaterial Cloth
+        {
+            get
+            {
+                if (!_cloth)
+                    _cloth = new PhysicsMaterial("TacOps fabric")
+                    {
+                        staticFriction = .29f,
+                        dynamicFriction = .22f,
+                        frictionCombine = PhysicsMaterialCombine.Minimum,
+                        bounceCombine = PhysicsMaterialCombine.Minimum,
+                        bounciness = 0f
+                    };
+                return _cloth;
+            }
+        }
+
+        private void AddEndContact(Transform link, Transform tip, float along, float radius)
+        {
+            if (!link || !tip) return;
+            var body = link.GetComponentInParent<Rigidbody>();
+            if (!body || body.gameObject.layer != TacOpsLayers.Ragdoll) return;
+            // Compound contact points stay rigid relative to the forearm or shin.
+            // They never participate in live hit detection or drive new joints.
+            var contact = body.gameObject.AddComponent<SphereCollider>();
+            contact.center = body.transform.InverseTransformPoint(Vector3.Lerp(link.position, tip.position, along));
+            contact.radius = radius;
+            contact.sharedMaterial = Cloth;
+            _endContacts.Add(contact);
+        }
+
+        private void FitExtremities(string side)
+        {
+            Transform foot = FindDeepChild(transform, "Foot_" + side);
+            Transform toe = FindDeepChild(transform, "Toe_" + side);
+            AddEndContact(foot, toe, .04f, .067f);
+            AddEndContact(foot, toe, .93f, .059f);
+            AddEndContact(FindDeepChild(transform, "Hand_" + side), FindDeepChild(transform, "Middle_01_" + side),
+                .82f, .048f);
         }
 
         /// <summary>
         /// Transitions immediately from NavMeshAgent/procedural articulation into a dynamic Layer-13 physics ragdoll
-        /// with directional bone-specific AddForceAtPosition impulse and strict <= 10 m/s velocity clamping.
+        /// with velocity transfer from the moving skeleton and bounded local impulses.
         /// </summary>
         public void ActivateRagdoll(
             Vector3 impactPoint,
@@ -335,7 +423,7 @@ namespace TacOps.AI
             Vector3 explosionOrigin = default,
             float explosionRadius = 6.5f,
             HitZone fatalHitZone = HitZone.Torso,
-            WeaponId fatalWeaponId = WeaponId.None)
+            WeaponId fatalWeaponId = WeaponId.None, bool weaponAlreadyDropped = false)
         {
             if (_isRagdollActive)
             {
@@ -345,6 +433,8 @@ namespace TacOps.AI
             EnsureRagdollRig();
             _isRagdollActive = true;
             _ragdollVelocityClampRemaining = 0.55f;
+            _landed = false;
+            _settleAfter = 0f;
 
             // 0. FIRST disable ALL UnityEngine.Animator components (self + children) BEFORE waking any
             //    dynamic Rigidbody so Unity's Animator never fights ragdoll physics!
@@ -405,15 +495,15 @@ namespace TacOps.AI
             }
 
             // 2. Optionally drop enemy weapon cleanly onto Layer 13 (Ragdoll).
-            if (detachWeaponOnDeath && _weaponMount != null)
+            if (!weaponAlreadyDropped && detachWeaponOnDeath && _weaponMount != null)
             {
                 DetachWeapon(inheritedVelocity, impactDirection);
             }
 
-            // 3. Activate every shrunk non-overlapping bone collider + dynamic Rigidbody on Layer 13 (Ragdoll).
+            // Preserve running inertia and the relative motion of hands and feet.
             float maxLinearCap = Mathf.Clamp(maxRagdollLinearSpeed, 2f, 12.5f);
             float maxAngularCap = Mathf.Max(4f, maxRagdollAngularSpeed);
-            Vector3 clampedInheritedVel = Vector3.ClampMagnitude(inheritedVelocity * 0.45f, 4.5f);
+            Vector3 clampedInheritedVel = Vector3.ClampMagnitude(inheritedVelocity * .91f, 7.5f);
             for (int i = 0; i < _ragdollBones.Count; i++)
             {
                 RagdollBoneEntry entry = _ragdollBones[i];
@@ -425,6 +515,8 @@ namespace TacOps.AI
                 entry.Bone.gameObject.layer = TacOpsLayers.Ragdoll;
                 if (entry.Collider != null)
                 {
+                    entry.Collider.isTrigger = false;
+                    if (entry.Body.mass < 8f) entry.Collider.sharedMaterial = Cloth;
                     entry.Collider.enabled = true;
                 }
 
@@ -437,14 +529,21 @@ namespace TacOps.AI
                 entry.Body.maxAngularVelocity = maxAngularCap;
                 entry.Body.interpolation = RigidbodyInterpolation.Interpolate;
                 entry.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-                entry.Body.linearVelocity = clampedInheritedVel;
+                entry.Body.maxDepenetrationVelocity = 1.85f;
+                entry.Body.solverIterations = 9;
+                entry.Body.solverVelocityIterations = 3;
+                entry.Body.linearVelocity = clampedInheritedVel + entry.Stride * .68f;
                 entry.Body.angularVelocity = Vector3.zero;
+                if (entry.Bone == _hips || entry.Bone == (_chest ? _chest : _spine) || entry.Bone == transform
+                    || entry.Bone == _head || entry.Bone.name.StartsWith("Thigh_") || entry.Bone.name.StartsWith("UpperArm_"))
+                    entry.Bone.gameObject.AddComponent<TacOpsBodyContact>().Owner = this;
 
                 // Mandatory per fix-3d-physics-collisions: wake Rigidbody before applying forces.
                 entry.Body.WakeUp();
             }
 
-            // 4. Apply realistic directional bone-level ballistic or explosive impulse (strictly velocity-clamped <= 10 m/s).
+            FitExtremities("L");
+            FitExtremities("R");
             if (isExplosion)
             {
                 float blastForce = Mathf.Clamp(impulse > 0f ? impulse : 18f, 12f, 34f);
@@ -454,90 +553,15 @@ namespace TacOps.AI
                     if (rb != null)
                     {
                         rb.WakeUp();
-                        rb.AddExplosionForce(blastForce, explosionOrigin, Mathf.Max(2f, explosionRadius), 1.15f, ForceMode.Impulse);
+                        // Keep blast acceleration comparable across small and large bones.
+                        rb.AddExplosionForce(blastForce * rb.mass * .23f, explosionOrigin,
+                            Mathf.Max(2f, explosionRadius), .72f, ForceMode.Impulse);
                     }
                 }
             }
             else
             {
-                Rigidbody targetRb = ResolveNearestRagdollBody(struckBone, impactPoint);
-                Rigidbody hipsRb = ResolveBoneBody(_hips);
-                Rigidbody chestRb = ResolveBoneBody(_chest) ?? ResolveBoneBody(_spine);
-
-                Vector3 rawDir = impactDirection.sqrMagnitude > 0.001f
-                    ? impactDirection.normalized
-                    : -transform.forward;
-                bool isHeadshot = fatalHitZone == HitZone.Head || fatalHitZone == HitZone.ArmorVisor;
-                float weaponScale = ResolveCaliberImpulseMultiplier(fatalWeaponId);
-                bool isHeavyBlastGun = fatalWeaponId == WeaponId.M870 || fatalWeaponId == WeaponId.SR7 || fatalWeaponId == WeaponId.HC50;
-                float upwardLift = isHeadshot ? 0.25f : (isHeavyBlastGun ? 0.24f : 0.17f);
-                Vector3 impulseDir = (rawDir + Vector3.up * upwardLift).normalized;
-
-                float minImpulseFloor = Mathf.Max(minBallisticImpulse * 4.2f, 30f) * weaponScale;
-                float maxImpulseCeil = Mathf.Max(maxBallisticImpulse * 3.8f, 98f) * Mathf.Max(1f, weaponScale * 0.92f);
-                float baseForce = Mathf.Clamp((impulse > 0.1f ? impulse : 15f) * lethalBoneImpulseMultiplier * weaponScale, minImpulseFloor, maxImpulseCeil);
-
-                Vector3 hitApplyPoint = impactPoint.sqrMagnitude > 0.0001f
-                    ? impactPoint
-                    : (targetRb != null ? targetRb.worldCenterOfMass : transform.position + Vector3.up * 1.2f);
-
-                if (isHeadshot)
-                {
-                    // Dramatic directional head snap + strong upper-chest & hips stagger backward collapse
-                    float headForce = Mathf.Min(baseForce * 0.70f * headshotImpulseMultiplier, 48f);
-                    if (targetRb != null)
-                    {
-                        targetRb.WakeUp();
-                        targetRb.AddForceAtPosition(impulseDir * headForce, hitApplyPoint, ForceMode.Impulse);
-                    }
-
-                    if (chestRb != null && chestRb != targetRb)
-                    {
-                        chestRb.WakeUp();
-                        Vector3 upperChestPt = chestRb.worldCenterOfMass + Vector3.up * 0.12f;
-                        chestRb.AddForceAtPosition(impulseDir * (baseForce * 0.88f), upperChestPt, ForceMode.Impulse);
-                    }
-
-                    if (hipsRb != null && hipsRb != targetRb)
-                    {
-                        hipsRb.WakeUp();
-                        hipsRb.AddForce(impulseDir * (baseForce * 0.56f), ForceMode.Impulse);
-                    }
-                }
-                else if (fatalHitZone == HitZone.Limb)
-                {
-                    // Spinning asymmetric limb knockback + grounded torso momentum transfer
-                    float limbForce = Mathf.Min(baseForce * 0.62f, 34f);
-                    if (targetRb != null)
-                    {
-                        targetRb.WakeUp();
-                        targetRb.AddForceAtPosition(impulseDir * limbForce, hitApplyPoint, ForceMode.Impulse);
-                    }
-
-                    Rigidbody torsoTarget = chestRb != null ? chestRb : hipsRb;
-                    if (torsoTarget != null && torsoTarget != targetRb)
-                    {
-                        torsoTarget.WakeUp();
-                        torsoTarget.AddForce(impulseDir * (baseForce * 0.62f), ForceMode.Impulse);
-                    }
-                }
-                else
-                {
-                    // Torso kill: punchy direct chest/pelvis AddForceAtPosition (sends killed bots cleanly staggering back along bullet ray!)
-                    float torsoForce = Mathf.Min(baseForce * 1.28f, 92f);
-                    if (targetRb != null)
-                    {
-                        targetRb.WakeUp();
-                        targetRb.AddForceAtPosition(impulseDir * torsoForce, hitApplyPoint, ForceMode.Impulse);
-                    }
-
-                    Rigidbody secondaryBody = (targetRb == hipsRb) ? chestRb : hipsRb;
-                    if (secondaryBody != null && secondaryBody != targetRb)
-                    {
-                        secondaryBody.WakeUp();
-                        secondaryBody.AddForce(impulseDir * (baseForce * (isHeavyBlastGun ? 0.72f : 0.56f)), ForceMode.Impulse);
-                    }
-                }
+                ApplyFatalImpulse(impactPoint, impactDirection, impulse, struckBone, fatalHitZone, fatalWeaponId);
             }
 
             if (!ActiveCorpses.Contains(this))
@@ -552,10 +576,66 @@ namespace TacOps.AI
             _despawnCoroutine = StartCoroutine(DespawnRoutine());
         }
 
+        private static void PushAt(Rigidbody body, Vector3 force, Vector3 point, float lever)
+        {
+            if (!body) return;
+            Vector3 center = body.worldCenterOfMass;
+            Vector3 offset = Vector3.ClampMagnitude(point - center, lever);
+            body.AddForceAtPosition(force, center + offset, ForceMode.Impulse);
+        }
+
+        private void ApplyFatalImpulse(Vector3 point, Vector3 direction, float impulse, Transform bone,
+            HitZone zone, WeaponId weapon)
+        {
+            Rigidbody hips = ResolveBoneBody(_hips);
+            Rigidbody torso = ResolveBoneBody(_chest) ?? ResolveBoneBody(_spine) ?? hips;
+            if (point == Vector3.zero) point = torso ? torso.worldCenterOfMass : transform.position + Vector3.up;
+            Rigidbody struck = ResolveNearestRagdollBody(bone, point);
+            Vector3 dir = direction.sqrMagnitude > .001f ? direction.normalized : -transform.forward;
+            dir.y = Mathf.Clamp(dir.y, -.6f, .12f);
+            float intensity = Mathf.InverseLerp(minBallisticImpulse, maxBallisticImpulse * 1.65f, impulse);
+            float force = Mathf.Lerp(23f, 47f, intensity) * Mathf.Sqrt(ResolveCaliberImpulseMultiplier(weapon));
+            if (!torso)
+            {
+                PushAt(struck, dir * force, point, .18f);
+                return;
+            }
+
+            if (zone == HitZone.Head || zone == HitZone.ArmorVisor)
+            {
+                PushAt(ResolveBoneBody(_head) ?? struck, dir * (force * .39f), point, .052f);
+                torso.AddForceAtPosition(dir * (.69f * force), torso.worldCenterOfMass + Vector3.up * .12f, ForceMode.Impulse);
+            }
+            else if (zone == HitZone.Limb && IsLeg(bone, point, transform))
+            {
+                PushAt(struck, dir * (.41f * force), point, .085f);
+                if (hips) hips.AddForce(dir * (.28f * force) - Vector3.up * 14f, ForceMode.Impulse);
+                // Fold the knee of the unsupported leg, letting the chest overrun it.
+                bool right = transform.InverseTransformPoint(point).x > 0f;
+                Rigidbody knee = ResolveBoneBody(FindDeepChild(transform, right ? "Shin_R" : "Shin_L"));
+                if (knee) knee.AddTorque(transform.right * .44f, ForceMode.Impulse);
+                torso.AddTorque(transform.right * 1.75f, ForceMode.Impulse);
+            }
+            else if (zone == HitZone.Limb)
+            {
+                PushAt(struck, dir * Mathf.Min(10f, force * .26f), point, .045f);
+                PushAt(torso, dir * (.65f * force), point, .17f);
+            }
+            else
+            {
+                Rigidbody main = struck == hips && hips ? hips : torso;
+                PushAt(main, dir * (.86f * force), point, .135f);
+                if (hips && hips != torso)
+                    (main == hips ? torso : hips).AddForce(dir * (.21f * force), ForceMode.Impulse);
+            }
+        }
+
         private static float ResolveCaliberImpulseMultiplier(WeaponId weaponId)
         {
             switch (weaponId)
             {
+                case WeaponId.Oryx:  return 1.52f;
+                case WeaponId.Chigurh: return 1.32f;
                 case WeaponId.SR7:   return 1.48f;
                 case WeaponId.M870:  return 1.42f;
                 case WeaponId.HC50:  return 1.34f;
@@ -594,9 +674,8 @@ namespace TacOps.AI
                 float segLen = localToChild.magnitude;
                 if (segLen > 0.08f)
                 {
-                    // Shrink capsule to 70% of segment length with clear gap at both anatomical joints!
-                    localCenter = localToChild * 0.5f;
-                    height = Mathf.Max(radius * 2.05f, segLen * 0.70f - 0.03f);
+                    localCenter = localToChild * .5f;
+                    height = Mathf.Max(radius * 2.05f, segLen * .91f);
                     axis = GetDominantAxis(localToChild);
                 }
             }
@@ -638,8 +717,10 @@ namespace TacOps.AI
                 joint.axis = localRight.sqrMagnitude > 0.0001f ? localRight.normalized : Vector3.right;
                 joint.swingAxis = localForward.sqrMagnitude > 0.0001f ? localForward.normalized : Vector3.forward;
                 joint.enableProjection = true;
-                joint.projectionDistance = 0.08f;
-                joint.projectionAngle = 12f;
+                joint.projectionDistance = .035f;
+                joint.projectionAngle = 9f;
+                joint.enableCollision = false;
+                joint.enablePreprocessing = false;
 
                 SoftJointLimit low = joint.lowTwistLimit;
                 low.limit = lowTwist;
@@ -835,6 +916,8 @@ namespace TacOps.AI
         {
             float waitBeforeSink = Mathf.Max(1f, despawnDelaySeconds - sinkDurationSeconds);
             yield return new WaitForSeconds(waitBeforeSink);
+            foreach (var contact in _endContacts)
+                if (contact) contact.enabled = false;
 
             // Freeze bodies and disable colliders before sinking smoothly beneath the Killhouse floor.
             for (int i = 0; i < _ragdollBones.Count; i++)

@@ -11,6 +11,7 @@ namespace TacOps.Player
     /// never disrupts InputSystemUIInputModule's UI action map.
     /// </summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-140)]
     public sealed class TacOpsPlayerInput : MonoBehaviour
     {
         [Header("Input Asset")]
@@ -45,13 +46,23 @@ namespace TacOps.Player
         private InputAction _kickAction;
         private InputAction _weaponSlot3Action;
         private InputAction _weaponSlot4Action;
+        public const string PrefKeyBindingOverrides = "TacOps_KeyOverrides_v1";
+
         private InputAction _fireModeToggleAction;
         private InputAction _tacStanceToggleAction;
         private InputAction _dropWeaponAction;
+        private InputAction _quickSwitchAction;
+        private InputAction _scoreboardAction;
+        private InputActionRebindingExtensions.RebindingOperation _activeRebindOp;
+
+        public static event Action OnBindingsChanged;
+        public bool IsRebinding => _activeRebindOp != null;
 
         private GameState _currentGameState = GameState.Playing;
         private float _lastPauseToggleUnscaledTime = -10f;
         private int _suppressActionsOnFrame = -10;
+        private int _focusSuppressFramesRemaining;
+        private bool _wasCursorLockedLastFrame;
         private bool _usingGamepadLook;
         private float _leanRightSuppressUntilTime;
         private bool _grabSuppressesLeanRight;
@@ -263,10 +274,41 @@ namespace TacOps.Player
             TacOpsEvents.OnPlayerDied -= HandlePlayerLifecycleReset;
             TacOpsEvents.OnPlayerRespawned -= HandlePlayerLifecycleReset;
             TacOpsEvents.OnArmoryOpenChanged -= HandleArmoryOpenChanged;
+            CancelActiveRebind();
             DisableBoundActions();
             ResetToggles();
             ClearAllGameplayOutputs();
             PausePressedThisFrame = false;
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus)
+            {
+                _wasCursorLockedLastFrame = false;
+                _focusSuppressFramesRemaining = 2;
+                ResetToggles();
+                ClearAllGameplayOutputs();
+                return;
+            }
+
+            // 2-frame click + mouse-delta suppression window on focus regain prevents both
+            // click-to-refocus live shots and OS cursor-warp pitch/yaw spikes.
+            _focusSuppressFramesRemaining = 2;
+            _suppressActionsOnFrame = Time.frameCount;
+            ClearAllGameplayOutputs();
+
+            bool shopOpen = TacOpsServices.ArmoryShop != null && TacOpsServices.ArmoryShop.IsShopOpen;
+            if (IsGameplayInputAllowed && !shopOpen && _activeRebindOp == null)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+                _wasCursorLockedLastFrame = true;
+            }
+            else
+            {
+                _wasCursorLockedLastFrame = Cursor.lockState == CursorLockMode.Locked;
+            }
         }
 
         private void OnDestroy()
@@ -283,6 +325,7 @@ namespace TacOps.Player
 
             // Guard against same-frame keypress bleed when re-enabled right after closing Armory Shop ([F]/[ESC]).
             if (Time.frameCount == _suppressActionsOnFrame
+                || _activeRebindOp != null
                 || (TacOpsServices.ArmoryShop != null && TacOpsServices.ArmoryShop.IsShopOpen))
             {
                 PausePressedThisFrame = false;
@@ -327,20 +370,48 @@ namespace TacOps.Player
 
             if (!IsGameplayInputAllowed || _gameplayMap == null)
             {
+                _wasCursorLockedLastFrame = false;
                 ClearAllGameplayOutputs();
                 return;
             }
 
-#if UNITY_WEBGL && !UNITY_EDITOR
-            // While pointer lock is not yet active on WebGL, prevent wild look deltas or accidental firing
-            // on the click that re-acquires Pointer Lock.
+            // Guard ALL platforms (Standalone Windows, Editor, WebGL): while unfocused or while cursor is unlocked,
+            // never leak clicks as live shots or mouse deltas as camera spikes.
+            if (!Application.isFocused)
+            {
+                _wasCursorLockedLastFrame = false;
+                ClearAllGameplayOutputs();
+                return;
+            }
+
             if (Cursor.lockState != CursorLockMode.Locked)
             {
+                _wasCursorLockedLastFrame = false;
+                Mouse mouse = Mouse.current;
+                if (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame))
+                {
+                    Cursor.lockState = CursorLockMode.Locked;
+                    Cursor.visible = false;
+                    _focusSuppressFramesRemaining = Mathf.Max(_focusSuppressFramesRemaining, 2);
+                }
                 ClearAllGameplayOutputs();
                 return;
             }
-#endif
 
+            if (!_wasCursorLockedLastFrame)
+            {
+                _wasCursorLockedLastFrame = true;
+                _focusSuppressFramesRemaining = Mathf.Max(_focusSuppressFramesRemaining, 2);
+            }
+
+            if (_focusSuppressFramesRemaining > 0)
+            {
+                _focusSuppressFramesRemaining--;
+                ClearAllGameplayOutputs();
+                return;
+            }
+
+            if (TacOpsMatchSettings.IsCircuit) ClearAllGameplayOutputs();
             Move = ReadVector2(_moveAction);
             if (Move.sqrMagnitude > 1f)
             {
@@ -354,7 +425,9 @@ namespace TacOps.Player
             }
 
             Keyboard kb = Keyboard.current;
-            ScoreboardHeld = kb != null && kb.tabKey.isPressed;
+            ScoreboardHeld = _scoreboardAction != null
+                ? IsPressed(_scoreboardAction)
+                : (kb != null && kb.tabKey.isPressed);
 
             FireHeld = IsPressed(_fireAction);
             FirePressedThisFrame = WasPressed(_fireAction);
@@ -386,6 +459,11 @@ namespace TacOps.Player
             JumpHeld = IsPressed(_jumpAction);
             JumpPressedThisFrame = WasPressed(_jumpAction);
 
+            if (TacOpsMatchSettings.IsCircuit)
+            {
+                ScoreboardHeld = FireHeld = FirePressedThisFrame = FireReleasedThisFrame = ReloadPressedThisFrame = false;
+                return;
+            }
             GrabPressedThisFrame = WasPressed(_grabAction);
             GrabHeld = IsPressed(_grabAction);
             KickPressedThisFrame = WasPressed(_kickAction);
@@ -398,8 +476,8 @@ namespace TacOps.Player
             // Optional last-weapon quick-switch lives on dedicated non-conflicting [X].
             if (_toggleLean)
             {
-                bool leanLeftPressed = WasPressed(_leanLeftAction) || (kb != null && kb.qKey.wasPressedThisFrame);
-                bool leanRightPressed = !suppressLeanRight && (WasPressed(_leanRightAction) || (kb != null && kb.eKey.wasPressedThisFrame));
+                bool leanLeftPressed = _leanLeftAction != null ? WasPressed(_leanLeftAction) : (kb != null && kb.qKey.wasPressedThisFrame);
+                bool leanRightPressed = !suppressLeanRight && (_leanRightAction != null ? WasPressed(_leanRightAction) : (kb != null && kb.eKey.wasPressedThisFrame));
                 if (leanLeftPressed)
                 {
                     _leanToggleState = _leanToggleState == -1 ? 0 : -1;
@@ -418,11 +496,13 @@ namespace TacOps.Player
             else
             {
                 _leanToggleState = 0;
-                LeanLeftHeld = IsPressed(_leanLeftAction) || (kb != null && kb.qKey.isPressed);
-                LeanRightHeld = !suppressLeanRight && (IsPressed(_leanRightAction) || (kb != null && kb.eKey.isPressed));
+                LeanLeftHeld = _leanLeftAction != null ? IsPressed(_leanLeftAction) : (kb != null && kb.qKey.isPressed);
+                LeanRightHeld = !suppressLeanRight && (_leanRightAction != null ? IsPressed(_leanRightAction) : (kb != null && kb.eKey.isPressed));
             }
 
-            QuickSwitchPressedThisFrame = kb != null && kb.xKey.wasPressedThisFrame;
+            QuickSwitchPressedThisFrame = _quickSwitchAction != null
+                ? WasPressed(_quickSwitchAction)
+                : (kb != null && kb.xKey.wasPressedThisFrame);
 
             Weapon1PressedThisFrame = WasPressed(_weapon1Action);
             Weapon2PressedThisFrame = WasPressed(_weapon2Action);
@@ -431,16 +511,21 @@ namespace TacOps.Player
             WeaponSlot4PressedThisFrame = WasPressed(_weaponSlot4Action);
 
             int slotPressed = 0;
-            if (Weapon1PressedThisFrame || (kb != null && (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame))) slotPressed = 1;
-            else if (Weapon2PressedThisFrame || (kb != null && (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame))) slotPressed = 2;
-            else if (WeaponSlot3PressedThisFrame || (kb != null && (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame))) slotPressed = 3;
+            if (Weapon1PressedThisFrame || (kb != null && kb.numpad1Key.wasPressedThisFrame)) slotPressed = 1;
+            else if (Weapon2PressedThisFrame || (kb != null && kb.numpad2Key.wasPressedThisFrame)) slotPressed = 2;
+            else if (WeaponSlot3PressedThisFrame || (kb != null && kb.numpad3Key.wasPressedThisFrame)) slotPressed = 3;
             WeaponSlotPressedIndex = slotPressed;
 
-            TacStanceTogglePressedThisFrame = WasPressed(_tacStanceToggleAction) || (kb != null && kb.nKey.wasPressedThisFrame);
-            DropWeaponPressedThisFrame = WasPressed(_dropWeaponAction)
-                || (kb != null && (kb.tKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame));
+            TacStanceTogglePressedThisFrame = _tacStanceToggleAction != null
+                ? WasPressed(_tacStanceToggleAction)
+                : (kb != null && (kb.hKey.wasPressedThisFrame || kb.nKey.wasPressedThisFrame));
+            DropWeaponPressedThisFrame = _dropWeaponAction != null
+                ? WasPressed(_dropWeaponAction)
+                : (kb != null && (kb.tKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame));
 
-            FireModeTogglePressedThisFrame = WasPressed(_fireModeToggleAction) || (kb != null && kb.bKey.wasPressedThisFrame);
+            FireModeTogglePressedThisFrame = _fireModeToggleAction != null
+                ? WasPressed(_fireModeToggleAction)
+                : (kb != null && kb.bKey.wasPressedThisFrame);
             WeaponScrollDelta = _weaponScrollAction != null ? _weaponScrollAction.ReadValue<float>() : 0f;
 
             GrenadeHeld = IsPressed(_grenadeAction);
@@ -624,8 +709,10 @@ namespace TacOps.Player
             _fireModeToggleAction = _gameplayMap.FindAction("FireModeToggle", false);
             _tacStanceToggleAction = _gameplayMap.FindAction("TacStanceToggle", false);
             _dropWeaponAction = _gameplayMap.FindAction("DropWeapon", false);
+            _quickSwitchAction = _gameplayMap.FindAction("QuickSwitch", false);
+            _scoreboardAction = _gameplayMap.FindAction("Scoreboard", false);
 
-            if (_gameplayMap != null && (_toggleLaserAction == null || _grabAction == null || _kickAction == null || _weaponSlot3Action == null || _weaponSlot4Action == null || _fireModeToggleAction == null || _tacStanceToggleAction == null || _dropWeaponAction == null))
+            if (_gameplayMap != null && (_toggleLaserAction == null || _grabAction == null || _kickAction == null || _weaponSlot3Action == null || _weaponSlot4Action == null || _fireModeToggleAction == null || _tacStanceToggleAction == null || _dropWeaponAction == null || _quickSwitchAction == null || _scoreboardAction == null))
             {
                 // Defensive fallbacks if an older InputActionAsset lacks newly added actions
                 bool wasEnabled = _gameplayMap.enabled;
@@ -660,7 +747,8 @@ namespace TacOps.Player
                 }
                 if (_tacStanceToggleAction == null)
                 {
-                    _tacStanceToggleAction = _gameplayMap.AddAction("TacStanceToggle", InputActionType.Button, "<Keyboard>/n");
+                    _tacStanceToggleAction = _gameplayMap.AddAction("TacStanceToggle", InputActionType.Button, "<Keyboard>/h");
+                    _tacStanceToggleAction.AddBinding("<Keyboard>/n");
                     _tacStanceToggleAction.AddBinding("<Gamepad>/dpad/left");
                 }
                 if (_dropWeaponAction == null)
@@ -668,9 +756,312 @@ namespace TacOps.Player
                     _dropWeaponAction = _gameplayMap.AddAction("DropWeapon", InputActionType.Button, "<Keyboard>/t");
                     _dropWeaponAction.AddBinding("<Keyboard>/backspace");
                 }
+                if (_quickSwitchAction == null)
+                {
+                    _quickSwitchAction = _gameplayMap.AddAction("QuickSwitch", InputActionType.Button, "<Keyboard>/x");
+                }
+                if (_scoreboardAction == null)
+                {
+                    _scoreboardAction = _gameplayMap.AddAction("Scoreboard", InputActionType.Button, "<Keyboard>/tab");
+                }
 
                 if (wasEnabled) _gameplayMap.Enable();
             }
+
+            LoadPersistedBindingOverrides();
+            SyncMirroredSlot3Override();
+        }
+
+        public void LoadPersistedBindingOverrides()
+        {
+            if (_gameplayMap == null) return;
+            string json = PlayerPrefs.GetString(PrefKeyBindingOverrides, string.Empty);
+            if (!string.IsNullOrEmpty(json))
+            {
+                try
+                {
+                    _gameplayMap.LoadBindingOverridesFromJson(json);
+                }
+                catch
+                {
+                    _gameplayMap.RemoveAllBindingOverrides();
+                }
+            }
+            SyncMirroredSlot3Override();
+        }
+
+        public void SavePersistedBindingOverrides()
+        {
+            if (_gameplayMap == null) return;
+            SyncMirroredSlot3Override();
+            string json = _gameplayMap.SaveBindingOverridesAsJson();
+            PlayerPrefs.SetString(PrefKeyBindingOverrides, json ?? string.Empty);
+            PlayerPrefs.Save();
+            OnBindingsChanged?.Invoke();
+        }
+
+        private void SyncMirroredSlot3Override()
+        {
+            if (_weapon3Action == null || _weaponSlot3Action == null) return;
+            int w3Idx = FindPrimaryKeyboardOrMouseBindingIndex(_weapon3Action, preferMouse: false, preferLeftCtrl: false);
+            int ws3Idx = FindPrimaryKeyboardOrMouseBindingIndex(_weaponSlot3Action, preferMouse: false, preferLeftCtrl: false);
+            if (w3Idx < 0 || ws3Idx < 0) return;
+
+            string w3Override = _weapon3Action.bindings[w3Idx].overridePath;
+            if (!string.IsNullOrEmpty(w3Override))
+            {
+                _weaponSlot3Action.ApplyBindingOverride(ws3Idx, w3Override);
+            }
+            else if (!string.IsNullOrEmpty(_weaponSlot3Action.bindings[ws3Idx].overridePath))
+            {
+                _weaponSlot3Action.RemoveBindingOverride(ws3Idx);
+            }
+        }
+
+        public void ResetAllBindingOverrides()
+        {
+            CancelActiveRebind();
+            if (_gameplayMap != null)
+            {
+                _gameplayMap.RemoveAllBindingOverrides();
+            }
+            PlayerPrefs.DeleteKey(PrefKeyBindingOverrides);
+            PlayerPrefs.Save();
+            OnBindingsChanged?.Invoke();
+        }
+
+        public void CancelActiveRebind()
+        {
+            if (_activeRebindOp != null)
+            {
+                _activeRebindOp.Cancel();
+                _activeRebindOp.Dispose();
+                _activeRebindOp = null;
+            }
+        }
+
+        private bool TryResolveRebindTarget(string actionKey, out InputAction action, out int bindingIndex)
+        {
+            action = null;
+            bindingIndex = -1;
+            if (_gameplayMap == null || string.IsNullOrEmpty(actionKey)) return false;
+
+            // Virtual composite keys for core WASD movement
+            string movePart = null;
+            switch (actionKey)
+            {
+                case "MoveForward": movePart = "up"; break;
+                case "MoveBack":    movePart = "down"; break;
+                case "MoveLeft":    movePart = "left"; break;
+                case "MoveRight":   movePart = "right"; break;
+            }
+
+            if (movePart != null)
+            {
+                action = _gameplayMap.FindAction("Move", false);
+                if (action == null) return false;
+                bindingIndex = FindMoveCompositePartIndex(action, movePart);
+                return bindingIndex >= 0;
+            }
+
+            // Friendly aliases for weapon slots
+            string mappedName = actionKey;
+            bool preferMouse = false;
+            bool preferLeftCtrl = false;
+            switch (actionKey)
+            {
+                case "Slot1":  mappedName = "Weapon1"; break;
+                case "Slot2":  mappedName = "Weapon2"; break;
+                case "Slot3":  mappedName = "Weapon3"; break;
+                case "Fire":   mappedName = "Fire"; preferMouse = true; break;
+                case "Aim":    mappedName = "Aim"; preferMouse = true; break;
+                case "Crouch": mappedName = "Crouch"; preferLeftCtrl = true; break;
+            }
+
+            action = _gameplayMap.FindAction(mappedName, false);
+            if (action == null) return false;
+
+            bindingIndex = FindPrimaryKeyboardOrMouseBindingIndex(action, preferMouse, preferLeftCtrl);
+            return bindingIndex >= 0;
+        }
+
+        private static int FindMoveCompositePartIndex(InputAction moveAction, string partName)
+        {
+            if (moveAction == null || string.IsNullOrEmpty(partName)) return -1;
+
+            // Prefer the primary "WASD" composite (or the first 2DVector composite containing keyboard parts)
+            int fallbackIdx = -1;
+            bool insideWasd = false;
+            for (int i = 0; i < moveAction.bindings.Count; i++)
+            {
+                InputBinding b = moveAction.bindings[i];
+                if (b.isComposite)
+                {
+                    insideWasd = string.Equals(b.name, "WASD", StringComparison.OrdinalIgnoreCase);
+                    continue;
+                }
+                if (!b.isPartOfComposite)
+                {
+                    insideWasd = false;
+                    continue;
+                }
+                if (!string.Equals(b.name, partName, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (insideWasd)
+                {
+                    return i;
+                }
+                if (fallbackIdx < 0)
+                {
+                    fallbackIdx = i;
+                }
+            }
+
+            return fallbackIdx;
+        }
+
+        private static int FindPrimaryKeyboardOrMouseBindingIndex(InputAction action, bool preferMouse, bool preferLeftCtrl)
+        {
+            if (action == null) return -1;
+
+            if (preferLeftCtrl)
+            {
+                for (int i = 0; i < action.bindings.Count; i++)
+                {
+                    InputBinding b = action.bindings[i];
+                    if (b.isComposite || b.isPartOfComposite) continue;
+                    string raw = b.path ?? string.Empty;
+                    if (raw.IndexOf("leftCtrl", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return i;
+                    }
+                }
+            }
+
+            if (preferMouse)
+            {
+                for (int i = 0; i < action.bindings.Count; i++)
+                {
+                    InputBinding b = action.bindings[i];
+                    if (b.isComposite || b.isPartOfComposite) continue;
+                    string raw = b.path ?? string.Empty;
+                    string eff = b.effectivePath ?? raw;
+                    if (raw.IndexOf("<Mouse>", StringComparison.OrdinalIgnoreCase) >= 0
+                        || eff.IndexOf("<Mouse>", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return i;
+                    }
+                }
+            }
+
+            for (int i = 0; i < action.bindings.Count; i++)
+            {
+                InputBinding b = action.bindings[i];
+                if (b.isComposite || b.isPartOfComposite) continue;
+                string raw = b.path ?? string.Empty;
+                string eff = b.effectivePath ?? raw;
+                if (raw.IndexOf("<Keyboard>", StringComparison.OrdinalIgnoreCase) >= 0
+                    || eff.IndexOf("<Keyboard>", StringComparison.OrdinalIgnoreCase) >= 0
+                    || eff.IndexOf("<Mouse>", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return i;
+                }
+            }
+
+            return action.bindings.Count > 0 ? 0 : -1;
+        }
+
+        public int FindPrimaryKeyboardBindingIndex(string actionName)
+        {
+            return TryResolveRebindTarget(actionName, out _, out int idx) ? idx : -1;
+        }
+
+        public string GetBindingDisplayString(string actionName, string fallback = "?")
+        {
+            if (!TryResolveRebindTarget(actionName, out InputAction action, out int idx)
+                || idx < 0
+                || idx >= action.bindings.Count)
+            {
+                return fallback;
+            }
+
+            string effPath = action.bindings[idx].effectivePath ?? action.bindings[idx].path ?? string.Empty;
+            string pretty = FormatKnownBindingPath(effPath);
+            if (!string.IsNullOrEmpty(pretty))
+            {
+                return pretty;
+            }
+
+            string display = action.GetBindingDisplayString(idx, InputBinding.DisplayStringOptions.DontIncludeInteractions);
+            return string.IsNullOrWhiteSpace(display) ? fallback : display.ToUpperInvariant();
+        }
+
+        private static string FormatKnownBindingPath(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            if (path.IndexOf("leftButton", StringComparison.OrdinalIgnoreCase) >= 0) return "LMB";
+            if (path.IndexOf("rightButton", StringComparison.OrdinalIgnoreCase) >= 0) return "RMB";
+            if (path.IndexOf("middleButton", StringComparison.OrdinalIgnoreCase) >= 0) return "MMB";
+            if (path.IndexOf("forwardButton", StringComparison.OrdinalIgnoreCase) >= 0) return "MB5";
+            if (path.IndexOf("backButton", StringComparison.OrdinalIgnoreCase) >= 0) return "MB4";
+            if (path.IndexOf("leftShift", StringComparison.OrdinalIgnoreCase) >= 0) return "L-SHIFT";
+            if (path.IndexOf("rightShift", StringComparison.OrdinalIgnoreCase) >= 0) return "R-SHIFT";
+            if (path.IndexOf("leftCtrl", StringComparison.OrdinalIgnoreCase) >= 0) return "L-CTRL";
+            if (path.IndexOf("rightCtrl", StringComparison.OrdinalIgnoreCase) >= 0) return "R-CTRL";
+            if (path.IndexOf("leftAlt", StringComparison.OrdinalIgnoreCase) >= 0) return "L-ALT";
+            if (path.IndexOf("rightAlt", StringComparison.OrdinalIgnoreCase) >= 0) return "R-ALT";
+            if (path.IndexOf("space", StringComparison.OrdinalIgnoreCase) >= 0) return "SPACE";
+            if (path.IndexOf("tab", StringComparison.OrdinalIgnoreCase) >= 0) return "TAB";
+            return null;
+        }
+
+        public bool StartInteractiveRebind(string actionName, Action<bool, string> onComplete)
+        {
+            CancelActiveRebind();
+            if (!TryResolveRebindTarget(actionName, out InputAction action, out int bindingIndex))
+            {
+                onComplete?.Invoke(false, string.Empty);
+                return false;
+            }
+
+            bool wasEnabled = action.enabled;
+            if (wasEnabled) action.Disable();
+
+            _activeRebindOp = action.PerformInteractiveRebinding(bindingIndex)
+                .WithExpectedControlType("Button")
+                .WithControlsExcluding("<Mouse>/position")
+                .WithControlsExcluding("<Mouse>/delta")
+                .WithControlsExcluding("<Mouse>/scroll")
+                .WithControlsExcluding("<Mouse>/radius")
+                .WithControlsExcluding("<Mouse>/pressure")
+                .WithControlsExcluding("<Pointer>")
+                .WithControlsExcluding("<Gamepad>")
+                .WithControlsExcluding("<Keyboard>/escape")
+                .WithControlsExcluding("<Keyboard>/anyKey")
+                .WithCancelingThrough("<Keyboard>/escape")
+                .OnCancel(op =>
+                {
+                    op.Dispose();
+                    _activeRebindOp = null;
+                    _suppressActionsOnFrame = Time.frameCount;
+                    if (wasEnabled) action.Enable();
+                    onComplete?.Invoke(false, GetBindingDisplayString(actionName));
+                })
+                .OnComplete(op =>
+                {
+                    op.Dispose();
+                    _activeRebindOp = null;
+                    _suppressActionsOnFrame = Time.frameCount;
+                    if (wasEnabled) action.Enable();
+                    SavePersistedBindingOverrides();
+                    onComplete?.Invoke(true, GetBindingDisplayString(actionName));
+                });
+
+            _activeRebindOp.Start();
+            return true;
         }
 
         private void EnableBoundActions()
@@ -685,6 +1076,7 @@ namespace TacOps.Player
 
         private void ReleaseActions()
         {
+            CancelActiveRebind();
             DisableBoundActions();
 
             if (_ownsFallbackMap && _gameplayMap != null)
@@ -793,9 +1185,14 @@ namespace TacOps.Player
             map.AddAction("Kick", InputActionType.Button, "<Keyboard>/f").AddBinding("<Mouse>/middleButton");
             map.AddAction("WeaponSlot3", InputActionType.Button, "<Keyboard>/3");
             map.AddAction("WeaponSlot4", InputActionType.Button, "<Keyboard>/4");
-            map.AddAction("TacStanceToggle", InputActionType.Button, "<Keyboard>/n").AddBinding("<Gamepad>/dpad/left");
+            InputAction tacStance = map.AddAction("TacStanceToggle", InputActionType.Button, "<Keyboard>/h");
+            tacStance.AddBinding("<Keyboard>/n");
+            tacStance.AddBinding("<Gamepad>/dpad/left");
             InputAction dropWeapon = map.AddAction("DropWeapon", InputActionType.Button, "<Keyboard>/t");
             dropWeapon.AddBinding("<Keyboard>/backspace");
+            map.AddAction("FireModeToggle", InputActionType.Button, "<Keyboard>/b").AddBinding("<Gamepad>/dpad/down");
+            map.AddAction("QuickSwitch", InputActionType.Button, "<Keyboard>/x");
+            map.AddAction("Scoreboard", InputActionType.Button, "<Keyboard>/tab");
 
             return map;
         }

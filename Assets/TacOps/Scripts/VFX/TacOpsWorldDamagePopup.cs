@@ -15,7 +15,7 @@ namespace TacOps.VFX
     /// - Body hit: crisp bright white (-32)
     /// - Armor hit: crisp amber-gold (护甲 -28)
     /// - Headshot: bold gold-red (爆头 -64, 1.3x pop)
-    /// - Kill: bold crimson (击杀!, 1.4x pop)
+    /// - Only the HUD confirms a kill. Fatal hits also retire earlier popups for that target.
     /// Note: Enemy renderer hit-rim &amp; spawn-invulnerability MaterialPropertyBlock pulses are owned
     /// exclusively by TacOpsEnemyAI to avoid any MPB state contention.
     /// </summary>
@@ -26,7 +26,6 @@ namespace TacOps.VFX
         private const float DefaultDuration = 0.58f;
         private const float HeadshotDuration = 0.68f;
         private const float ArmorBreakDuration = 0.72f;
-        private const float KillDuration = 0.74f;
         private const float WorldRiseMeters = 0.68f;
         private const float ScreenRisePixels = 34f;
         private const float CenterHitmarkerClearRadiusPx = 62f;
@@ -38,7 +37,6 @@ namespace TacOps.VFX
         private static readonly Color ColorArmor      = new Color(0.220f, 0.855f, 1.000f, 1f); // Crisp Steel-Cyan (#38DAFF)
         private static readonly Color ColorArmorBreak = new Color(0.680f, 0.970f, 1.000f, 1f); // Electric Ice-Cyan
         private static readonly Color ColorHeadshot   = new Color(1.000f, 0.560f, 0.120f, 1f); // Bold Amber-Crimson Gold
-        private static readonly Color ColorKill       = new Color(1.000f, 0.165f, 0.185f, 1f); // Bold Vivid Crimson
         private static readonly Color OutlineDark     = new Color(0.030f, 0.044f, 0.070f, 0.96f);
         private static readonly Color ShadowDark      = new Color(0.012f, 0.020f, 0.036f, 0.90f);
 
@@ -60,7 +58,6 @@ namespace TacOps.VFX
             public float BaseDamage;
             public bool IsHeadshot;
             public bool IsArmorHit;
-            public bool IsKill;
             public bool IsSpecialBadge;
             public int SpawnFrame;
             public GameObject TargetObject;
@@ -178,7 +175,7 @@ namespace TacOps.VFX
 
         private void HandleEnemyArmorBroken(EnemyArmorBreakEvent evt)
         {
-            if (!evt.FromPlayer || !IsDamageNumbersEnabled())
+            if (!evt.FromPlayer || evt.IsKill || !IsDamageNumbersEnabled())
             {
                 return;
             }
@@ -190,7 +187,7 @@ namespace TacOps.VFX
             }
 
             Vector3 pos = evt.WorldPosition + Vector3.up * (evt.IsHelmet ? 0.34f : 0.30f);
-            SpawnArmorBreakBadge(pos, evt.TargetObject, Time.frameCount, evt.IsKill);
+            SpawnArmorBreakBadge(pos, evt.TargetObject, Time.frameCount);
         }
 
         private void HandleEnemyHitVisual(EnemyHitVisualEvent evt)
@@ -207,6 +204,19 @@ namespace TacOps.VFX
             }
 
             GameObject targetObj = evt.TargetObject;
+            if (evt.IsKill)
+            {
+                // Include armor badges and pellets already processed this frame.
+                if (targetObj != null)
+                {
+                    for (int i = _active.Count - 1; i >= 0; i--)
+                    {
+                        if (ReferenceEquals(_active[i].TargetObject, targetObj))
+                            RetirePopup(i);
+                    }
+                }
+                return;
+            }
             int frame = Time.frameCount;
 
             // Aggregate multi-pellet shotgun hits landing on the same enemy in the exact same frame
@@ -223,14 +233,8 @@ namespace TacOps.VFX
                         existing.IsArmorHit |= evt.IsArmorHit;
                         existing.WorldAnchor = Vector3.Lerp(existing.WorldAnchor, evt.WorldPosition + Vector3.up * 0.24f, 0.35f);
 
-                        bool newlyKilled = evt.IsKill && !existing.IsKill;
-                        existing.IsKill |= evt.IsKill;
                         ApplyDamagePopupStyle(existing);
 
-                        if (newlyKilled)
-                        {
-                            SpawnKillBadge(evt.WorldPosition + Vector3.up * 0.40f, targetObj, frame);
-                        }
                         return;
                     }
                 }
@@ -243,39 +247,29 @@ namespace TacOps.VFX
             }
 
             // Spawn damage number popup (white body / cyan armor / amber-crimson headshot w/ 1.45x overshoot)
-            if (evt.Damage >= 0.5f || !evt.IsKill)
+            PopupEntry dmgEntry = AcquireEntry();
+            if (dmgEntry != null)
             {
-                PopupEntry dmgEntry = AcquireEntry();
-                if (dmgEntry != null)
-                {
-                    ComputeNextArcSpread(out Vector2 jitterPx, out Vector2 arcDriftPx);
-                    dmgEntry.WorldAnchor = anchor;
-                    dmgEntry.ScreenJitterPx = jitterPx;
-                    dmgEntry.ArcDriftPx = arcDriftPx;
-                    dmgEntry.GravityDropPx = evt.IsHeadshot ? 10f : 16f;
-                    dmgEntry.Elapsed = 0f;
-                    dmgEntry.Duration = evt.IsHeadshot ? HeadshotDuration : DefaultDuration;
-                    dmgEntry.BaseDamage = Mathf.Max(1f, evt.Damage);
-                    dmgEntry.IsHeadshot = evt.IsHeadshot;
-                    dmgEntry.IsArmorHit = evt.IsArmorHit;
-                    dmgEntry.IsKill = evt.IsKill;
-                    dmgEntry.IsSpecialBadge = false;
-                    dmgEntry.SpawnFrame = frame;
-                    dmgEntry.TargetObject = targetObj;
+                ComputeNextArcSpread(out Vector2 jitterPx, out Vector2 arcDriftPx);
+                dmgEntry.WorldAnchor = anchor;
+                dmgEntry.ScreenJitterPx = jitterPx;
+                dmgEntry.ArcDriftPx = arcDriftPx;
+                dmgEntry.GravityDropPx = evt.IsHeadshot ? 10f : 16f;
+                dmgEntry.Elapsed = 0f;
+                dmgEntry.Duration = evt.IsHeadshot ? HeadshotDuration : DefaultDuration;
+                dmgEntry.BaseDamage = Mathf.Max(1f, evt.Damage);
+                dmgEntry.IsHeadshot = evt.IsHeadshot;
+                dmgEntry.IsArmorHit = evt.IsArmorHit;
+                dmgEntry.IsSpecialBadge = false;
+                dmgEntry.SpawnFrame = frame;
+                dmgEntry.TargetObject = targetObj;
 
-                    ApplyDamagePopupStyle(dmgEntry);
-                    ActivateEntry(dmgEntry);
-                }
-            }
-
-            // On fatal hits, pop a bold Crimson 1.50x "击杀!" badge cleanly above the damage value
-            if (evt.IsKill)
-            {
-                SpawnKillBadge(anchor + Vector3.up * 0.18f, targetObj, frame);
+                ApplyDamagePopupStyle(dmgEntry);
+                ActivateEntry(dmgEntry);
             }
         }
 
-        private void SpawnArmorBreakBadge(Vector3 worldPos, GameObject targetObj, int frame, bool alongsideKill)
+        private void SpawnArmorBreakBadge(Vector3 worldPos, GameObject targetObj, int frame)
         {
             PopupEntry entry = AcquireEntry();
             if (entry == null)
@@ -283,9 +277,9 @@ namespace TacOps.VFX
                 return;
             }
 
-            float sideX = alongsideKill ? -52f : ((_scatterIndex & 1) == 0 ? 38f : -38f);
+            float sideX = (_scatterIndex & 1) == 0 ? 38f : -38f;
             entry.WorldAnchor = worldPos;
-            entry.ScreenJitterPx = new Vector2(sideX, alongsideKill ? 52f : 56f);
+            entry.ScreenJitterPx = new Vector2(sideX, 56f);
             entry.ArcDriftPx = new Vector2(sideX * 0.42f, 22f);
             entry.GravityDropPx = 6f;
             entry.Elapsed = 0f;
@@ -293,7 +287,6 @@ namespace TacOps.VFX
             entry.BaseDamage = 0f;
             entry.IsHeadshot = false;
             entry.IsArmorHit = true;
-            entry.IsKill = false;
             entry.IsSpecialBadge = true;
             entry.SpawnFrame = frame;
             entry.TargetObject = targetObj;
@@ -309,49 +302,6 @@ namespace TacOps.VFX
             ActivateEntry(entry);
         }
 
-        private void SpawnKillBadge(Vector3 worldPos, GameObject targetObj, int frame)
-        {
-            // Prevent duplicate kill badges for the same target on the same frame
-            for (int i = _active.Count - 1; i >= 0; i--)
-            {
-                PopupEntry e = _active[i];
-                if (e.IsSpecialBadge && e.IsKill && e.SpawnFrame == frame && targetObj != null && ReferenceEquals(e.TargetObject, targetObj))
-                {
-                    return;
-                }
-            }
-
-            PopupEntry killEntry = AcquireEntry();
-            if (killEntry == null)
-            {
-                return;
-            }
-
-            killEntry.WorldAnchor = worldPos;
-            killEntry.ScreenJitterPx = new Vector2(0f, 68f);
-            killEntry.ArcDriftPx = new Vector2(0f, 26f);
-            killEntry.GravityDropPx = 0f;
-            killEntry.Elapsed = 0f;
-            killEntry.Duration = KillDuration;
-            killEntry.BaseDamage = 0f;
-            killEntry.IsHeadshot = false;
-            killEntry.IsArmorHit = false;
-            killEntry.IsKill = true;
-            killEntry.IsSpecialBadge = true;
-            killEntry.SpawnFrame = frame;
-            killEntry.TargetObject = targetObj;
-            killEntry.StartScale = 0.88f;
-            killEntry.PeakScale = 1.50f;
-            killEntry.EndScale = 1.08f;
-
-            killEntry.Label.text = TacOpsLoc.Get(LocKey.DmgPopupKill);
-            killEntry.Label.fontSize = 29f;
-            killEntry.Label.fontStyle = FontStyles.Bold;
-            killEntry.Label.color = ColorKill;
-
-            ActivateEntry(killEntry);
-        }
-
         private static void ApplyDamagePopupStyle(PopupEntry entry)
         {
             int dmgInt = Mathf.Max(1, Mathf.RoundToInt(entry.BaseDamage));
@@ -361,7 +311,7 @@ namespace TacOps.VFX
                 entry.Label.text = TacOpsLoc.Format(LocKey.DmgPopupHeadshotFormat, dmgInt);
                 entry.Label.fontSize = 26f;
                 entry.Label.fontStyle = FontStyles.Bold;
-                entry.Label.color = entry.IsKill ? Color.Lerp(ColorHeadshot, ColorKill, 0.35f) : ColorHeadshot;
+                entry.Label.color = ColorHeadshot;
                 entry.StartScale = 0.86f;
                 entry.PeakScale = 1.44f; // Snappy overshoot reserved for headshots/crits
                 entry.EndScale = 1.00f;
@@ -422,11 +372,7 @@ namespace TacOps.VFX
 
                 if (t >= 1f)
                 {
-                    entry.Active = false;
-                    entry.TargetObject = null;
-                    entry.Group.alpha = 0f;
-                    entry.Root.SetActive(false);
-                    _active.RemoveAt(i);
+                    RetirePopup(i);
                     continue;
                 }
 
@@ -631,20 +577,20 @@ namespace TacOps.VFX
             return null;
         }
 
+        private void RetirePopup(int index)
+        {
+            PopupEntry entry = _active[index];
+            entry.Active = false;
+            entry.TargetObject = null;
+            entry.Group.alpha = 0f;
+            if (entry.Root != null) entry.Root.SetActive(false);
+            _active.RemoveAt(index);
+        }
+
         private void ClearAllActive()
         {
-            for (int i = 0; i < _active.Count; i++)
-            {
-                PopupEntry entry = _active[i];
-                entry.Active = false;
-                entry.TargetObject = null;
-                entry.Group.alpha = 0f;
-                if (entry.Root != null)
-                {
-                    entry.Root.SetActive(false);
-                }
-            }
-            _active.Clear();
+            for (int i = _active.Count - 1; i >= 0; i--)
+                RetirePopup(i);
         }
 
         private void EnsureInitialized()

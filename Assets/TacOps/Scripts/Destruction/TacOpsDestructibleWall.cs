@@ -43,6 +43,7 @@ namespace TacOps.Destruction
         [SerializeField] private float shotgunSplashRadius = 1.05f;
         [SerializeField] private float explosionSplashRadius = 2.55f;
         [SerializeField] private float kickSplashRadius = 0.85f;
+        [SerializeField] private float meleeSplashRadius = 0.84f;
 
         [Header("Single NavMesh Obstacle (Auto-Un-Carved on Walk-Through Breach)")]
         [SerializeField] private NavMeshObstacle navObstacle;
@@ -155,7 +156,7 @@ namespace TacOps.Destruction
                     anyBroken |= ApplySiblingSplash(hitCell, info.Point, explosionSplashRadius, info.Amount * 0.92f, info);
                 }
             }
-            else if (info.WeaponId == WeaponId.M870 && hitDist <= shotgunCloseRangeMeters)
+            else if ((info.WeaponId == WeaponId.M870 || info.WeaponId == WeaponId.Chigurh) && hitDist <= shotgunCloseRangeMeters)
             {
                 // Spread close-range 12-gauge blast shockwave across neighboring cells + studs!
                 if (_lastShotgunSplashFrame != Time.frameCount)
@@ -170,11 +171,19 @@ namespace TacOps.Destruction
                 }
             }
 
+            else if (info.IsMelee)
+            {
+                // Melee bashing a soft wood/drywall panel punches a clean peek-hole with modest sibling splash
+                // (and if the player strikes a stud, still shatters the immediately adjacent drywall/wood panel).
+                float siblingBase = hitCell.IsStud ? Mathf.Max(info.Amount * 0.95f, 60f) : Mathf.Max(info.Amount * 0.72f, 44f);
+                anyBroken |= ApplySiblingSplash(hitCell, info.Point, meleeSplashRadius, siblingBase, info);
+            }
+
             if (anyBroken)
             {
                 EnforceBottomLipForgiveness(info.Direction, info.Point);
                 EvaluateWalkThroughBreach();
-                PlayWallBreakFeedback(info.Point, info.Direction, info.IsExplosive || info.WeaponId == WeaponId.M870);
+                PlayWallBreakFeedback(info.Point, info.Direction, info.IsExplosive || (info.WeaponId == WeaponId.M870 || info.WeaponId == WeaponId.Chigurh) || info.IsMelee);
             }
 
             return primaryResult;

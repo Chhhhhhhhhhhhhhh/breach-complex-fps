@@ -282,7 +282,7 @@ MonoBehaviour:
   blastRadius: 7
   maxDamage: 175
   minDamage: 25
-  selfDamageScale: 0.55
+  selfDamageScale: 0.72
   explosionForce: 520
   upwardsModifier: 1.35
   cameraTraumaStrength: 0.95

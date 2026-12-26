@@ -1,0 +1,111 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2689b9fa83f22754ea838496082946a8, type: 3}
+  m_Name: Weapon_M1911
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Contracts.WeaponDataSO
+  WeaponId: 3
+  WeaponCode: P45
+  DisplayName: "WK-11 Viper"
+  Category: 0
+  Slot: 1
+  ArmorySlotNumber: 1
+  ArmoryCost: 0
+  DefaultFireMode: 0
+  SupportsAutoToggle: 0
+  BaseDamage: 42
+  HeadshotMultiplier: 2.25
+  LimbMultiplier: 0.8
+  FalloffStartMeters: 18
+  FalloffEndMeters: 48
+  MinDamageMultiplier: 0.6
+  EffectiveRange: 90
+  HitImpulse: 14
+  PelletsPerShot: 1
+  DestructibleDamageMultiplier: 1
+  MaxPenetrations: 0
+  ArmorPenetration: 0.15
+  TracerVelocityMetersPerSec: 360
+  TracerStreakLengthMeters: 3.8
+  RoundsPerMinute: 440
+  MagazineSize: 12
+  StartingReserveAmmo: 60
+  MaxReserveAmmo: 84
+  TacticalReloadSeconds: 1.42
+  EmptyReloadSeconds: 1.85
+  EquipSeconds: 0.18
+  SprintToFireSeconds: 0.055
+  SupportsIncrementalShellReload: 0
+  ShellReloadStartSeconds: 0.28
+  ShellInsertSeconds: 0.42
+  ShellReloadEndSeconds: 0.34
+  RecoilPitchMin: 1.48
+  RecoilPitchMax: 1.92
+  RecoilYawMin: -0.34
+  RecoilYawMax: 0.4
+  RecoilPattern:
+  - {x: 1.58, y: 0.22}
+  - {x: 1.74, y: -0.14}
+  - {x: 1.82, y: 0.28}
+  - {x: 1.68, y: -0.2}
+  - {x: 1.76, y: 0.18}
+  - {x: 1.64, y: -0.24}
+  RecoilHorizontalDriftScale: 0.9
+  RecoilSnappiness: 28
+  RecoilRecoverySpeed: 15.5
+  AdsRecoilMultiplier: 0.6
+  VisualKickZ: 0.046
+  VisualClimbDeg: 4.1
+  VisualRollDeg: 0.85
+  BoltBlowbackDistance: 0.042
+  OpticType: 0
+  OpticZoomFactor: 1.08
+  AdsFov: 70
+  ViewmodelAdsFov: 58
+  AdsEyeReliefZ: 0.358
+  AdsTransitionSeconds: 0.105
+  AdsMoveSpeedMultiplier: 0.72
+  HipLocalOffset: {x: 0.152, y: -0.162, z: 0.41}
+  AdsLocalOffset: {x: 0, y: -0.048, z: 0.296}
+  ReticleScale: 0.82
+  HipSpreadDegrees: 1.25
+  AdsSpreadDegrees: 0.14
+  MoveSpreadDegrees: 0.72
+  SprintSpreadDegrees: 2.2
+  AirSpreadDegrees: 3
+  SpreadPerShotDegrees: 0.45
+  MaxSpreadDegrees: 4.2
+  SpreadRecoveryPerSecond: 12.5
+  PresetRevision: 20
+  HasDefaultLaserAttachment: 0
+  AllowOpticAttachment: 1
+  AllowMuzzleAttachment: 1
+  AllowUnderbarrelAttachment: 1
+  TacStanceLocalOffset: {x: -0.134, y: 0.07, z: -0.115}
+  TacStanceLocalEuler: {x: 0, y: 0, z: 38}
+  TacStanceFovZoomDeg: 8
+  TacStanceSpreadMultiplier: 0.45
+  TacStanceMoveSpeedMultiplier: 0.92
+  TacStanceRecoilScale: 0.78
+  ViewmodelPrefab: {fileID: 96600557016988775, guid: 270bbe4bd25fd3744bf2084f6ea7d2b0, type: 3}
+  MuzzleSocketName: MuzzleSocket
+  EjectSocketName: EjectSocket
+  OpticSightAnchorName: OpticSightAnchor
+  BoltCarrierName: Slide
+  MagazineName: Magazine
+  LeftHandGripSocketName: LeftHandGripSocket
+  RightHandGripSocketName: RightHandGripSocket
+  FireSound: 3
+  ReloadMagOutSound: 8
+  ReloadMagInSound: 9
+  ReloadBoltSound: 10
+  MuzzleLightIntensity: 3.6
+  MuzzleLightRange: 5.5

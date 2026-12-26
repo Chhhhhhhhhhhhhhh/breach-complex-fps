@@ -20,6 +20,7 @@ using TacOps.AI;
 using TacOps.Audio;
 using TacOps.Combat;
 using TacOps.Contracts;
+using TacOps.Destruction;
 using TacOps.Player;
 using TacOps.UI;
 using TacOps.VFX;
@@ -2706,7 +2707,7 @@ namespace TacOps.Editor
 
             WeaponDataSO m4a1 = LoadOrCreateSO<WeaponDataSO>("Assets/TacOps/Data/Weapons/Weapon_M4A1.asset");
             TacOpsWeaponPresets.ApplyM4A1(m4a1);
-            m4a1.DisplayName = "VX-4 战术卡宾枪";
+            m4a1.DisplayName = "TR15";
             m4a1.ViewmodelPrefab = weaponPrefabs["M4A1"];
             EditorUtility.SetDirty(m4a1);
             result[WeaponId.M4A1] = m4a1;
@@ -2714,7 +2715,7 @@ namespace TacOps.Editor
 
             WeaponDataSO mp7 = LoadOrCreateSO<WeaponDataSO>("Assets/TacOps/Data/Weapons/Weapon_MP7.asset");
             TacOpsWeaponPresets.ApplyMP7(mp7);
-            mp7.DisplayName = "PDW-7 近战冲锋枪";
+            mp7.DisplayName = "MKR9";
             mp7.ViewmodelPrefab = weaponPrefabs["MP7"];
             EditorUtility.SetDirty(mp7);
             result[WeaponId.MP7] = mp7;
@@ -2722,7 +2723,7 @@ namespace TacOps.Editor
 
             WeaponDataSO m1911 = LoadOrCreateSO<WeaponDataSO>("Assets/TacOps/Data/Weapons/Weapon_M1911.asset");
             TacOpsWeaponPresets.ApplyM1911(m1911);
-            m1911.DisplayName = "P45 战术手枪";
+            m1911.DisplayName = "WK-11 Viper";
             m1911.ViewmodelPrefab = weaponPrefabs["M1911"];
             EditorUtility.SetDirty(m1911);
             result[WeaponId.M1911] = m1911;
@@ -2730,7 +2731,7 @@ namespace TacOps.Editor
 
             WeaponDataSO m870 = LoadOrCreateSO<WeaponDataSO>("Assets/TacOps/Data/Weapons/WeaponData_M870.asset");
             TacOpsWeaponPresets.ApplyM870(m870);
-            m870.DisplayName = "B12 破门霰弹枪";
+            m870.DisplayName = "Herrington 11-87 Police";
             m870.ViewmodelPrefab = weaponPrefabs["M870"];
             EditorUtility.SetDirty(m870);
             result[WeaponId.M870] = m870;
@@ -3336,6 +3337,7 @@ namespace TacOps.Editor
             mainCam.clearFlags = CameraClearFlags.Skybox;
 
             mainCamGo.AddComponent<AudioListener>();
+            mainCamGo.AddComponent<TacOpsAudioLimiter>();
             CinemachineBrain brain = mainCamGo.AddComponent<CinemachineBrain>();
             brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.Cut, 0f);
 
@@ -3822,6 +3824,14 @@ namespace TacOps.Editor
             PlaceArenaPiece(fbxPillar, "Staging_Pillar_S18", stagingGroup, new Vector3(-16.0f, 0f, -18.0f), 0f, arenaMaterials);
             PlaceArenaPiece(fbxWall, "Staging_Wall_S20", stagingGroup, new Vector3(-16.0f, 0f, -20.0f), 90f, arenaMaterials);
 
+            // Tactical spawn-safety baffles & cover alcoves shielding PlayerSpawnPoint (-20.5, 0, 0) and staging wings
+            // from frame-1 crossfire through Staging_Window_N6/S6 while preserving clean 2.2m+ movement lanes & vault cover.
+            PlaceArenaPiece(fbxWall, "SpawnBaffle_AlcoveWall_North", stagingGroup, new Vector3(-18.0f, 0f, +4.0f), 0f, arenaMaterials);
+            PlaceArenaPiece(fbxWall, "SpawnBaffle_AlcoveWall_South", stagingGroup, new Vector3(-18.0f, 0f, -4.0f), 180f, arenaMaterials);
+            PlaceArenaPiece(fbxJersey, "SpawnBaffle_CenterForward_Jersey", stagingGroup, new Vector3(-15.0f, 0f, 0.0f), 90f, arenaMaterials);
+            PlaceArenaPiece(fbxJersey, "SpawnBaffle_NorthWing_Jersey", stagingGroup, new Vector3(-18.2f, 0f, +15.8f), 78f, arenaMaterials);
+            PlaceArenaPiece(fbxJersey, "SpawnBaffle_SouthWing_Jersey", stagingGroup, new Vector3(-18.2f, 0f, -15.8f), -78f, arenaMaterials);
+
             // Staging Bay props & Armory Resupply Stations (West Staging + East Wall for continuous FFA access)
             GameObject resupplyInst = (GameObject)PrefabUtility.InstantiatePrefab(resupplyPrefab, propsRoot.transform);
             resupplyInst.name = "PF_ResupplyStation";
@@ -3875,6 +3885,94 @@ namespace TacOps.Editor
             PlaceArenaPiece(fbxCrates, "Courtyard_Crates_WestSouth", centerGroup, new Vector3(-7.6f, 0f, -5.8f), 28f, arenaMaterials);
             PlaceArenaPiece(fbxCrates, "Courtyard_Crates_NorthCenter", centerGroup, new Vector3(4.4f, 0f, 10.8f), -22f, arenaMaterials);
             PlaceArenaPiece(fbxSandbag, "Sandbag_CenterSouthPush", centerGroup, new Vector3(-4.2f, 0f, -4.4f), -58f, arenaMaterials).transform.localScale = sandbagScale;
+
+            // Stage 3 Killhouse Tactical Upgrade: pre-warmed DebrisPool + breachable wood walls, kickable doors,
+            // breakable crates, and smoke fire extinguishers (NavMesh baked on Layer 10 Environment ONLY so paths flow through!)
+            GameObject debrisPoolGo = new GameObject("TacOps_DebrisPool");
+            debrisPoolGo.AddComponent<TacOpsDebrisPool>();
+
+            Dictionary<string, GameObject> sharedBreachPf = TacOpsBreachHouseBuilder.EnsureSharedPrefabs();
+            Transform breachGrp = CreateGroup(propsRoot.transform, "Destructibles_Breachables");
+            if (sharedBreachPf != null)
+            {
+                if (sharedBreachPf.TryGetValue("SoftWall_Wood", out GameObject swWood) && swWood != null)
+                {
+                    (string name, Vector3 pos, float yaw)[] softWalls =
+                    {
+                        ("KH_Staging_NorthBreach_Wood", new Vector3(-16.0f, 0f, +16.5f), 90f),
+                        ("KH_Staging_SouthBreach_Wood", new Vector3(-16.0f, 0f, -16.5f), 90f),
+                        ("KH_NorthFlank_Breach_Wood",   new Vector3( -1.0f, 0f, +13.5f),  0f),
+                        ("KH_SouthAlley_Breach_Wood",   new Vector3(+10.8f, 0f, -16.5f), 90f)
+                    };
+                    for (int i = 0; i < softWalls.Length; i++)
+                    {
+                        GameObject sw = (GameObject)PrefabUtility.InstantiatePrefab(swWood, breachGrp);
+                        sw.name = softWalls[i].name;
+                        sw.transform.position = softWalls[i].pos;
+                        sw.transform.rotation = Quaternion.Euler(0f, softWalls[i].yaw, 0f);
+                    }
+                }
+
+                if (sharedBreachPf.TryGetValue("Arch_DoorFrame", out GameObject doorFramePf)
+                    && sharedBreachPf.TryGetValue("DestructibleDoor", out GameObject doorPf)
+                    && doorFramePf != null && doorPf != null)
+                {
+                    (string name, Vector3 pos, float yaw)[] breachDoors =
+                    {
+                        ("KH_Staging_NorthDoor", new Vector3(-16.0f, 0f, +13.5f), 90f),
+                        ("KH_Staging_SouthDoor", new Vector3(-16.0f, 0f, -13.5f), 90f)
+                    };
+                    for (int i = 0; i < breachDoors.Length; i++)
+                    {
+                        GameObject fr = (GameObject)PrefabUtility.InstantiatePrefab(doorFramePf, stagingGroup);
+                        fr.name = $"{breachDoors[i].name}_Frame";
+                        fr.transform.position = breachDoors[i].pos;
+                        fr.transform.rotation = Quaternion.Euler(0f, breachDoors[i].yaw, 0f);
+
+                        GameObject dr = (GameObject)PrefabUtility.InstantiatePrefab(doorPf, breachGrp);
+                        dr.name = breachDoors[i].name;
+                        dr.transform.position = breachDoors[i].pos;
+                        dr.transform.rotation = Quaternion.Euler(0f, breachDoors[i].yaw, 0f);
+                    }
+                }
+
+                if (sharedBreachPf.TryGetValue("WoodCrate", out GameObject cratePf) && cratePf != null)
+                {
+                    (Vector3 pos, float yaw)[] khCrates =
+                    {
+                        (new Vector3(-11.2f, 0.02f, +8.4f),  15f),
+                        (new Vector3(-11.0f, 0.02f, -9.2f), -18f),
+                        (new Vector3( +2.2f, 0.02f, +8.8f),  24f),
+                        (new Vector3( +6.8f, 0.02f, +4.2f), -12f),
+                        (new Vector3(+14.2f, 0.02f, -1.6f),  30f),
+                        (new Vector3(+11.8f, 0.02f, +11.6f), -22f)
+                    };
+                    for (int i = 0; i < khCrates.Length; i++)
+                    {
+                        GameObject c = (GameObject)PrefabUtility.InstantiatePrefab(cratePf, breachGrp);
+                        c.name = $"PF_KH_WoodCrate_{i + 1:00}";
+                        c.transform.position = khCrates[i].pos;
+                        c.transform.rotation = Quaternion.Euler(0f, khCrates[i].yaw, 0f);
+                    }
+                }
+
+                if (sharedBreachPf.TryGetValue("FireExtinguisher", out GameObject extPf) && extPf != null)
+                {
+                    Vector3[] khExts =
+                    {
+                        new Vector3(-14.6f, 0.02f, +3.4f),
+                        new Vector3( +5.6f, 0.02f, -5.8f),
+                        new Vector3(+16.6f, 0.02f, +8.2f)
+                    };
+                    for (int i = 0; i < khExts.Length; i++)
+                    {
+                        GameObject e = (GameObject)PrefabUtility.InstantiatePrefab(extPf, breachGrp);
+                        e.name = $"PF_KH_FireExtinguisher_{i + 1:00}";
+                        e.transform.position = khExts[i];
+                        e.transform.rotation = Quaternion.Euler(0f, i * 45f, 0f);
+                    }
+                }
+            }
 
             // 5 Strategic Explosive Barrels (including Center chain-reaction pair!)
             Vector3[] barrelPositions =
@@ -4000,13 +4098,25 @@ namespace TacOps.Editor
 
                 GameObject skylineRoot = new GameObject("Killhouse_Distant_Skyline_L0");
                 skylineRoot.layer = TacOpsLayers.Default;
+                (string name, Vector3 pos, float yaw)[] khCranes =
+                {
+                    ("KH_Skyline_Crane_NE", new Vector3(+62f, 0f, +64f), -18f),
+                    ("KH_Skyline_Crane_NW", new Vector3(-56f, 0f, +68f), +14f)
+                };
                 (string name, Vector3 pos, float yaw)[] khWarehouses =
                 {
-                    ("KH_Skyline_Warehouse_NW", new Vector3(-68f, 0f, +36f),  78f),
-                    ("KH_Skyline_Warehouse_SE", new Vector3(+76f, 0f, -30f), -84f)
+                    ("KH_Skyline_Warehouse_NW", new Vector3(-74f, 0f, +36f),  82f),
+                    ("KH_Skyline_Warehouse_SW", new Vector3(-76f, 0f, -34f),  96f),
+                    ("KH_Skyline_Warehouse_SE", new Vector3(+80f, 0f, -32f), -84f),
+                    ("KH_Skyline_Warehouse_NE", new Vector3(+82f, 0f, +28f), -92f)
+                };
+                (string name, Vector3 pos, float yaw)[] khSilos =
+                {
+                    ("KH_Skyline_Silo_SouthW", new Vector3(-36f, 0f, -68f), +22f),
+                    ("KH_Skyline_Silo_EastN",  new Vector3(+76f, 0f, +58f), -30f)
                 };
                 HarborDepotMaterialLibrary.PlaceExteriorSkylineRing(
-                    skylineRoot.transform, hdMats, includeHarborWater: false, cranes: null, warehouses: khWarehouses, silos: null, apronY: -0.26f);
+                    skylineRoot.transform, hdMats, includeHarborWater: false, cranes: khCranes, warehouses: khWarehouses, silos: khSilos, apronY: -0.26f, compoundHalfX: 32f, compoundHalfZ: 22f);
             }
 
             // -----------------------------------------------------------------
@@ -4039,6 +4149,11 @@ namespace TacOps.Editor
             mainUacd.cameraStack.Clear();
             mainUacd.cameraStack.Add(viewmodelCamera);
             mainUacd.cameraStack.Add(uiCamera);
+
+            if (mainCamera.GetComponent<TacOpsAudioLimiter>() == null)
+            {
+                mainCamera.gameObject.AddComponent<TacOpsAudioLimiter>();
+            }
 
             // Title Orbit Camera + OrbitCenterPoint (elevated 3/4 establishing vista overlooking lit Killhouse)
             GameObject orbitCenterGo = new GameObject("OrbitCenterPoint");
@@ -4161,6 +4276,7 @@ namespace TacOps.Editor
             // -----------------------------------------------------------------
             // L. Bake & Persist NavMesh via Unity.AI.Navigation.NavMeshSurface
             // -----------------------------------------------------------------
+            TacOpsStairGeometry.FitScene();
             BakeAndVerifyNavMesh(tacticalRoot.transform, playerSpawnGo.transform, primarySpawns, flankSpawns, coverPoints, stats);
 
             // -----------------------------------------------------------------
@@ -4577,7 +4693,7 @@ namespace TacOps.Editor
                 ("Spawn_NorthCatwalk_Deck", new Vector3(  0.0f, 3.20f,  17.4f), 180f),
                 ("Spawn_NorthLane_West",    new Vector3(-11.5f, 0.00f,  14.0f), 120f),
                 ("Spawn_SouthAlley_West",   new Vector3(-11.0f, 0.00f, -18.5f),  45f),
-                ("Spawn_MidWest_Pocket",    new Vector3(-10.0f, 0.00f,   7.5f),  90f)
+                ("Spawn_MidWest_Pocket",    new Vector3(-7.2f, 0.00f,   9.4f), 135f)
             };
             flankSpawns = new Transform[flankSpecs.Length];
             for (int i = 0; i < flankSpecs.Length; i++)
@@ -4620,7 +4736,8 @@ namespace TacOps.Editor
                 }
             }
 
-            // Configure NavMeshSurface with crisp voxelSize (0.14m = 0.42/3) collecting Environment + Destructible colliders.
+            // Configure NavMeshSurface with crisp voxelSize (0.14m = 0.42/3) on Layer 10 Environment ONLY
+            // so paths flow continuously beneath breachable Wood SoftWalls & Doors (which carve dynamically!).
             GameObject navGo = new GameObject("Killhouse_NavMeshSurface");
             navGo.transform.SetParent(tacticalRoot, false);
 
@@ -4628,7 +4745,7 @@ namespace TacOps.Editor
             surface.agentTypeID = 0; // Humanoid
             surface.collectObjects = CollectObjects.All;
             surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
-            surface.layerMask = TacOpsLayers.EnvironmentMask | TacOpsLayers.DestructibleMask;
+            surface.layerMask = TacOpsLayers.NavigationMask;
             surface.ignoreNavMeshAgent = true;
             surface.overrideVoxelSize = true;
             surface.voxelSize = 0.14f;

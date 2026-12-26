@@ -76,15 +76,22 @@ namespace TacOps.Combat
         // Retained for scene YAML backward-compatibility
         [SerializeField] private WaveComposition[] waves = new WaveComposition[0];
 
+        private int _rivalSlot;
+        private float _rivalUntil;
+
         private struct BotSlotRecord
         {
             public int SlotId; // Fixed 1..MaxBotCount slot identity reused across respawns
             public EnemyRole Role;
             public WeaponId CurrentWeaponId;
+            public int Credits;
+            public float PurchasedBodyArmor;
+            public float PurchasedHelmetArmor;
             public int Kills;
             public int Deaths;
             public int Score;
             public int RespawnCount;
+            public TacOpsEnemyAI.DuelHistory History;
             public bool IsActiveInRoster;
             public bool IsAlive;
             public bool HasPendingRespawn;
@@ -97,18 +104,18 @@ namespace TacOps.Combat
             EnemyRole.Rifleman,     // Slot 01
             EnemyRole.Rusher,       // Slot 02
             EnemyRole.Rifleman,     // Slot 03
-            EnemyRole.HeavyGunner,  // Slot 04
+            EnemyRole.Rusher,       // Slot 04
             EnemyRole.Rifleman,     // Slot 05
-            EnemyRole.Rusher,       // Slot 06
+            EnemyRole.HeavyGunner,  // Slot 06
             EnemyRole.Rifleman,     // Slot 07
-            EnemyRole.HeavyGunner,  // Slot 08
-            EnemyRole.Rusher,       // Slot 09
+            EnemyRole.Rusher,       // Slot 08
+            EnemyRole.Rifleman,     // Slot 09
             EnemyRole.Commander,    // Slot 10
             EnemyRole.Rifleman,     // Slot 11
             EnemyRole.Rusher,       // Slot 12
-            EnemyRole.Rifleman,     // Slot 13
-            EnemyRole.HeavyGunner,  // Slot 14
-            EnemyRole.Rifleman,     // Slot 15
+            EnemyRole.HeavyGunner,  // Slot 13
+            EnemyRole.Rifleman,     // Slot 14
+            EnemyRole.Rusher,       // Slot 15
             EnemyRole.Commander     // Slot 16
         };
 
@@ -126,9 +133,44 @@ namespace TacOps.Combat
         private bool _arenaRunning;
         private bool _slotsInitialized;
         private int _gunfireWriteCursor;
+        private float _arenaElapsedSeconds;
 
         public WaveStatus CurrentWaveStatus => _currentStatus;
         public bool IsCampaignRunning => _arenaRunning;
+        public Transform EnemyContainer => enemyContainer;
+
+        /// <summary>
+        /// Resolves the scene-wired enemy prefab and archetype for a given role so secondary tactical
+        /// directors (such as Killhouse Tactical Clear) reuse exact baked enemy prefabs across all 3 maps.
+        /// </summary>
+        public bool TryResolveEnemyAssets(EnemyRole role, out GameObject prefab, out EnemyArchetypeSO archetype)
+        {
+            archetype = ResolveArchetype(role);
+            prefab = ResolvePrefab(role, archetype);
+            return prefab != null;
+        }
+
+        /// <summary>
+        /// Copies all discovered scene spawn &amp; cover candidate coordinates for tactical placement fallback.
+        /// </summary>
+        public void CopySpawnCandidatePositions(List<Vector3> output)
+        {
+            if (output == null)
+            {
+                return;
+            }
+
+            if (_spawnCandidates.Count == 0)
+            {
+                RebuildSpawnCandidatePool();
+            }
+
+            output.Clear();
+            for (int i = 0; i < _spawnCandidates.Count; i++)
+            {
+                output.Add(_spawnCandidates[i].Position);
+            }
+        }
         public int ActiveSlotCount
         {
             get
@@ -301,6 +343,7 @@ namespace TacOps.Combat
             TacOpsEnemyAI.ResetBotSerialCounter();
             InitializeBotSlotsForMatch();
 
+            _arenaElapsedSeconds = 0f;
             _arenaRunning = true;
             _arenaCoroutine = StartCoroutine(FfaArenaRoutine());
         }
@@ -378,7 +421,8 @@ namespace TacOps.Combat
             bool forPlayer,
             Transform excludeActor,
             out Vector3 safePosition,
-            out Quaternion safeRotation)
+            out Quaternion safeRotation,
+            bool preferElevation = false)
         {
             ResolvePlayerReference();
             if (_spawnCandidates.Count == 0)
@@ -419,15 +463,48 @@ namespace TacOps.Combat
 
                 float minDistActors = ComputeMinDistanceToLivingActors(pos, excludeActor);
                 float minDistGunfire = ComputeMinDistanceToRecentGunfire(pos);
-                float losPenalty = ComputeDirectLosThreatPenalty(pos, excludeActor);
-                float smallJitter = UnityEngine.Random.Range(0f, 1.85f);
+                float losPenalty = ComputeDirectLosThreatPenalty(pos, excludeActor, out int losThreatCount);
+                float smallJitter = UnityEngine.Random.Range(0f, 1.65f);
 
-                float score = (minDistActors * 1.4f)
-                    + (minDistGunfire * 1.2f)
+                // Strict 0-LOS + >= 10m spawn protection tiers (solves frame-1 window crossfire spawn traps):
+                // Tier A: 0 direct LOS threats AND >= 10m from every living combatant -> +300 safety priority.
+                // Tier B: 0 direct LOS threats (< 10m fallback) -> +140 priority.
+                // Any candidate < 10m or exposed to direct LOS receives steep escalating penalties.
+                float safetyTierBonus = 0f;
+                if (losThreatCount == 0 && minDistActors >= 10.0f)
+                {
+                    safetyTierBonus = 300f;
+                }
+                else if (losThreatCount == 0)
+                {
+                    safetyTierBonus = 140f;
+                }
+
+                float closeProximityPenalty = minDistActors < 10.0f
+                    ? 95f + (10.0f - minDistActors) * 20f
+                    : 0f;
+
+                float score = safetyTierBonus
+                    + (Mathf.Min(minDistActors, 38f) * 1.55f)
+                    + (Mathf.Min(minDistGunfire, 38f) * 1.15f)
                     - losPenalty
+                    - closeProximityPenalty
                     + smallJitter;
 
                 // Slight tie-breaker favoring dedicated arena spawn nodes over cover fallback nodes
+                // In a pair the other shooter is friendly. Prefer the same lane, with room to move.
+                if (!forPlayer && excludeActor != null)
+                {
+                    float separation = Vector3.Distance(pos, excludeActor.position);
+                    if (separation < 3f) continue;
+                    if (minDistActors >= 10f && losThreatCount == 0)
+                    {
+                        score += Mathf.Clamp(160f - Mathf.Abs(separation - 7f) * 9f, 0f, 160f);
+                    }
+                }
+                if (preferElevation && pos.y > 1.8f && minDistActors >= 12f && losThreatCount == 0)
+                    score += 115f;
+
                 if (cand.IsPrimarySpawn)
                 {
                     score += 1.2f;
@@ -441,6 +518,27 @@ namespace TacOps.Combat
                 }
             }
 
+            // Sparse maps can have no authored spawn in the teammate's lane. Only use a
+            // nearby floor sample if the whole approach is navigable and unseen by opponents.
+            if (!forPlayer && excludeActor != null &&
+                (excludeActor.position - bestGroundedPos).sqrMagnitude > 16f * 16f)
+            {
+                Vector3 origin = excludeActor.position;
+                for (int i = 0; i < 8; ++i)
+                {
+                    Vector3 offset = Quaternion.Euler(0f, 45f * i, 0f) * -excludeActor.forward * 6.5f;
+                    if (!NavMesh.SamplePosition(origin + offset, out var floor, 1.45f, NavMesh.AllAreas) ||
+                        NavMesh.Raycast(origin, floor.position, out _, NavMesh.AllAreas) ||
+                        !ValidatePlayerStandingClearance(floor.position) ||
+                        ComputeMinDistanceToLivingActors(floor.position, excludeActor) < 12f ||
+                        ComputeMinDistanceToRecentGunfire(floor.position) < 10f) continue;
+                    ComputeDirectLosThreatPenalty(floor.position, excludeActor, out int threats);
+                    if (threats != 0) continue;
+                    safePosition = floor.position;
+                    safeRotation = ResolveSafeFacingRotation(safePosition, excludeActor.rotation);
+                    return true;
+                }
+            }
             safePosition = bestGroundedPos;
 
             if (!forPlayer)
@@ -519,6 +617,7 @@ namespace TacOps.Combat
                     continue;
                 }
 
+                _arenaElapsedSeconds += Time.deltaTime;
                 PruneNullAliveEntries(queueReplacements: true);
 
                 int targetBots = Mathf.Clamp(TacOpsMatchSettings.BotCount, TacOpsMatchSettings.MinBotCount, _botSlots.Length);
@@ -579,7 +678,10 @@ namespace TacOps.Combat
 
         private void InitializeBotSlotsForMatch()
         {
+            _rivalSlot = 0;
+            _rivalUntil = 0f;
             _processedKillFeedIds.Clear();
+            bool economyMode = !TacOpsMatchSettings.IsFullArsenalUnlocked && !TacOpsMatchSettings.IsKillhouseClearMode;
             int targetBots = Mathf.Clamp(TacOpsMatchSettings.BotCount, TacOpsMatchSettings.MinBotCount, _botSlots.Length);
             for (int i = 0; i < _botSlots.Length; i++)
             {
@@ -589,7 +691,10 @@ namespace TacOps.Combat
                 {
                     SlotId = slotId,
                     Role = role,
-                    CurrentWeaponId = TacOpsEnemyPresets.PickVariedBotWeapon(role, slotId),
+                    CurrentWeaponId = economyMode ? WeaponId.M1911 : TacOpsEnemyPresets.PickVariedBotWeapon(role, slotId),
+                    Credits = 300,
+                    PurchasedBodyArmor = 0f,
+                    PurchasedHelmetArmor = 0f,
                     Kills = 0,
                     Deaths = 0,
                     Score = 0,
@@ -628,20 +733,47 @@ namespace TacOps.Combat
             }
 
             BotSlotRecord slot = _botSlots[slotIndex];
-            EnemyRole role = slot.Role;
-            EnemyArchetypeSO arch = ResolveArchetype(role);
-            GameObject prefab = ResolvePrefab(role, arch);
+            bool economyMode = !TacOpsMatchSettings.IsFullArsenalUnlocked && !TacOpsMatchSettings.IsKillhouseClearMode;
+
+            // Enforce simultaneous HeavyGunner cap (0 on early Economy start; max 1-2 later/Full Arsenal)
+            int activeHeavyCount = CountAliveRole(EnemyRole.HeavyGunner);
+            int maxAllowedHeavies;
+            if (economyMode)
+            {
+                maxAllowedHeavies = _arenaElapsedSeconds < 95f
+                    ? 0
+                    : (TacOpsMatchSettings.BotCount >= 14 && _arenaElapsedSeconds >= 135f ? 2 : 1);
+            }
+            else
+            {
+                maxAllowedHeavies = TacOpsMatchSettings.BotCount >= 12 ? 2 : 1;
+            }
+
+            EnemyRole effectiveRole = slot.Role;
+            bool allowHeavyTier = activeHeavyCount < maxAllowedHeavies;
+            if (effectiveRole == EnemyRole.HeavyGunner && !allowHeavyTier)
+            {
+                effectiveRole = EnemyRole.Rifleman;
+            }
+
+            EnemyArchetypeSO arch = ResolveArchetype(effectiveRole);
+            GameObject prefab = ResolvePrefab(effectiveRole, arch);
 
             if (prefab == null)
             {
-                Debug.LogError($"[TacOpsWaveDirector] Missing enemy prefab for role {role}! Assign archetype or fallback prefab in scene.", this);
+                Debug.LogError($"[TacOpsWaveDirector] Missing enemy prefab for role {effectiveRole}! Assign archetype or fallback prefab in scene.", this);
                 return false;
             }
 
-            TrySelectSafestSpawn(forPlayer: false, excludeActor: null, out Vector3 spawnPos, out Quaternion spawnRot);
+            TacOpsEnemyAI teammate = null;
+            if (TacOpsMatchSettings.BotCount >= 5 && (slot.SlotId == 4 || slot.SlotId == 5))
+                teammate = _botSlots[slot.SlotId == 4 ? 4 : 3].ActiveUnit;
+            Transform partner = teammate != null && teammate.IsAlive ? teammate.transform : null;
+            TrySelectSafestSpawn(false, partner, out Vector3 spawnPos, out Quaternion spawnRot,
+                preferElevation: slot.SlotId == 7 && (!economyMode || slot.CurrentWeaponId == WeaponId.SR7));
 
             GameObject instance = Instantiate(prefab, spawnPos, spawnRot, enemyContainer);
-            instance.name = $"Bot_{role}_{slot.SlotId:00}";
+            instance.name = $"Bot_{effectiveRole}_{slot.SlotId:00}";
 
             TacOpsEnemyAI ai = instance.GetComponent<TacOpsEnemyAI>();
             if (ai == null)
@@ -650,7 +782,40 @@ namespace TacOps.Combat
             }
 
             _aliveEnemies.Add(ai);
-            ai.Initialize(arch, squadCoordinator, playerTransform, HandleEnemyKilled, slot.SlotId, slot.RespawnCount);
+            ai.PrepareArena(slot.History, slot.SlotId == _rivalSlot && Time.time < _rivalUntil);
+            if (economyMode)
+            {
+                TacOpsEnemyPresets.ResolveBotEconomyLoadout(
+                    effectiveRole,
+                    slot.SlotId,
+                    _arenaElapsedSeconds,
+                    allowHeavyTier,
+                    ref slot.Credits,
+                    ref slot.CurrentWeaponId,
+                    ref slot.PurchasedBodyArmor,
+                    ref slot.PurchasedHelmetArmor);
+
+                // In Economy Buy mode, every combatant deploys on fair 100 HP baseline (115 HP max for late Heavy with full plates)
+                float fairHp = (effectiveRole == EnemyRole.HeavyGunner && slot.PurchasedBodyArmor >= 99f) ? 115f : 100f;
+                ai.Initialize(
+                    arch,
+                    squadCoordinator,
+                    playerTransform,
+                    HandleEnemyKilled,
+                    slot.SlotId,
+                    slot.RespawnCount,
+                    weaponOverride: slot.CurrentWeaponId,
+                    bodyArmorOverride: slot.PurchasedBodyArmor,
+                    helmetArmorOverride: slot.PurchasedHelmetArmor,
+                    maxHealthOverride: fairHp);
+            }
+            else
+            {
+                // Full arsenal has a dedicated marksman. Economy still pays for its upgrades.
+                WeaponId loadout = slot.SlotId == 7 ? WeaponId.SR7 :
+                    (slot.SlotId == 4 && TacOpsMatchSettings.BotCount >= 5 ? WeaponId.MP7 : WeaponId.None);
+                ai.Initialize(arch, squadCoordinator, playerTransform, HandleEnemyKilled, slot.SlotId, slot.RespawnCount, loadout);
+            }
             if (grantInvulnerability)
             {
                 ai.GrantSpawnInvulnerability(TacOpsMatchSettings.BotSpawnInvulnSeconds);
@@ -689,6 +854,11 @@ namespace TacOps.Combat
             if (victimIdx >= 0)
             {
                 _botSlots[victimIdx].Deaths++;
+                // Curbed eco catch-up stipend ($45, capped to prevent feeding deaths into heavy rifles)
+                if (_botSlots[victimIdx].Credits < 900)
+                {
+                    _botSlots[victimIdx].Credits += 45;
+                }
                 _botSlots[victimIdx].IsAlive = false;
                 _botSlots[victimIdx].ActiveUnit = null;
             }
@@ -702,9 +872,12 @@ namespace TacOps.Combat
             int killerIdx = ResolveBotSlotIndex(entry.KillerSlotId, entry.KillerName);
             if (killerIdx >= 0 && killerIdx != victimIdx)
             {
-                int points = entry.IsHeadshot ? 350 : ((entry.IsExplosive || entry.IsMelee) ? 300 : 250);
+                int scorePoints = entry.IsHeadshot ? 350 : ((entry.IsExplosive || entry.IsMelee) ? 300 : 250);
+                // Curb bot-vs-bot runaway kill credits (~50% of scoreboard score) so bots never sprint to $2100 MG-55 early
+                int creditGain = entry.IsHeadshot ? 155 : ((entry.IsExplosive || entry.IsMelee) ? 135 : 120);
                 _botSlots[killerIdx].Kills++;
-                _botSlots[killerIdx].Score += points;
+                _botSlots[killerIdx].Score += scorePoints;
+                _botSlots[killerIdx].Credits += creditGain;
                 _botSlots[killerIdx].IsActiveInRoster = true;
                 return _botSlots[killerIdx].Kills;
             }
@@ -727,10 +900,15 @@ namespace TacOps.Combat
             {
                 return 0;
             }
+            _botSlots[killerIdx].History = default;
+            _botSlots[killerIdx].ActiveUnit?.ResolveRevenge();
+            if (killerIdx + 1 == _rivalSlot) _rivalSlot = 0;
 
-            int points = isHeadshot ? 350 : (isExplosive ? 300 : 250);
+            int scorePoints = isHeadshot ? 350 : (isExplosive ? 300 : 250);
+            int creditGain = isHeadshot ? 225 : (isExplosive ? 200 : 180);
             _botSlots[killerIdx].Kills++;
-            _botSlots[killerIdx].Score += points;
+            _botSlots[killerIdx].Score += scorePoints;
+            _botSlots[killerIdx].Credits += creditGain;
             _botSlots[killerIdx].IsActiveInRoster = true;
             return _botSlots[killerIdx].Kills;
         }
@@ -779,7 +957,7 @@ namespace TacOps.Combat
                 output.Add(new FfaStandingEntry
                 {
                     SlotId = s.SlotId,
-                    Callsign = TacOpsEnemyAI.FormatBotCallsign(s.Role, s.SlotId),
+                    Callsign = SlotName(in s),
                     IsPlayer = false,
                     IsAlive = aliveNow,
                     Role = s.Role,
@@ -790,6 +968,13 @@ namespace TacOps.Combat
                     Rank = 0
                 });
             }
+        }
+
+        private string SlotName(in BotSlotRecord slot)
+        {
+            if (slot.ActiveUnit != null) return slot.ActiveUnit.Callsign;
+            return TacOpsEnemyAI.ArenaName(slot.Role, slot.SlotId,
+                slot.SlotId == _rivalSlot && Time.time < _rivalUntil, slot.CurrentWeaponId);
         }
 
         private int ResolveBotSlotIndex(int explicitSlotId, string callsign)
@@ -817,7 +1002,7 @@ namespace TacOps.Combat
 
             for (int i = 0; i < _botSlots.Length; i++)
             {
-                if (string.Equals(TacOpsEnemyAI.FormatBotCallsign(_botSlots[i].Role, _botSlots[i].SlotId), callsign, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(SlotName(in _botSlots[i]), callsign, StringComparison.OrdinalIgnoreCase))
                 {
                     return i;
                 }
@@ -840,6 +1025,17 @@ namespace TacOps.Combat
             {
                 int idx = slotId - 1;
                 _botSlots[idx].IsAlive = false;
+                if (entry.ScoreAwarded > 0 && killedUnit != null)
+                {
+                    ref var memory = ref _botSlots[idx].History;
+                    memory.Remember(killedUnit.transform.position, killedUnit.FatalSource, Time.time, slotId);
+                    memory.Exit = killedUnit.LastHarborExit();
+                    if (memory.Losses >= 2 && (_rivalSlot == 0 || _rivalSlot == slotId || Time.time >= _rivalUntil))
+                    {
+                        _rivalSlot = slotId;
+                        _rivalUntil = Time.time + 75f;
+                    }
+                }
                 if (_botSlots[idx].ActiveUnit == killedUnit)
                 {
                     _botSlots[idx].ActiveUnit = null;
@@ -1005,24 +1201,38 @@ namespace TacOps.Combat
             return foundRecent ? minDist : 30f;
         }
 
-        private float ComputeDirectLosThreatPenalty(Vector3 candidatePos, Transform excludeActor)
+        private int CountAliveRole(EnemyRole role)
+        {
+            int count = 0;
+            for (int i = 0; i < _aliveEnemies.Count; i++)
+            {
+                TacOpsEnemyAI bot = _aliveEnemies[i];
+                if (bot != null && bot.IsAlive && bot.Role == role)
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        private float ComputeDirectLosThreatPenalty(Vector3 candidatePos, Transform excludeActor, out int losThreats)
         {
             Vector3 candidateEye = candidatePos + Vector3.up * 1.55f;
             float penalty = 0f;
-            int losThreats = 0;
+            losThreats = 0;
 
             if (playerTransform != null && playerTransform != excludeActor && (_playerMotor == null || _playerMotor.IsAlive))
             {
                 Vector3 playerEye = playerTransform.position + Vector3.up * 1.55f;
                 float dist = Vector3.Distance(candidateEye, playerEye);
-                if (dist < 7.5f)
+                if (dist < 10.0f)
                 {
-                    penalty += 26f;
+                    penalty += 60f + (10.0f - dist) * 14f;
                 }
-                if (dist <= 48f && !Physics.Linecast(candidateEye, playerEye, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore))
+                if (dist <= 56f && !Physics.Linecast(candidateEye, playerEye, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore))
                 {
                     losThreats++;
-                    penalty += losThreats == 1 ? 28f : 14f;
+                    penalty += losThreats == 1 ? 160f : 80f;
                 }
             }
 
@@ -1036,14 +1246,14 @@ namespace TacOps.Combat
 
                 Vector3 botEye = bot.transform.position + Vector3.up * 1.55f;
                 float dist = Vector3.Distance(candidateEye, botEye);
-                if (dist < 7.5f)
+                if (dist < 10.0f)
                 {
-                    penalty += 22f;
+                    penalty += 50f + (10.0f - dist) * 12f;
                 }
-                if (dist <= 48f && !Physics.Linecast(candidateEye, botEye, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore))
+                if (dist <= 56f && !Physics.Linecast(candidateEye, botEye, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore))
                 {
                     losThreats++;
-                    penalty += losThreats == 1 ? 28f : 14f;
+                    penalty += losThreats == 1 ? 160f : 80f;
                 }
             }
 

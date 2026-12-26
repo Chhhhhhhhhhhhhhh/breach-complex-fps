@@ -15,7 +15,8 @@ Build_*/
 Build_TacOps/
 Build_WebGL/
 Build_WebGL_Itch/
-Data/
+# Only ignore build data at the root. Assets/TacOps/Data holds gameplay presets.
+/Data/
 QA/
 Assets/Captures/
 Assets/Captures.meta
@@ -24,6 +25,21 @@ AgentScripts/
 *.apk
 *.aab
 *.unitypackage
+IronKillhouse_Encore_*_Win64.zip
+
+# Licensed Tactical FPS Animations source and locally baked derivatives
+/Assets/KINEMATION/
+/Assets/KINEMATION.meta
+/Assets/TacOps/TacticalMeshes/
+/Assets/TacOps/TacticalMeshes.meta
+/Assets/Resources/TacticalFPS/
+/Assets/Resources/TacticalFPS.meta
+/Assets/Resources/Arsenal/
+/Assets/Resources/Arsenal.meta
+/Assets/Resources/FieldActions/
+/Assets/Resources/FieldActions.meta
+/Assets/Resources/FieldShots/
+/Assets/Resources/FieldShots.meta
 
 # Logs, crash dumps & temporary backups (may embed local paths / hardware info)
 *.log

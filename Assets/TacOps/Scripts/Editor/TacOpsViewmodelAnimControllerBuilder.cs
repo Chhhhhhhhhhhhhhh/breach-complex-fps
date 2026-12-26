@@ -146,6 +146,34 @@ namespace TacOps.Editor
         }
 
         /// <summary>
+        /// Ensures every present viewmodel FBX has Mesh Read/Write enabled so runtime and 3D Loadout
+        /// preview can strip static baked rail-laser islands cleanly when Tactical Laser is unequipped.
+        /// </summary>
+        public static int EnsureAllViewmodelMeshesReadable()
+        {
+            int updated = 0;
+            for (int i = 0; i < RigSpecs.Length; i++)
+            {
+                ModelImporter importer = AssetImporter.GetAtPath(RigSpecs[i].FbxPath) as ModelImporter;
+                if (importer == null || importer.isReadable)
+                {
+                    continue;
+                }
+
+                importer.isReadable = true;
+                importer.SaveAndReimport();
+                updated++;
+            }
+
+            if (updated > 0)
+            {
+                Debug.Log($"[TacOpsViewmodelAnimControllerBuilder] Enabled isReadable=true on {updated} viewmodel FBX importer(s).");
+            }
+
+            return updated;
+        }
+
+        /// <summary>
         /// Configures a single unified viewmodel FBX ModelImporter:
         /// Generic rig, CreateFromThisModel Avatar, optimizeGameObjects = false, Optimal compression with
         /// 0.05 position/rotation/scale error, clean stripped clip names, and baked reload AnimationEvents.
@@ -182,6 +210,11 @@ namespace TacOps.Editor
             if (importer.optimizeGameObjects)
             {
                 importer.optimizeGameObjects = false;
+                rigChanged = true;
+            }
+            if (!importer.isReadable)
+            {
+                importer.isReadable = true;
                 rigChanged = true;
             }
             if (!string.IsNullOrEmpty(importer.motionNodeName))

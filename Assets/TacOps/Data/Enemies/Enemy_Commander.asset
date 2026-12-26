@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f126a1996ebdd347853d083152e2c21, type: 3}
+  m_Name: Enemy_Commander
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Contracts.EnemyArchetypeSO
+  Role: 3
+  DisplayName: ELITE COMMANDER
+  Prefab: {fileID: 4114242356635046095, guid: b36f379589f53fa4caa5fe2c560e93d1, type: 3}
+  MaxHealth: 155
+  HeadDamageMultiplier: 2
+  VisorDamageMultiplier: 2.35
+  LimbDamageMultiplier: 0.75
+  StaggerDamageThreshold: 42
+  StaggerDuration: 0.26
+  WalkSpeed: 3.6
+  SprintSpeed: 5.7
+  AngularSpeed: 460
+  Acceleration: 13.5
+  SightRange: 52
+  SightFovDegrees: 145
+  PreferredEngageDistance: 16
+  MinEngageDistance: 6.5
+  MaxAttackRange: 48
+  WeaponId: 1
+  FireSound: 4
+  BurstMinShots: 3
+  BurstMaxShots: 5
+  TimeBetweenBurstShots: 0.102
+  BurstCooldownMin: 0.85
+  BurstCooldownMax: 1.48
+  MagazineCapacity: 30
+  ReloadSeconds: 1.95
+  ShotDamage: 10.2
+  AimSpreadDegrees: 2.4
+  TelegraphSeconds: 0.44
+  CoverPreference: 0.75
+  FlankWeight: 0.55
+  GrenadeEvadeRadius: 8
+  SuppressionTolerance: 0.85
+  KillScore: 400
+  HeadshotBonusScore: 150
+  VisorAccentColor: {r: 1, g: 0.38, b: 0.12, a: 1}

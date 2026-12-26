@@ -8,6 +8,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using TacOps.AI;
+using TacOps.Audio;
 using TacOps.Combat;
 using TacOps.Contracts;
 using TacOps.Destruction;
@@ -46,7 +47,25 @@ namespace TacOps.Editor
 
         private static readonly string[] SmallWeaponPropKeywords =
         {
-            "m67", "frag", "grenade", "bullet", "shell", "casing", "brass", "cartridge", "pin", "spoon"
+            "m67", "frag", "grenade", "bullet", "shell", "casing", "brass", "cartridge", "pin", "spoon", "belt", "hardware", "detail_"
+        };
+
+        private static readonly string[] CrispWeaponReticleKeywords =
+        {
+            "reticle", "opticglass", "peqled", "tritium", "watchface", "detailmask"
+        };
+
+        private static readonly string[] CrispReadableSignKeywords =
+        {
+            "resupplyscreen", "controlpanel"
+        };
+
+        private static readonly string[] UrpPipelineAssetPaths =
+        {
+            "Assets/TacOps/Settings/TacOps_PC_RPAsset.asset",
+            "Assets/TacOps/Settings/TacOps_PC_RPAsset_Low.asset",
+            "Assets/TacOps/Settings/TacOps_PC_RPAsset_Ultra.asset",
+            "Assets/TacOps/Settings/TacOps_WebGL_RPAsset.asset"
         };
 
         private static readonly string[] MinorEnvPropKeywords =
@@ -148,10 +167,15 @@ namespace TacOps.Editor
         }
 
         [MenuItem("TacOps/Optimize/2. Optimize PC Standalone Textures (Smart Tier Budget)")]
-        public static void OptimizePcTextures()
+        public static void OptimizeTextureImporters()
         {
             OptimizePcTexturesInternal();
             AssetDatabase.SaveAssets();
+        }
+
+        public static void OptimizePcTextures()
+        {
+            OptimizeTextureImporters();
         }
 
         [MenuItem("TacOps/Optimize/3. Setup Gentle Minor-Prop LODGroups")]
@@ -229,8 +253,10 @@ namespace TacOps.Editor
             AssetDatabase.SaveAssets();
 
             bool addedShader = EnsureShaderInAlwaysIncluded(GaussianDofShaderName);
+            int urpAssetsPatched = EnsureUrpLensFlareShaderSafety();
 
             int boundPrefabs = 0;
+            int audioLimiterPrefabs = 0;
             if (AssetDatabase.IsValidFolder(PrefabsRootFolder))
             {
                 string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { PrefabsRootFolder });
@@ -239,19 +265,63 @@ namespace TacOps.Editor
                     string prefabPath = AssetDatabase.GUIDToAssetPath(prefabGuids[i]);
                     GameObject prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
                     if (prefabAsset == null) continue;
+
                     TacOpsCameraRig rig = prefabAsset.GetComponentInChildren<TacOpsCameraRig>(true);
-                    if (rig == null || rig.ScopeDofProfileAsset == profile) continue;
+                    bool needsDof = rig != null && rig.ScopeDofProfileAsset != profile;
+
+                    AudioListener[] assetListeners = prefabAsset.GetComponentsInChildren<AudioListener>(true);
+                    bool needsLimiter = false;
+                    for (int l = 0; l < assetListeners.Length; l++)
+                    {
+                        if (assetListeners[l] != null && assetListeners[l].GetComponent<TacOpsAudioLimiter>() == null)
+                        {
+                            needsLimiter = true;
+                            break;
+                        }
+                    }
+
+                    if (!needsDof && !needsLimiter) continue;
 
                     GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
                     try
                     {
-                        TacOpsCameraRig editRig = root.GetComponentInChildren<TacOpsCameraRig>(true);
-                        if (editRig != null)
+                        bool prefabDirty = false;
+                        if (needsDof)
                         {
-                            editRig.SetScopeDofProfileAsset(profile);
-                            EditorUtility.SetDirty(editRig);
+                            TacOpsCameraRig editRig = root.GetComponentInChildren<TacOpsCameraRig>(true);
+                            if (editRig != null && editRig.ScopeDofProfileAsset != profile)
+                            {
+                                editRig.SetScopeDofProfileAsset(profile);
+                                EditorUtility.SetDirty(editRig);
+                                boundPrefabs++;
+                                prefabDirty = true;
+                            }
+                        }
+
+                        if (needsLimiter)
+                        {
+                            AudioListener[] editListeners = root.GetComponentsInChildren<AudioListener>(true);
+                            bool addedAny = false;
+                            for (int l = 0; l < editListeners.Length; l++)
+                            {
+                                if (editListeners[l] != null && editListeners[l].GetComponent<TacOpsAudioLimiter>() == null)
+                                {
+                                    TacOpsAudioLimiter lim = editListeners[l].gameObject.AddComponent<TacOpsAudioLimiter>();
+                                    EditorUtility.SetDirty(lim);
+                                    EditorUtility.SetDirty(editListeners[l].gameObject);
+                                    addedAny = true;
+                                }
+                            }
+                            if (addedAny)
+                            {
+                                audioLimiterPrefabs++;
+                                prefabDirty = true;
+                            }
+                        }
+
+                        if (prefabDirty)
+                        {
                             PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
-                            boundPrefabs++;
                         }
                     }
                     finally
@@ -262,16 +332,20 @@ namespace TacOps.Editor
             }
 
             int boundScenes = 0;
+            int audioLimiterScenes = 0;
             for (int i = 0; i < TargetSceneNames.Length; i++)
             {
                 string scenePath = GetSceneAssetPath(TargetSceneNames[i]);
                 if (!File.Exists(GetAbsolutePath(scenePath))) continue;
 
                 Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
-                bool modified = false;
+                bool modifiedDof = false;
+                bool modifiedLimiter = false;
                 GameObject[] roots = scene.GetRootGameObjects();
                 for (int r = 0; r < roots.Length; r++)
                 {
+                    if (roots[r] == null) continue;
+
                     TacOpsCameraRig[] rigs = roots[r].GetComponentsInChildren<TacOpsCameraRig>(true);
                     for (int k = 0; k < rigs.Length; k++)
                     {
@@ -279,22 +353,74 @@ namespace TacOps.Editor
                         {
                             rigs[k].SetScopeDofProfileAsset(profile);
                             EditorUtility.SetDirty(rigs[k]);
-                            modified = true;
+                            modifiedDof = true;
+                        }
+                    }
+
+                    AudioListener[] sceneListeners = roots[r].GetComponentsInChildren<AudioListener>(true);
+                    for (int l = 0; l < sceneListeners.Length; l++)
+                    {
+                        if (sceneListeners[l] != null && sceneListeners[l].GetComponent<TacOpsAudioLimiter>() == null)
+                        {
+                            TacOpsAudioLimiter lim = sceneListeners[l].gameObject.AddComponent<TacOpsAudioLimiter>();
+                            EditorUtility.SetDirty(lim);
+                            EditorUtility.SetDirty(sceneListeners[l].gameObject);
+                            modifiedLimiter = true;
                         }
                     }
                 }
 
-                if (modified)
+                if (modifiedDof || modifiedLimiter)
                 {
                     EditorSceneManager.MarkSceneDirty(scene);
                     EditorSceneManager.SaveScene(scene);
-                    boundScenes++;
+                    if (modifiedDof) boundScenes++;
+                    if (modifiedLimiter) audioLimiterScenes++;
                 }
             }
 
             Debug.Log(
-                $"[TacOpsBuildOptimizerV13] Scope DOF Profile '{ScopeDofProfileAssetPath}' " +
-                $"(Created={created}, AlwaysIncludedShaderAdded={addedShader}, BoundScenes={boundScenes}, BoundPrefabs={boundPrefabs}).");
+                $"[TacOpsBuildOptimizerV13] Scope DOF Profile '{ScopeDofProfileAssetPath}' & AudioLimiter Serialization " +
+                $"(Created={created}, AlwaysIncludedShaderAdded={addedShader}, UrpLensFlareSafeAssets={urpAssetsPatched}, " +
+                $"BoundDofScenes={boundScenes}, BoundDofPrefabs={boundPrefabs}, " +
+                $"AudioLimiterPrefabs={audioLimiterPrefabs}, AudioLimiterScenes={audioLimiterScenes}).");
+        }
+
+        /// <summary>
+        /// Prevents Unity 6000.6 URP ShaderPreprocessor from stripping LensFlareScreenSpace / LensFlareDataDriven
+        /// post-process shaders that URP's PostProcess constructor unconditionally loads at runtime (fixes all 8
+        /// stripped-shader errors in Player.log across Low/Balanced/Ultra with zero runtime GPU cost when inactive).
+        /// </summary>
+        private static int EnsureUrpLensFlareShaderSafety()
+        {
+            int patched = 0;
+            for (int i = 0; i < UrpPipelineAssetPaths.Length; i++)
+            {
+                UniversalRenderPipelineAsset rp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(UrpPipelineAssetPaths[i]);
+                if (rp == null) continue;
+
+                SerializedObject so = new SerializedObject(rp);
+                SerializedProperty dataDriven = so.FindProperty("m_SupportDataDrivenLensFlare");
+                SerializedProperty screenSpace = so.FindProperty("m_SupportScreenSpaceLensFlare");
+                bool dirty = false;
+                if (dataDriven != null && !dataDriven.boolValue)
+                {
+                    dataDriven.boolValue = true;
+                    dirty = true;
+                }
+                if (screenSpace != null && !screenSpace.boolValue)
+                {
+                    screenSpace.boolValue = true;
+                    dirty = true;
+                }
+                if (dirty)
+                {
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(rp);
+                    patched++;
+                }
+            }
+            return patched;
         }
 
         private static bool EnsureShaderInAlwaysIncluded(string shaderName)
@@ -409,42 +535,58 @@ namespace TacOps.Editor
                     TextureImporterFormat desiredFormat;
                     TextureImporterCompression desiredCompression;
                     int desiredQuality;
+                    bool desiredCrunch;
 
                     if (isHdrOrCubemap)
                     {
-                        // Preserve banding-free high-dynamic-range skybox cubemaps (.hdr/.exr / TextureCube) using 2048 BC6H.
-                        desiredMaxSize = 2048;
+                        // 1024px per face BC6H HDR cubemap: crisp 6.3MP skybox while cutting Sky_DaylightTactical from 32 MB -> 8 MB.
+                        desiredMaxSize = 1024;
                         desiredFormat = TextureImporterFormat.BC6H;
                         desiredCompression = TextureImporterCompression.CompressedHQ;
                         desiredQuality = 75;
+                        desiredCrunch = false;
                         hdrCubemaps2K++;
                     }
                     else if (isWeaponTex)
                     {
+                        bool isReticleOrGlass = ContainsAnyKeyword(fileName, CrispWeaponReticleKeywords);
                         bool isSmallWeaponProp = ContainsAnyKeyword(fileName, SmallWeaponPropKeywords);
-                        if (isMetallicSmooth || isAoOrRough)
+                        if (isReticleOrGlass)
                         {
-                            desiredMaxSize = isSmallWeaponProp ? 512 : 1024;
-                            desiredFormat = isMetallicSmooth ? TextureImporterFormat.DXT5 : (hasAlpha ? TextureImporterFormat.DXT5 : TextureImporterFormat.DXT1);
+                            // Tiny 128-512px glowing reticles, optic glass & watch face: zero-artifact BC7 without Crunch.
+                            desiredMaxSize = 512;
+                            desiredFormat = TextureImporterFormat.BC7;
+                            desiredCompression = TextureImporterCompression.CompressedHQ;
+                            desiredQuality = 75;
+                            desiredCrunch = false;
+                            heroWeapon2K++;
+                        }
+                        else if (isMetallicSmooth || isAoOrRough)
+                        {
+                            desiredMaxSize = 512;
+                            desiredFormat = TextureImporterFormat.Automatic;
                             desiredCompression = TextureImporterCompression.Compressed;
-                            desiredQuality = 60;
+                            desiredQuality = 75;
+                            desiredCrunch = true;
                             heroWeaponMsAo1K++;
                         }
                         else if (isNormal)
                         {
-                            desiredMaxSize = isSmallWeaponProp ? 1024 : 2048;
-                            desiredFormat = TextureImporterFormat.DXT5; // DXT5nm when TextureImporterType.NormalMap
-                            desiredCompression = TextureImporterCompression.CompressedHQ;
+                            desiredMaxSize = isSmallWeaponProp ? 512 : 1024;
+                            desiredFormat = TextureImporterFormat.Automatic; // DXT5nm Crunched for NormalMap
+                            desiredCompression = TextureImporterCompression.Compressed;
                             desiredQuality = 75;
+                            desiredCrunch = true;
                             heroWeapon2K++;
                         }
                         else
                         {
-                            // Hero 1st-person weapon & glove Albedo / Emission: razor-crisp BC7 at 2048, crunch OFF
+                            // Hero 1st-person weapon & glove Albedo / Emission: sharp 2048px (1024px minor) with HQ Crunch.
                             desiredMaxSize = isSmallWeaponProp ? 1024 : 2048;
-                            desiredFormat = TextureImporterFormat.BC7;
-                            desiredCompression = TextureImporterCompression.CompressedHQ;
-                            desiredQuality = 75;
+                            desiredFormat = TextureImporterFormat.Automatic;
+                            desiredCompression = TextureImporterCompression.Compressed;
+                            desiredQuality = 80;
+                            desiredCrunch = true;
                             heroWeapon2K++;
                         }
                     }
@@ -453,35 +595,52 @@ namespace TacOps.Editor
                         if (isMetallicSmooth || isAoOrRough)
                         {
                             desiredMaxSize = 512;
-                            desiredFormat = isMetallicSmooth ? TextureImporterFormat.DXT5 : (hasAlpha ? TextureImporterFormat.DXT5 : TextureImporterFormat.DXT1);
+                            desiredFormat = TextureImporterFormat.Automatic;
                             desiredCompression = TextureImporterCompression.Compressed;
-                            desiredQuality = 50;
+                            desiredQuality = 75;
+                            desiredCrunch = true;
                             envMsAo512++;
                         }
                         else if (isDecal)
                         {
                             bool isLargeDecal = ContainsAnyKeyword(fileName, LargeDecalKeywords);
                             desiredMaxSize = isLargeDecal ? 1024 : 512;
-                            desiredFormat = TextureImporterFormat.DXT5;
+                            desiredFormat = TextureImporterFormat.Automatic;
                             desiredCompression = TextureImporterCompression.Compressed;
-                            desiredQuality = 60;
+                            desiredQuality = 75;
+                            desiredCrunch = true;
                             if (isLargeDecal) envArch1K++;
                             else envMinor512++;
                         }
                         else
                         {
-                            bool isMinor = ContainsAnyKeyword(fileName, MinorEnvPropKeywords);
-                            bool isHeroArch = ContainsAnyKeyword(fileName, HeroEnvArchKeywords);
-                            // Large walls/floors/containers/vehicles/enemy torso stay crisp at 1024; minor clutter caps at 512
-                            bool keep1K = isHeroArch && !isMinor;
-                            desiredMaxSize = keep1K ? 1024 : 512;
-                            desiredFormat = isNormal
-                                ? TextureImporterFormat.DXT5
-                                : (hasAlpha ? TextureImporterFormat.DXT5 : TextureImporterFormat.DXT1);
-                            desiredCompression = TextureImporterCompression.Compressed;
-                            desiredQuality = 55;
-                            if (keep1K) envArch1K++;
-                            else envMinor512++;
+                            bool isResupplyScreen = fileName.Contains("resupplyscreen");
+                            bool isReadableSign = isResupplyScreen || ContainsAnyKeyword(fileName, CrispReadableSignKeywords);
+                            bool isMinor = !isReadableSign && ContainsAnyKeyword(fileName, MinorEnvPropKeywords);
+                            bool isHeroArch = isReadableSign || ContainsAnyKeyword(fileName, HeroEnvArchKeywords);
+
+                            if (isResupplyScreen)
+                            {
+                                // Keep both T_ResupplyScreen_Albedo and T_ResupplyScreen_Emission razor-sharp at 1024 BC7 (no Crunch ringing on terminal text).
+                                desiredMaxSize = 1024;
+                                desiredFormat = TextureImporterFormat.BC7;
+                                desiredCompression = TextureImporterCompression.CompressedHQ;
+                                desiredQuality = 75;
+                                desiredCrunch = false;
+                                envArch1K++;
+                            }
+                            else
+                            {
+                                // Large walls/floors/containers/vehicles/enemy torso/signs stay crisp at 1024; minor clutter caps at 512.
+                                bool keep1K = isHeroArch && !isMinor;
+                                desiredMaxSize = keep1K ? 1024 : 512;
+                                desiredFormat = TextureImporterFormat.Automatic;
+                                desiredCompression = TextureImporterCompression.Compressed;
+                                desiredQuality = isReadableSign ? 80 : 75;
+                                desiredCrunch = true;
+                                if (keep1K) envArch1K++;
+                                else envMinor512++;
+                            }
                         }
                     }
 
@@ -489,7 +648,7 @@ namespace TacOps.Editor
                     bool needsUpdate = !current.overridden
                         || current.maxTextureSize != desiredMaxSize
                         || current.format != desiredFormat
-                        || current.crunchedCompression
+                        || current.crunchedCompression != desiredCrunch
                         || current.textureCompression != desiredCompression
                         || current.compressionQuality != desiredQuality;
 
@@ -510,17 +669,20 @@ namespace TacOps.Editor
                             format = desiredFormat,
                             textureCompression = desiredCompression,
                             compressionQuality = desiredQuality,
-                            crunchedCompression = false
+                            crunchedCompression = desiredCrunch
                         };
                         importer.SetPlatformTextureSettings(next);
                         importer.SaveAndReimport();
                         updated++;
                     }
 
-                    float bpp = desiredFormat == TextureImporterFormat.DXT1 ? 0.5f : 1.0f;
+                    float bpp = desiredFormat == TextureImporterFormat.BC6H || desiredFormat == TextureImporterFormat.BC7
+                        ? 1.0f
+                        : (isNormal || hasAlpha ? 1.0f : 0.5f);
+                    float crunchFactor = desiredCrunch ? 0.30f : 1.0f;
                     float mipFactor = importer.mipmapEnabled ? 1.333f : 1.0f;
                     float faceFactor = importer.textureShape == TextureImporterShape.TextureCube ? 6f : 1f;
-                    estimatedBytes += (long)(desiredMaxSize * (long)desiredMaxSize * bpp * mipFactor * faceFactor);
+                    estimatedBytes += (long)(desiredMaxSize * (long)desiredMaxSize * bpp * crunchFactor * mipFactor * faceFactor);
                 }
             }
             finally
@@ -531,8 +693,8 @@ namespace TacOps.Editor
             float estMb = estimatedBytes / (1024f * 1024f);
             Debug.Log(
                 $"[TacOpsBuildOptimizerV13] PC Texture Optimization complete: Scanned={scanned}, Updated={updated} | " +
-                $"HdrCubemaps2K={hdrCubemaps2K}, Weapons2K={heroWeapon2K}, WeaponsMsAo1K={heroWeaponMsAo1K}, EnvArch1K={envArch1K}, EnvMinor512={envMinor512}, EnvMsAo512={envMsAo512} | " +
-                $"UpperBoundVRAM/Disk~{estMb:0.1} MB (crunch OFF, WebGL overrides untouched).");
+                $"HdrCubemaps1K={hdrCubemaps2K}, WeaponsHero={heroWeapon2K}, WeaponsMsAo512={heroWeaponMsAo1K}, EnvArch1K={envArch1K}, EnvMinor512={envMinor512}, EnvMsAo512={envMsAo512} | " +
+                $"EstDiskResS~{estMb:0.1} MB (Crunch q=75-80 ON for DXT, UI sprites untouched, WebGL overrides untouched).");
         }
 
         // =========================================================================
@@ -887,6 +1049,15 @@ namespace TacOps.Editor
 
             if (go.GetComponentInParent<TacOpsEnemyAI>() != null) return false;
             if (go.GetComponentInParent<TacOpsPlayerMotor>() != null) return false;
+
+            // Exclude exterior skyline hierarchies (perimeter roads, watchtowers, foothills, outer yard containers)
+            for (Transform cur = go.transform; cur != null; cur = cur.parent)
+            {
+                if (cur.name.IndexOf("skyline", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return false;
+                }
+            }
 
             string lower = go.name.ToLowerInvariant();
             if (lower.Contains("skyline")

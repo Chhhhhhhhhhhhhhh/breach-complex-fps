@@ -9,13 +9,8 @@ using TacOps.Player;
 namespace TacOps.Weapons
 {
     /// <summary>
-    /// Dual-layer 3-camera visible rail-mounted / LAM tactical laser sight system for OPERATION: IRON KILLHOUSE.
-    /// - Zeroed Crosshair Convergence in Ready Hipfire / ADS (Layer 7 Viewmodel + Layer 0 World Dot):
-    ///   At combat distances (&gt;= 2.5m) the straight Viewmodel beam and World impact dot smoothly converge onto the
-    ///   MainCamera center crosshair hit point (matching bullet impacts) with a natural angular deflection clamp.
-    ///   Below 1.0m (pressed flush to a wall) and throughout Sprint, TacSprint, Slide, Vault, Reload, or Inspect,
-    ///   it smoothly returns to pure physical barrel-axis projection (1.0m-2.5m Hermite transition) with 0px seam
-    ///   between the Viewmodel beam tip and World dot across FOV 60° (VM) &lt;-&gt; FOV 78° (Main).
+    /// A barrel-parallel beam on the weapon layer and a surface hit on the world layer.
+    /// Both are projections of the same ray from the laser emitter.
     /// - Toggle via [L] / Gamepad D-Pad Right with LaserToggle SFX (AdsToggle fallback), laser LED emissive control,
     ///   and 25% hipfire spread reduction perk.
     /// </summary>
@@ -35,14 +30,7 @@ namespace TacOps.Weapons
         [SerializeField] private bool startEnabled = true;
         [SerializeField, Range(0.5f, 1.0f)] private float hipfireSpreadMultiplier = 0.75f;
         [SerializeField] private float maxRaycastDistance = 60f;
-        [SerializeField] private float minStraightBeamLength = 0.25f;
         [SerializeField] private float maxStraightBeamLength = 45f;
-        [Header("Crosshair Zeroing & Near-Wall Parallax")]
-        [SerializeField] private float nearParallaxStartDistance = 1.0f;
-        [SerializeField] private float nearParallaxFullConvergeDistance = 2.5f;
-        [SerializeField] private float maxConvergenceAngleDeg = 8.0f;
-        [SerializeField] private float convergenceBlendSpeed = 14f;
-
         [Header("Daylight-Calibrated Visuals")]
         [SerializeField] private float beamStartWidth = 0.0026f;
         [SerializeField] private float beamEndWidth = 0.0048f;
@@ -119,7 +107,6 @@ namespace TacOps.Weapons
         private Vector3 _lastBeamDirection = Vector3.forward;
         private Vector3 _lastBeamEndPoint;
         private Vector3 _lastWorldRayDirection = Vector3.forward;
-        private float _convergeBlend = 1f;
 
         public bool HasLaserInstalled => _hasLaserInstalled;
         public bool IsLaserEnabled => _hasLaserInstalled && _laserEnabled;
@@ -199,7 +186,6 @@ namespace TacOps.Weapons
                 _currentReticleColor = weaponRig.CurrentReticleColor;
             }
 
-            _convergeBlend = IsFreeBarrelState() ? 0f : 1f;
             ApplyLaserColor(ResolveLaserColor(_currentReticleColor));
             SyncBoundWeaponIfChanged(force: true);
         }
@@ -329,7 +315,6 @@ namespace TacOps.Weapons
         {
             _laserEnabled = startEnabled;
             _lastHitValid = false;
-            _convergeBlend = 1f;
             SyncBoundWeaponIfChanged(force: true);
             UpdatePeqIndicatorLeds(_hasLaserInstalled && _laserEnabled);
         }
@@ -382,7 +367,6 @@ namespace TacOps.Weapons
             if (explicitEmitter != null)
             {
                 _emitterReference = explicitEmitter;
-                _barrelAxisTransform = explicitEmitter;
                 _emitterLocalOffset = Vector3.zero;
             }
             else if (weaponId == WeaponId.M4A1)
@@ -415,7 +399,7 @@ namespace TacOps.Weapons
                 _emitterReference = receiver;
                 _emitterLocalOffset = new Vector3(-0.040f, 0.014f, 0.348f);
             }
-            else if (weaponId == WeaponId.SR7)
+            else if ((weaponId == WeaponId.SR7 || weaponId == WeaponId.Oryx))
             {
                 _emitterReference = receiver;
                 _emitterLocalOffset = new Vector3(0.033f, 0.020f, 0.406f);
@@ -502,205 +486,61 @@ namespace TacOps.Weapons
                 showEmitterFlare = false;
             }
 
-            // 2. Exact 3-Camera FOV-Matched World Ray (ViewmodelCamera FOV 60° <-> MainCamera FOV 78°)
-            //    Project emitter origin & straight barrel vanishing point from ViewmodelCamera into MainCamera space
-            //    so the World ray projects onto the EXACT same 2D screen line as the straight Viewmodel beam!
-            Vector3 vpStart = viewmodelCamera.WorldToViewportPoint(visualOrigin);
-            Vector3 vpVanish = viewmodelCamera.WorldToViewportPoint(visualOrigin + vmDir * 250f);
+            // Render the whole emitter ray with the same normalized coordinates in both
+            // perspective cameras. A single linear transform maps the origin AND direction.
+            // Never steer the beam at the crosshair or at a preselected point on a wall.
+            var vm = viewmodelCamera.projectionMatrix;
+            var world = mainCamera.projectionMatrix;
+            Vector3 MapViewRay(Vector3 v) => new Vector3(
+                (vm.m00 * v.x + (world.m02 - vm.m02) * v.z) / world.m00,
+                (vm.m11 * v.y + (world.m12 - vm.m12) * v.z) / world.m11, v.z);
 
-            const float maxViewportExtent = 12f;
-            bool canFovMatch = vmDirLocal.z > 0.08f
-                && IsFinite(vpStart) && IsFinite(vpVanish)
-                && vpStart.z > 0.01f && vpVanish.z > 0.1f
-                && Mathf.Abs(vpStart.x - 0.5f) < 4f && Mathf.Abs(vpStart.y - 0.5f) < 4f
-                && Mathf.Abs(vpVanish.x - 0.5f) < maxViewportExtent && Mathf.Abs(vpVanish.y - 0.5f) < maxViewportExtent;
-
-            Vector3 worldStart;
-            Vector3 worldDir;
-            if (canFovMatch)
-            {
-                Ray startRay = mainCamera.ViewportPointToRay(new Vector3(vpStart.x, vpStart.y, 0f));
-                Ray vanishRay = mainCamera.ViewportPointToRay(new Vector3(vpVanish.x, vpVanish.y, 0f));
-                if (IsFinite(startRay.origin) && IsFinite(startRay.direction)
-                    && IsFinite(vanishRay.direction) && vanishRay.direction.sqrMagnitude > 1e-6f)
-                {
-                    worldStart = startRay.GetPoint(0.35f);
-                    worldDir = vanishRay.direction.normalized;
-                }
-                else
-                {
-                    worldDir = vmDir;
-                    worldStart = mainCamTf.position + worldDir * 0.35f;
-                }
-            }
-            else
-            {
-                worldDir = vmDir;
-                worldStart = mainCamTf.position + worldDir * 0.35f;
-            }
-
-            // 2b. Smooth crosshair zeroing for ready hipfire/ADS:
-            //     - >= 2.5m: beam & dot converge dead-on the MainCamera center crosshair (matches bullet impact!).
-            //     - 1.0m..2.5m: Hermite ramp preserves natural rail-offset parallax when close to a wall.
-            //     - < 1.0m or Sprint/Slide/Vault/Reload/Inspect: pure physical barrel-axis projection.
-            bool freeBarrel = IsFreeBarrelState();
-            float targetStateWeight = freeBarrel ? 0f : 1f;
-            float dt = Time.deltaTime > 0f ? Time.deltaTime : Time.unscaledDeltaTime;
-            _convergeBlend = Mathf.MoveTowards(_convergeBlend, targetStateWeight, convergenceBlendSpeed * Mathf.Max(0f, dt));
-
-            Vector3 finalWorldDir = worldDir;
-            bool usedConvergedAim = false;
-            float effectiveConverge = 0f;
-
-            if (_convergeBlend > 0.001f)
-            {
-                bool centerHitValid = Physics.Raycast(
-                    mainCamTf.position,
-                    mainCamTf.forward,
-                    out RaycastHit centerHit,
-                    maxRaycastDistance,
-                    TacOpsLayers.PlayerBulletHitMask,
-                    QueryTriggerInteraction.Ignore);
-
-                float centerDist = centerHitValid ? centerHit.distance : maxRaycastDistance;
-                Vector3 centerPoint = centerHitValid
-                    ? centerHit.point
-                    : mainCamTf.position + mainCamTf.forward * maxRaycastDistance;
-
-                float u = Mathf.Clamp01(Mathf.InverseLerp(nearParallaxStartDistance, nearParallaxFullConvergeDistance, centerDist));
-                float distFactor = u * u * (3f - 2f * u); // Explicit Hermite smoothstep (Unity Mathf.SmoothStep has opposite arg order)
-                effectiveConverge = _convergeBlend * distFactor;
-
-                if (effectiveConverge > 0.001f)
-                {
-                    Vector3 toCenter = centerPoint - worldStart;
-                    if (IsFinite(toCenter) && toCenter.sqrMagnitude > 0.01f)
-                    {
-                        Vector3 toCenterDir = toCenter.normalized;
-                        float angleDeg = Vector3.Angle(worldDir, toCenterDir);
-                        float maxAngle = Mathf.Max(0.5f, maxConvergenceAngleDeg);
-                        Vector3 clampedDir = angleDeg > maxAngle
-                            ? Vector3.RotateTowards(worldDir, toCenterDir, maxAngle * Mathf.Deg2Rad, 0f).normalized
-                            : toCenterDir;
-                        finalWorldDir = Vector3.Slerp(worldDir, clampedDir, effectiveConverge).normalized;
-                        usedConvergedAim = true;
-                    }
-                }
-            }
-
-            bool hitSurface = Physics.Raycast(
-                worldStart,
-                finalWorldDir,
-                out RaycastHit hit,
-                maxRaycastDistance + 0.5f,
-                TacOpsLayers.PlayerBulletHitMask,
-                QueryTriggerInteraction.Ignore);
-
-            if (hitSurface && (!IsFinite(hit.point) || hit.distance > maxRaycastDistance))
-            {
-                hitSurface = false;
-            }
-
-            Vector3 worldTargetPoint = hitSurface ? hit.point : worldStart + finalWorldDir * maxRaycastDistance;
-            float hitDist = hitSurface ? hit.distance : maxRaycastDistance;
-
-            _lastHitValid = hitSurface;
-            _lastHitPoint = worldTargetPoint;
-            _lastHitDistance = hitDist;
-            _lastBeamOrigin = visualOrigin;
-            _lastWorldRayDirection = finalWorldDir;
-
-            // 3. Layer 7 Viewmodel Straight Beam — razor-straight line from diode flare terminating pixel-exact on World dot!
-            float minLen = Mathf.Max(0.10f, minStraightBeamLength);
-            float maxLen = Mathf.Clamp(maxStraightBeamLength, minLen + 0.5f, Mathf.Max(minLen + 1f, viewmodelCamera.farClipPlane - 2.0f));
-            float beamLength = maxLen;
-            Vector3 beamEndPos;
-            Vector3 beamDrawDir = vmDir;
-
-            bool solvedConvergedEnd = false;
-            if (usedConvergedAim)
-            {
-                Vector3 vpTarget = mainCamera.WorldToViewportPoint(worldTargetPoint);
-                if (IsFinite(vpTarget) && vpTarget.z > 0.05f
-                    && Mathf.Abs(vpTarget.x - 0.5f) < maxViewportExtent
-                    && Mathf.Abs(vpTarget.y - 0.5f) < maxViewportExtent)
-                {
-                    Ray vmTargetRay = viewmodelCamera.ViewportPointToRay(new Vector3(vpTarget.x, vpTarget.y, 0f));
-                    if (IsFinite(vmTargetRay.origin) && IsFinite(vmTargetRay.direction) && vmTargetRay.direction.sqrMagnitude > 1e-6f)
-                    {
-                        float targetDepth = Mathf.Clamp(hitDist, minLen, maxLen);
-                        Vector3 candidateEnd = vmTargetRay.GetPoint(targetDepth);
-                        Vector3 delta = candidateEnd - visualOrigin;
-                        if (IsFinite(candidateEnd) && delta.sqrMagnitude > 0.0025f)
-                        {
-                            beamEndPos = candidateEnd;
-                            beamLength = delta.magnitude;
-                            beamDrawDir = delta / beamLength;
-                            solvedConvergedEnd = true;
-                        }
-                        else
-                        {
-                            beamEndPos = visualOrigin + vmDir * minLen;
-                        }
-                    }
-                    else
-                    {
-                        beamEndPos = visualOrigin + vmDir * maxLen;
-                    }
-                }
-                else
-                {
-                    beamEndPos = visualOrigin + vmDir * maxLen;
-                }
-            }
-            else
-            {
-                beamEndPos = visualOrigin + vmDir * maxLen;
-            }
-
-            if (!solvedConvergedEnd)
-            {
-                if (hitSurface)
-                {
-                    Vector3 vpHit = mainCamera.WorldToViewportPoint(hit.point);
-                    bool hitInFront = IsFinite(vpHit) && vpHit.z > 0.05f
-                        && Mathf.Abs(vpHit.x - 0.5f) < maxViewportExtent
-                        && Mathf.Abs(vpHit.y - 0.5f) < maxViewportExtent;
-                    if (hitInFront && TrySolveStraightRayViewportDepth(visualOrigin, vmDir, vpHit, out float solvedT))
-                    {
-                        beamLength = Mathf.Clamp(solvedT, minLen, maxLen);
-                    }
-                    else
-                    {
-                        beamLength = Mathf.Clamp(hitDist + 0.35f, minLen, maxLen);
-                    }
-                }
-
-                // Prevent far tip from ever crossing behind ViewmodelCamera near plane if barrel angles back toward camera
-                if (vmDirLocal.z < -1e-4f)
-                {
-                    Vector3 visualOriginLocal = vmCamTf.InverseTransformPoint(visualOrigin);
-                    float maxSafeT = (vmNearSafe + 0.01f - visualOriginLocal.z) / vmDirLocal.z;
-                    if (float.IsNaN(maxSafeT) || float.IsInfinity(maxSafeT) || maxSafeT <= 0.02f)
-                    {
-                        _lastHitValid = false;
-                        SetVisualsActive(false, false, false);
-                        return;
-                    }
-                    beamLength = Mathf.Min(beamLength, maxSafeT);
-                }
-
-                beamEndPos = visualOrigin + vmDir * beamLength;
-                beamDrawDir = vmDir;
-            }
-
-            if (!IsFinite(beamEndPos))
+            Vector3 originInView = vmCamTf.InverseTransformPoint(visualOrigin);
+            Vector3 worldStart = mainCamTf.TransformPoint(MapViewRay(originInView));
+            Vector3 step = mainCamTf.TransformDirection(MapViewRay(vmDirLocal));
+            float worldUnitsPerBeamUnit = step.magnitude;
+            if (!IsFinite(worldStart) || !IsFinite(step) || worldUnitsPerBeamUnit < .0001f)
             {
                 _lastHitValid = false;
                 SetVisualsActive(false, false, false);
                 return;
             }
-            _lastBeamDirection = beamDrawDir;
+
+            // If the drawn muzzle has clipped through cover, don't shine through it.
+            if (Physics.Linecast(mainCamTf.position, worldStart, TacOpsLayers.PlayerBulletHitMask,
+                    QueryTriggerInteraction.Ignore))
+            {
+                _lastHitValid = false;
+                SetVisualsActive(false, false, false);
+                return;
+            }
+
+            Vector3 worldDir = step / worldUnitsPerBeamUnit;
+            bool hitSurface = Physics.Raycast(worldStart, worldDir, out RaycastHit hit,
+                maxRaycastDistance, TacOpsLayers.PlayerBulletHitMask, QueryTriggerInteraction.Ignore);
+            float hitDist = hitSurface ? hit.distance : maxRaycastDistance;
+            float maxLen = Mathf.Min(maxStraightBeamLength, viewmodelCamera.farClipPlane - 2f);
+            float beamLength = Mathf.Min(hitDist / worldUnitsPerBeamUnit, maxLen);
+            if (vmDirLocal.z < -.0001f)
+            {
+                float visibleLength = (vmNearSafe - originInView.z) / vmDirLocal.z;
+                if (visibleLength < beamLength) hitSurface = false;
+                beamLength = Mathf.Min(beamLength, visibleLength);
+            }
+            if (beamLength < .001f || float.IsNaN(beamLength) || float.IsInfinity(beamLength))
+            {
+                _lastHitValid = false;
+                SetVisualsActive(false, false, false);
+                return;
+            }
+
+            Vector3 beamEndPos = visualOrigin + vmDir * beamLength;
+            _lastHitValid = hitSurface;
+            _lastHitPoint = hitSurface ? hit.point : worldStart + worldDir * hitDist;
+            _lastHitDistance = hitDist;
+            _lastWorldRayDirection = worldDir;
+            _lastBeamOrigin = visualOrigin;
+            _lastBeamDirection = vmDir;
             _lastBeamEndPoint = beamEndPos;
 
             // Steady optical output (v14.3 non-flickering baseline; subtle 1.18x crispness lift during canted Tac-Stance)
@@ -716,8 +556,12 @@ namespace TacOps.Weapons
             {
                 // Maintain razor-sharp continuous sub-pixel width out to 45m without breaking up into dotted aliasing
                 float farT = Mathf.InverseLerp(6f, 45f, beamLength);
-                _vmBeamLine.startWidth = beamStartWidth;
-                _vmBeamLine.endWidth = Mathf.Lerp(beamEndWidth, beamFarEndWidth, farT);
+                // Allow a thin core plus a soft fringe to survive rasterization at a distance.
+                float renderHeight = Mathf.Max(480f, viewmodelCamera.scaledPixelHeight);
+                float angularWidth = 2f * 2.1f / (renderHeight * Mathf.Abs(vm.m11));
+                float endDepth = originInView.z + vmDirLocal.z * beamLength;
+                _vmBeamLine.startWidth = Mathf.Max(beamStartWidth, angularWidth * originInView.z);
+                _vmBeamLine.endWidth = Mathf.Max(Mathf.Lerp(beamEndWidth, beamFarEndWidth, farT), angularWidth * endDepth);
 
                 _vmBeamLine.SetPosition(0, visualOrigin);
                 _vmBeamLine.SetPosition(1, Vector3.Lerp(visualOrigin, beamEndPos, 0.08f));
@@ -729,7 +573,7 @@ namespace TacOps.Weapons
 
             if (_vmEmitterFlareGo != null && showEmitterFlare)
             {
-                _vmEmitterFlareGo.transform.position = vmOrigin + beamDrawDir * 0.002f;
+                _vmEmitterFlareGo.transform.position = vmOrigin + vmDir * 0.002f;
                 _vmEmitterFlareGo.transform.rotation = vmCamTf.rotation;
                 float flareScale = 0.0110f * shimmer;
                 _vmEmitterFlareGo.transform.localScale = new Vector3(flareScale, flareScale, 1f);
@@ -738,17 +582,20 @@ namespace TacOps.Weapons
             // 4. Layer 0 World Laser Impact Dot + Surface Bounce Point Light (dead-on the straight beam tip!)
             if (hitSurface && _worldDotRoot != null)
             {
-                Vector3 safeNormal = (IsFinite(hit.normal) && hit.normal.sqrMagnitude > 0.001f) ? hit.normal.normalized : -finalWorldDir;
+                Vector3 safeNormal = (IsFinite(hit.normal) && hit.normal.sqrMagnitude > 0.001f) ? hit.normal.normalized : -worldDir;
                 Vector3 toCameraRaw = mainCamTf.position - hit.point;
-                Vector3 toCamera = toCameraRaw.sqrMagnitude > 1e-6f ? toCameraRaw.normalized : -finalWorldDir;
+                Vector3 toCamera = toCameraRaw.sqrMagnitude > 1e-6f ? toCameraRaw.normalized : -worldDir;
 
                 // Exact 8mm surface normal lift + 4mm camera-ray lift eliminates Z-fighting with zero viewport shift
                 Vector3 dotWorldPos = hit.point + safeNormal * 0.008f + toCamera * 0.004f;
                 _worldDotRoot.transform.position = dotWorldPos;
 
                 float distT = Mathf.InverseLerp(2.2f, 52f, hit.distance);
+                // Keep the physical spot visible, but avoid a second bright sight in the
+                // optic when aiming at nearby walls. Hip and canted aim retain full output.
+                float sight = weaponRig ? Mathf.Clamp01(weaponRig.AdsVisualBlend) : 0f;
                 float coreSize = Mathf.Lerp(dotMinSizeMeters, dotMaxSizeMeters, distT) * shimmer;
-                float haloSize = coreSize * 2.45f;
+                float haloSize = coreSize * Mathf.Lerp(2.45f, 1.35f, sight);
 
                 if (_dotCoreTransform != null)
                 {
@@ -767,7 +614,8 @@ namespace TacOps.Weapons
                 {
                     _surfaceGlowLight.transform.position = hit.point + safeNormal * 0.055f;
                     _surfaceGlowLight.range = surfaceLightRange;
-                    _surfaceGlowLight.intensity = surfaceLightIntensity * shimmer * Mathf.Lerp(1.0f, 1.12f, tacBlend);
+                    _surfaceGlowLight.intensity = surfaceLightIntensity * shimmer
+                        * Mathf.Lerp(1f, 1.12f, tacBlend) * Mathf.Lerp(1f, .30f, sight);
                     _surfaceGlowLight.enabled = true;
                 }
 
@@ -781,66 +629,6 @@ namespace TacOps.Weapons
                 }
                 SetVisualsActive(showBeam: true, showWorldDot: false, showEmitterFlare: showEmitterFlare);
             }
-        }
-
-        /// <summary>
-        /// Solves the exact 1D distance t along the straight Viewmodel ray (vmOrigin + t * vmDir)
-        /// whose ViewmodelCamera viewport projection matches the MainCamera viewport point vpHit.
-        /// Keeps the Viewmodel beam 100% geometrically straight while terminating pixel-exact at the World dot.
-        /// </summary>
-        private bool TrySolveStraightRayViewportDepth(
-            Vector3 vmOrigin,
-            Vector3 vmDir,
-            Vector3 vpHit,
-            out float solvedT)
-        {
-            solvedT = 0f;
-            Transform vmCamTf = viewmodelCamera.transform;
-
-            Vector3 o = vmCamTf.InverseTransformPoint(vmOrigin);
-            Vector3 d = vmCamTf.InverseTransformDirection(vmDir);
-
-            Ray vmHitRay = viewmodelCamera.ViewportPointToRay(new Vector3(vpHit.x, vpHit.y, 0f));
-            if (!IsFinite(vmHitRay.direction))
-            {
-                return false;
-            }
-
-            Vector3 q = vmCamTf.InverseTransformDirection(vmHitRay.direction);
-            if (!IsFinite(q) || q.z <= 0.001f)
-            {
-                return false;
-            }
-
-            float qx = q.x / q.z;
-            float qy = q.y / q.z;
-
-            // (o.x + t*d.x) / (o.z + t*d.z) = qx  =>  t * (d.x - qx*d.z) = qx*o.z - o.x
-            // (o.y + t*d.y) / (o.z + t*d.z) = qy  =>  t * (d.y - qy*d.z) = qy*o.z - o.y
-            float ax = d.x - qx * d.z;
-            float bx = qx * o.z - o.x;
-            float ay = d.y - qy * d.z;
-            float by = qy * o.z - o.y;
-
-            float denom = ax * ax + ay * ay;
-            if (denom < 1e-8f)
-            {
-                return false;
-            }
-
-            float t = (ax * bx + ay * by) / denom;
-            if (float.IsNaN(t) || float.IsInfinity(t) || t <= 0f)
-            {
-                return false;
-            }
-
-            if (o.z + t * d.z <= viewmodelCamera.nearClipPlane + 0.02f)
-            {
-                return false;
-            }
-
-            solvedT = t;
-            return true;
         }
 
         private static bool IsFinite(Vector3 v)
@@ -874,26 +662,6 @@ namespace TacOps.Weapons
             }
         }
 
-        private bool IsFreeBarrelState()
-        {
-            if (weaponRig != null && (weaponRig.IsReloading || weaponRig.IsInspecting))
-            {
-                return true;
-            }
-
-            if (weaponController != null && (weaponController.IsReloading || weaponController.IsSwapping || weaponController.IsMeleeActive || weaponController.IsGrenadeActive))
-            {
-                return true;
-            }
-
-            if (playerMotor != null && (playerMotor.IsSprinting || playerMotor.IsTacticalSprinting || playerMotor.IsSliding || playerMotor.IsVaulting))
-            {
-                return true;
-            }
-
-            return false;
-        }
-
         private bool ComputeIsSuppressed()
         {
             if (_currentGameState != GameState.Playing)
@@ -906,12 +674,12 @@ namespace TacOps.Weapons
                 return true;
             }
 
-            // Tactical rail laser behavior: keep laser module continuously active during Walk, Crouch,
-            // Sprint, Tactical Sprint, Slide, Hipfire, ADS, AND Reload (naturally tracking the barrel axis).
-            // Suppress only during Melee bash, Grenade cook/throw, weapon swap holster, or hidden viewmodel.
+            // Suppress tactical rail laser cleanly during reload, inspect, sprint/vault, melee, grenade,
+            // weapon swap, or SR-7 scope overlay so the beam never sweeps skyward or pierces the wrist mid-reload.
             if (weaponController != null)
             {
-                if (weaponController.IsSwapping
+                if (weaponController.IsReloading
+                    || weaponController.IsSwapping
                     || weaponController.IsMeleeActive
                     || weaponController.IsGrenadeActive
                     || weaponController.IsScopeOverlayActive)
@@ -920,7 +688,17 @@ namespace TacOps.Weapons
                 }
             }
 
-            if (weaponRig != null && (!weaponRig.IsViewmodelVisible || weaponRig.IsScopeOverlayHidden))
+            if (weaponRig != null && (!weaponRig.IsViewmodelVisible
+                || weaponRig.IsScopeOverlayHidden
+                || weaponRig.IsReloading
+                || weaponRig.IsInspecting))
+            {
+                return true;
+            }
+
+            if (playerMotor != null && (playerMotor.IsSprinting
+                || playerMotor.IsTacticalSprinting
+                || playerMotor.IsVaulting))
             {
                 return true;
             }
@@ -930,7 +708,7 @@ namespace TacOps.Weapons
             if (weaponController != null
                 && weaponController.ActiveWeaponData != null
                 && (weaponController.ActiveWeaponData.OpticType == OpticType.MagnifiedScope
-                    || weaponController.ActiveWeaponData.WeaponId == WeaponId.SR7)
+                    || (weaponController.ActiveWeaponData.WeaponId == WeaponId.SR7 || weaponController.ActiveWeaponData.WeaponId == WeaponId.Oryx))
                 && weaponRig != null
                 && weaponRig.AdsRawProgress > 0.25f
                 && weaponRig.TacStanceBlend < 0.05f)
@@ -1244,8 +1022,8 @@ namespace TacOps.Weapons
                 float dy = Mathf.Abs((y / (height - 1f)) * 2f - 1f);
                 float core = Mathf.Exp(-dy * dy * 18.0f);
                 float sheath = Mathf.Exp(-dy * dy * 3.8f) * 0.52f;
-                float edgeMask = 1f - Mathf.SmoothStep(0.84f, 1.0f, dy);
-                float alpha = Mathf.Clamp01((core + sheath) * edgeMask);
+                float edgeMask = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.84f, 1f, dy));
+                float alpha = .66f * Mathf.Clamp01((core + sheath) * edgeMask);
                 float lum = Mathf.Clamp01(0.65f + core * 0.35f);
 
                 for (int x = 0; x < width; x++)

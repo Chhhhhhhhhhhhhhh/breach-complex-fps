@@ -302,7 +302,8 @@ namespace TacOps.AI
             float maxAttackRange,
             bool preferFlank,
             Vector3? hazardPosition = null,
-            float hazardRadius = 0f)
+            float hazardRadius = 0f,
+            bool preferElevated = false)
         {
             Vector3 pos = transform.position;
 
@@ -364,16 +365,16 @@ namespace TacOps.AI
                     score += flankAngleFactor * 18f;
                 }
             }
-            else if (isFlankNode)
+            else if (isFlankNode && !(preferElevated && pos.y > 1.8f))
             {
-                // Slight preference to keep flank lanes open for dedicated Rushers unless needed.
+                // Slight preference to keep ground flank lanes open for dedicated Rushers unless elevated sniper perch.
                 score -= 5f;
             }
 
-            // Bonus for elevated positions (e.g. catwalk) for non-rushers.
+            // Bonus for elevated positions (e.g. 2F catwalk / guard towers) — strong magnet for snipers/commanders.
             if (!preferFlank && pos.y > 1.8f)
             {
-                score += 8f;
+                score += preferElevated ? 18f : 8f;
             }
 
             return score;

@@ -1,0 +1,110 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2689b9fa83f22754ea838496082946a8, type: 3}
+  m_Name: WeaponData_HC50
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Contracts.WeaponDataSO
+  WeaponId: 10
+  WeaponCode: HC50
+  DisplayName: "R08"
+  Category: 0
+  Slot: 1
+  ArmorySlotNumber: 2
+  ArmoryCost: 650
+  DefaultFireMode: 0
+  SupportsAutoToggle: 0
+  BaseDamage: 68
+  HeadshotMultiplier: 2.2
+  LimbMultiplier: 0.82
+  FalloffStartMeters: 24
+  FalloffEndMeters: 62
+  MinDamageMultiplier: 0.65
+  EffectiveRange: 110
+  HitImpulse: 26
+  PelletsPerShot: 1
+  DestructibleDamageMultiplier: 1.6
+  MaxPenetrations: 1
+  ArmorPenetration: 0.6
+  TracerVelocityMetersPerSec: 390
+  TracerStreakLengthMeters: 4.3
+  RoundsPerMinute: 200
+  MagazineSize: 7
+  StartingReserveAmmo: 42
+  MaxReserveAmmo: 63
+  TacticalReloadSeconds: 1.6
+  EmptyReloadSeconds: 2.05
+  EquipSeconds: 0.24
+  SprintToFireSeconds: 0.065
+  SupportsIncrementalShellReload: 0
+  ShellReloadStartSeconds: 0.28
+  ShellInsertSeconds: 0.42
+  ShellReloadEndSeconds: 0.34
+  RecoilPitchMin: 3.15
+  RecoilPitchMax: 3.85
+  RecoilYawMin: -0.52
+  RecoilYawMax: 0.62
+  RecoilPattern:
+  - {x: 3.3, y: 0.48}
+  - {x: 3.62, y: -0.26}
+  - {x: 3.48, y: 0.54}
+  - {x: 3.7, y: -0.34}
+  - {x: 3.52, y: 0.4}
+  RecoilHorizontalDriftScale: 1.12
+  RecoilSnappiness: 26
+  RecoilRecoverySpeed: 11.4
+  AdsRecoilMultiplier: 0.65
+  VisualKickZ: 0.064
+  VisualClimbDeg: 6.2
+  VisualRollDeg: 1.65
+  BoltBlowbackDistance: 0.054
+  OpticType: 1
+  OpticZoomFactor: 1.12
+  AdsFov: 68
+  ViewmodelAdsFov: 57
+  AdsEyeReliefZ: 0.376
+  AdsTransitionSeconds: 0.12
+  AdsMoveSpeedMultiplier: 0.68
+  HipLocalOffset: {x: 0.155, y: -0.16, z: 0.415}
+  AdsLocalOffset: {x: 0, y: -0.0645, z: 0.284}
+  ReticleScale: 0.8
+  HipSpreadDegrees: 1.45
+  AdsSpreadDegrees: 0.11
+  MoveSpreadDegrees: 0.85
+  SprintSpreadDegrees: 2.6
+  AirSpreadDegrees: 3.6
+  SpreadPerShotDegrees: 0.88
+  MaxSpreadDegrees: 5.4
+  SpreadRecoveryPerSecond: 10.5
+  PresetRevision: 20
+  HasDefaultLaserAttachment: 0
+  AllowOpticAttachment: 1
+  AllowMuzzleAttachment: 1
+  AllowUnderbarrelAttachment: 1
+  TacStanceLocalOffset: {x: -0.135, y: 0.062, z: -0.15}
+  TacStanceLocalEuler: {x: 0, y: 0, z: 40}
+  TacStanceFovZoomDeg: 8.5
+  TacStanceSpreadMultiplier: 0.46
+  TacStanceMoveSpeedMultiplier: 0.91
+  TacStanceRecoilScale: 0.78
+  ViewmodelPrefab: {fileID: 7100048652416340574, guid: 47f816e8fe3acb64591b142d5f3eef22, type: 3}
+  MuzzleSocketName: MuzzleSocket
+  EjectSocketName: EjectSocket
+  OpticSightAnchorName: OpticSightAnchor
+  BoltCarrierName: Slide
+  MagazineName: Magazine
+  LeftHandGripSocketName: LeftHandGripSocket
+  RightHandGripSocketName: RightHandGripSocket
+  FireSound: 3
+  ReloadMagOutSound: 8
+  ReloadMagInSound: 9
+  ReloadBoltSound: 10
+  MuzzleLightIntensity: 5.4
+  MuzzleLightRange: 7.6

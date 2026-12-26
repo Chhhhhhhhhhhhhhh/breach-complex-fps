@@ -4,6 +4,7 @@ using System.Text;
 using TMPro;
 using UnityEngine;
 using TacOps.Contracts;
+using TacOps.Weapons;
 
 namespace TacOps.UI
 {
@@ -443,7 +444,120 @@ namespace TacOps.UI
         ArmoryLaserNoWeaponTag,
         ArmoryFeedbackLaserInstalled,
         ArmoryFeedbackLaserAlreadyInstalled,
-        SettingShortRmbTacStance
+        SettingShortRmbTacStance,
+
+        // Stage 1-3 Polish: Dynamic AAR, Solo/FullArsenal hints, Display/Resolution, Keybinds, 8-Weapon Loadout
+        AarTagFormat,
+        FfaObjectiveHintFullArsenal,
+        FfaObjectiveHintSoloPractice,
+        PauseEconomyLocked,
+        SettingDisplayMode,
+        DisplayModeFullscreen,
+        DisplayModeBorderless,
+        DisplayModeWindowed,
+        SettingResolution,
+        SettingsTabGeneral,
+        SettingsTabKeybinds,
+        KeybindResetAll,
+        KeybindPressAnyKey,
+        KeybindReload,
+        KeybindLeanLeft,
+        KeybindLeanRight,
+        KeybindTacStance,
+        KeybindFireMode,
+        KeybindDropWeapon,
+        KeybindGrenade,
+        KeybindMelee,
+        KeybindInteract,
+        KeybindLaser,
+        KeybindInspect,
+        KeybindQuickSwitch,
+        LoadoutArsenalHeader,
+        LoadoutSidearmHeader,
+        LoadoutLaserYes,
+        LoadoutLaserNo,
+
+        // Overhaul v3.0 (5.8 -> 10.0): Game Modes, Killhouse Clear, Attachments, Ambience, Core Keybinds & Polish
+        MatchGameModeHeader,
+        GameModeFreeForAll,
+        GameModeKillhouseClear,
+        GameModeFfaDesc,
+        GameModeKillhouseClearDesc,
+        ClearHudBadge,
+        ClearHostilesFormat,
+        ClearRoomsFormat,
+        ClearHostagesFormat,
+        ClearTimerFormat,
+        ClearBonusFormat,
+        ClearPenaltyFormat,
+        ClearObjectiveHint,
+        ClearSplitRoomClearedFormat,
+        ClearHostagePenaltyToast,
+        ClearHostageLabel,
+        ClearTargetLabel,
+        AarVerdictClearComplete,
+        AarVerdictClearFailed,
+        AarSubClearFormat,
+        AarClearNetTimeCap,
+        AarClearRawTimeCap,
+        AarClearBonusCap,
+        AarClearPenaltyCap,
+        AarClearBreachesCap,
+        AarClearHostagesCap,
+        BestClearTimeCap,
+        BestClearGradeCap,
+        AarVerdictFfaDraw,
+        AarSubFfaDrawFormat,
+        LoadoutBtnSave,
+        LoadoutBtnDeployNow,
+        LoadoutPreviewHint,
+        LoadoutAttachmentsHeader,
+        AttachSlotOptic,
+        AttachSlotMuzzle,
+        AttachSlotUnderbarrel,
+        AttachOpticDefault,
+        AttachOpticIron,
+        AttachOpticMicroReflex,
+        AttachOpticHolo,
+        AttachOpticPrism,
+        AttachMuzzleStandard,
+        AttachMuzzleSuppressor,
+        AttachMuzzleCompensator,
+        AttachUnderbarrelNone,
+        AttachUnderbarrelGrip,
+        AttachUnderbarrelLaser,
+        AttachStatRecoil,
+        AttachStatSpread,
+        AttachStatAdsSpeed,
+        AttachStatStealth,
+        SuppressedBadge,
+        SettingAmbienceVol,
+        PillOn,
+        PillOff,
+        PillHold,
+        PillToggle,
+        KeybindSectionCore,
+        KeybindSectionTactical,
+        KeybindMoveForward,
+        KeybindMoveBack,
+        KeybindMoveLeft,
+        KeybindMoveRight,
+        KeybindSprint,
+        KeybindCrouch,
+        KeybindJump,
+        KeybindSlot1,
+        KeybindSlot2,
+        KeybindSlot3,
+        KeybindFire,
+        KeybindAim,
+        ControlsOverlayTitle,
+        ControlsOverlayHint,
+        BtnControlsGuide,
+        ControlsOverlayClose,
+        LoadoutActiveKitFormat,
+        ClearParSummaryFormat,
+        ArmoryWaypointLabel,
+        ArmoryPausedBadge
     }
 
     /// <summary>
@@ -464,6 +578,12 @@ namespace TacOps.UI
             }
         }
 
+        private static Entry ModelName(WeaponId id)
+        {
+            string name = TacOpsWeaponPresets.GetCleanDisplayName(id);
+            return new Entry(name, name);
+        }
+
         private static readonly Dictionary<LocKey, Entry> Table = new Dictionary<LocKey, Entry>(128)
         {
             // --- Title Screen ---
@@ -480,28 +600,28 @@ namespace TacOps.UI
             { LocKey.BestGradeCap,          new Entry("评级", "GRADE") },
             { LocKey.BestTimeCap,           new Entry("用时", "CLEAR TIME") },
             { LocKey.NoRecord,              new Entry("暂无记录", "NO RECORD") },
-            { LocKey.ControlsLegend,        new Entry("[1-3] 切枪 · [Q/E] 探头 · [N] 据枪 · [T] 丢枪 · [F] 拾取/军械库 · [G] 手雷", "[1-3] SLOTS · [Q/E] LEAN · [N] TAC-STANCE · [T] DROP · [F] PICKUP/ARMORY · [G] FRAG") },
+            { LocKey.ControlsLegend,        new Entry("[1-3] 切枪 · [Q/E] 探头 · [H] 据枪 · [T] 丢枪 · [F] 拾取/军械库 · [G] 手雷", "[1-3] SLOTS · [Q/E] LEAN · [H] TAC-STANCE · [T] DROP · [F] PICKUP/ARMORY · [G] FRAG") },
 
             // --- Loadout Screen ---
             { LocKey.LoadoutTitle,          new Entry("武器配装", "TACTICAL LOADOUT") },
-            { LocKey.LoadoutSubtitle,       new Entry("主武器预览 · 光学红点准星颜色配置", "PLATFORM PREVIEW & MICRO RED DOT RETICLE") },
-            { LocKey.LoadoutPrimaryHeader,  new Entry("主武器预览", "PRIMARY PLATFORM") },
-            { LocKey.WeaponM4A1Name,        new Entry("VX-4 突击步枪", "VX-4 ASSAULT RIFLE") },
-            { LocKey.WeaponM4A1Spec,        new Entry("5.56mm 突击步枪 · 30发 · 750 RPM · 轻薄微型红点瞄准镜", "5.56 AR · 30 RD · 750 RPM · SLEEK MICRO RED DOT") },
-            { LocKey.WeaponMP7Name,         new Entry("PDW-7 战术冲锋枪", "PDW-7 TACTICAL SMG") },
-            { LocKey.WeaponMP7Spec,         new Entry("4.6mm 冲锋枪 · 30发 · 900 RPM · 高机动微型红点", "4.6 SMG · 30 RD · 900 RPM · HIGH MOBILITY REFLEX") },
-            { LocKey.WeaponM1911Name,       new Entry("P45 战术手枪", "P45 TACTICAL") },
-            { LocKey.WeaponM870Name,        new Entry("B12 破门霰弹枪", "B12 BREACHER") },
+            { LocKey.LoadoutSubtitle,       new Entry("选择武器并调整配件", "Select a weapon to customize its attachments") },
+            { LocKey.LoadoutPrimaryHeader,  new Entry("主武器", "PRIMARY") },
+            { LocKey.WeaponM4A1Name,        ModelName(WeaponId.M4A1) },
+            { LocKey.WeaponM4A1Spec,        new Entry("5.56mm 突击步枪 · 30发 · 750 RPM · 1.24x 全息圈点瞄镜", "5.56 AR · 30 RD · 750 RPM · 1.24x TACTICAL HOLO") },
+            { LocKey.WeaponMP7Name,         ModelName(WeaponId.MP7) },
+            { LocKey.WeaponMP7Spec,         new Entry("4.6mm 消音冲锋枪 · 30发 · 900 RPM · 开放红点 · 低焰消音", "4.6 SUPP SMG · 30 RD · 900 RPM · OPEN REFLEX") },
+            { LocKey.WeaponM1911Name,       ModelName(WeaponId.M1911) },
+            { LocKey.WeaponM870Name,        ModelName(WeaponId.M870) },
             { LocKey.WeaponFragName,        new Entry("破片手雷", "FRAG GRENADE") },
             { LocKey.WeaponMeleeName,       new Entry("战术近战", "TACTICAL MELEE") },
             { LocKey.WeaponKickName,        new Entry("战术破门踹", "BREACH KICK") },
             { LocKey.LoadoutEquipped,       new Entry("已装备", "EQUIPPED") },
             { LocKey.StatFirepower,         new Entry("火力", "FIREPOWER") },
             { LocKey.StatFireRate,          new Entry("射速", "FIRE RATE") },
-            { LocKey.StatMobility,          new Entry("机动", "MOBILITY") },
-            { LocKey.StatControl,           new Entry("控枪", "CONTROL") },
-            { LocKey.LoadoutSidearmLabel,   new Entry("开局标配：P45 战术手枪 (.45 · 12发)", "STARTER: P45 TACTICAL (.45, 12 RD)") },
-            { LocKey.LoadoutBreacherLabel,  new Entry("军械槽 [3]：B12 破门霰弹枪 (12号 · 6发)", "ARMORY [3]: B12 BREACHER (12 GA, 6 RD)") },
+            { LocKey.StatMobility,          new Entry("弹容", "CAPACITY") },
+            { LocKey.StatControl,           new Entry("弹速", "VELOCITY") },
+            { LocKey.LoadoutSidearmLabel,   new Entry("副武器：WK-11 Viper / R08 (3号槽位)", "SIDEARM: WK-11 Viper / R08 (SLOT [3])") },
+            { LocKey.LoadoutBreacherLabel,  new Entry("Herrington 11-87 Police · 12 号 · 8 发", "Herrington 11-87 Police · 12 GA · 8 RD") },
             { LocKey.LoadoutFragLabel,      new Entry("破片手雷 ×2", "LETHAL: FRAG x2") },
             { LocKey.LoadoutReticleHeader,  new Entry("光学准星颜色", "OPTIC RETICLE COLOR") },
             { LocKey.ReticleAmber,          new Entry("琥珀", "AMBER") },
@@ -521,7 +641,7 @@ namespace TacOps.UI
 
             // --- Settings Panel ---
             { LocKey.SettingsTitle,              new Entry("系统设置", "TACTICAL SETTINGS") },
-            { LocKey.SettingsSubtitle,           new Entry("语言、操控、视野与音频混音 // 实时生效", "LANGUAGE, CONTROLS, OPTICS & AUDIO // APPLIED LIVE") },
+            { LocKey.SettingsSubtitle,           new Entry("更改即时生效", "Changes take effect immediately") },
             { LocKey.SettingLanguage,            new Entry("界面语言", "LANGUAGE") },
             { LocKey.SettingLanguageButtonLabel, new Entry("简体中文 / English", "简体中文 / English") },
             { LocKey.LanguageZhCnName,           new Entry("简体中文", "简体中文") },
@@ -534,7 +654,7 @@ namespace TacOps.UI
             { LocKey.SettingMasterVol,           new Entry("主音量", "MASTER VOLUME") },
             { LocKey.SettingSfxVol,              new Entry("音效音量", "SFX VOLUME") },
             { LocKey.SettingMusicVol,            new Entry("音乐音量", "MUSIC VOLUME") },
-            { LocKey.ToggleButtonHint,           new Entry("切换", "TOGGLE") },
+            { LocKey.ToggleButtonHint,           new Entry("更改", "CHANGE") },
             { LocKey.StateOn,                    new Entry("开启", "ON") },
             { LocKey.StateOff,                   new Entry("关闭", "OFF") },
             { LocKey.BtnResetDefaults,           new Entry("恢复默认", "RESET DEFAULTS") },
@@ -597,7 +717,7 @@ namespace TacOps.UI
             { LocKey.NoAmmoPrompt,    new Entry("弹药耗尽 — 按 [F] 补给", "NO AMMO — RESUPPLY [F]") },
             { LocKey.LaserOnBadge,    new Entry("[L] 镭射 开", "[L] LASER ON") },
             { LocKey.LaserOffBadge,   new Entry("[L] 镭射 关", "[L] LASER OFF") },
-            { LocKey.HudSlotKeyHints, new Entry("[1-3] 切枪  [Q/E] 探头  [N] 据枪  [T] 丢枪  [F] 拾取/军械库  [G] 手雷", "[1-3] SLOTS  [Q/E] LEAN  [N] TAC-STANCE  [T] DROP  [F] PICKUP/ARMORY  [G] FRAG") },
+            { LocKey.HudSlotKeyHints, new Entry("[1-3] 切枪  [Q/E] 探头  [H] 据枪  [T] 丢枪  [F] 拾取/军械库  [G] 手雷  [F1] 键位", "[1-3] SLOTS  [Q/E] LEAN  [H] TAC-STANCE  [T] DROP  [F] PICKUP/ARMORY  [G] FRAG  [F1] CONTROLS") },
 
             // --- HUD Kill Feed & Banners ---
             { LocKey.EnemyRifleman,         new Entry("突击兵", "RIFLEMAN") },
@@ -665,71 +785,71 @@ namespace TacOps.UI
             { LocKey.DifficultyVeteran,          new Entry("老兵", "VETERAN") },
             { LocKey.DifficultyElite,            new Entry("精英", "ELITE") },
             { LocKey.DifficultyMaster,           new Entry("大师", "MASTER") },
-            { LocKey.FfaTopBarFormat,            new Entry("大乱斗 | 积分 {0} | 击杀 {1} | 存活人机 {2}/{3} | 难度: {4}", "FFA | CREDITS {0} | KILLS {1} | BOTS {2}/{3} | AI: {4}") },
+            { LocKey.FfaTopBarFormat,            new Entry("大乱斗 | 资金 ${0} | 击杀 {1} | 存活人机 {2}/{3} | 难度: {4}", "FFA | CREDITS ${0} | KILLS {1} | BOTS {2}/{3} | AI: {4}") },
             { LocKey.FfaModeBadge,               new Entry("大乱斗", "FFA") },
-            { LocKey.FfaCreditsFormat,           new Entry("积分 {0}", "CREDITS {0}") },
+            { LocKey.FfaCreditsFormat,           new Entry("资金 ${0}", "CREDITS ${0}") },
             { LocKey.FfaKillsFormat,             new Entry("击杀 {0}", "KILLS {0}") },
             { LocKey.FfaBotsFormat,              new Entry("存活人机 {0}/{1}", "BOTS {0}/{1}") },
             { LocKey.FfaDiffFormat,              new Entry("难度: {0}", "AI: {0}") },
-            { LocKey.FfaObjectiveHint,           new Entry("击杀赚积分 · 补给站按 [F] 购枪与护甲", "EARN CREDITS ON KILLS · PRESS [F] AT SUPPLY STATION") },
-            { LocKey.PauseFfaTelemetryFormat,    new Entry("大乱斗 // 积分 {0} · 击杀 {1} · 阵亡 {2} · 难度: {3}", "FFA // CREDITS {0} · KILLS {1} · DEATHS {2} · AI: {3}") },
+            { LocKey.FfaObjectiveHint,           new Entry("击杀赚取资金 · 补给站按 [F] 购枪与护甲", "EARN CREDITS ON KILLS · PRESS [F] AT SUPPLY STATION") },
+            { LocKey.PauseFfaTelemetryFormat,    new Entry("大乱斗 // 资金 ${0} · 击杀 {1} · 阵亡 {2} · 难度: {3}", "FFA // CREDITS ${0} · KILLS {1} · DEATHS {2} · AI: {3}") },
             { LocKey.HudBodyArmorCaption,        new Entry("护甲", "ARMOR") },
             { LocKey.HudHelmetArmorCaption,      new Entry("头甲", "HELMET") },
             { LocKey.HudSpawnInvulnFormat,       new Entry("复活无敌保护 {0:0.0}s", "SPAWN PROTECTION {0:0.0}s") },
             { LocKey.HudRespawnTitle,            new Entry("已阵亡", "KILLED IN ACTION") },
             { LocKey.HudRespawnCountdownFormat,  new Entry("阵亡 // {0:0.0} 秒后于安全点重新部署", "KIA // REDEPLOYING AT SAFE ZONE IN {0:0.0}s") },
-            { LocKey.HudRespawnSubHint,          new Entry("已购武器与可用积分将完整保留", "OWNED WEAPONS & CREDITS PRESERVED") },
-            { LocKey.SlotLabelVx4,               new Entry("[5] VX-4", "[5] VX-4") },
-            { LocKey.SlotLabelPdw7,              new Entry("[3] PDW-7", "[3] PDW-7") },
-            { LocKey.SlotLabelB12,               new Entry("[4] B12", "[4] B12") },
-            { LocKey.SlotLabelP45,               new Entry("[1] P45", "[1] P45") },
+            { LocKey.HudRespawnSubHint,          new Entry("已购武器与可用资金将完整保留", "OWNED WEAPONS & CREDITS PRESERVED") },
+            { LocKey.SlotLabelVx4,               new Entry("[5] TR15", "[5] TR15") },
+            { LocKey.SlotLabelPdw7,              new Entry("[3] MKR9", "[3] MKR9") },
+            { LocKey.SlotLabelB12,               new Entry("[4] 11-87 P", "[4] 11-87 P") },
+            { LocKey.SlotLabelP45,               new Entry("[1] WK-11", "[1] WK-11") },
             { LocKey.SlotLockedTag,              new Entry("未购", "LOCKED") },
             { LocKey.DmgPopupBodyFormat,         new Entry("-{0}", "-{0}") },
             { LocKey.DmgPopupArmorFormat,        new Entry("护甲 -{0}", "ARMOR -{0}") },
             { LocKey.DmgPopupHeadshotFormat,     new Entry("爆头 -{0}", "HEADSHOT -{0}") },
             { LocKey.DmgPopupKill,               new Entry("击杀!", "KILL!") },
-            { LocKey.ArmoryTitle,                new Entry("战术军械补给站", "TACTICAL ARMORY") },
-            { LocKey.ArmorySubtitle,             new Entry("3 槽携行（1 主武器 + 1 副武器 + 1 手枪 · 满槽自动替换并掉落旧枪）· [2-8] 快捷购枪 · [1] 弹药 · [F]/[ESC] 关闭", "3-SLOT CARRY (1 PRIMARY + 1 SECONDARY + 1 PISTOL · FULL SLOT DROPS OLD GUN) · [2-8] BUY · [1] AMMO · [F]/[ESC] CLOSE") },
-            { LocKey.ArmoryCreditsLabelFormat,   new Entry("可用积分: ${0}", "CREDITS: ${0}") },
+            { LocKey.ArmoryTitle,                new Entry("补给站", "ARMORY") },
+            { LocKey.ArmorySubtitle,             new Entry("按数字键购买，武器槽已满时会掉落旧枪。", "Use the number keys to buy. A full slot drops its previous weapon.") },
+            { LocKey.ArmoryCreditsLabelFormat,   new Entry("余额   ${0}", "CREDITS   ${0}") },
             { LocKey.ArmoryCloseBtn,             new Entry("关闭 [F / ESC]", "CLOSE [F / ESC]") },
             { LocKey.ArmoryOwnedTag,             new Entry("已拥有", "OWNED") },
             { LocKey.ArmoryFullTag,              new Entry("已满级", "MAXED") },
             { LocKey.ArmoryCostFormat,           new Entry("${0}", "${0}") },
             { LocKey.ArmoryItemAmmoName,         new Entry("弹药与手雷补满", "AMMO & GRENADES REFILL") },
             { LocKey.ArmoryItemAmmoDesc,         new Entry("补满全部已购武器弹药与破片手雷", "REFILL ALL OWNED WEAPONS & FRAGS") },
-            { LocKey.ArmoryItemSmgName,          new Entry("PDW-7 战术冲锋枪", "PDW-7 TACTICAL SMG") },
-            { LocKey.ArmoryItemSmgDesc,          new Entry("30发 · 900 RPM · 高机动微型红点冲锋枪", "30 RD · 900 RPM · HIGH-MOBILITY SMG") },
-            { LocKey.ArmoryItemShotgunName,      new Entry("B12 破门霰弹枪", "B12 BREACHER SHOTGUN") },
-            { LocKey.ArmoryItemShotgunDesc,      new Entry("8发泵动 · 8颗鹿弹 · 极高软墙破拆火力", "8 RD PUMP · 8 PELLETS · WALL BREACHER") },
-            { LocKey.ArmoryItemCarbineName,      new Entry("VX-4 突击步枪", "VX-4 5.56 ASSAULT RIFLE") },
-            { LocKey.ArmoryItemCarbineDesc,      new Entry("5.56mm · 30发 · 750 RPM · 轻薄红点瞄准镜", "5.56MM · 30 RD · 750 RPM · MICRO RED DOT") },
+            { LocKey.ArmoryItemSmgName,          ModelName(WeaponId.MP7) },
+            { LocKey.ArmoryItemSmgDesc,          new Entry("30 发  /  900 RPM  /  高机动", "30 RD  /  900 RPM  /  MOBILE") },
+            { LocKey.ArmoryItemShotgunName,      ModelName(WeaponId.M870) },
+            { LocKey.ArmoryItemShotgunDesc,      new Entry("8 发  /  逐发装填  /  破拆", "8 SHELLS  /  BREACHING") },
+            { LocKey.ArmoryItemCarbineName,      ModelName(WeaponId.M4A1) },
+            { LocKey.ArmoryItemCarbineDesc,      new Entry("30 发  /  750 RPM  /  均衡", "30 RD  /  750 RPM  /  BALANCED") },
             { LocKey.ArmoryItemLightArmorName,   new Entry("轻型身体护甲 +50", "LIGHT BODY ARMOR +50") },
-            { LocKey.ArmoryItemLightArmorDesc,   new Entry("补充 50 点战术防弹衣护甲（上限 100）", "RESTORES 50 BODY ARMOR (MAX 100)") },
+            { LocKey.ArmoryItemLightArmorDesc,   new Entry("增加 50 点战术防弹衣护甲（可叠加至上限 100）", "ADDS +50 BODY ARMOR (STACKS UP TO 100)") },
             { LocKey.ArmoryItemHeavyArmorName,   new Entry("重型身体护甲 +100", "HEAVY BODY ARMOR +100") },
             { LocKey.ArmoryItemHeavyArmorDesc,   new Entry("直接补满 100 点重型防弹衣护甲", "FULL 100 HEAVY BODY ARMOR") },
             { LocKey.ArmoryItemHelmetName,       new Entry("战术防弹头盔 +60", "BALLISTIC HELMET +60") },
             { LocKey.ArmoryItemHelmetDesc,       new Entry("补满 60 点防弹头甲 · 抵御爆头伤害", "FULL 60 HELMET ARMOR · HEADSHOT PROTECTION") },
             { LocKey.ArmoryFeedbackPurchased,    new Entry("购买成功！", "PURCHASED!") },
-            { LocKey.ArmoryFeedbackInsufficient, new Entry("积分不足", "INSUFFICIENT CREDITS") },
+            { LocKey.ArmoryFeedbackInsufficient, new Entry("资金不足", "INSUFFICIENT CREDITS") },
             { LocKey.ArmoryFeedbackAlreadyOwned, new Entry("已拥有", "ALREADY OWNED") },
             { LocKey.ArmoryFeedbackAlreadyFull,  new Entry("已满级", "ALREADY FULL") },
             { LocKey.ArmoryFeedbackUnavailable,  new Entry("当前不可购买", "UNAVAILABLE") },
-            { LocKey.ArmoryPromptOpen,           new Entry("[F] 打开军械补给站", "[F] OPEN TACTICAL ARMORY") },
+            { LocKey.ArmoryPromptOpen,           new Entry("[F] 打开军械补给站", "[F] OPEN ARMORY") },
             { LocKey.KillBotVsBotFormat,         new Entry("{0} 击杀 {1}", "{0} KILLED {1}") },
             { LocKey.KillBotVsBotHeadshotFormat, new Entry("{0} 爆头 {1}", "{0} HEADSHOT {1}") },
 
             // --- Phase 11A: AAA Player Death Screen & Killer Attribution ---
             { LocKey.DeathEliminatedByFormat,    new Entry("被 {0} 击杀", "ELIMINATED BY {0}") },
             { LocKey.DeathHeadshotByFormat,      new Entry("被 {0} 爆头击杀", "HEADSHOT BY {0}") },
-            { LocKey.DeathRespawnStatusFormat,   new Entry("{0:F1} 秒后于安全点重新部署 · 已购武器与积分保留", "REDEPLOYING AT SAFE ZONE IN {0:F1}s · WEAPONS & CREDITS PRESERVED") },
+            { LocKey.DeathRespawnStatusFormat,   new Entry("{0:F1} 秒后于安全点重新部署 · 已购武器与资金保留", "REDEPLOYING AT SAFE ZONE IN {0:F1}s · WEAPONS & CREDITS PRESERVED") },
             { LocKey.DeathKillerBlast,           new Entry("爆破冲击波", "BLAST SHOCKWAVE") },
             { LocKey.DeathKillerHazard,          new Entry("战区爆炸", "COMBAT HAZARD") },
 
             // --- Phase 12 / v9: 8-Gun Arsenal, Weapon Categories, 4 Stat Bars, Optics & Weapon Mode Toggle ---
-            { LocKey.WeaponHc50Name,             new Entry("HC-50 重型手枪", "HC-50 HAND CANNON") },
-            { LocKey.WeaponKr76Name,             new Entry("KR-76 重型突击步枪", "KR-76 HEAVY AR") },
-            { LocKey.WeaponMg55Name,             new Entry("MG-55 班用轻机枪", "MG-55 SQUAD LMG") },
-            { LocKey.WeaponSr7Name,              new Entry("SR-7 精确狙击步枪", "SR-7 PRECISION SNIPER") },
+            { LocKey.WeaponHc50Name,             ModelName(WeaponId.HC50) },
+            { LocKey.WeaponKr76Name,             ModelName(WeaponId.KR76) },
+            { LocKey.WeaponMg55Name,             ModelName(WeaponId.MG55) },
+            { LocKey.WeaponSr7Name,              ModelName(WeaponId.SR7) },
             { LocKey.CatPistol,                  new Entry("手枪", "PISTOL") },
             { LocKey.CatSmg,                     new Entry("冲锋枪", "SMG") },
             { LocKey.CatShotgun,                 new Entry("霰弹枪", "SHOTGUN") },
@@ -742,25 +862,25 @@ namespace TacOps.UI
             { LocKey.ArmoryStatVelocity,         new Entry("弹速", "VEL") },
             { LocKey.MatchWeaponModeHeader,      new Entry("武器模式", "WEAPON MODE") },
             { LocKey.WeaponModeEconomy,          new Entry("经济购买(手枪开局)", "ECONOMY (PISTOL)") },
-            { LocKey.WeaponModeFullArsenal,      new Entry("全军火库解锁(8枪全开)", "FULL ARSENAL (8 GUNS)") },
+            { LocKey.WeaponModeFullArsenal,      new Entry("全部开放", "FULL ARSENAL (10 GUNS)") },
             { LocKey.ArmoryUnlockAllBtn,         new Entry("一键解锁全军火库 (免费)", "UNLOCK FULL ARSENAL (FREE)") },
             { LocKey.ArmoryUnlockAllActive,      new Entry("全军火库已解锁 (8/8 · 免费)", "FULL ARSENAL ACTIVE (8/8)") },
-            { LocKey.PauseToggleWeaponMode,      new Entry("武器模式：经济购买 → 解锁全8枪", "MODE: ECONOMY -> UNLOCK ALL 8") },
+            { LocKey.PauseToggleWeaponMode,      new Entry("武器模式：经济购买 → 解锁全部 10 把枪", "MODE: ECONOMY -> UNLOCK ALL 10") },
             { LocKey.PauseFullArsenalActive,     new Entry("武器模式：全军火库已解锁 (8/8)", "MODE: FULL ARSENAL (8/8)") },
-            { LocKey.ArmoryWeaponsSection,       new Entry("8 枪军火库（7 款待购）", "8-GUN ARSENAL (7 FOR PURCHASE)") },
-            { LocKey.ArmoryGearSection,          new Entry("战术补给与护甲", "SUPPLY & ARMOR") },
-            { LocKey.ArmoryItemHc50Name,         new Entry("HC-50 重型手枪", "HC-50 HAND CANNON") },
-            { LocKey.ArmoryItemHc50Desc,         new Entry(".50大口径手炮 · 7发 · 68伤害 · 2.2倍一枪爆头", ".50 HAND CANNON · 7 RD · 68 DMG · 2.2X HS") },
-            { LocKey.ArmoryItemKr76Name,         new Entry("KR-76 重型突击步枪", "KR-76 7.62 HEAVY AR") },
-            { LocKey.ArmoryItemKr76Desc,         new Entry("7.62mm重型步枪 · 30发 · 600 RPM · 高穿甲穿墙", "7.62 HEAVY AR · 30 RD · 600 RPM · HIGH PEN") },
-            { LocKey.ArmoryItemMg55Name,         new Entry("MG-55 班用轻机枪", "MG-55 SQUAD LMG") },
-            { LocKey.ArmoryItemMg55Desc,         new Entry("75发大弹箱 · 720 RPM · 持续压制拆墙火力", "75 RD BOX MAG · 720 RPM · WALL SHREDDER") },
-            { LocKey.ArmoryItemSr7Name,          new Entry("SR-7 精确狙击步枪", "SR-7 PRECISION SNIPER") },
-            { LocKey.ArmoryItemSr7Desc,          new Entry("10发精确狙击 · 92伤害 · 4X/8X光学狙击镜穿头必杀", "10 RD SNIPER · 92 DMG · 4X/8X OPTICAL SCOPE") },
-            { LocKey.SlotLabelHc50,              new Entry("[2] HC-50", "[2] HC-50") },
-            { LocKey.SlotLabelKr76,              new Entry("[6] KR-76", "[6] KR-76") },
-            { LocKey.SlotLabelMg55,              new Entry("[7] MG-55", "[7] MG-55") },
-            { LocKey.SlotLabelSr7,               new Entry("[8] SR-7", "[8] SR-7") },
+            { LocKey.ArmoryWeaponsSection,       new Entry("武器", "WEAPONS") },
+            { LocKey.ArmoryGearSection,          new Entry("补给与护甲", "SUPPLY & ARMOR") },
+            { LocKey.ArmoryItemHc50Name,         ModelName(WeaponId.HC50) },
+            { LocKey.ArmoryItemHc50Desc,         new Entry("7 发  /  大口径左轮", "7 RD  /  HEAVY REVOLVER") },
+            { LocKey.ArmoryItemKr76Name,         ModelName(WeaponId.KR76) },
+            { LocKey.ArmoryItemKr76Desc,         new Entry("30 发  /  600 RPM  /  高穿透", "30 RD  /  600 RPM  /  HIGH PEN") },
+            { LocKey.ArmoryItemMg55Name,         ModelName(WeaponId.MG55) },
+            { LocKey.ArmoryItemMg55Desc,         new Entry("75 发  /  720 RPM  /  持续压制", "75 RD  /  720 RPM  /  SUPPORT") },
+            { LocKey.ArmoryItemSr7Name,          ModelName(WeaponId.SR7) },
+            { LocKey.ArmoryItemSr7Desc,          new Entry("10 发  /  4× 与 8× 变倍", "10 RD  /  4× & 8× SCOPE") },
+            { LocKey.SlotLabelHc50,              new Entry("[2] R08", "[2] R08") },
+            { LocKey.SlotLabelKr76,              new Entry("[6] AK105", "[6] AK105") },
+            { LocKey.SlotLabelMg55,              new Entry("[7] MX68", "[7] MX68") },
+            { LocKey.SlotLabelSr7,               new Entry("[8] Mk14EBR", "[8] Mk14EBR") },
             { LocKey.FireModeToggleHintFormat,   new Entry("{0} [B]", "{0} [B]") },
             { LocKey.OpticZoomBadgeFormat,       new Entry("{0:0.0}X 瞄镜", "{0:0.0}X OPTIC") },
             { LocKey.ScopeHoldBreathPrompt,      new Entry("[Shift] 屏息稳镜", "[Shift] HOLD BREATH") },
@@ -790,7 +910,7 @@ namespace TacOps.UI
             { LocKey.MatchTimeLimitHeader,       new Entry("时间上限", "TIME LIMIT") },
             { LocKey.MatchOptionEndless,         new Entry("无尽", "ENDLESS") },
             { LocKey.MatchMinutesOptionFormat,   new Entry("{0}分", "{0}M") },
-            { LocKey.ArmoryStarterBadge,         new Entry("P45 已配备", "P45 EQUIPPED") },
+            { LocKey.ArmoryStarterBadge,         new Entry("WK-11 Viper 已配备", "WK-11 Viper EQUIPPED") },
             { LocKey.ArmoryFreeUnlockHeader,     new Entry("沙盒畅玩 · 免费解锁", "SANDBOX · FREE UNLOCK") },
             { LocKey.ArmoryUnlockAllFreeTag,     new Entry("免费", "FREE") },
             { LocKey.ScoreboardTitle,            new Entry("实时战绩榜", "LIVE SCOREBOARD") },
@@ -804,7 +924,7 @@ namespace TacOps.UI
             { LocKey.ScoreboardColKills,         new Entry("击杀", "KILLS") },
             { LocKey.ScoreboardColDeaths,        new Entry("阵亡", "DEATHS") },
             { LocKey.ScoreboardColKd,            new Entry("K/D", "K/D") },
-            { LocKey.ScoreboardColScore,         new Entry("积分", "SCORE") },
+            { LocKey.ScoreboardColScore,         new Entry("得分", "SCORE") },
             { LocKey.ScoreboardPlayerYouTag,     new Entry("你", "YOU") },
             { LocKey.ScoreboardFooterHint,       new Entry("按住 [TAB] 查看实时战绩 · 先达击杀目标或时间结束领先者获胜", "HOLD [TAB] FOR LIVE STANDINGS · FIRST TO KILL TARGET OR LEADER AT TIME WINS") },
             { LocKey.SettingsSecGeneral,         new Entry("常规与视角", "GENERAL & CAMERA") },
@@ -846,7 +966,7 @@ namespace TacOps.UI
             { LocKey.LoadoutSlotSecondaryShort,          new Entry("副武器", "SECONDARY") },
             { LocKey.LoadoutSlotPistolShort,             new Entry("手枪", "PISTOL") },
             { LocKey.LoadoutSlotEmpty,                   new Entry("空槽", "EMPTY") },
-            { LocKey.TacStanceBadge,                     new Entry("战术据枪 [N]", "TAC-STANCE [N]") },
+            { LocKey.TacStanceBadge,                     new Entry("战术据枪 [H]", "TAC-STANCE [H]") },
             { LocKey.LaserStatusOn,                      new Entry("镭射 开", "LASER ON") },
             { LocKey.LaserStatusOff,                     new Entry("镭射 关", "LASER OFF") },
             { LocKey.LaserStatusNone,                    new Entry("无镭射", "NO LASER") },
@@ -864,7 +984,7 @@ namespace TacOps.UI
             { LocKey.PickupTagHasLaser,                  new Entry("含镭射", "LASER") },
             { LocKey.PickupTagNoLaser,                   new Entry("无镭射", "NO LASER") },
             { LocKey.ArmoryItemLaserName,                new Entry("战术镭射配件", "TACTICAL LASER") },
-            { LocKey.ArmoryItemLaserDesc,                new Entry("解锁战术据枪 [N]（设置可开短按右键）· 腰射散布 -25%", "UNLOCKS TAC-STANCE [N] (OPT. TAP RMB) · -25% HIP SPREAD") },
+            { LocKey.ArmoryItemLaserDesc,                new Entry("解锁战术据枪 [H]（设置可开短按右键）· 腰射散布 -25%", "UNLOCKS TAC-STANCE [H] (OPT. TAP RMB) · -25% HIP SPREAD") },
             { LocKey.ArmoryLaserInstalledTag,            new Entry("已安装", "INSTALLED") },
             { LocKey.ArmoryLaserInstalledCheckTag,       new Entry("已安装 ✓", "INSTALLED ✓") },
             { LocKey.ArmoryLaserInstallCostFormat,       new Entry("${0} 加装至当前武器", "${0} INSTALL ON ACTIVE") },
@@ -872,7 +992,120 @@ namespace TacOps.UI
             { LocKey.ArmoryLaserNoWeaponTag,             new Entry("无可用武器", "NO WEAPON") },
             { LocKey.ArmoryFeedbackLaserInstalled,       new Entry("已加装战术镭射", "TACTICAL LASER INSTALLED") },
             { LocKey.ArmoryFeedbackLaserAlreadyInstalled,new Entry("当前武器已安装镭射", "LASER ALREADY INSTALLED") },
-            { LocKey.SettingShortRmbTacStance,           new Entry("短按右键据枪", "TAP RMB TAC-STANCE") }
+            { LocKey.SettingShortRmbTacStance,           new Entry("短按右键据枪", "TAP RMB TAC-STANCE") },
+
+            // --- Stage 1-3 Polish ---
+            { LocKey.AarTagFormat,                      new Entry("战后复盘报告 // 行动代号：{0}", "AFTER-ACTION DEBRIEF // OPERATION: {0}") },
+            { LocKey.FfaObjectiveHintFullArsenal,       new Entry("全武器自由演练 · [F] 军械库免费换枪 · [TAB] 战绩榜", "FULL ARSENAL FREE-PLAY · [F] FREE ARMORY · [TAB] SCOREBOARD") },
+            { LocKey.FfaObjectiveHintSoloPractice,      new Entry("单人靶场与破坏演练 · [F] 军械库 · [G] 手雷 · [H] 战术握枪", "SOLO RANGE & BREACH PRACTICE · [F] ARMORY · [G] FRAG · [H] TAC-STANCE") },
+            { LocKey.PauseEconomyLocked,                new Entry("经济购买模式 (竞技规则锁定)", "ECONOMY MODE (COMPETITIVE LOCK)") },
+            { LocKey.SettingDisplayMode,                new Entry("显示模式", "DISPLAY MODE") },
+            { LocKey.DisplayModeFullscreen,             new Entry("全屏独占", "FULLSCREEN") },
+            { LocKey.DisplayModeBorderless,             new Entry("无边框", "BORDERLESS") },
+            { LocKey.DisplayModeWindowed,               new Entry("窗口化", "WINDOWED") },
+            { LocKey.SettingResolution,                 new Entry("分辨率", "RESOLUTION") },
+            { LocKey.SettingsTabGeneral,                new Entry("画面 / 操控 / 音频", "GENERAL & VIDEO") },
+            { LocKey.SettingsTabKeybinds,               new Entry("键位绑定", "KEYBINDS") },
+            { LocKey.KeybindResetAll,                   new Entry("恢复默认键位", "RESET KEYBINDS") },
+            { LocKey.KeybindPressAnyKey,                new Entry("按任意键绑定 (ESC取消)...", "PRESS ANY KEY (ESC CANCEL)...") },
+            { LocKey.KeybindReload,                     new Entry("分段换弹", "RELOAD") },
+            { LocKey.KeybindLeanLeft,                   new Entry("向左探头", "LEAN LEFT") },
+            { LocKey.KeybindLeanRight,                  new Entry("向右探头", "LEAN RIGHT") },
+            { LocKey.KeybindTacStance,                  new Entry("战术握枪 (斜握)", "TACTICAL STANCE") },
+            { LocKey.KeybindFireMode,                   new Entry("切换射击模式", "FIRE MODE") },
+            { LocKey.KeybindDropWeapon,                 new Entry("丢弃当前武器", "DROP WEAPON") },
+            { LocKey.KeybindGrenade,                    new Entry("投掷破片手雷", "FRAG GRENADE") },
+            { LocKey.KeybindMelee,                      new Entry("近战打击", "MELEE BASH") },
+            { LocKey.KeybindInteract,                   new Entry("交互 / 拾取 / 军械库", "INTERACT / ARMORY") },
+            { LocKey.KeybindLaser,                      new Entry("战术镭射开关", "LASER TOGGLE") },
+            { LocKey.KeybindInspect,                    new Entry("实时战绩榜", "SCOREBOARD") },
+            { LocKey.KeybindQuickSwitch,                new Entry("切回上把枪 / 空仓拔手枪", "SWAP / EMPTY TO PISTOL") },
+            { LocKey.LoadoutArsenalHeader,              new Entry("主武器", "PRIMARY") },
+            { LocKey.LoadoutSidearmHeader,              new Entry("手枪", "SIDEARMS") },
+            { LocKey.LoadoutLaserYes,                   new Entry("原厂配装战术镭射 · 支持 [H] 战术握枪", "FACTORY RAIL LASER · [H] TAC-STANCE READY") },
+            { LocKey.LoadoutLaserNo,                    new Entry("基础导轨裸枪 · 可在 [F] 军械库加装镭射", "BARE RAIL · INSTALL LASER AT [F] ARMORY") },
+
+            // --- Overhaul v3.0 (5.8 -> 10.0) ---
+            { LocKey.MatchGameModeHeader,               new Entry("作战模式", "GAME MODE") },
+            { LocKey.GameModeFreeForAll,                new Entry("自由大乱斗", "FREE-FOR-ALL") },
+            { LocKey.GameModeKillhouseClear,            new Entry("战术清剿计时", "KILLHOUSE CLEAR") },
+            { LocKey.GameModeFfaDesc,                   new Entry("多人机自由混战 · 军械库经济购枪 · 先达击杀目标夺冠", "BOT FFA ARENA · ARMORY ECONOMY · RACE TO KILL TARGET") },
+            { LocKey.GameModeKillhouseClearDesc,        new Entry("CQB 破墙清房计时赛 · 精准爆头减秒 · 误伤人质罚时", "CQB BREACH TIME-TRIAL · HEADSHOT BONUS · NO-SHOOT HOSTAGES") },
+            { LocKey.ClearHudBadge,                     new Entry("战术清剿", "CQB CLEAR") },
+            { LocKey.ClearHostilesFormat,               new Entry("敌人  {0}/{1}", "HOSTILES {0}/{1}") },
+            { LocKey.ClearRoomsFormat,                  new Entry("扇区 {0}/{1}", "SECTORS {0}/{1}") },
+            { LocKey.ClearHostagesFormat,               new Entry("人质  {0}/{1}", "HOSTAGES {0}/{1}") },
+            { LocKey.ClearTimerFormat,                  new Entry("净用时 {0}", "NET TIME {0}") },
+            { LocKey.ClearBonusFormat,                  new Entry("战术减时 -{0:0.0}s", "BONUS -{0:0.0}s") },
+            { LocKey.ClearPenaltyFormat,                new Entry("罚时 +{0:0.0}s", "PENALTY +{0:0.0}s") },
+            { LocKey.ClearObjectiveHint,                new Entry("破墙突入清剿全部武装目标 · 严禁误伤蓝色非武装目标", "BREACH & ELIMINATE ALL HOSTILES · DO NOT HIT BLUE NO-SHOOTS") },
+            { LocKey.ClearSplitRoomClearedFormat,       new Entry("扇区肃清：{0} ({1})", "SECTOR CLEAR: {0} ({1})") },
+            { LocKey.ClearHostagePenaltyToast,          new Entry("警告：误伤非武装人质！罚时 +5.0s", "PENALTY: NON-COMBATANT HIT! +5.0s") },
+            { LocKey.ClearHostageLabel,                 new Entry("人质 / 禁射", "NO-SHOOT") },
+            { LocKey.ClearTargetLabel,                  new Entry("武装目标", "HOSTILE") },
+            { LocKey.AarVerdictClearComplete,           new Entry("清剿完成", "KILLHOUSE CLEARED") },
+            { LocKey.AarVerdictClearFailed,             new Entry("清剿中断", "RUN ABORTED") },
+            { LocKey.AarSubClearFormat,                 new Entry("净用时 {0} · 肃清 {1}/{2} 目标 · 破拆 {3} 处", "NET TIME {0} · {1}/{2} HOSTILES · {3} BREACHES") },
+            { LocKey.AarClearNetTimeCap,                new Entry("最终净用时", "NET CLEAR TIME") },
+            { LocKey.AarClearRawTimeCap,                new Entry("原始用时", "RAW TIME") },
+            { LocKey.AarClearBonusCap,                  new Entry("精准减时", "TIME BONUS") },
+            { LocKey.AarClearPenaltyCap,                new Entry("误伤罚时", "PENALTIES") },
+            { LocKey.AarClearBreachesCap,               new Entry("破墙/破门", "BREACHES") },
+            { LocKey.AarClearHostagesCap,               new Entry("人质安全", "HOSTAGES SAFE") },
+            { LocKey.BestClearTimeCap,                  new Entry("最快清剿", "BEST CLEAR") },
+            { LocKey.BestClearGradeCap,                 new Entry("清剿评级", "CLEAR GRADE") },
+            { LocKey.AarVerdictFfaDraw,                 new Entry("平局收场", "MATCH DRAW") },
+            { LocKey.AarSubFfaDrawFormat,               new Entry("时间结束 // 榜首平分 ({0} 击杀) · 未决胜负", "TIME UP // TIED AT TOP ({0} KILLS) · DRAW") },
+            { LocKey.LoadoutBtnSave,                    new Entry("保存配置", "SAVE LOADOUT") },
+            { LocKey.LoadoutBtnDeployNow,               new Entry("立即部署", "DEPLOY NOW") },
+            { LocKey.LoadoutPreviewHint,                new Entry("拖动旋转 3D 预览 · 实时切换配件", "DRAG TO ROTATE 3D PREVIEW · LIVE ATTACHMENTS") },
+            { LocKey.LoadoutAttachmentsHeader,          new Entry("配件", "WEAPON ATTACHMENTS") },
+            { LocKey.AttachSlotOptic,                   new Entry("瞄具", "OPTIC") },
+            { LocKey.AttachSlotMuzzle,                  new Entry("枪口", "MUZZLE") },
+            { LocKey.AttachSlotUnderbarrel,             new Entry("下挂", "UNDERBARREL") },
+            { LocKey.AttachOpticDefault,                new Entry("原厂标配", "FACTORY") },
+            { LocKey.AttachOpticIron,                   new Entry("机械瞄具", "IRON SIGHTS") },
+            { LocKey.AttachOpticMicroReflex,            new Entry("微型反射红点", "MICRO REFLEX") },
+            { LocKey.AttachOpticHolo,                   new Entry("战术全息镜", "TACTICAL HOLO") },
+            { LocKey.AttachOpticPrism,                  new Entry("1.72x 棱镜镜", "1.72x PRISM") },
+            { LocKey.AttachMuzzleStandard,              new Entry("标准枪口", "STANDARD") },
+            { LocKey.AttachMuzzleSuppressor,            new Entry("战术消音器", "SUPPRESSOR") },
+            { LocKey.AttachMuzzleCompensator,           new Entry("制退补偿器", "COMPENSATOR") },
+            { LocKey.AttachUnderbarrelNone,             new Entry("无下挂", "NONE") },
+            { LocKey.AttachUnderbarrelGrip,             new Entry("垂直握把", "VERTICAL GRIP") },
+            { LocKey.AttachUnderbarrelLaser,            new Entry("战术镭射", "TACTICAL LASER") },
+            { LocKey.AttachStatRecoil,                  new Entry("后坐控制", "RECOIL CTRL") },
+            { LocKey.AttachStatSpread,                  new Entry("射击精度", "ACCURACY") },
+            { LocKey.AttachStatAdsSpeed,                new Entry("开镜速度", "ADS SPEED") },
+            { LocKey.AttachStatStealth,                 new Entry("声纹隐蔽", "STEALTH") },
+            { LocKey.SuppressedBadge,                   new Entry("消音", "SUPPRESSED") },
+            { LocKey.SettingAmbienceVol,                new Entry("环境音量", "AMBIENCE VOLUME") },
+            { LocKey.PillOn,                            new Entry("开", "ON") },
+            { LocKey.PillOff,                           new Entry("关", "OFF") },
+            { LocKey.PillHold,                          new Entry("按住", "HOLD") },
+            { LocKey.PillToggle,                        new Entry("切换", "TOGGLE") },
+            { LocKey.KeybindSectionCore,                new Entry("基础移动与战斗", "CORE MOVEMENT & COMBAT") },
+            { LocKey.KeybindSectionTactical,            new Entry("战术动作与装备", "TACTICAL ACTIONS & GEAR") },
+            { LocKey.KeybindMoveForward,                new Entry("向前移动", "MOVE FORWARD") },
+            { LocKey.KeybindMoveBack,                   new Entry("向后移动", "MOVE BACK") },
+            { LocKey.KeybindMoveLeft,                   new Entry("向左平移", "STRAFE LEFT") },
+            { LocKey.KeybindMoveRight,                  new Entry("向右平移", "STRAFE RIGHT") },
+            { LocKey.KeybindSprint,                     new Entry("冲刺 / 横移侧闪", "SPRINT / SIDESTEP") },
+            { LocKey.KeybindCrouch,                     new Entry("蹲伏 / 滑铲 / 落地接滑", "CROUCH / SLIDE / LANDING SLIDE") },
+            { LocKey.KeybindJump,                       new Entry("跳跃 / 翻越 / 蹬墙 / 撑箱侧跳", "JUMP / VAULT / WALL KICK / SIDE VAULT") },
+            { LocKey.KeybindSlot1,                      new Entry("主武器槽位", "PRIMARY SLOT") },
+            { LocKey.KeybindSlot2,                      new Entry("副武器槽位", "SECONDARY SLOT") },
+            { LocKey.KeybindSlot3,                      new Entry("手枪槽位", "SIDEARM SLOT") },
+            { LocKey.KeybindFire,                       new Entry("开火", "FIRE") },
+            { LocKey.KeybindAim,                        new Entry("瞄准 (ADS)", "AIM (ADS)") },
+            { LocKey.ControlsOverlayTitle,              new Entry("操作键位一览", "CONTROLS REFERENCE") },
+            { LocKey.ControlsOverlayHint,               new Entry("[WASD] 移动 · [Shift] 冲刺 · [Ctrl/C] 蹲铲 · [Space] 跳越 · [1-3] 切枪 · [Q/E] 探头 · [H] 据枪 · [G] 雷 · [V] 近战 · [F] 军械库", "[WASD] MOVE · [Shift] SPRINT · [Ctrl/C] CROUCH · [Space] JUMP · [1-3] SLOTS · [Q/E] LEAN · [H] TAC · [G] FRAG · [V] MELEE · [F] ARMORY") },
+            { LocKey.BtnControlsGuide,                  new Entry("键位说明", "CONTROLS") },
+            { LocKey.ControlsOverlayClose,              new Entry("关闭 [F1/ESC]", "CLOSE [F1/ESC]") },
+            { LocKey.LoadoutActiveKitFormat,            new Entry("当前配装：[1] {0}  ·  [3] {1}  ·  手雷 ×2", "ACTIVE KIT: [1] {0}  ·  [3] {1}  ·  FRAGS x2") },
+            { LocKey.ClearParSummaryFormat,             new Entry("评级标准：S < {0:0}s  ·  A < {1:0}s  ·  B < {2:0}s\n爆头 -1.5s  ·  破墙清房 -1.0s  ·  误伤人质 +5.0s\n全配装出击：使用武器配装中定制的主副武器与配件", "PAR TARGETS: S < {0:0}s  ·  A < {1:0}s  ·  B < {2:0}s\nHEADSHOT -1.5s  ·  BREACH -1.0s  ·  NO-SHOOT +5.0s\nFULL KIT DEPLOY: USES YOUR CUSTOM LOADOUT & ATTACHMENTS") },
+            { LocKey.ArmoryWaypointLabel,               new Entry("军械库", "ARMORY") },
+            { LocKey.ArmoryPausedBadge,                 new Entry("已暂停", "TACTICAL PAUSE ACTIVE") }
         };
 
         private static GameLanguage s_CurrentLanguage = GameLanguage.ZhCn;
@@ -964,6 +1197,48 @@ namespace TacOps.UI
             }
         }
 
+        public static string GetGameModeName(GameModeType mode)
+        {
+            return mode == GameModeType.KillhouseClear
+                ? Get(LocKey.GameModeKillhouseClear)
+                : Get(LocKey.GameModeFreeForAll);
+        }
+
+        public static string GetOpticAttachmentName(OpticAttachment optic)
+        {
+            switch (optic)
+            {
+                case OpticAttachment.IronSights:   return Get(LocKey.AttachOpticIron);
+                case OpticAttachment.MicroReflex:  return Get(LocKey.AttachOpticMicroReflex);
+                case OpticAttachment.TacticalHolo: return Get(LocKey.AttachOpticHolo);
+                case OpticAttachment.Prism172x:    return Get(LocKey.AttachOpticPrism);
+                case OpticAttachment.Default:
+                default:                           return Get(LocKey.AttachOpticDefault);
+            }
+        }
+
+        public static string GetMuzzleAttachmentName(MuzzleAttachment muzzle)
+        {
+            switch (muzzle)
+            {
+                case MuzzleAttachment.Suppressor:  return Get(LocKey.AttachMuzzleSuppressor);
+                case MuzzleAttachment.Compensator: return Get(LocKey.AttachMuzzleCompensator);
+                case MuzzleAttachment.Standard:
+                default:                           return Get(LocKey.AttachMuzzleStandard);
+            }
+        }
+
+        public static string GetUnderbarrelAttachmentName(UnderbarrelAttachment underbarrel)
+        {
+            switch (underbarrel)
+            {
+                case UnderbarrelAttachment.VerticalGrip:  return Get(LocKey.AttachUnderbarrelGrip);
+                case UnderbarrelAttachment.TacticalLaser: return Get(LocKey.AttachUnderbarrelLaser);
+                case UnderbarrelAttachment.None:
+                default:                                  return Get(LocKey.AttachUnderbarrelNone);
+            }
+        }
+
         public static string GetArmoryFeedback(string feedbackKey, out bool isSuccess)
         {
             if (string.Equals(feedbackKey, "armory_laser_installed", StringComparison.OrdinalIgnoreCase))
@@ -1008,21 +1283,8 @@ namespace TacOps.UI
             }
         }
 
-        public static string GetWeaponShortCode(WeaponId weaponId)
-        {
-            switch (weaponId)
-            {
-                case WeaponId.M1911: return "P45";
-                case WeaponId.HC50:  return "HC-50";
-                case WeaponId.MP7:   return "PDW-7";
-                case WeaponId.M870:  return "B12";
-                case WeaponId.M4A1:  return "VX-4";
-                case WeaponId.KR76:  return "KR-76";
-                case WeaponId.MG55:  return "MG-55";
-                case WeaponId.SR7:   return "SR-7";
-                default:             return "—";
-            }
-        }
+        public static string GetWeaponShortCode(WeaponId weaponId) =>
+            TacOpsWeaponPresets.GetShortTag(weaponId);
 
         public static string GetWeaponName(WeaponId weaponId, string fallbackRaw = null)
         {
@@ -1031,6 +1293,8 @@ namespace TacOps.UI
                 case WeaponId.M4A1:    return Get(LocKey.WeaponM4A1Name);
                 case WeaponId.MP7:     return Get(LocKey.WeaponMP7Name);
                 case WeaponId.M1911:   return Get(LocKey.WeaponM1911Name);
+                case WeaponId.Oryx:
+                case WeaponId.Chigurh: return TacOpsWeaponPresets.GetCleanDisplayName(weaponId);
                 case WeaponId.M870:    return Get(LocKey.WeaponM870Name);
                 case WeaponId.HC50:    return Get(LocKey.WeaponHc50Name);
                 case WeaponId.KR76:    return Get(LocKey.WeaponKr76Name);
@@ -1262,7 +1526,10 @@ namespace TacOps.UI
                 CollectNonAsciiChars(kvp.Value.En, unique);
             }
 
-            // Include degree sign and common tactical punctuation used in formatted HUD strings (e.g. bearing 000°, FOV 78°)
+            // Include optic badge & loadout helper CJK characters plus tactical punctuation (°, ·, ×, —)
+            CollectNonAsciiChars(
+                "氚光机械瞄具微型红点开放反射消音霰弹鬼环全息圈中距棱镜重甲宽窗双渲光学狙击已装",
+                unique);
             unique.Add('\u00B0'); // °
             unique.Add('\u00B7'); // ·
             unique.Add('\u00D7'); // ×

@@ -2,6 +2,7 @@ using UnityEngine;
 using TacOps.Audio;
 using TacOps.Contracts;
 using TacOps.VFX;
+using TacOps.Weapons;
 
 namespace TacOps.Player
 {
@@ -15,7 +16,8 @@ namespace TacOps.Player
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(CharacterController))]
-    public sealed class TacOpsPlayerMotor : MonoBehaviour, IDamageable
+    [DefaultExecutionOrder(-100)]
+    public sealed partial class TacOpsPlayerMotor : MonoBehaviour, IDamageable
     {
         [Header("Scene Wiring")]
         [SerializeField] private CharacterController controller;
@@ -192,6 +194,7 @@ namespace TacOps.Player
         public float TacStanceBlend => _tacStanceBlend;
         public bool HasReadyInteractable => _currentInteractable != null;
         public float LeanNormalized => _leanCurrent;
+        public Vector3 PeekOffset => transform.right * (_leanCurrent * maxLeanOffset);
         public float StaminaNormalized => _tacSprintStamina;
         public float BobPhase => _bobPhase;
         public float PlanarSpeed => _planarVelocity.magnitude;
@@ -248,6 +251,73 @@ namespace TacOps.Player
             ConfigureCapsuleImmediate(standCapsuleHeight);
             gameObject.layer = TacOpsLayers.Player;
             gameObject.tag = TacOpsLayers.TagPlayer;
+            EnsureFirstPersonShadowBodyProxy();
+        }
+
+        private GameObject _shadowBodyProxyRoot;
+
+        private void EnsureFirstPersonShadowBodyProxy()
+        {
+            if (_shadowBodyProxyRoot != null)
+            {
+                return;
+            }
+
+            Transform existing = transform.Find("PlayerShadowBodyProxy");
+            if (existing != null)
+            {
+                _shadowBodyProxyRoot = existing.gameObject;
+                // Enforce ShadowsOnly on all proxy parts (including legacy FP_BootL/FP_BootR) so zero floating cube feet appear when looking down.
+                Renderer[] existingRenderers = _shadowBodyProxyRoot.GetComponentsInChildren<Renderer>(true);
+                for (int i = 0; i < existingRenderers.Length; i++)
+                {
+                    if (existingRenderers[i] != null)
+                    {
+                        existingRenderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+                        existingRenderers[i].receiveShadows = false;
+                    }
+                }
+                return;
+            }
+
+            _shadowBodyProxyRoot = new GameObject("PlayerShadowBodyProxy");
+            _shadowBodyProxyRoot.transform.SetParent(transform, false);
+            _shadowBodyProxyRoot.transform.localPosition = Vector3.zero;
+            _shadowBodyProxyRoot.transform.localRotation = Quaternion.identity;
+
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material bootMat = new Material(lit) { name = "TacOps_PlayerBootMat" };
+            Color bootCol = new Color(0.14f, 0.13f, 0.12f, 1f);
+            bootMat.color = bootCol;
+            if (bootMat.HasProperty("_BaseColor")) bootMat.SetColor("_BaseColor", bootCol);
+            if (bootMat.HasProperty("_Smoothness")) bootMat.SetFloat("_Smoothness", 0.25f);
+
+            void AddShadowPart(string partName, PrimitiveType type, Vector3 localPos, Vector3 localScale, bool shadowOnly)
+            {
+                GameObject part = GameObject.CreatePrimitive(type);
+                part.name = partName;
+                Destroy(part.GetComponent<Collider>());
+                part.transform.SetParent(_shadowBodyProxyRoot.transform, false);
+                part.transform.localPosition = localPos;
+                part.transform.localScale = localScale;
+                part.layer = TacOpsLayers.Default;
+                Renderer r = part.GetComponent<Renderer>();
+                r.sharedMaterial = bootMat;
+                r.shadowCastingMode = shadowOnly
+                    ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly
+                    : UnityEngine.Rendering.ShadowCastingMode.On;
+                r.receiveShadows = !shadowOnly;
+            }
+
+            // Full tactical operator shadow silhouette (ShadowsOnly so it never occludes camera view!)
+            AddShadowPart("Shadow_Torso", PrimitiveType.Capsule, new Vector3(0f, 1.12f, -0.04f), new Vector3(0.42f, 0.34f, 0.28f), shadowOnly: true);
+            AddShadowPart("Shadow_Head",  PrimitiveType.Sphere,  new Vector3(0f, 1.66f, -0.04f), new Vector3(0.24f, 0.26f, 0.26f), shadowOnly: true);
+            AddShadowPart("Shadow_LegL",  PrimitiveType.Capsule, new Vector3(-0.12f, 0.48f, -0.04f), new Vector3(0.15f, 0.42f, 0.16f), shadowOnly: true);
+            AddShadowPart("Shadow_LegR",  PrimitiveType.Capsule, new Vector3( 0.12f, 0.48f, -0.04f), new Vector3(0.15f, 0.42f, 0.16f), shadowOnly: true);
+
+            // Grounded tactical boots cast crisp shadows only (never visible cube meshes when looking down)
+            AddShadowPart("FP_BootL", PrimitiveType.Cube, new Vector3(-0.13f, 0.06f, 0.02f), new Vector3(0.11f, 0.11f, 0.24f), shadowOnly: true);
+            AddShadowPart("FP_BootR", PrimitiveType.Cube, new Vector3( 0.13f, 0.06f, 0.02f), new Vector3(0.11f, 0.11f, 0.24f), shadowOnly: true);
         }
 
         private void OnEnable()
@@ -434,6 +504,7 @@ namespace TacOps.Player
                 controller.enabled = true;
             }
 
+            ResetTraversal();
             _planarVelocity = Vector3.zero;
             _verticalVelocity = 0f;
             _isGrounded = true;
@@ -603,6 +674,7 @@ namespace TacOps.Player
             if (killed)
             {
                 _isAlive = false;
+                ResetTraversal();
                 _isSprinting = false;
                 _isTacSprinting = false;
                 _isSliding = false;
@@ -635,6 +707,7 @@ namespace TacOps.Player
 
         private void UpdateTimers(float dt)
         {
+            TickTraversalInput(dt);
             if (_slideCooldownTimer > 0f) _slideCooldownTimer = Mathf.Max(0f, _slideCooldownTimer - dt);
             if (_vaultCooldownTimer > 0f) _vaultCooldownTimer = Mathf.Max(0f, _vaultCooldownTimer - dt);
             if (_sprintSuppressTimer > 0f) _sprintSuppressTimer = Mathf.Max(0f, _sprintSuppressTimer - dt);
@@ -667,6 +740,7 @@ namespace TacOps.Player
                 _slideConsumedCrouchHold = false;
             }
 
+            if (sprintPressed && TrySideStep(moveInput)) sprintPressed = false;
             if (sprintPressed)
             {
                 bool isDoubleTap = (Time.time - _lastSprintTapTime) <= 0.32f;
@@ -685,6 +759,7 @@ namespace TacOps.Player
             }
 
             bool movingForward = moveInput.y > 0.55f;
+            CheckCounterStep(moveInput, wishDir);
 
             // Automatically stand back up the instant overhead headroom clears after an obstructed slide or crouch release
             if (_pendingAutoStandAfterSlide && !_isSliding)
@@ -702,7 +777,8 @@ namespace TacOps.Player
             }
 
             // --- Crouch (Hold by default, optional Toggle) & Tactical Slide ---
-            if (crouchPressed && _isGrounded)
+            bool landingSlide = crouchPressed && _isGrounded && _groundGrace > 0f && BeginLandingSlide(moveInput.x);
+            if (crouchPressed && _isGrounded && !landingSlide)
             {
                 if (_isSliding)
                 {
@@ -715,7 +791,7 @@ namespace TacOps.Player
                 }
                 else if ((_isSprinting || _isTacSprinting || (sprintHeld && movingForward))
                     && _planarVelocity.magnitude >= slideMinTriggerSpeed
-                    && _slideCooldownTimer <= 0f)
+                    && _slideCooldownTimer <= 0f && _brakeTime <= 0f)
                 {
                     // Consumes the Ctrl/Crouch press exclusively to launch Slide (never latches _isCrouching)
                     _slideConsumedCrouchHold = true;
@@ -795,7 +871,7 @@ namespace TacOps.Player
             }
             else
             {
-                bool canSprint = sprintHeld
+                bool canSprint = sprintHeld && !IsSideStepping
                     && movingForward
                     && _isGrounded
                     && !_isCrouching
@@ -853,8 +929,9 @@ namespace TacOps.Player
                 }
             }
 
-            // --- Waist-High Obstacle Vault / Mantle (0.55m-1.35m barriers, crates, 1F windowsills, sandbags) ---
-            if (_jumpBufferTimer > 0f && _vaultCooldownTimer <= 0f && (_isGrounded || _timeSinceGrounded <= 0.35f))
+            // A jump near a tall face redirects a slide or a jump. Low ledges keep the vault action.
+            if (_jumpBufferTimer > 0f && !_pushSpent) TryWallPush(wishDir);
+            if (_jumpBufferTimer > 0f && !_pushSpent && _vaultCooldownTimer <= 0f && (_isGrounded || _timeSinceGrounded <= 0.35f))
             {
                 if (TryStartVault(wishDir, moveInput))
                 {
@@ -869,15 +946,10 @@ namespace TacOps.Player
                 bool launchedFromSlide = false;
                 if (_isSliding)
                 {
-                    // Jump-cancelable Tactical Slide stands up cleanly (ceiling-safe) & preserves athletic forward pop!
                     launchedFromSlide = true;
-                    float preCancelSpeed = _planarVelocity.magnitude;
+                    float speed = Mathf.Min(_planarVelocity.magnitude * .96f, tacSprintSpeed * 1.18f);
                     ExitSlideToStand(stopAudioEarly: true, isJumpCancel: true);
-                    float boostSpeed = Mathf.Clamp(
-                        Mathf.Max(preCancelSpeed * 0.96f, sprintSpeed * 1.12f),
-                        sprintSpeed * 1.12f,
-                        tacSprintSpeed * 1.18f);
-                    _planarVelocity = (_slideDirection * boostSpeed) + (transform.right * (moveInput.x * 1.25f));
+                    _planarVelocity = _slideDirection * speed;
                 }
                 else if (_isCrouching && HasStandingCeilingClearance())
                 {
@@ -888,6 +960,8 @@ namespace TacOps.Player
 
                 if (!_isCrouching || HasStandingCeilingClearance())
                 {
+                    _brakeTime = _groundGrace = _plantGrace = 0f;
+                    _isSprinting = _isTacSprinting = false;
                     _verticalVelocity = Mathf.Sqrt(2f * Mathf.Abs(gravity) * jumpHeight);
                     _isGrounded = false;
                     _slideJumpMomentumActive = launchedFromSlide;
@@ -912,9 +986,7 @@ namespace TacOps.Player
                 float speedFactor = EvaluateSlideSpeedFactor(t);
                 float currentSlideSpeed = Mathf.Lerp(slideEndSpeed, _activeSlideStartSpeed, speedFactor);
 
-                // Smooth lateral carve steering during slide without breaking committed slide vector
-                Vector3 steer = transform.right * (moveInput.x * 1.75f);
-                _planarVelocity = (_slideDirection * currentSlideSpeed) + steer * Mathf.Lerp(0.30f, 1.0f, speedFactor);
+                _planarVelocity = CarveSlide(moveInput, currentSlideSpeed, speedFactor, dt);
 
                 // Periodic low ground dust / spark scuff bursts while gliding fast
                 _slideScuffTimer -= dt;
@@ -929,44 +1001,9 @@ namespace TacOps.Player
                     ExitSlideToStand(stopAudioEarly: !_isGrounded, isJumpCancel: false);
                 }
             }
-            else
+            else if (!DriveSideStep(dt))
             {
-                float targetMaxSpeed = ComputeTargetMoveSpeed();
-                Vector3 targetPlanar = wishDir * targetMaxSpeed;
-                float accelRate;
-                if (_isGrounded)
-                {
-                    _slideJumpMomentumActive = false;
-                    accelRate = wishDir.sqrMagnitude > 0.001f ? groundAcceleration : groundDeceleration;
-                }
-                else
-                {
-                    float currentSpeed = _planarVelocity.magnitude;
-                    bool preservingSlideHop = _slideJumpMomentumActive
-                        && wishDir.sqrMagnitude > 0.01f
-                        && currentSpeed > targetMaxSpeed + 0.35f
-                        && Vector3.Dot(_planarVelocity / Mathf.Max(0.001f, currentSpeed), wishDir.normalized) > 0.35f;
-
-                    if (preservingSlideHop)
-                    {
-                        // Gentle air drag preserves athletic slide-jump cancel carry while still letting player steer
-                        Vector3 steeredTarget = wishDir.normalized * currentSpeed;
-                        float steerBlend = 1f - Mathf.Exp(-2.4f * dt);
-                        _planarVelocity = Vector3.Lerp(_planarVelocity, steeredTarget, steerBlend);
-                        accelRate = 1.45f;
-                    }
-                    else
-                    {
-                        accelRate = wishDir.sqrMagnitude > 0.001f ? airAcceleration : 1.5f;
-                    }
-                }
-
-                float blend = 1f - Mathf.Exp(-accelRate * dt);
-                _planarVelocity = Vector3.Lerp(_planarVelocity, targetPlanar, blend);
-                if (wishDir.sqrMagnitude < 0.0001f && _planarVelocity.sqrMagnitude < 0.002f)
-                {
-                    _planarVelocity = Vector3.zero;
-                }
+                IntegrateLocomotion(wishDir, dt);
             }
 
             // --- Vertical Velocity & CharacterController Move ---
@@ -994,6 +1031,13 @@ namespace TacOps.Player
 
             _wasGrounded = _isGrounded;
             _isGrounded = controller.isGrounded || (flags & CollisionFlags.Below) != 0;
+            if ((flags & CollisionFlags.Sides) != 0 && !_isSliding && (!_wasGrounded || IsSideStepping))
+            {
+                _stepRemaining = 0f;
+                // Do not store velocity into a wall and convert it to free speed at touchdown.
+                Vector3 actual = Vector3.ProjectOnPlane(transform.position - prevPosition, Vector3.up) / dt;
+                _planarVelocity = Vector3.ClampMagnitude(actual, _planarVelocity.magnitude);
+            }
 
             if (_isSliding)
             {
@@ -1008,10 +1052,12 @@ namespace TacOps.Player
 
             if (_isGrounded)
             {
+                if (!_wasGrounded) ResolveLanding(moveInput);
                 if (!_wasGrounded && _peakFallSpeed > 2.2f)
                 {
-                    cameraRig?.TriggerLandingDip(_peakFallSpeed);
-                    float landVol = Mathf.Clamp01(0.45f + (_peakFallSpeed / 14f) * 0.55f);
+                    float cushion = _isSliding ? .32f : HasSoftLanding ? .48f : 1f;
+                    cameraRig?.TriggerLandingDip(_peakFallSpeed, cushion);
+                    float landVol = Mathf.Clamp01(0.45f + (_peakFallSpeed / 14f) * 0.55f) * Mathf.Lerp(.68f, 1f, cushion);
                     TacOpsServices.Audio?.PlayOneShot(
                         SoundEventId.Land,
                         transform.position,
@@ -1175,6 +1221,7 @@ namespace TacOps.Player
                 ExitSlideToStand(stopAudioEarly: true, isJumpCancel: true);
             }
 
+            _brakeTime = _plantGrace = _landBuffer = _groundGrace = 0f;
             _isVaulting = true;
             _isCrouching = false;
             _pendingAutoStandAfterSlide = false;
@@ -1261,6 +1308,8 @@ namespace TacOps.Player
                 return;
             }
 
+            if (TryVaultPush(t)) return;
+            if (t >= 1f) _jumpBufferTimer = 0f;
             if (t >= 1f)
             {
                 FinishVault(aborted: false);
@@ -1293,7 +1342,7 @@ namespace TacOps.Player
                 QueryTriggerInteraction.Ignore);
         }
 
-        private void StartTacticalSlide(float strafeInputX = 0f)
+        private void StartTacticalSlide(float strafeInputX = 0f, float carriedSpeed = 0f)
         {
             bool wasTacSprinting = _isTacSprinting;
             _isSliding = true;
@@ -1319,7 +1368,8 @@ namespace TacOps.Player
             Vector3 dir = _planarVelocity;
             dir.y = 0f;
             _slideDirection = dir.sqrMagnitude > 0.01f ? dir.normalized : transform.forward;
-            _activeSlideStartSpeed = wasTacSprinting ? slideTacSprintInitialSpeed : slideInitialSpeed;
+            _activeSlideStartSpeed = carriedSpeed > 0f ? carriedSpeed :
+                (wasTacSprinting ? slideTacSprintInitialSpeed : slideInitialSpeed);
             _planarVelocity = _slideDirection * _activeSlideStartSpeed;
 
             // Crisp opening knee-pad ground scuff / spark burst
@@ -1529,7 +1579,26 @@ namespace TacOps.Player
 
         private void PlaySurfaceFootstep(float planarSpeed)
         {
-            SoundEventId clipId = ResolveFootstepSurfaceEvent();
+            SurfaceType surface = ResolveFootstepSurfaceType();
+            SoundEventId clipId;
+            float pitchBias = 1.0f;
+            switch (surface)
+            {
+                case SurfaceType.Metal:
+                    clipId = SoundEventId.FootstepMetal;
+                    break;
+                case SurfaceType.Dirt:
+                    clipId = SoundEventId.FootstepDirt;
+                    break;
+                case SurfaceType.Wood:
+                    clipId = SoundEventId.FootstepConcrete;
+                    pitchBias = 0.78f;
+                    break;
+                default:
+                    clipId = SoundEventId.FootstepConcrete;
+                    break;
+            }
+
             float speedNorm = Mathf.Clamp01(planarSpeed / sprintSpeed);
             float volume = _isCrouching
                 ? 0.28f
@@ -1543,18 +1612,7 @@ namespace TacOps.Player
                 clipId,
                 transform.position,
                 volume,
-                Random.Range(0.93f, 1.07f));
-        }
-
-        private SoundEventId ResolveFootstepSurfaceEvent()
-        {
-            SurfaceType surface = ResolveFootstepSurfaceType();
-            switch (surface)
-            {
-                case SurfaceType.Metal: return SoundEventId.FootstepMetal;
-                case SurfaceType.Dirt:  return SoundEventId.FootstepDirt;
-                default:                return SoundEventId.FootstepConcrete;
-            }
+                Random.Range(0.93f, 1.07f) * pitchBias);
         }
 
         private SurfaceType ResolveFootstepSurfaceType()
@@ -1568,11 +1626,14 @@ namespace TacOps.Player
                 TacOpsLayers.WorldGeometryMask,
                 QueryTriggerInteraction.Ignore))
             {
-                string surfaceName = hit.collider.name;
+                string parentName = hit.collider.transform.parent != null ? hit.collider.transform.parent.name : string.Empty;
+                string surfaceName = string.IsNullOrEmpty(parentName)
+                    ? hit.collider.name
+                    : $"{hit.collider.name}_{parentName}";
                 Renderer rend = hit.collider.GetComponent<Renderer>();
                 string matName = rend != null && rend.sharedMaterial != null ? rend.sharedMaterial.name : string.Empty;
 
-                if (ContainsAnyIgnoreCase(surfaceName, matName, "metal", "steel", "catwalk", "container", "grate", "stair", "iron"))
+                if (ContainsAnyIgnoreCase(surfaceName, matName, "metal", "steel", "catwalk", "container", "grate", "stair", "iron", "gantry", "tower", "deck"))
                 {
                     return SurfaceType.Metal;
                 }
@@ -1604,41 +1665,34 @@ namespace TacOps.Player
 
             // Q/E Tactical Lean (auto-neutralized during sprint/tac-sprint/slide/vault)
             float rawLeanInput = 0f;
-            if (playerInput != null && !_isSprinting && !_isTacSprinting && !_isSliding && !_isVaulting)
+            if (playerInput != null && !_isSprinting && !_isTacSprinting && !_isSliding && !_isVaulting && !IsSideStepping)
             {
                 if (playerInput.LeanLeftHeld) rawLeanInput -= 1f;
                 if (playerInput.LeanRightHeld) rawLeanInput += 1f;
             }
 
-            float safeLeanTarget = rawLeanInput;
-            if (Mathf.Abs(rawLeanInput) > 0.01f)
+            float response = leanSmoothSpeed * (Mathf.Abs(rawLeanInput) < .01f ? 2.65f : 1.78f);
+            _leanCurrent = Mathf.Lerp(_leanCurrent, rawLeanInput, 1f - Mathf.Exp(-response * dt));
+            // Clamp after interpolation, even while moving back into cover.
+            if (Mathf.Abs(_leanCurrent) > .001f)
             {
-                Vector3 eyeCenter = transform.position + Vector3.up * targetEye;
-                Vector3 leanDir = transform.right * Mathf.Sign(rawLeanInput);
-                float castDist = maxLeanOffset + 0.10f;
-
-                if (Physics.SphereCast(
-                    eyeCenter,
-                    leanSphereCastRadius,
-                    leanDir,
-                    out RaycastHit wallHit,
-                    castDist,
-                    TacOpsLayers.WorldGeometryMask,
-                    QueryTriggerInteraction.Ignore))
+                float eye = cameraRig.CurrentEyeLocalY;
+                Vector3 eyeCenter = transform.position + Vector3.up * (eye > .25f ? eye : targetEye);
+                float side = Mathf.Sign(_leanCurrent);
+                if (Physics.SphereCast(eyeCenter, leanSphereCastRadius, transform.right * side,
+                    out RaycastHit wallHit, maxLeanOffset + .08f, TraverseMask, QueryTriggerInteraction.Ignore))
                 {
-                    float allowedOffset = Mathf.Max(0f, wallHit.distance - 0.08f);
-                    safeLeanTarget = Mathf.Sign(rawLeanInput) * Mathf.Clamp01(allowedOffset / maxLeanOffset);
+                    float limit = Mathf.Max(0f, wallHit.distance - .055f) / Mathf.Max(.01f, maxLeanOffset);
+                    _leanCurrent = side * Mathf.Min(Mathf.Abs(_leanCurrent), limit);
                 }
             }
-
-            float leanLerp = 1f - Mathf.Exp(-leanSmoothSpeed * dt);
-            _leanCurrent = Mathf.Lerp(_leanCurrent, safeLeanTarget, leanLerp);
+            else _leanCurrent = 0f;
 
             // Camera roll composition: lean roll + strafe roll + slide roll
             float lateralLocalSpeed = Vector3.Dot(_planarVelocity, transform.right);
             float strafeNorm = Mathf.Clamp(lateralLocalSpeed / Mathf.Max(1f, walkSpeed), -1f, 1f);
             float strafeRoll = -strafeNorm * maxStrafeRollDegrees * (1f - _adsBlend * 0.65f);
-            float leanRoll = -_leanCurrent * maxLeanRollDegrees;
+            float leanRoll = -_leanCurrent * maxLeanRollDegrees * (1f - .32f * _adsBlend);
             float slideRoll = 0f;
             float slideFovWeight = 0f;
             if (_isSliding)
@@ -1660,7 +1714,7 @@ namespace TacOps.Player
                 vaultRoll = _vaultRollSign * vaultCameraRollDegrees * arch;
                 vaultEyeOffset = -vaultCameraDipMeters * arch;
             }
-            float totalRoll = leanRoll + strafeRoll + slideRoll + vaultRoll;
+            float totalRoll = leanRoll + strafeRoll + slideRoll + vaultRoll + TakeoffRoll() + SideStepRoll();
 
             // Movement headbob attenuated 85% while ADS
             Vector3 bobOffset = Vector3.zero;
@@ -1701,13 +1755,28 @@ namespace TacOps.Player
                 ? cameraRig.MainCamera.transform
                 : transform;
 
-            if (Physics.Raycast(
+            float queryRange = Mathf.Max(interactRange, 3.1f);
+            bool hitFound = Physics.Raycast(
                 eye.position,
                 eye.forward,
                 out RaycastHit hit,
-                Mathf.Max(interactRange, 3.0f),
+                queryRange,
                 TacOpsLayers.InteractQueryMask,
-                QueryTriggerInteraction.Collide))
+                QueryTriggerInteraction.Collide);
+
+            if (!hitFound)
+            {
+                hitFound = Physics.SphereCast(
+                    eye.position,
+                    0.26f,
+                    eye.forward,
+                    out hit,
+                    queryRange,
+                    TacOpsLayers.InteractQueryMask,
+                    QueryTriggerInteraction.Collide);
+            }
+
+            if (hitFound)
             {
                 IInteractable candidate = hit.collider.GetComponent<IInteractable>()
                     ?? hit.collider.GetComponentInParent<IInteractable>();
@@ -1719,6 +1788,9 @@ namespace TacOps.Player
 
                     if (playerInput != null && playerInput.InteractPressedThisFrame)
                     {
+                        // Cancel any active reload cleanly so pressing [F] at an Armory terminal or interactable NEVER gets blocked mid-reload.
+                        TacOpsWeaponController weaponCtrl = TacOpsWeaponController.Instance ?? GetComponent<TacOpsWeaponController>();
+                        weaponCtrl?.CancelReloadForInteraction();
                         candidate.Interact(gameObject);
                     }
                 }
@@ -1785,6 +1857,11 @@ namespace TacOps.Player
         private void HandleGameStateChanged(GameState previous, GameState next)
         {
             _currentGameState = next;
+            if (next != GameState.Playing)
+            {
+                _jumpBufferTimer = _plantGrace = _landBuffer = _groundGrace = _brakeTime = 0f;
+                if (next != GameState.Paused) ResetTraversal();
+            }
         }
 
         private void HandleResupplyCompleted()

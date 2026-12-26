@@ -326,27 +326,27 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.None,
             Bus = AudioBusGroup.SFX,
-            Volume = 0.34f,
-            PitchMin = 0.90f,
-            PitchMax = 1.12f,
+            Volume = 0.24f,
+            PitchMin = 0.84f,
+            PitchMax = 0.98f,
             SpatialBlend = 0.85f,
             MinDistance = 0.8f,
             MaxDistance = 14f,
             Priority = 112
         };
 
-        [Header("Seamless 48kHz Stereo Loops")]
+        [Header("Seamless Stereo Loops")]
         public AudioClip AmbienceLoop;
-        [Range(0f, 1f)] public float AmbienceBaseVolume = 0.42f;
+        [Range(0f, 1f)] public float AmbienceBaseVolume = 0.55f;
 
         public AudioClip CombatMusicLoop;
-        [Range(0f, 1f)] public float CombatMusicBaseVolume = 0.56f;
+        [Range(0f, 1f)] public float CombatMusicBaseVolume = 0.66f;
 
         public AudioClip TensionMusicLoop;
-        [Range(0f, 1f)] public float TensionMusicBaseVolume = 0.46f;
+        [Range(0f, 1f)] public float TensionMusicBaseVolume = 0.62f;
 
         public AudioClip HeartbeatLoop;
-        [Range(0f, 1f)] public float HeartbeatBaseVolume = 0.72f;
+        [Range(0f, 1f)] public float HeartbeatBaseVolume = 0.68f;
 
         [Header("Expanded 8-Gun Arsenal Weapon Audio Banks")]
         public WeaponAudioBankEntry[] WeaponBanks = Array.Empty<WeaponAudioBankEntry>();
@@ -356,7 +356,7 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.HitmarkerBody,
             Bus = AudioBusGroup.Feedback,
-            Volume = 0.94f,
+            Volume = 0.76f,
             PitchMin = 0.98f,
             PitchMax = 1.02f,
             SpatialBlend = 0f,
@@ -367,7 +367,7 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.HitmarkerBody,
             Bus = AudioBusGroup.Feedback,
-            Volume = 0.96f,
+            Volume = 0.78f,
             PitchMin = 0.98f,
             PitchMax = 1.02f,
             SpatialBlend = 0f,
@@ -378,7 +378,7 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.HitmarkerHeadshot,
             Bus = AudioBusGroup.Feedback,
-            Volume = 1.04f,
+            Volume = 0.80f,
             PitchMin = 0.98f,
             PitchMax = 1.02f,
             SpatialBlend = 0f,
@@ -389,7 +389,7 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.HitmarkerHeadshot,
             Bus = AudioBusGroup.Feedback,
-            Volume = 1.05f,
+            Volume = 0.82f,
             PitchMin = 0.97f,
             PitchMax = 1.03f,
             SpatialBlend = 0f,
@@ -402,7 +402,7 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.KillConfirm,
             Bus = AudioBusGroup.Feedback,
-            Volume = 1.02f,
+            Volume = 0.80f,
             PitchMin = 0.99f,
             PitchMax = 1.01f,
             SpatialBlend = 0f,
@@ -415,7 +415,7 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.KillConfirm,
             Bus = AudioBusGroup.Feedback,
-            Volume = 1.08f,
+            Volume = 0.82f,
             PitchMin = 0.99f,
             PitchMax = 1.01f,
             SpatialBlend = 0f,
@@ -428,7 +428,7 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.KillConfirm,
             Bus = AudioBusGroup.Feedback,
-            Volume = 0.78f,
+            Volume = 0.68f,
             PitchMin = 1.0f,
             PitchMax = 1.0f,
             SpatialBlend = 0f,
@@ -439,9 +439,9 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.None,
             Bus = AudioBusGroup.Feedback,
-            Volume = 0.64f,
-            PitchMin = 0.98f,
-            PitchMax = 1.02f,
+            Volume = 0.56f,
+            PitchMin = 0.96f,
+            PitchMax = 1.00f,
             SpatialBlend = 0f,
             Priority = 6
         };
@@ -450,7 +450,7 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.Slide,
             Bus = AudioBusGroup.SFX,
-            Volume = 0.88f,
+            Volume = 0.78f,
             PitchMin = 0.96f,
             PitchMax = 1.04f,
             SpatialBlend = 0.22f,
@@ -466,7 +466,7 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.None,
             Bus = AudioBusGroup.SFX,
-            Volume = 0.86f,
+            Volume = 0.78f,
             PitchMin = 0.96f,
             PitchMax = 1.04f,
             SpatialBlend = 0.25f,
@@ -479,9 +479,9 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.None,
             Bus = AudioBusGroup.SFX,
-            Volume = 0.56f,
-            PitchMin = 0.97f,
-            PitchMax = 1.03f,
+            Volume = 0.48f,
+            PitchMin = 0.94f,
+            PitchMax = 1.00f,
             SpatialBlend = 0.14f,
             MinDistance = 1.0f,
             MaxDistance = 12f,
@@ -492,7 +492,7 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.None,
             Bus = AudioBusGroup.Feedback,
-            Volume = 1.02f,
+            Volume = 0.76f,
             PitchMin = 0.96f,
             PitchMax = 1.04f,
             SpatialBlend = 0f,
@@ -505,7 +505,7 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.None,
             Bus = AudioBusGroup.Feedback,
-            Volume = 0.96f,
+            Volume = 0.74f,
             PitchMin = 0.95f,
             PitchMax = 1.05f,
             SpatialBlend = 0f,
@@ -518,7 +518,7 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.None,
             Bus = AudioBusGroup.SFX,
-            Volume = 0.72f,
+            Volume = 0.66f,
             PitchMin = 0.94f,
             PitchMax = 1.06f,
             SpatialBlend = 0.92f,
@@ -531,7 +531,7 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.None,
             Bus = AudioBusGroup.SFX,
-            Volume = 0.86f,
+            Volume = 0.76f,
             PitchMin = 0.93f,
             PitchMax = 1.05f,
             SpatialBlend = 0.92f,
@@ -544,13 +544,67 @@ namespace TacOps.Audio
         {
             EventId = SoundEventId.None,
             Bus = AudioBusGroup.SFX,
-            Volume = 0.58f,
+            Volume = 0.52f,
             PitchMin = 0.95f,
             PitchMax = 1.05f,
             SpatialBlend = 0.24f,
             MinDistance = 2.0f,
             MaxDistance = 45f,
             Priority = 14
+        };
+
+        [Header("Tactical Menu BGM, Stingers, Suppressed Shots & Mode SFX")]
+        public AudioClip MenuMusicLoop;
+        [Range(0f, 1f)] public float MenuMusicBaseVolume = 0.66f;
+
+        public AudioClip VictoryStingerClip;
+        public AudioClip DefeatStingerClip;
+        public AudioClip DrawStingerClip;
+        [Range(0f, 1f)] public float MusicStingerBaseVolume = 0.66f;
+
+        public SoundEventEntry SuppressedShot = new SoundEventEntry
+        {
+            EventId = SoundEventId.ShotSuppressed,
+            Bus = AudioBusGroup.SFX,
+            Volume = 0.78f,
+            PitchMin = 0.97f,
+            PitchMax = 1.03f,
+            SpatialBlend = 0.14f,
+            MinDistance = 1.6f,
+            MaxDistance = 42f,
+            Priority = 8,
+            DuckStrength = 0.18f,
+            DuckDuration = 0.14f
+        };
+
+        public SoundEventEntry HostagePenalty = new SoundEventEntry
+        {
+            EventId = SoundEventId.HostagePenalty,
+            Bus = AudioBusGroup.Feedback,
+            Volume = 0.78f,
+            PitchMin = 0.99f,
+            PitchMax = 1.01f,
+            SpatialBlend = 0f,
+            MinDistance = 1.0f,
+            MaxDistance = 20f,
+            Priority = 2,
+            DuckStrength = 0.28f,
+            DuckDuration = 0.30f
+        };
+
+        public SoundEventEntry SplitCheckpoint = new SoundEventEntry
+        {
+            EventId = SoundEventId.SplitCheckpoint,
+            Bus = AudioBusGroup.Feedback,
+            Volume = 0.76f,
+            PitchMin = 0.99f,
+            PitchMax = 1.01f,
+            SpatialBlend = 0f,
+            MinDistance = 1.0f,
+            MaxDistance = 20f,
+            Priority = 4,
+            DuckStrength = 0.12f,
+            DuckDuration = 0.18f
         };
 
         [NonSerialized] private Dictionary<SoundEventId, SoundEventEntry> _eventLookup;
@@ -662,6 +716,40 @@ namespace TacOps.Audio
                         _eventLookup[e.EventId] = e;
                     }
                 }
+            }
+
+            // Ensure newly added Wave 0/1 event entries are always reachable via TryGetEvent even
+            // when populated through the typed inspector fields rather than Events[].
+            if (!_eventLookup.ContainsKey(SoundEventId.ShotSuppressed) && SuppressedShot != null && SuppressedShot.HasClips)
+            {
+                SuppressedShot.EventId = SoundEventId.ShotSuppressed;
+                _eventLookup[SoundEventId.ShotSuppressed] = SuppressedShot;
+            }
+            if (!_eventLookup.ContainsKey(SoundEventId.HostagePenalty) && HostagePenalty != null && HostagePenalty.HasClips)
+            {
+                HostagePenalty.EventId = SoundEventId.HostagePenalty;
+                _eventLookup[SoundEventId.HostagePenalty] = HostagePenalty;
+            }
+            if (!_eventLookup.ContainsKey(SoundEventId.SplitCheckpoint) && SplitCheckpoint != null && SplitCheckpoint.HasClips)
+            {
+                SplitCheckpoint.EventId = SoundEventId.SplitCheckpoint;
+                _eventLookup[SoundEventId.SplitCheckpoint] = SplitCheckpoint;
+            }
+            if (!_eventLookup.ContainsKey(SoundEventId.DrawSting) && DrawStingerClip != null)
+            {
+                _eventLookup[SoundEventId.DrawSting] = new SoundEventEntry
+                {
+                    EventId = SoundEventId.DrawSting,
+                    Clips = new[] { DrawStingerClip },
+                    Bus = AudioBusGroup.Music,
+                    Volume = MusicStingerBaseVolume,
+                    PitchMin = 1f,
+                    PitchMax = 1f,
+                    SpatialBlend = 0f,
+                    Priority = 10,
+                    DuckStrength = 0.45f,
+                    DuckDuration = 0.65f
+                };
             }
 
             if (_surfaceLookup == null)

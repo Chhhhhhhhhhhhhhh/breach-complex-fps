@@ -111,7 +111,7 @@ namespace TacOps.Destruction
                 mult = 3.0f;
                 instantBreach = true;
             }
-            else if (info.WeaponId == WeaponId.M870)
+            else if ((info.WeaponId == WeaponId.M870 || info.WeaponId == WeaponId.Chigurh))
             {
                 mult = 3.2f;
                 if (hitDist <= shotgunInstantBreachRange)
@@ -190,8 +190,11 @@ namespace TacOps.Destruction
                 TacOpsDebrisPool.SpawnDebrisFromTransform(s, spImp, doorCenter, 5.5f);
             }
 
-            // 2. Smash any enemies standing directly behind the kicked door!
-            SmashEnemiesBehindDoor(doorCenter, dir, kicker, isPlayerSource: true);
+            // 2. Smash any enemies standing directly behind the kicked door (preserving true kicker attribution!)
+            bool kickerIsPlayer = kicker != null
+                && (kicker.CompareTag(TacOpsLayers.TagPlayer)
+                    || kicker.GetComponent<TacOps.Player.TacOpsPlayerMotor>() != null);
+            SmashEnemiesBehindDoor(doorCenter, dir, kicker, isPlayerSource: kickerIsPlayer);
 
             // 3. Visceral DoorKick SFX, wood impact sparks, and camera punch
             TacOpsBreachAudio.Play(TacOpsBreachAudio.DoorKick, doorCenter, 1.0f);
@@ -290,7 +293,7 @@ namespace TacOps.Destruction
 
                 TacOpsHitbox hb = col.GetComponent<TacOpsHitbox>();
                 TacOpsEnemyAI enemy = hb != null ? hb.Owner : col.GetComponentInParent<TacOpsEnemyAI>();
-                if (enemy == null || !enemy.IsAlive || !_smashedEnemiesScratch.Add(enemy.EntityKey))
+                if (enemy == null || !enemy.IsAlive || enemy.gameObject == attacker || !_smashedEnemiesScratch.Add(enemy.EntityKey))
                 {
                     continue;
                 }

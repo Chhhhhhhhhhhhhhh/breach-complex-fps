@@ -1,0 +1,121 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2689b9fa83f22754ea838496082946a8, type: 3}
+  m_Name: Weapon_M4A1
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Contracts.WeaponDataSO
+  WeaponId: 1
+  WeaponCode: VX4
+  DisplayName: "TR15"
+  Category: 3
+  Slot: 0
+  ArmorySlotNumber: 5
+  ArmoryCost: 1400
+  DefaultFireMode: 1
+  SupportsAutoToggle: 1
+  BaseDamage: 32
+  HeadshotMultiplier: 2
+  LimbMultiplier: 0.75
+  FalloffStartMeters: 30
+  FalloffEndMeters: 72
+  MinDamageMultiplier: 0.7
+  EffectiveRange: 135
+  HitImpulse: 15.5
+  PelletsPerShot: 1
+  DestructibleDamageMultiplier: 1.15
+  MaxPenetrations: 1
+  ArmorPenetration: 0.35
+  TracerVelocityMetersPerSec: 560
+  TracerStreakLengthMeters: 5
+  RoundsPerMinute: 750
+  MagazineSize: 30
+  StartingReserveAmmo: 150
+  MaxReserveAmmo: 210
+  TacticalReloadSeconds: 1.85
+  EmptyReloadSeconds: 2.35
+  EquipSeconds: 0.26
+  SprintToFireSeconds: 0.065
+  SupportsIncrementalShellReload: 0
+  ShellReloadStartSeconds: 0.28
+  ShellInsertSeconds: 0.42
+  ShellReloadEndSeconds: 0.34
+  RecoilPitchMin: 1.14
+  RecoilPitchMax: 1.58
+  RecoilYawMin: -0.82
+  RecoilYawMax: 0.82
+  RecoilPattern:
+  - {x: 1.36, y: 0.28}
+  - {x: 1.22, y: 0.42}
+  - {x: 1.3, y: 0.54}
+  - {x: 1.36, y: 0.5}
+  - {x: 1.4, y: 0.34}
+  - {x: 1.38, y: -0.36}
+  - {x: 1.42, y: -0.58}
+  - {x: 1.36, y: -0.68}
+  - {x: 1.32, y: -0.56}
+  - {x: 1.28, y: -0.34}
+  - {x: 1.32, y: 0.4}
+  - {x: 1.38, y: 0.58}
+  - {x: 1.34, y: 0.5}
+  - {x: 1.26, y: -0.32}
+  - {x: 1.3, y: -0.46}
+  - {x: 1.24, y: 0.28}
+  RecoilHorizontalDriftScale: 1.62
+  RecoilSnappiness: 24
+  RecoilRecoverySpeed: 10.6
+  AdsRecoilMultiplier: 0.64
+  VisualKickZ: 0.036
+  VisualClimbDeg: 2.35
+  VisualRollDeg: 1.05
+  BoltBlowbackDistance: 0.048
+  OpticType: 2
+  OpticZoomFactor: 1.24
+  AdsFov: 63
+  ViewmodelAdsFov: 63
+  AdsEyeReliefZ: 0.265
+  AdsTransitionSeconds: 0.125
+  AdsMoveSpeedMultiplier: 0.58
+  HipLocalOffset: {x: 0.18, y: -0.178, z: 0.425}
+  AdsLocalOffset: {x: 0, y: -0.088, z: 0.247}
+  ReticleScale: 0.82
+  HipSpreadDegrees: 1.65
+  AdsSpreadDegrees: 0.12
+  MoveSpreadDegrees: 0.98
+  SprintSpreadDegrees: 2.9
+  AirSpreadDegrees: 3.7
+  SpreadPerShotDegrees: 0.32
+  MaxSpreadDegrees: 5.8
+  SpreadRecoveryPerSecond: 10.2
+  PresetRevision: 20
+  HasDefaultLaserAttachment: 1
+  AllowOpticAttachment: 1
+  AllowMuzzleAttachment: 1
+  AllowUnderbarrelAttachment: 1
+  TacStanceLocalOffset: {x: -0.154, y: 0.076, z: -0.163}
+  TacStanceLocalEuler: {x: 0, y: 0, z: 48}
+  TacStanceFovZoomDeg: 10.5
+  TacStanceSpreadMultiplier: 0.46
+  TacStanceMoveSpeedMultiplier: 0.9
+  TacStanceRecoilScale: 0.78
+  ViewmodelPrefab: {fileID: 8598154703618044055, guid: 9ca7f74e259285a459cefd7b37dbd3c7, type: 3}
+  MuzzleSocketName: MuzzleSocket
+  EjectSocketName: EjectSocket
+  OpticSightAnchorName: OpticSightAnchor
+  BoltCarrierName: BoltCarrier
+  MagazineName: Magazine
+  LeftHandGripSocketName: LeftHandGripSocket
+  RightHandGripSocketName: RightHandGripSocket
+  FireSound: 1
+  ReloadMagOutSound: 8
+  ReloadMagInSound: 9
+  ReloadBoltSound: 10
+  MuzzleLightIntensity: 4.6
+  MuzzleLightRange: 6.8

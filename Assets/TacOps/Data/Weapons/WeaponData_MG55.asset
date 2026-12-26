@@ -1,0 +1,121 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2689b9fa83f22754ea838496082946a8, type: 3}
+  m_Name: WeaponData_MG55
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Contracts.WeaponDataSO
+  WeaponId: 8
+  WeaponCode: MG55
+  DisplayName: "MX68"
+  Category: 4
+  Slot: 0
+  ArmorySlotNumber: 7
+  ArmoryCost: 2100
+  DefaultFireMode: 1
+  SupportsAutoToggle: 0
+  BaseDamage: 34
+  HeadshotMultiplier: 1.9
+  LimbMultiplier: 0.78
+  FalloffStartMeters: 32
+  FalloffEndMeters: 78
+  MinDamageMultiplier: 0.72
+  EffectiveRange: 140
+  HitImpulse: 19
+  PelletsPerShot: 1
+  DestructibleDamageMultiplier: 1.75
+  MaxPenetrations: 2
+  ArmorPenetration: 0.5
+  TracerVelocityMetersPerSec: 540
+  TracerStreakLengthMeters: 5.4
+  RoundsPerMinute: 720
+  MagazineSize: 75
+  StartingReserveAmmo: 150
+  MaxReserveAmmo: 225
+  TacticalReloadSeconds: 2.6
+  EmptyReloadSeconds: 3.2
+  EquipSeconds: 0.36
+  SprintToFireSeconds: 0.095
+  SupportsIncrementalShellReload: 0
+  ShellReloadStartSeconds: 0.28
+  ShellInsertSeconds: 0.42
+  ShellReloadEndSeconds: 0.34
+  RecoilPitchMin: 1.52
+  RecoilPitchMax: 2.08
+  RecoilYawMin: -1.16
+  RecoilYawMax: 1.16
+  RecoilPattern:
+  - {x: 1.82, y: 0.62}
+  - {x: 1.74, y: 0.8}
+  - {x: 1.8, y: 0.94}
+  - {x: 1.86, y: 0.84}
+  - {x: 1.78, y: 0.48}
+  - {x: 1.84, y: -0.68}
+  - {x: 1.9, y: -0.96}
+  - {x: 1.86, y: -1.02}
+  - {x: 1.78, y: -0.82}
+  - {x: 1.74, y: -0.52}
+  - {x: 1.82, y: 0.64}
+  - {x: 1.88, y: 0.92}
+  - {x: 1.84, y: 0.78}
+  - {x: 1.76, y: -0.66}
+  - {x: 1.8, y: -0.86}
+  - {x: 1.72, y: -0.5}
+  RecoilHorizontalDriftScale: 1.98
+  RecoilSnappiness: 20
+  RecoilRecoverySpeed: 8.4
+  AdsRecoilMultiplier: 0.66
+  VisualKickZ: 0.042
+  VisualClimbDeg: 2.75
+  VisualRollDeg: 1.55
+  BoltBlowbackDistance: 0.068
+  OpticType: 2
+  OpticZoomFactor: 1.32
+  AdsFov: 60
+  ViewmodelAdsFov: 61
+  AdsEyeReliefZ: 0.27
+  AdsTransitionSeconds: 0.18
+  AdsMoveSpeedMultiplier: 0.46
+  HipLocalOffset: {x: 0.19, y: -0.188, z: 0.435}
+  AdsLocalOffset: {x: 0, y: -0.09, z: 0.252}
+  ReticleScale: 0.84
+  HipSpreadDegrees: 2.45
+  AdsSpreadDegrees: 0.24
+  MoveSpreadDegrees: 1.55
+  SprintSpreadDegrees: 3.8
+  AirSpreadDegrees: 4.8
+  SpreadPerShotDegrees: 0.3
+  MaxSpreadDegrees: 7.2
+  SpreadRecoveryPerSecond: 8.4
+  PresetRevision: 20
+  HasDefaultLaserAttachment: 1
+  AllowOpticAttachment: 1
+  AllowMuzzleAttachment: 1
+  AllowUnderbarrelAttachment: 1
+  TacStanceLocalOffset: {x: -0.164, y: 0.076, z: -0.16}
+  TacStanceLocalEuler: {x: 0, y: 0, z: 45}
+  TacStanceFovZoomDeg: 11
+  TacStanceSpreadMultiplier: 0.5
+  TacStanceMoveSpeedMultiplier: 0.88
+  TacStanceRecoilScale: 0.76
+  ViewmodelPrefab: {fileID: 8627432042059047648, guid: e54b593366708fe4b929dd2d2f232490, type: 3}
+  MuzzleSocketName: MuzzleSocket
+  EjectSocketName: EjectSocket
+  OpticSightAnchorName: OpticSightAnchor
+  BoltCarrierName: BoltCarrier
+  MagazineName: Magazine
+  LeftHandGripSocketName: LeftHandGripSocket
+  RightHandGripSocketName: RightHandGripSocket
+  FireSound: 6
+  ReloadMagOutSound: 8
+  ReloadMagInSound: 9
+  ReloadBoltSound: 10
+  MuzzleLightIntensity: 5.8
+  MuzzleLightRange: 8.2

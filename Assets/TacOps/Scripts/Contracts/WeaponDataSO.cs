@@ -11,7 +11,7 @@ namespace TacOps.Contracts
         [Header("Identity")]
         public WeaponId WeaponId = WeaponId.M4A1;
         public string WeaponCode = "VX4";
-        public string DisplayName = "VX-4 TACTICAL";
+        public string DisplayName = "TR15";
         public WeaponCategory Category = WeaponCategory.AssaultRifle;
         public WeaponSlot Slot = WeaponSlot.Primary;
         [Range(1, 8)] public int ArmorySlotNumber = 5;
@@ -44,6 +44,10 @@ namespace TacOps.Contracts
         [Min(0.2f)] public float EmptyReloadSeconds = 2.15f;
         [Min(0.1f)] public float EquipSeconds = 0.35f;
         [Min(0.05f)] public float SprintToFireSeconds = 0.14f;
+        public bool SupportsIncrementalShellReload = false;
+        [Min(0.08f)] public float ShellReloadStartSeconds = 0.28f;
+        [Min(0.10f)] public float ShellInsertSeconds = 0.42f;
+        [Min(0.10f)] public float ShellReloadEndSeconds = 0.34f;
 
         [Header("Camera Recoil")]
         public float RecoilPitchMin = 1.05f;
@@ -51,6 +55,7 @@ namespace TacOps.Contracts
         public float RecoilYawMin = -0.55f;
         public float RecoilYawMax = 0.55f;
         public Vector2[] RecoilPattern = new Vector2[0];
+        [Min(0.1f)] public float RecoilHorizontalDriftScale = 1.0f;
         [Min(1f)] public float RecoilSnappiness = 18f;
         [Min(1f)] public float RecoilRecoverySpeed = 9f;
         [Range(0.2f, 1f)] public float AdsRecoilMultiplier = 0.62f;
@@ -84,6 +89,9 @@ namespace TacOps.Contracts
         [Header("Tactical Laser & Canted Stance")]
         [HideInInspector] public int PresetRevision = 0;
         public bool HasDefaultLaserAttachment = true;
+        public bool AllowOpticAttachment = true;
+        public bool AllowMuzzleAttachment = true;
+        public bool AllowUnderbarrelAttachment = true;
         public Vector3 TacStanceLocalOffset = new Vector3(-0.154f, 0.076f, -0.163f);
         public Vector3 TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 48.0f);
         [Range(0f, 18f)] public float TacStanceFovZoomDeg = 10.5f;

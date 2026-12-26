@@ -490,7 +490,7 @@ GameObject:
   - component: {fileID: 623529357108870665}
   - component: {fileID: 8988000151839715381}
   - component: {fileID: 3657858522701169301}
-  - component: {fileID: 915110562518490810}
+  - component: {fileID: 7241094526418740004}
   m_Layer: 8
   m_Name: PF_Enemy_Rifleman
   m_TagString: Enemy
@@ -623,7 +623,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 08b27b868e903a54b9d2f8cd94f88214, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TacOps.Runtime::TacOps.AI.TacOpsEnemyAI
-  archetype: {fileID: 11400000, guid: b9bbb7f10d192e5498759c6c9f4bbc1a, type: 2}
+  archetype: {fileID: 11400000, guid: 228c5db8575ea7646a4f153c3a672b4c, type: 2}
   enemyAnimator: {fileID: 623529357108870665}
   enemyRagdoll: {fileID: 8988000151839715381}
   bodyCollider: {fileID: 5959528750043892119}
@@ -633,7 +633,7 @@ MonoBehaviour:
   defaultEyeHeight: 1.62
   crouchEyeHeight: 1.05
   coverArrivalThreshold: 0.72
---- !u!114 &915110562518490810
+--- !u!114 &7241094526418740004
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

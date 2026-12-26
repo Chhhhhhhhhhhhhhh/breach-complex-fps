@@ -333,36 +333,36 @@ namespace TacOps.Editor
                 }
                 else if (string.Equals(matName, "Mat_BH_Drywall", StringComparison.Ordinal))
                 {
-                    // Energy-conserving daylight plasterboard so Voronoi breach cell seams remain razor-crisp under 3.15 sun
-                    baseColor = new Color(0.82f, 0.81f, 0.79f, 1f);
-                    occStrength = 0.72f;
+                    // High-contrast neutral daylight drywall so dark-uniformed bots pop cleanly indoors
+                    baseColor = new Color(0.92f, 0.91f, 0.89f, 1f);
+                    occStrength = 0.52f;
                 }
                 else if (string.Equals(matName, "Mat_BH_Concrete", StringComparison.Ordinal))
                 {
-                    // Physically energy-conserving weathered architectural concrete (<= 1.0)
-                    baseColor = new Color(0.96f, 0.97f, 0.98f, 1f);
-                    smoothness = 0.76f;
-                    occStrength = 0.72f;
+                    // Brightened interior-readable architectural concrete (energy-conserving <= 1.0, reduced AO crush)
+                    baseColor = new Color(1.00f, 1.00f, 1.00f, 1f);
+                    smoothness = 0.58f;
+                    occStrength = 0.48f;
                 }
                 else if (string.Equals(matName, "Mat_BH_DarkMetal", StringComparison.Ordinal))
                 {
-                    baseColor = new Color(0.96f, 0.97f, 1.00f, 1f);
-                    occStrength = 0.66f;
+                    baseColor = new Color(1.00f, 1.00f, 1.00f, 1f);
+                    occStrength = 0.44f;
                 }
                 else if (string.Equals(matName, "Mat_BH_StairGrating", StringComparison.Ordinal))
                 {
-                    baseColor = new Color(0.96f, 0.98f, 1.00f, 1f);
-                    occStrength = 0.62f;
+                    baseColor = new Color(0.98f, 0.99f, 1.00f, 1f);
+                    occStrength = 0.54f;
                 }
                 else if (string.Equals(matName, "Mat_BH_GalvSteel", StringComparison.Ordinal))
                 {
-                    baseColor = new Color(0.96f, 0.97f, 1.00f, 1f);
-                    occStrength = 0.66f;
+                    baseColor = new Color(0.98f, 0.99f, 1.00f, 1f);
+                    occStrength = 0.56f;
                 }
                 else if (string.Equals(matName, "Mat_BH_OfficeSteel", StringComparison.Ordinal))
                 {
-                    baseColor = new Color(0.95f, 0.96f, 0.98f, 1f);
-                    occStrength = 0.68f;
+                    baseColor = new Color(1.00f, 1.00f, 1.00f, 1f);
+                    occStrength = 0.48f;
                 }
 
                 baseColor = new Color(
@@ -1885,6 +1885,11 @@ namespace TacOps.Editor
             mainUacd.cameraStack.Add(viewmodelCamera);
             mainUacd.cameraStack.Add(uiCamera);
 
+            if (mainCamera.GetComponent<TacOps.Audio.TacOpsAudioLimiter>() == null)
+            {
+                mainCamera.gameObject.AddComponent<TacOps.Audio.TacOpsAudioLimiter>();
+            }
+
             // Title Orbit Camera gliding over the entire 72m x 72m 2-Story Breach Complex + coastal skyline
             GameObject orbitCenterGo = new GameObject("OrbitCenterPoint");
             orbitCenterGo.transform.SetParent(tacticalRoot.transform, false);
@@ -2016,6 +2021,7 @@ namespace TacOps.Editor
             // -----------------------------------------------------------------
             // O. Bake & Verify Continuous Layer-10-ONLY NavMesh (72x72m + Dual Staircases + 2F + North Catwalk!)
             // -----------------------------------------------------------------
+            TacOpsStairGeometry.FitScene();
             BakeAndVerifyContinuousNavMesh(tacticalRoot.transform, playerSpawnGo.transform, primarySpawns, flankSpawns, armoryStations, coverPoints, stats);
 
             // -----------------------------------------------------------------
@@ -2301,7 +2307,7 @@ namespace TacOps.Editor
                 stats.HdHighBayLights++;
             }
 
-            // 3. Tactical storytelling props (all clear of existing 20 spawns, 40 cover points, 4 armories & soft-wall lanes!)
+            // 3. Tactical storytelling & interior CQB cover (all clear of 20 spawns, 40 cover points, 4 armories & stair tops!)
             HarborDepotMaterialLibrary.PlaceHdTacticalTruck("BH_TacticalTruck_SouthWestYard", southZoneGrp, new Vector3(-27.2f, 0f, -14.2f), 86f, hdMats);
             HarborDepotMaterialLibrary.PlaceHdForklift("BH_Forklift_SouthApron", southZoneGrp, new Vector3(+12.6f, 0f, -24.2f), -42f, hdMats);
             HarborDepotMaterialLibrary.PlaceHdForklift("BH_Forklift_1F_CargoHall", floor1ArchGrp, new Vector3(+9.6f, 0f, -6.2f), 165f, hdMats);
@@ -2311,6 +2317,41 @@ namespace TacOps.Editor
             HarborDepotMaterialLibrary.PlaceHdGeneratorUnit("BH_Generator_NorthWest", northZoneGrp, new Vector3(-31.8f, 0f, +11.4f), +90f, hdMats);
             HarborDepotMaterialLibrary.PlaceHdCableSpoolStack("BH_CableSpool_NorthEast", northZoneGrp, new Vector3(+31.2f, 0f, +11.2f), 24f, hdMats);
             HarborDepotMaterialLibrary.PlaceHdCableSpoolStack("BH_CableSpool_NorthMidW", northZoneGrp, new Vector3(-11.4f, 0f, +20.4f), -30f, hdMats);
+
+            // Stage 3 Interior Enrichment: 1F Reception/Boiler/Cargo CQB cover + 2F Skybridge/Office/Catwalk tactical cover
+            HarborDepotMaterialLibrary.PlaceHdHescoBarrier("BH_1F_Hesco_Reception", floor1ArchGrp, new Vector3(-7.8f, 0f, -5.2f), 14f, hdMats);
+            HarborDepotMaterialLibrary.PlaceHdCableSpoolStack("BH_1F_CableSpool_Boiler", floor1ArchGrp, new Vector3(-10.2f, 0f, +8.4f), 32f, hdMats);
+            HarborDepotMaterialLibrary.PlaceHdGeneratorUnit("BH_1F_Generator_Boiler", floor1ArchGrp, new Vector3(-6.2f, 0f, +9.6f), 0f, hdMats);
+            HarborDepotMaterialLibrary.PlaceHdHescoBarrier("BH_1F_Hesco_CargoN", floor1ArchGrp, new Vector3(+6.8f, 0f, +6.2f), -18f, hdMats);
+            HarborDepotMaterialLibrary.PlaceHdCableSpoolStack("BH_1F_CableSpool_CargoMid", floor1ArchGrp, new Vector3(+3.2f, 0f, +1.8f), -24f, hdMats);
+
+            // Offset compact spool cover to West rail of the 6m Skybridge so the East lane (X=-0.5..+2.8) stays wide open for 2F NavMesh!
+            HarborDepotMaterialLibrary.PlaceHdCableSpoolStack("BH_2F_CableSpool_Skybridge", floor1ArchGrp, new Vector3(-1.85f, SecondFloorY, +3.0f), 12f, hdMats);
+            HarborDepotMaterialLibrary.PlaceHdCableSpoolStack("BH_2F_CableSpool_OfficeW", floor1ArchGrp, new Vector3(-7.4f, SecondFloorY, -7.8f), 18f, hdMats);
+            HarborDepotMaterialLibrary.PlaceHdHescoBarrier("BH_2F_Hesco_OfficeMid", floor1ArchGrp, new Vector3(+1.0f, SecondFloorY, -7.4f), 90f, hdMats);
+            HarborDepotMaterialLibrary.PlaceHdCableSpoolStack("BH_2F_CableSpool_CatW", floor1ArchGrp, new Vector3(-6.8f, SecondFloorY, +9.8f), -15f, hdMats);
+            HarborDepotMaterialLibrary.PlaceHdCableSpoolStack("BH_2F_CableSpool_CatE", floor1ArchGrp, new Vector3(+6.8f, SecondFloorY, +9.8f), 25f, hdMats);
+
+            // Stage 3 Zone Orientation Color-Coded Wall Trim Bands (Layer 0, zero collider — instant indoor spatial orientation!)
+            Material zoneAmberMat = HarborDepotMaterialLibrary.GetMatOrFallback(hdMats, "Mat_HD_HazardStripe");
+            Material zoneCyanMat = HarborDepotMaterialLibrary.GetMatOrFallback(hdMats, "Mat_HD_Container_Navy");
+            Material zoneRedMat = HarborDepotMaterialLibrary.GetMatOrFallback(hdMats, "Mat_HD_Container_OxideRed");
+            if (zoneAmberMat != null)
+            {
+                // Zone A: 1F West Reception / Stairwell Amber Stripe
+                HarborDepotMaterialLibrary.CreateVisualBox("BH_ZoneBand_1F_WestA", fixtureGrp, new Vector3(-14.78f, 2.55f, -3.5f), Quaternion.identity, new Vector3(0.06f, 0.24f, 14.0f), zoneAmberMat, castShadows: false);
+                HarborDepotMaterialLibrary.CreateVisualBox("BH_ZoneBand_2F_Skybridge", fixtureGrp, new Vector3(0.0f, SecondFloorY + 0.14f, +0.2f), Quaternion.identity, new Vector3(5.8f, 0.16f, 0.08f), zoneAmberMat, castShadows: false);
+            }
+            if (zoneCyanMat != null)
+            {
+                // Zone B: 1F East Cargo Hall Steel-Blue Trim Band
+                HarborDepotMaterialLibrary.CreateVisualBox("BH_ZoneBand_1F_EastB", fixtureGrp, new Vector3(+14.78f, 2.55f, -3.5f), Quaternion.identity, new Vector3(0.06f, 0.24f, 14.0f), zoneCyanMat, castShadows: false);
+            }
+            if (zoneRedMat != null)
+            {
+                // Zone C: 1F North Boiler / Loading Oxide-Red Trim Band
+                HarborDepotMaterialLibrary.CreateVisualBox("BH_ZoneBand_1F_NorthC", fixtureGrp, new Vector3(0.0f, 2.55f, +11.78f), Quaternion.identity, new Vector3(24.0f, 0.24f, 0.06f), zoneRedMat, castShadows: false);
+            }
 
             // 4. 24 Crisp URP Ground Weathering Decals across the 72m yard & warehouse floor
             hdDecalMats.TryGetValue("Decal_AsphaltCrack_01", out Material crackMat);
@@ -2359,24 +2400,27 @@ namespace TacOps.Editor
             // 5. Exterior Horizon Skyline Ring outside BreachHouse's +/-36m perimeter wall (Layer 0, zero NavMesh cost!)
             (string name, Vector3 pos, float yaw)[] cranes =
             {
-                ("BH_Skyline_Crane_NW", new Vector3(-36f, 0f, +68f),  +6f),
-                ("BH_Skyline_Crane_NE", new Vector3(+42f, 0f, +72f), -10f)
+                ("BH_Skyline_Crane_NW",  new Vector3(-38f, 0f, +70f),  +6f),
+                ("BH_Skyline_Crane_Mid", new Vector3( +2f, 0f, +76f),  -2f),
+                ("BH_Skyline_Crane_NE",  new Vector3(+44f, 0f, +72f), -10f)
             };
             (string name, Vector3 pos, float yaw)[] warehouses =
             {
-                ("BH_Skyline_Warehouse_West",   new Vector3(-76f, 0f, -12f),  90f),
-                ("BH_Skyline_Warehouse_East",   new Vector3(+76f, 0f,  -8f), -90f),
-                ("BH_Skyline_Warehouse_SouthW", new Vector3(-30f, 0f, -76f),   0f),
-                ("BH_Skyline_Warehouse_SouthE", new Vector3(+34f, 0f, -74f),  +4f)
+                ("BH_Skyline_Warehouse_WestS",  new Vector3(-82f, 0f, -26f),  90f),
+                ("BH_Skyline_Warehouse_WestN",  new Vector3(-84f, 0f, +26f),  90f),
+                ("BH_Skyline_Warehouse_EastS",  new Vector3(+82f, 0f, -20f), -90f),
+                ("BH_Skyline_Warehouse_SouthW", new Vector3(-34f, 0f, -82f),   0f),
+                ("BH_Skyline_Warehouse_SouthE", new Vector3(+38f, 0f, -80f),  +4f)
             };
             (string name, Vector3 pos, float yaw)[] silos =
             {
-                ("BH_Skyline_Silo_NW", new Vector3(-70f, 0f, +48f),  18f),
-                ("BH_Skyline_Silo_NE", new Vector3(+72f, 0f, +46f), -24f)
+                ("BH_Skyline_Silo_NW",   new Vector3(-74f, 0f, +52f),  18f),
+                ("BH_Skyline_Silo_NE",   new Vector3(+76f, 0f, +48f), -24f),
+                ("BH_Skyline_Silo_SE",   new Vector3(+82f, 0f, -64f), -35f)
             };
             _ = archRoot;
             HarborDepotMaterialLibrary.PlaceExteriorSkylineRing(
-                decorRoot.transform, hdMats, includeHarborWater: true, cranes, warehouses, silos, apronY: -0.26f);
+                decorRoot.transform, hdMats, includeHarborWater: true, cranes, warehouses, silos, apronY: -0.26f, compoundHalfX: 36f, compoundHalfZ: 36f);
         }
 
         // =====================================================================
@@ -2415,39 +2459,44 @@ namespace TacOps.Editor
             sun.shadowNormalBias = TacOpsLightingOverhaulV14.SunShadowNormalBias;
             RenderSettings.sun = sun;
 
-            // Physical Mixed interior practical high-bay pools (wall-occluded 3-bounce indirect GI + 3 hero soft-shadow room lights)
-            Color coolIndustrial = ParseHex("#E8F2FF", new Color(0.910f, 0.949f, 1.000f, 1f));
-            Color warmNeutral = ParseHex("#FFF2DD", new Color(1.000f, 0.949f, 0.867f, 1f));
+            // Physical Mixed interior practical high-bay pools (richer warm-vs-cool contrast per zone!)
+            Color coolIndustrial = ParseHex("#CFE5FF", new Color(0.812f, 0.898f, 1.000f, 1f));
+            Color warmNeutral = ParseHex("#FFE4B8", new Color(1.000f, 0.894f, 0.722f, 1f));
             Color skylightShaft = ParseHex("#EEF5FF", new Color(0.933f, 0.961f, 1.000f, 1f));
 
-            // Zone 1 — 1F Warehouse Interiors, Corridors, Crossroads & Dual Stairwells (3 hero lights cast soft PCF shadows!)
-            CreateBouncePointLight("Bounce_1F_Reception", lightingRoot, new Vector3(-8.5f, 2.15f, -5.5f), warmNeutral, 15.5f, 14.0f, castSoftShadows: true);
-            CreateBouncePointLight("Bounce_1F_BoilerRoom", lightingRoot, new Vector3(-8.5f, 2.15f, +7.5f), warmNeutral, 10.8f, 13.0f);
-            CreateBouncePointLight("Bounce_1F_CargoHall_S", lightingRoot, new Vector3(+5.5f, 2.15f, -5.5f), coolIndustrial, 15.5f, 14.0f, castSoftShadows: true);
-            CreateBouncePointLight("Bounce_1F_CargoHall_N", lightingRoot, new Vector3(+5.5f, 2.15f, +7.5f), warmNeutral, 15.5f, 14.0f, castSoftShadows: true);
-            CreateBouncePointLight("Bounce_1F_CentralCrossroads", lightingRoot, new Vector3(-1.5f, 2.15f, -1.5f), coolIndustrial, 10.8f, 13.0f);
-            CreateBouncePointLight("Bounce_1F_WestCorridor", lightingRoot, new Vector3(-13.2f, 2.15f, -7.0f), warmNeutral, 10.0f, 12.0f);
-            CreateBouncePointLight("Bounce_1F_EastCorridor", lightingRoot, new Vector3(+13.2f, 2.15f, -7.0f), coolIndustrial, 10.0f, 12.0f);
-            CreateBouncePointLight("Bounce_1F_WestAtriumStair", lightingRoot, new Vector3(-12.2f, 3.60f, +3.4f), skylightShaft, 11.5f, 13.5f);
-            CreateBouncePointLight("Bounce_1F_EastAtriumStair", lightingRoot, new Vector3(+12.2f, 3.60f, +3.4f), skylightShaft, 11.5f, 13.5f);
+            // Zone 1 — 1F Warehouse Interiors, Corridors, Crossroads & Dual Stairwells (lifted tactical fill for crisp indoor bot figure-ground contrast!)
+            CreateBouncePointLight("Bounce_1F_Reception", lightingRoot, new Vector3(-8.5f, 2.25f, -5.5f), warmNeutral, 21.5f, 14.0f, castSoftShadows: true);
+            CreateBouncePointLight("Bounce_1F_BoilerRoom", lightingRoot, new Vector3(-8.5f, 2.25f, +7.5f), warmNeutral, 16.5f, 13.5f);
+            CreateBouncePointLight("Bounce_1F_CargoHall_S", lightingRoot, new Vector3(+5.5f, 2.25f, -5.5f), coolIndustrial, 21.5f, 14.0f, castSoftShadows: true);
+            CreateBouncePointLight("Bounce_1F_CargoHall_N", lightingRoot, new Vector3(+5.5f, 2.25f, +7.5f), warmNeutral, 20.5f, 14.0f, castSoftShadows: true);
+            CreateBouncePointLight("Bounce_1F_CentralCrossroads", lightingRoot, new Vector3(-1.5f, 2.25f, -1.5f), coolIndustrial, 16.5f, 14.0f);
+            CreateBouncePointLight("Bounce_1F_WestCorridor", lightingRoot, new Vector3(-13.2f, 2.25f, -7.0f), warmNeutral, 15.0f, 13.8f);
+            CreateBouncePointLight("Bounce_1F_EastCorridor", lightingRoot, new Vector3(+13.2f, 2.25f, -7.0f), coolIndustrial, 15.0f, 13.8f);
+            CreateBouncePointLight("Bounce_1F_WestAtriumStair", lightingRoot, new Vector3(-12.2f, 3.60f, +3.4f), skylightShaft, 16.0f, 14.5f);
+            CreateBouncePointLight("Bounce_1F_EastAtriumStair", lightingRoot, new Vector3(+12.2f, 3.60f, +3.4f), skylightShaft, 16.0f, 14.5f);
+            // Additional low-glare 1F tactical fill pools eliminating dark-on-dark silhouette pockets
+            CreateBouncePointLight("Bounce_1F_WestReceptionFill", lightingRoot, new Vector3(-12.5f, 2.25f, -2.0f), skylightShaft, 14.5f, 13.0f);
+            CreateBouncePointLight("Bounce_1F_NorthWestBoilerFill", lightingRoot, new Vector3(-12.2f, 2.25f, +8.8f), coolIndustrial, 14.5f, 13.0f);
+            CreateBouncePointLight("Bounce_1F_EastCargoMidFill", lightingRoot, new Vector3(+10.5f, 2.25f, +1.5f), warmNeutral, 15.0f, 13.5f);
+            CreateBouncePointLight("Bounce_1F_SouthLobbyFill", lightingRoot, new Vector3(-1.5f, 2.25f, -8.8f), skylightShaft, 15.0f, 13.2f);
 
-            // Zone 1 — 2F Executive Office, Skybridge & North Catwalk (open skylight trusses + subtle Mixed practicals)
-            CreateBouncePointLight("Bounce_2F_Office_W", lightingRoot, new Vector3(-5.0f, 5.55f, -6.0f), coolIndustrial, 10.5f, 12.5f);
-            CreateBouncePointLight("Bounce_2F_Office_E", lightingRoot, new Vector3(+5.0f, 5.55f, -6.0f), warmNeutral, 10.5f, 12.5f);
-            CreateBouncePointLight("Bounce_2F_Skybridge", lightingRoot, new Vector3(0.0f, 5.55f, +3.0f), skylightShaft, 10.5f, 12.5f);
-            CreateBouncePointLight("Bounce_2F_Catwalk_W", lightingRoot, new Vector3(-7.5f, 5.55f, +9.0f), coolIndustrial, 10.5f, 12.5f);
-            CreateBouncePointLight("Bounce_2F_Catwalk_E", lightingRoot, new Vector3(+7.5f, 5.55f, +9.0f), warmNeutral, 10.5f, 12.5f);
+            // Zone 1 — 2F Executive Office, Skybridge & North Catwalk (open skylight trusses + crisp Mixed practicals)
+            CreateBouncePointLight("Bounce_2F_Office_W", lightingRoot, new Vector3(-5.0f, 5.55f, -6.0f), coolIndustrial, 14.0f, 14.0f);
+            CreateBouncePointLight("Bounce_2F_Office_E", lightingRoot, new Vector3(+5.0f, 5.55f, -6.0f), warmNeutral, 14.0f, 14.0f);
+            CreateBouncePointLight("Bounce_2F_Skybridge", lightingRoot, new Vector3(0.0f, 5.55f, +3.0f), skylightShaft, 14.0f, 14.0f);
+            CreateBouncePointLight("Bounce_2F_Catwalk_W", lightingRoot, new Vector3(-7.5f, 5.55f, +9.0f), coolIndustrial, 14.0f, 14.0f);
+            CreateBouncePointLight("Bounce_2F_Catwalk_E", lightingRoot, new Vector3(+7.5f, 5.55f, +9.0f), warmNeutral, 14.0f, 14.0f);
 
             // Zone 2/3/4 — Pass-Through Tunnels, North Catwalk Shade & Flanking Annexes
-            CreateBouncePointLight("Bounce_South_Tunnel", lightingRoot, new Vector3(-5.2f, 1.95f, -18.2f), warmNeutral, 12.0f, 11.5f);
-            CreateBouncePointLight("Bounce_North_Tunnel", lightingRoot, new Vector3(-22.5f, 1.95f, +30.5f), warmNeutral, 12.0f, 11.5f);
-            CreateBouncePointLight("Bounce_North_UnderCatwalk", lightingRoot, new Vector3(0.0f, 2.35f, +26.5f), coolIndustrial, 10.5f, 12.5f);
-            CreateBouncePointLight("Bounce_North_UnderCatwalk_W", lightingRoot, new Vector3(-6.5f, 2.35f, +26.5f), warmNeutral, 10.5f, 12.5f);
-            CreateBouncePointLight("Bounce_North_UnderCatwalk_E", lightingRoot, new Vector3(+6.5f, 2.35f, +26.5f), warmNeutral, 10.5f, 12.5f);
-            CreateBouncePointLight("Bounce_Zone4_WestAnnex_S", lightingRoot, new Vector3(-25.5f, 2.45f, -2.5f), warmNeutral, 10.5f, 12.5f);
-            CreateBouncePointLight("Bounce_Zone4_WestAnnex_N", lightingRoot, new Vector3(-25.5f, 2.45f, +2.8f), coolIndustrial, 10.5f, 12.5f);
-            CreateBouncePointLight("Bounce_Zone4_EastAnnex_S", lightingRoot, new Vector3(+25.5f, 2.45f, -2.5f), coolIndustrial, 10.5f, 12.5f);
-            CreateBouncePointLight("Bounce_Zone4_EastAnnex_N", lightingRoot, new Vector3(+25.5f, 2.45f, +2.8f), warmNeutral, 10.5f, 12.5f);
+            CreateBouncePointLight("Bounce_South_Tunnel", lightingRoot, new Vector3(-5.2f, 1.95f, -18.2f), warmNeutral, 16.0f, 12.5f);
+            CreateBouncePointLight("Bounce_North_Tunnel", lightingRoot, new Vector3(-22.5f, 1.95f, +30.5f), warmNeutral, 16.0f, 12.5f);
+            CreateBouncePointLight("Bounce_North_UnderCatwalk", lightingRoot, new Vector3(0.0f, 2.35f, +26.5f), coolIndustrial, 14.5f, 13.5f);
+            CreateBouncePointLight("Bounce_North_UnderCatwalk_W", lightingRoot, new Vector3(-6.5f, 2.35f, +26.5f), warmNeutral, 14.5f, 13.5f);
+            CreateBouncePointLight("Bounce_North_UnderCatwalk_E", lightingRoot, new Vector3(+6.5f, 2.35f, +26.5f), warmNeutral, 14.5f, 13.5f);
+            CreateBouncePointLight("Bounce_Zone4_WestAnnex_S", lightingRoot, new Vector3(-25.5f, 2.45f, -2.5f), warmNeutral, 14.5f, 13.5f);
+            CreateBouncePointLight("Bounce_Zone4_WestAnnex_N", lightingRoot, new Vector3(-25.5f, 2.45f, +2.8f), coolIndustrial, 14.5f, 13.5f);
+            CreateBouncePointLight("Bounce_Zone4_EastAnnex_S", lightingRoot, new Vector3(+25.5f, 2.45f, -2.5f), coolIndustrial, 14.5f, 13.5f);
+            CreateBouncePointLight("Bounce_Zone4_EastAnnex_N", lightingRoot, new Vector3(+25.5f, 2.45f, +2.8f), warmNeutral, 14.5f, 13.5f);
 
             // Shared Daylight ACES Volume Profile
             VolumeProfile profile = TacOpsSceneBuilder.ConfigureDaylightVolumeProfile();
@@ -2733,7 +2782,7 @@ namespace TacOps.Editor
             surface.agentTypeID = 0;
             surface.collectObjects = CollectObjects.All;
             surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
-            surface.layerMask = TacOpsLayers.EnvironmentMask;
+            surface.layerMask = TacOpsLayers.NavigationMask;
             surface.ignoreNavMeshAgent = true;
             surface.overrideVoxelSize = true;
             surface.voxelSize = 0.16f;

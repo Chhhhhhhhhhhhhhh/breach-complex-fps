@@ -4,15 +4,12 @@ using TacOps.Contracts;
 namespace TacOps.Weapons
 {
     /// <summary>
-    /// Deterministic tactical weapon tuning presets for the 8-gun TacOps arsenal:
-    /// [1] P45 Pistol, [2] HC-50 Hand Cannon, [3] PDW-7 SMG, [4] B12 Breacher Shotgun,
-    /// [5] VX-4 5.56 Assault Rifle (Micro Red Dot), [6] KR-76 7.62 Heavy AR,
-    /// [7] MG-55 Squad LMG, [8] SR-7 Precision Sniper (4.0x / 8.0x Magnified Optical Scope).
+    /// Deterministic tactical weapon tuning presets for the 10-gun TacOps arsenal:
     /// Used both by Editor wiring builders to bake WeaponDataSO .asset files and as runtime fallbacks.
     /// </summary>
     public static class TacOpsWeaponPresets
     {
-        public const int CurrentPresetRevision = 16;
+        public const int CurrentPresetRevision = 19;
 
         public static readonly WeaponId[] ArsenalSlotOrder =
         {
@@ -23,7 +20,9 @@ namespace TacOps.Weapons
             WeaponId.M4A1,  // [5] VX-4 — 5.56 Assault Rifle (Micro Red Dot)
             WeaponId.KR76,  // [6] KR-76 — 7.62 Heavy Assault Rifle
             WeaponId.MG55,  // [7] MG-55 — 75rd Squad LMG
-            WeaponId.SR7    // [8] SR-7 — Precision Magnified Sniper Rifle
+            WeaponId.SR7,
+            WeaponId.Chigurh,
+            WeaponId.Oryx
         };
 
         public static int GetSlotNumber(WeaponId weaponId)
@@ -38,6 +37,7 @@ namespace TacOps.Weapons
             return 0;
         }
 
+        // Stable audio bank IDs are independent of the player-facing model names.
         public static string GetWeaponCode(WeaponId weaponId)
         {
             switch (weaponId)
@@ -45,10 +45,12 @@ namespace TacOps.Weapons
                 case WeaponId.M1911: return "P45";
                 case WeaponId.HC50:  return "HC50";
                 case WeaponId.MP7:   return "PDW7";
+                case WeaponId.Chigurh:
                 case WeaponId.M870:  return "B12";
                 case WeaponId.M4A1:  return "VX4";
                 case WeaponId.KR76:  return "KR76";
                 case WeaponId.MG55:  return "MG55";
+                case WeaponId.Oryx:
                 case WeaponId.SR7:   return "SR7";
                 default:             return "VX4";
             }
@@ -58,30 +60,30 @@ namespace TacOps.Weapons
         {
             switch (weaponId)
             {
-                case WeaponId.M1911: return "P45";
-                case WeaponId.HC50:  return "HC-50";
-                case WeaponId.MP7:   return "PDW-7";
-                case WeaponId.M870:  return "B12";
-                case WeaponId.M4A1:  return "VX-4";
-                case WeaponId.KR76:  return "KR-76";
-                case WeaponId.MG55:  return "MG-55";
-                case WeaponId.SR7:   return "SR-7";
-                default:             return "VX-4";
+                case WeaponId.M1911:    return "WK-11";
+                case WeaponId.M870:     return "11-87 P";
+                case WeaponId.Chigurh:  return "11-87 C";
+                case WeaponId.Oryx:     return "SRM-12";
+                case WeaponId.None: return "—";
+                default: return GetCleanDisplayName(weaponId);
             }
         }
 
+        // Model labels follow the eight W_ prefabs in TacticalShooterPack.
         public static string GetCleanDisplayName(WeaponId weaponId)
         {
             switch (weaponId)
             {
-                case WeaponId.M4A1:    return "VX-4 TACTICAL";
-                case WeaponId.MP7:     return "PDW-7 CQB";
-                case WeaponId.M1911:   return "P45 TACTICAL";
-                case WeaponId.M870:    return "B12 BREACHER";
-                case WeaponId.HC50:    return "HC-50 MAGNUM";
-                case WeaponId.KR76:    return "KR-76 HEAVY AR";
-                case WeaponId.MG55:    return "MG-55 SQUAD LMG";
-                case WeaponId.SR7:     return "SR-7 MARKSMAN";
+                case WeaponId.M4A1:     return "TR15";
+                case WeaponId.MP7:      return "MKR9";
+                case WeaponId.M1911:    return "WK-11 Viper";
+                case WeaponId.Oryx:     return "Oryx SRM-12";
+                case WeaponId.Chigurh:  return "Herrington 11-87 Chigurh";
+                case WeaponId.M870:     return "Herrington 11-87 Police";
+                case WeaponId.KR76:     return "AK105";
+                case WeaponId.MG55:     return "MX68";
+                case WeaponId.SR7:      return "Mk14EBR";
+                case WeaponId.HC50:     return "R08";
                 case WeaponId.FragM67: return "FRAG GRENADE";
                 case WeaponId.Melee:   return "MELEE";
                 default:               return "FIREARM";
@@ -105,13 +107,33 @@ namespace TacOps.Weapons
                 case WeaponId.MP7:
                 case WeaponId.KR76:
                 case WeaponId.MG55:
+                case WeaponId.Oryx:
                 case WeaponId.SR7:
                     return true;
                 case WeaponId.M1911:
                 case WeaponId.HC50:
+                case WeaponId.Chigurh:
                 case WeaponId.M870:
                 default:
                     return false;
+            }
+        }
+
+        public static string GetOpticBadgeText(WeaponId weaponId, bool isChinese)
+        {
+            switch (weaponId)
+            {
+                case WeaponId.M1911: return isChinese ? "氚光机械瞄具 1.08x" : "TRITIUM IRONS 1.08x";
+                case WeaponId.HC50:  return isChinese ? "微型红点 1.12x" : "MICRO REFLEX 1.12x";
+                case WeaponId.MP7:   return isChinese ? "开放反射红点 1.15x · 消音" : "OPEN REFLEX 1.15x · SUPP";
+                case WeaponId.Chigurh:
+                case WeaponId.M870:  return isChinese ? "霰弹鬼环红点 1.12x" : "GHOST-RING RDS 1.12x";
+                case WeaponId.M4A1:  return isChinese ? "全息圈点瞄镜 1.24x" : "TACTICAL HOLO 1.24x";
+                case WeaponId.KR76:  return isChinese ? "中距棱镜瞄镜 1.72x" : "PRISM CHEVRON 1.72x";
+                case WeaponId.MG55:  return isChinese ? "重甲宽窗瞄镜 1.32x" : "ARMORED WIDE-HOLO 1.32x";
+                case WeaponId.Oryx:
+                case WeaponId.SR7:   return isChinese ? "双渲光学狙击镜 4x/8x" : "PIP OPTICAL SCOPE 4x/8x";
+                default:             return isChinese ? "战术红点 1.15x" : "RED DOT 1.15x";
             }
         }
 
@@ -122,8 +144,10 @@ namespace TacOps.Weapons
                 case WeaponId.M1911:
                 case WeaponId.HC50:  return WeaponCategory.Pistol;
                 case WeaponId.MP7:   return WeaponCategory.SMG;
+                case WeaponId.Chigurh:
                 case WeaponId.M870:  return WeaponCategory.Shotgun;
                 case WeaponId.MG55:  return WeaponCategory.LMG;
+                case WeaponId.Oryx:
                 case WeaponId.SR7:   return WeaponCategory.Sniper;
                 case WeaponId.KR76:
                 case WeaponId.M4A1:
@@ -153,6 +177,38 @@ namespace TacOps.Weapons
             return Mathf.Clamp(data.AdsFov, 10.0f, 76f);
         }
 
+        public static OpticType ResolveEffectiveOpticType(WeaponDataSO data, OpticAttachment attachment)
+        {
+            switch (attachment)
+            {
+                case OpticAttachment.IronSights:  return OpticType.Iron;
+                case OpticAttachment.MicroReflex: return OpticType.RedDot;
+                case OpticAttachment.TacticalHolo:
+                case OpticAttachment.Prism172x:   return OpticType.Holo;
+                case OpticAttachment.Default:
+                default:
+                    return data != null ? data.OpticType : OpticType.RedDot;
+            }
+        }
+
+        public static float ResolveEffectiveOpticZoom(WeaponDataSO data, OpticAttachment attachment, bool highZoom = false)
+        {
+            switch (attachment)
+            {
+                case OpticAttachment.IronSights:  return 1.08f;
+                case OpticAttachment.MicroReflex: return 1.15f;
+                case OpticAttachment.TacticalHolo:return 1.25f;
+                case OpticAttachment.Prism172x:   return 1.72f;
+                case OpticAttachment.Default:
+                default:
+                    if (data != null && (data.OpticType == OpticType.MagnifiedScope || data.WeaponId == WeaponId.SR7))
+                    {
+                        return highZoom ? 8.0f : 4.0f;
+                    }
+                    return data != null ? Mathf.Clamp(data.OpticZoomFactor, 1.0f, 8.5f) : 1.18f;
+            }
+        }
+
         /// <summary>
         /// Normalized 0..1 ratings for Armory Shop stat bars (Damage, Fire Rate, Mag Capacity, Muzzle/Tracer Velocity).
         /// </summary>
@@ -174,6 +230,9 @@ namespace TacOps.Weapons
                 case WeaponId.MP7:
                     damageNorm = 0.36f; fireRateNorm = 0.96f; magNorm = 0.52f; velocityNorm = 0.58f;
                     break;
+                case WeaponId.Chigurh:
+                    damageNorm = .90f; fireRateNorm = .25f; magNorm = .15f; velocityNorm = .47f;
+                    break;
                 case WeaponId.M870:
                     damageNorm = 0.94f; fireRateNorm = 0.18f; magNorm = 0.20f; velocityNorm = 0.47f;
                     break;
@@ -185,6 +244,9 @@ namespace TacOps.Weapons
                     break;
                 case WeaponId.MG55:
                     damageNorm = 0.62f; fireRateNorm = 0.76f; magNorm = 1.00f; velocityNorm = 0.76f;
+                    break;
+                case WeaponId.Oryx:
+                    damageNorm = 1f; fireRateNorm = .08f; magNorm = .10f; velocityNorm = 1f;
                     break;
                 case WeaponId.SR7:
                     damageNorm = 1.00f; fireRateNorm = 0.16f; magNorm = 0.22f; velocityNorm = 1.00f;
@@ -206,6 +268,31 @@ namespace TacOps.Weapons
                     break;
                 case WeaponId.M1911:
                     ApplyM1911(data);
+                    break;
+                case WeaponId.Chigurh:
+                    ApplyM870(data);
+                    data.WeaponId = weaponId;
+                    data.ArmorySlotNumber = GetSlotNumber(weaponId);
+                    data.DisplayName = GetCleanDisplayName(weaponId);
+                    data.BaseDamage = 20f;
+                    data.RoundsPerMinute = 122f;
+                    data.MagazineSize = 6;
+                    data.StartingReserveAmmo = 36;
+                    data.MaxReserveAmmo = 54;
+                    break;
+                case WeaponId.Oryx:
+                    ApplySR7(data);
+                    data.WeaponId = weaponId;
+                    data.ArmorySlotNumber = GetSlotNumber(weaponId);
+                    data.DisplayName = GetCleanDisplayName(weaponId);
+                    data.BaseDamage = 118f;
+                    data.RoundsPerMinute = 43f;
+                    data.MagazineSize = 5;
+                    data.StartingReserveAmmo = 25;
+                    data.MaxReserveAmmo = 40;
+                    data.TacticalReloadSeconds = 2.6f;
+                    data.EmptyReloadSeconds = 3.15f;
+                    data.EquipSeconds = .44f;
                     break;
                 case WeaponId.M870:
                     ApplyM870(data);
@@ -294,7 +381,7 @@ namespace TacOps.Weapons
 
             data.WeaponId = WeaponId.M1911;
             data.WeaponCode = "P45";
-            data.DisplayName = "P45 TACTICAL";
+            data.DisplayName = GetCleanDisplayName(data.WeaponId);
             data.Category = WeaponCategory.Pistol;
             data.Slot = WeaponSlot.Secondary;
             data.ArmorySlotNumber = 1;
@@ -325,20 +412,24 @@ namespace TacOps.Weapons
             data.EmptyReloadSeconds = 1.85f;
             data.EquipSeconds = 0.18f;
             data.SprintToFireSeconds = 0.055f;
+            data.SupportsIncrementalShellReload = false;
 
             data.RecoilPitchMin = 1.48f;
             data.RecoilPitchMax = 1.92f;
-            data.RecoilYawMin = -0.28f;
-            data.RecoilYawMax = 0.28f;
+            data.RecoilYawMin = -0.34f;
+            data.RecoilYawMax = 0.40f;
             data.RecoilPattern = new[]
             {
-                new Vector2(1.62f,  0.07f),
-                new Vector2(1.72f, -0.09f),
-                new Vector2(1.78f,  0.12f),
-                new Vector2(1.66f, -0.10f)
+                new Vector2(1.58f,  0.22f),
+                new Vector2(1.74f, -0.14f),
+                new Vector2(1.82f,  0.28f),
+                new Vector2(1.68f, -0.20f),
+                new Vector2(1.76f,  0.18f),
+                new Vector2(1.64f, -0.24f)
             };
+            data.RecoilHorizontalDriftScale = 0.90f;
             data.RecoilSnappiness = 28f;
-            data.RecoilRecoverySpeed = 14.5f;
+            data.RecoilRecoverySpeed = 15.5f;
             data.AdsRecoilMultiplier = 0.60f;
 
             data.VisualKickZ = 0.046f;
@@ -346,15 +437,16 @@ namespace TacOps.Weapons
             data.VisualRollDeg = 0.85f;
             data.BoltBlowbackDistance = 0.042f;
 
+            // Slightly pushed eye relief + tighter VM ADS FOV eliminates minor left-cuff edge sliver cleanly
             data.OpticType = OpticType.Iron;
             data.OpticZoomFactor = 1.08f;
             data.AdsFov = 70f;
-            data.ViewmodelAdsFov = 64f;
-            data.AdsEyeReliefZ = 0.340f;
+            data.ViewmodelAdsFov = 58f;
+            data.AdsEyeReliefZ = 0.358f;
             data.AdsTransitionSeconds = 0.105f;
             data.AdsMoveSpeedMultiplier = 0.72f;
             data.HipLocalOffset = new Vector3(0.152f, -0.162f, 0.410f);
-            data.AdsLocalOffset = new Vector3(0.0f, -0.048f, 0.278f);
+            data.AdsLocalOffset = new Vector3(0.0f, -0.048f, 0.296f);
             data.ReticleScale = 0.82f;
             data.HipSpreadDegrees = 1.25f;
             data.AdsSpreadDegrees = 0.14f;
@@ -367,6 +459,9 @@ namespace TacOps.Weapons
 
             data.PresetRevision = CurrentPresetRevision;
             data.HasDefaultLaserAttachment = false;
+            data.AllowOpticAttachment = true;
+            data.AllowMuzzleAttachment = true;
+            data.AllowUnderbarrelAttachment = true;
             data.TacStanceLocalOffset = new Vector3(-0.134f, 0.070f, -0.115f);
             data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 38.0f);
             data.TacStanceFovZoomDeg = 8.0f;
@@ -398,7 +493,7 @@ namespace TacOps.Weapons
 
             data.WeaponId = WeaponId.HC50;
             data.WeaponCode = "HC50";
-            data.DisplayName = "HC-50 MAGNUM";
+            data.DisplayName = GetCleanDisplayName(data.WeaponId);
             data.Category = WeaponCategory.Pistol;
             data.Slot = WeaponSlot.Secondary;
             data.ArmorySlotNumber = 2;
@@ -429,37 +524,40 @@ namespace TacOps.Weapons
             data.EmptyReloadSeconds = 2.05f;
             data.EquipSeconds = 0.24f;
             data.SprintToFireSeconds = 0.065f;
+            data.SupportsIncrementalShellReload = false;
 
             data.RecoilPitchMin = 3.15f;
             data.RecoilPitchMax = 3.85f;
-            data.RecoilYawMin = -0.45f;
-            data.RecoilYawMax = 0.45f;
+            data.RecoilYawMin = -0.52f;
+            data.RecoilYawMax = 0.62f;
             data.RecoilPattern = new[]
             {
-                new Vector2(3.35f,  0.16f),
-                new Vector2(3.55f, -0.18f),
-                new Vector2(3.48f,  0.14f),
-                new Vector2(3.62f, -0.15f)
+                new Vector2(3.30f,  0.48f),
+                new Vector2(3.62f, -0.26f),
+                new Vector2(3.48f,  0.54f),
+                new Vector2(3.70f, -0.34f),
+                new Vector2(3.52f,  0.40f)
             };
+            data.RecoilHorizontalDriftScale = 1.12f;
             data.RecoilSnappiness = 26f;
-            data.RecoilRecoverySpeed = 11.5f;
-            data.AdsRecoilMultiplier = 0.66f;
+            data.RecoilRecoverySpeed = 11.4f;
+            data.AdsRecoilMultiplier = 0.65f;
 
             data.VisualKickZ = 0.064f;
             data.VisualClimbDeg = 6.2f;
             data.VisualRollDeg = 1.65f;
             data.BoltBlowbackDistance = 0.054f;
 
-            // Ultra-slim 1.8mm Micro Reflex + Tritium irons (OpticSightAnchor = 0, 0.0645, 0.092)
+            // Ultra-slim 1.8mm Micro Reflex + Tritium irons — eye-relief pushed out to 37.6cm & tighter VM FOV eliminates left-wrist sliver
             data.OpticType = OpticType.RedDot;
             data.OpticZoomFactor = 1.12f;
             data.AdsFov = 68f;
-            data.ViewmodelAdsFov = 63f;
-            data.AdsEyeReliefZ = 0.295f;
+            data.ViewmodelAdsFov = 57f;
+            data.AdsEyeReliefZ = 0.376f;
             data.AdsTransitionSeconds = 0.12f;
             data.AdsMoveSpeedMultiplier = 0.68f;
             data.HipLocalOffset = new Vector3(0.155f, -0.160f, 0.415f);
-            data.AdsLocalOffset = new Vector3(0.0f, -0.0645f, 0.203f);
+            data.AdsLocalOffset = new Vector3(0.0f, -0.0645f, 0.284f);
             data.ReticleScale = 0.80f;
             data.HipSpreadDegrees = 1.45f;
             data.AdsSpreadDegrees = 0.11f;
@@ -472,6 +570,9 @@ namespace TacOps.Weapons
 
             data.PresetRevision = CurrentPresetRevision;
             data.HasDefaultLaserAttachment = false;
+            data.AllowOpticAttachment = true;
+            data.AllowMuzzleAttachment = true;
+            data.AllowUnderbarrelAttachment = true;
             data.TacStanceLocalOffset = new Vector3(-0.135f, 0.062f, -0.150f);
             data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 40.0f);
             data.TacStanceFovZoomDeg = 8.5f;
@@ -503,7 +604,7 @@ namespace TacOps.Weapons
 
             data.WeaponId = WeaponId.MP7;
             data.WeaponCode = "PDW7";
-            data.DisplayName = "PDW-7 CQB";
+            data.DisplayName = GetCleanDisplayName(data.WeaponId);
             data.Category = WeaponCategory.SMG;
             data.Slot = WeaponSlot.Primary;
             data.ArmorySlotNumber = 3;
@@ -534,36 +635,43 @@ namespace TacOps.Weapons
             data.EmptyReloadSeconds = 2.15f;
             data.EquipSeconds = 0.22f;
             data.SprintToFireSeconds = 0.055f;
+            data.SupportsIncrementalShellReload = false;
 
-            data.RecoilPitchMin = 0.66f;
-            data.RecoilPitchMax = 0.96f;
-            data.RecoilYawMin = -0.44f;
-            data.RecoilYawMax = 0.44f;
+            // Signature PDW-7 rapid CQB S-sway: agile initial left pull -> sweeping right ribbon -> weaving return
+            data.RecoilPitchMin = 0.68f;
+            data.RecoilPitchMax = 1.02f;
+            data.RecoilYawMin = -0.62f;
+            data.RecoilYawMax = 0.64f;
             data.RecoilPattern = new[]
             {
-                new Vector2(0.70f, -0.12f),
-                new Vector2(0.76f, -0.18f),
-                new Vector2(0.80f,  0.11f),
-                new Vector2(0.84f,  0.22f),
-                new Vector2(0.82f,  0.16f),
-                new Vector2(0.78f, -0.14f),
-                new Vector2(0.82f, -0.22f),
-                new Vector2(0.80f,  0.10f),
-                new Vector2(0.85f,  0.20f),
-                new Vector2(0.78f, -0.11f)
+                new Vector2(0.76f, -0.26f),
+                new Vector2(0.84f, -0.38f),
+                new Vector2(0.88f, -0.44f),
+                new Vector2(0.90f, -0.30f),
+                new Vector2(0.86f,  0.24f),
+                new Vector2(0.92f,  0.46f),
+                new Vector2(0.94f,  0.52f),
+                new Vector2(0.90f,  0.42f),
+                new Vector2(0.86f,  0.20f),
+                new Vector2(0.90f, -0.34f),
+                new Vector2(0.92f, -0.48f),
+                new Vector2(0.88f, -0.36f),
+                new Vector2(0.84f,  0.28f),
+                new Vector2(0.82f,  0.38f)
             };
+            data.RecoilHorizontalDriftScale = 1.42f;
             data.RecoilSnappiness = 26f;
-            data.RecoilRecoverySpeed = 13.5f;
-            data.AdsRecoilMultiplier = 0.54f;
+            data.RecoilRecoverySpeed = 12.2f;
+            data.AdsRecoilMultiplier = 0.62f;
 
             data.VisualKickZ = 0.024f;
             data.VisualClimbDeg = 1.5f;
             data.VisualRollDeg = 0.95f;
             data.BoltBlowbackDistance = 0.034f;
 
-            // Slim 1.8mm Micro Reflex (OpticSightAnchor = 0, 0.084, 0.018)
+            // Slim 1.8mm Open Micro Reflex (OpticSightAnchor = 0, 0.084, 0.018)
             data.OpticType = OpticType.RedDot;
-            data.OpticZoomFactor = 1.16f;
+            data.OpticZoomFactor = 1.15f;
             data.AdsFov = 66f;
             data.ViewmodelAdsFov = 63f;
             data.AdsEyeReliefZ = 0.250f;
@@ -583,6 +691,9 @@ namespace TacOps.Weapons
 
             data.PresetRevision = CurrentPresetRevision;
             data.HasDefaultLaserAttachment = true;
+            data.AllowOpticAttachment = true;
+            data.AllowMuzzleAttachment = true;
+            data.AllowUnderbarrelAttachment = true;
             data.TacStanceLocalOffset = new Vector3(-0.150f, 0.072f, -0.145f);
             data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 46.0f);
             data.TacStanceFovZoomDeg = 9.0f;
@@ -614,7 +725,7 @@ namespace TacOps.Weapons
 
             data.WeaponId = WeaponId.M870;
             data.WeaponCode = "B12";
-            data.DisplayName = "B12 BREACHER";
+            data.DisplayName = GetCleanDisplayName(data.WeaponId);
             data.Category = WeaponCategory.Shotgun;
             data.Slot = WeaponSlot.Breacher;
             data.ArmorySlotNumber = 4;
@@ -645,20 +756,25 @@ namespace TacOps.Weapons
             data.EmptyReloadSeconds = 2.35f;
             data.EquipSeconds = 0.30f;
             data.SprintToFireSeconds = 0.070f;
+            data.SupportsIncrementalShellReload = true;
+            data.ShellReloadStartSeconds = 0.26f;
+            data.ShellInsertSeconds = 0.40f;
+            data.ShellReloadEndSeconds = 0.34f;
 
-            data.RecoilPitchMin = 3.60f;
-            data.RecoilPitchMax = 4.40f;
-            data.RecoilYawMin = -0.80f;
-            data.RecoilYawMax = 0.80f;
+            data.RecoilPitchMin = 3.70f;
+            data.RecoilPitchMax = 4.45f;
+            data.RecoilYawMin = -0.88f;
+            data.RecoilYawMax = 0.92f;
             data.RecoilPattern = new[]
             {
-                new Vector2(3.85f,  0.32f),
-                new Vector2(4.10f, -0.36f),
-                new Vector2(3.95f,  0.26f),
-                new Vector2(4.20f, -0.30f)
+                new Vector2(3.90f,  0.66f),
+                new Vector2(4.15f, -0.54f),
+                new Vector2(4.02f,  0.58f),
+                new Vector2(4.24f, -0.62f)
             };
+            data.RecoilHorizontalDriftScale = 1.12f;
             data.RecoilSnappiness = 25f;
-            data.RecoilRecoverySpeed = 10.5f;
+            data.RecoilRecoverySpeed = 10.8f;
             data.AdsRecoilMultiplier = 0.66f;
 
             data.VisualKickZ = 0.056f;
@@ -667,8 +783,8 @@ namespace TacOps.Weapons
             data.BoltBlowbackDistance = 0.085f;
 
             data.OpticType = OpticType.RedDot;
-            data.OpticZoomFactor = 1.14f;
-            data.AdsFov = 67f;
+            data.OpticZoomFactor = 1.12f;
+            data.AdsFov = 68f;
             data.ViewmodelAdsFov = 63f;
             data.AdsEyeReliefZ = 0.300f;
             data.AdsTransitionSeconds = 0.135f;
@@ -687,6 +803,9 @@ namespace TacOps.Weapons
 
             data.PresetRevision = CurrentPresetRevision;
             data.HasDefaultLaserAttachment = false;
+            data.AllowOpticAttachment = true;
+            data.AllowMuzzleAttachment = true;
+            data.AllowUnderbarrelAttachment = true;
             data.TacStanceLocalOffset = new Vector3(-0.164f, 0.084f, -0.145f);
             data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 46.0f);
             data.TacStanceFovZoomDeg = 8.5f;
@@ -718,7 +837,7 @@ namespace TacOps.Weapons
 
             data.WeaponId = WeaponId.M4A1;
             data.WeaponCode = "VX4";
-            data.DisplayName = "VX-4 TACTICAL";
+            data.DisplayName = GetCleanDisplayName(data.WeaponId);
             data.Category = WeaponCategory.AssaultRifle;
             data.Slot = WeaponSlot.Primary;
             data.ArmorySlotNumber = 5;
@@ -749,39 +868,46 @@ namespace TacOps.Weapons
             data.EmptyReloadSeconds = 2.35f;
             data.EquipSeconds = 0.26f;
             data.SprintToFireSeconds = 0.065f;
+            data.SupportsIncrementalShellReload = false;
 
-            data.RecoilPitchMin = 0.96f;
-            data.RecoilPitchMax = 1.30f;
-            data.RecoilYawMin = -0.42f;
-            data.RecoilYawMax = 0.44f;
+            // Signature VX-4 learnable tactical carbine S-curve: crisp first-shot kick -> smooth right drift -> clean left sweep -> right settle
+            data.RecoilPitchMin = 1.14f;
+            data.RecoilPitchMax = 1.58f;
+            data.RecoilYawMin = -0.82f;
+            data.RecoilYawMax = 0.82f;
             data.RecoilPattern = new[]
             {
-                new Vector2(0.98f,  0.11f),
-                new Vector2(1.08f,  0.20f),
-                new Vector2(1.14f,  0.16f),
-                new Vector2(1.18f, -0.09f),
-                new Vector2(1.20f, -0.24f),
-                new Vector2(1.12f, -0.20f),
-                new Vector2(1.10f,  0.13f),
-                new Vector2(1.16f,  0.26f),
-                new Vector2(1.12f,  0.14f),
-                new Vector2(1.08f, -0.16f),
-                new Vector2(1.10f, -0.24f),
-                new Vector2(1.04f,  0.08f)
+                new Vector2(1.36f,  0.28f),
+                new Vector2(1.22f,  0.42f),
+                new Vector2(1.30f,  0.54f),
+                new Vector2(1.36f,  0.50f),
+                new Vector2(1.40f,  0.34f),
+                new Vector2(1.38f, -0.36f),
+                new Vector2(1.42f, -0.58f),
+                new Vector2(1.36f, -0.68f),
+                new Vector2(1.32f, -0.56f),
+                new Vector2(1.28f, -0.34f),
+                new Vector2(1.32f,  0.40f),
+                new Vector2(1.38f,  0.58f),
+                new Vector2(1.34f,  0.50f),
+                new Vector2(1.26f, -0.32f),
+                new Vector2(1.30f, -0.46f),
+                new Vector2(1.24f,  0.28f)
             };
+            data.RecoilHorizontalDriftScale = 1.62f;
             data.RecoilSnappiness = 24f;
-            data.RecoilRecoverySpeed = 12.0f;
-            data.AdsRecoilMultiplier = 0.56f;
+            data.RecoilRecoverySpeed = 10.6f;
+            data.AdsRecoilMultiplier = 0.64f;
 
-            data.VisualKickZ = 0.033f;
-            data.VisualClimbDeg = 2.0f;
-            data.VisualRollDeg = 0.90f;
+            data.VisualKickZ = 0.036f;
+            data.VisualClimbDeg = 2.35f;
+            data.VisualRollDeg = 1.05f;
             data.BoltBlowbackDistance = 0.048f;
 
-            // Sleek 1.8mm open-frame Micro Red Dot (OpticSightAnchor = 0, 0.088, 0.018; crisp natural 26.5cm eye-relief!)
-            data.OpticType = OpticType.RedDot;
-            data.OpticZoomFactor = 1.18f;
-            data.AdsFov = 66f;
+            // Hooded Holographic Circle-Dot Optic (1.24x tactical CQB/mid-range sight)
+            data.OpticType = OpticType.Holo;
+            data.OpticZoomFactor = 1.24f;
+            data.AdsFov = 63f;
             data.ViewmodelAdsFov = 63f;
             data.AdsEyeReliefZ = 0.265f;
             data.AdsTransitionSeconds = 0.125f;
@@ -800,6 +926,9 @@ namespace TacOps.Weapons
 
             data.PresetRevision = CurrentPresetRevision;
             data.HasDefaultLaserAttachment = true;
+            data.AllowOpticAttachment = true;
+            data.AllowMuzzleAttachment = true;
+            data.AllowUnderbarrelAttachment = true;
             data.TacStanceLocalOffset = new Vector3(-0.154f, 0.076f, -0.163f);
             data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 48.0f);
             data.TacStanceFovZoomDeg = 10.5f;
@@ -831,7 +960,7 @@ namespace TacOps.Weapons
 
             data.WeaponId = WeaponId.KR76;
             data.WeaponCode = "KR76";
-            data.DisplayName = "KR-76 HEAVY AR";
+            data.DisplayName = GetCleanDisplayName(data.WeaponId);
             data.Category = WeaponCategory.AssaultRifle;
             data.Slot = WeaponSlot.Primary;
             data.ArmorySlotNumber = 6;
@@ -862,39 +991,48 @@ namespace TacOps.Weapons
             data.EmptyReloadSeconds = 2.60f;
             data.EquipSeconds = 0.28f;
             data.SprintToFireSeconds = 0.072f;
+            data.SupportsIncrementalShellReload = false;
 
-            data.RecoilPitchMin = 1.38f;
-            data.RecoilPitchMax = 1.82f;
-            data.RecoilYawMin = -0.58f;
-            data.RecoilYawMax = 0.62f;
+            // Signature KR-76 heavy 7.62 diagonal 7-hook: authoritative initial up-right pull -> broad left sweep -> sharp right hook (~±4-5 deg S-sway)
+            data.RecoilPitchMin = 1.78f;
+            data.RecoilPitchMax = 2.38f;
+            data.RecoilYawMin = -1.05f;
+            data.RecoilYawMax = 1.08f;
             data.RecoilPattern = new[]
             {
-                new Vector2(1.42f,  0.18f),
-                new Vector2(1.56f,  0.28f),
-                new Vector2(1.64f,  0.22f),
-                new Vector2(1.68f, -0.16f),
-                new Vector2(1.72f, -0.34f),
-                new Vector2(1.60f, -0.28f),
-                new Vector2(1.58f,  0.20f),
-                new Vector2(1.66f,  0.34f),
-                new Vector2(1.62f,  0.18f),
-                new Vector2(1.54f, -0.22f)
+                new Vector2(2.12f,  0.50f),
+                new Vector2(1.94f,  0.64f),
+                new Vector2(2.06f,  0.76f),
+                new Vector2(2.14f,  0.80f),
+                new Vector2(2.10f,  0.58f),
+                new Vector2(2.02f,  0.34f),
+                new Vector2(2.16f, -0.62f),
+                new Vector2(2.22f, -0.86f),
+                new Vector2(2.14f, -0.90f),
+                new Vector2(2.04f, -0.74f),
+                new Vector2(1.98f, -0.46f),
+                new Vector2(2.08f,  0.56f),
+                new Vector2(2.16f,  0.80f),
+                new Vector2(2.10f,  0.66f),
+                new Vector2(2.02f, -0.52f),
+                new Vector2(1.96f, -0.64f)
             };
-            data.RecoilSnappiness = 23f;
-            data.RecoilRecoverySpeed = 10.8f;
-            data.AdsRecoilMultiplier = 0.60f;
+            data.RecoilHorizontalDriftScale = 1.84f;
+            data.RecoilSnappiness = 22f;
+            data.RecoilRecoverySpeed = 9.2f;
+            data.AdsRecoilMultiplier = 0.70f;
 
-            data.VisualKickZ = 0.044f;
-            data.VisualClimbDeg = 2.95f;
-            data.VisualRollDeg = 1.25f;
+            data.VisualKickZ = 0.048f;
+            data.VisualClimbDeg = 3.40f;
+            data.VisualRollDeg = 1.45f;
             data.BoltBlowbackDistance = 0.082f;
 
-            // Slim 1.8mm open Micro Reflex (OpticSightAnchor = 0, 0.084, 0.018)
-            data.OpticType = OpticType.RedDot;
-            data.OpticZoomFactor = 1.18f;
-            data.AdsFov = 66f;
-            data.ViewmodelAdsFov = 63f;
-            data.AdsEyeReliefZ = 0.265f;
+            // Mid-Range 1.72x Prism Chevron Optic (distinct heavy battle-rifle sight picture)
+            data.OpticType = OpticType.Holo;
+            data.OpticZoomFactor = 1.72f;
+            data.AdsFov = 51f;
+            data.ViewmodelAdsFov = 58f;
+            data.AdsEyeReliefZ = 0.238f;
             data.AdsTransitionSeconds = 0.135f;
             data.AdsMoveSpeedMultiplier = 0.55f;
             data.HipLocalOffset = new Vector3(0.182f, -0.178f, 0.425f);
@@ -911,6 +1049,9 @@ namespace TacOps.Weapons
 
             data.PresetRevision = CurrentPresetRevision;
             data.HasDefaultLaserAttachment = true;
+            data.AllowOpticAttachment = true;
+            data.AllowMuzzleAttachment = true;
+            data.AllowUnderbarrelAttachment = true;
             data.TacStanceLocalOffset = new Vector3(-0.157f, 0.076f, -0.161f);
             data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 47.0f);
             data.TacStanceFovZoomDeg = 11.0f;
@@ -942,7 +1083,7 @@ namespace TacOps.Weapons
 
             data.WeaponId = WeaponId.MG55;
             data.WeaponCode = "MG55";
-            data.DisplayName = "MG-55 SQUAD LMG";
+            data.DisplayName = GetCleanDisplayName(data.WeaponId);
             data.Category = WeaponCategory.LMG;
             data.Slot = WeaponSlot.Primary;
             data.ArmorySlotNumber = 7;
@@ -973,36 +1114,47 @@ namespace TacOps.Weapons
             data.EmptyReloadSeconds = 3.20f;
             data.EquipSeconds = 0.36f;
             data.SprintToFireSeconds = 0.095f;
+            data.SupportsIncrementalShellReload = false;
 
-            data.RecoilPitchMin = 1.10f;
-            data.RecoilPitchMax = 1.48f;
-            data.RecoilYawMin = -0.62f;
-            data.RecoilYawMax = 0.62f;
+            // Signature MG-55 belt-fed LMG figure-S walk when standing (~±5 deg); crouching + vertical grip dramatically tighten sway!
+            data.RecoilPitchMin = 1.52f;
+            data.RecoilPitchMax = 2.08f;
+            data.RecoilYawMin = -1.16f;
+            data.RecoilYawMax = 1.16f;
             data.RecoilPattern = new[]
             {
-                new Vector2(1.18f,  0.22f),
-                new Vector2(1.26f,  0.34f),
-                new Vector2(1.30f, -0.20f),
-                new Vector2(1.34f, -0.36f),
-                new Vector2(1.24f,  0.26f),
-                new Vector2(1.28f,  0.38f),
-                new Vector2(1.22f, -0.30f),
-                new Vector2(1.20f, -0.18f)
+                new Vector2(1.82f,  0.62f),
+                new Vector2(1.74f,  0.80f),
+                new Vector2(1.80f,  0.94f),
+                new Vector2(1.86f,  0.84f),
+                new Vector2(1.78f,  0.48f),
+                new Vector2(1.84f, -0.68f),
+                new Vector2(1.90f, -0.96f),
+                new Vector2(1.86f, -1.02f),
+                new Vector2(1.78f, -0.82f),
+                new Vector2(1.74f, -0.52f),
+                new Vector2(1.82f,  0.64f),
+                new Vector2(1.88f,  0.92f),
+                new Vector2(1.84f,  0.78f),
+                new Vector2(1.76f, -0.66f),
+                new Vector2(1.80f, -0.86f),
+                new Vector2(1.72f, -0.50f)
             };
+            data.RecoilHorizontalDriftScale = 1.98f;
             data.RecoilSnappiness = 20f;
-            data.RecoilRecoverySpeed = 9.5f;
-            data.AdsRecoilMultiplier = 0.58f;
+            data.RecoilRecoverySpeed = 8.4f;
+            data.AdsRecoilMultiplier = 0.66f;
 
-            data.VisualKickZ = 0.038f;
-            data.VisualClimbDeg = 2.35f;
-            data.VisualRollDeg = 1.35f;
+            data.VisualKickZ = 0.042f;
+            data.VisualClimbDeg = 2.75f;
+            data.VisualRollDeg = 1.55f;
             data.BoltBlowbackDistance = 0.068f;
 
-            // Slim 2.0mm Micro Reflex on feed cover (OpticSightAnchor = 0, 0.090, 0.018)
-            data.OpticType = OpticType.RedDot;
-            data.OpticZoomFactor = 1.20f;
-            data.AdsFov = 65f;
-            data.ViewmodelAdsFov = 62f;
+            // Armored Wide-Window LMG Sight (1.32x suppression bracket; crouches dramatically stabilize climb)
+            data.OpticType = OpticType.Holo;
+            data.OpticZoomFactor = 1.32f;
+            data.AdsFov = 60f;
+            data.ViewmodelAdsFov = 61f;
             data.AdsEyeReliefZ = 0.270f;
             data.AdsTransitionSeconds = 0.180f;
             data.AdsMoveSpeedMultiplier = 0.46f;
@@ -1020,6 +1172,9 @@ namespace TacOps.Weapons
 
             data.PresetRevision = CurrentPresetRevision;
             data.HasDefaultLaserAttachment = true;
+            data.AllowOpticAttachment = true;
+            data.AllowMuzzleAttachment = true;
+            data.AllowUnderbarrelAttachment = true;
             data.TacStanceLocalOffset = new Vector3(-0.164f, 0.076f, -0.160f);
             data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 45.0f);
             data.TacStanceFovZoomDeg = 11.0f;
@@ -1051,7 +1206,7 @@ namespace TacOps.Weapons
 
             data.WeaponId = WeaponId.SR7;
             data.WeaponCode = "SR7";
-            data.DisplayName = "SR-7 MARKSMAN";
+            data.DisplayName = GetCleanDisplayName(data.WeaponId);
             data.Category = WeaponCategory.Sniper;
             data.Slot = WeaponSlot.Primary;
             data.ArmorySlotNumber = 8;
@@ -1082,20 +1237,22 @@ namespace TacOps.Weapons
             data.EmptyReloadSeconds = 2.70f;
             data.EquipSeconds = 0.34f;
             data.SprintToFireSeconds = 0.085f;
+            data.SupportsIncrementalShellReload = false;
 
             data.RecoilPitchMin = 3.40f;
             data.RecoilPitchMax = 4.10f;
-            data.RecoilYawMin = -0.35f;
-            data.RecoilYawMax = 0.35f;
+            data.RecoilYawMin = -0.42f;
+            data.RecoilYawMax = 0.48f;
             data.RecoilPattern = new[]
             {
-                new Vector2(3.65f,  0.12f),
-                new Vector2(3.80f, -0.14f),
-                new Vector2(3.72f,  0.10f),
-                new Vector2(3.85f, -0.12f)
+                new Vector2(3.65f,  0.36f),
+                new Vector2(3.82f, -0.22f),
+                new Vector2(3.72f,  0.30f),
+                new Vector2(3.86f, -0.26f)
             };
+            data.RecoilHorizontalDriftScale = 0.84f;
             data.RecoilSnappiness = 24f;
-            data.RecoilRecoverySpeed = 9.5f;
+            data.RecoilRecoverySpeed = 9.8f;
             data.AdsRecoilMultiplier = 0.62f;
 
             data.VisualKickZ = 0.062f;
@@ -1127,6 +1284,9 @@ namespace TacOps.Weapons
 
             data.PresetRevision = CurrentPresetRevision;
             data.HasDefaultLaserAttachment = true;
+            data.AllowOpticAttachment = true;
+            data.AllowMuzzleAttachment = true;
+            data.AllowUnderbarrelAttachment = true;
             data.TacStanceLocalOffset = new Vector3(-0.164f, 0.078f, -0.193f);
             data.TacStanceLocalEuler = new Vector3(0.0f, 0.0f, 49.0f);
             data.TacStanceFovZoomDeg = 12.0f;

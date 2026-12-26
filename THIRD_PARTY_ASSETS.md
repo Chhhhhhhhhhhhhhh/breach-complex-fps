@@ -1,5 +1,17 @@
 # Third-party asset provenance
 
+## KINEMATION Tactical FPS Animations 4.1.1
+
+The full Windows build uses the supplied package for first-person arms, ten weapon models, materials, sights and animation clips. The loadout previews, equipment portraits and pickups use these models. The build uses 29 action sounds in `Assets/Resources/FieldActions` and seven shot and bolt sounds in `Assets/Resources/FieldShots`. These assets and the generated weapon prefabs, meshes and portraits are excluded from the public source tree. The original package terms apply. The project's code license does not cover them.
+
+## Menu artwork
+
+The original fictional operator image in Assets/Resources/EncoreOperator.png was generated with OpenAI ImageGen for this local build. Weapon portraits are rendered from the user-supplied KINEMATION models.
+
+## Encore weapon and impact audio
+
+The 37 mono effects in `Assets/TacOps/Audio/FieldMix` combine six original Sound generations (three firearm reports, a mechanical action, metal impacts and concrete impacts) with the project’s existing sound effects. The mixes use edited attacks, filtering, resampling, transient shaping and short fades. Existing room and distance effects run in the game mixer.
+
 ## Newly added in the Containment upgrade
 
 ### Poly Haven material textures

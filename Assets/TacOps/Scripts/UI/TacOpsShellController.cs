@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -6,6 +7,8 @@ using UnityEngine.SceneManagement;
 using TacOps.Combat;
 using TacOps.Contracts;
 using TacOps.Core;
+using TacOps.Player;
+using TacOps.Weapons;
 
 namespace TacOps.UI
 {
@@ -17,7 +20,7 @@ namespace TacOps.UI
     /// Pause Overlay, live Settings Panel (bound to UserSettingsData), and After-Action Report.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class TacOpsShellController : MonoBehaviour
+    public sealed partial class TacOpsShellController : MonoBehaviour
     {
         [Serializable]
         public sealed class ArmoryCardSlot
@@ -49,6 +52,9 @@ namespace TacOps.UI
         private const string PrefMasterVol = "TacOps_MasterVol";
         private const string PrefSfxVol = "TacOps_SfxVol";
         private const string PrefMusicVol = "TacOps_MusicVol";
+        private const string PrefAmbienceVol = "TacOps_AmbienceVolume_v1";
+        private const string PrefLegacyAmbienceVol = "TacOps_AmbienceVol_v1";
+        private const string PrefWeaponAttachments = "TacOps_WeaponAttachments_v1";
         private const string PrefReticle = "TacOps_ReticleColor_v2";
         private const string PrefLanguage = "TacOps_Language_v1";
         private const string PrefAutoReload = "TacOps_AutoReload_v1";
@@ -148,6 +154,7 @@ namespace TacOps.UI
         [SerializeField] private UnityEngine.UI.Button _settingsApplyButton;
 
         [Header("After-Action Report Controls")]
+        [SerializeField] private TMP_Text _aarTagText;
         [SerializeField] private TMP_Text _aarVerdictText;
         [SerializeField] private TMP_Text _aarSubtitleText;
         [SerializeField] private UnityEngine.UI.Image _aarHeaderAccent;
@@ -276,9 +283,12 @@ namespace TacOps.UI
         private ArmorSnapshot _latestArmor;
         private WeaponHudState _latestWeaponState;
         private FfaMatchCompletedEvent _latestFfaCompleted;
+        private KillhouseClearCompletedEvent _latestClearCompleted;
         private bool _hasFfaState;
         private bool _hasWeaponHudState;
         private bool _hasFfaCompleted;
+        private bool _hasKillhouseClearCompleted;
+        private bool _isControlsGuideOpen;
         private float _armoryFeedbackTimer;
         private bool _suppressUiCallbacks;
         private float _scrimAlpha;
@@ -636,6 +646,7 @@ namespace TacOps.UI
 
         private void Awake()
         {
+            ExtendArmory();
             WireButtonListeners();
             LoadPersistedSettings();
         }
@@ -652,12 +663,14 @@ namespace TacOps.UI
             TacOpsEvents.OnWeaponHudUpdated += HandleWeaponHudUpdated;
             TacOpsEvents.OnArmoryOpenChanged += HandleArmoryOpenChanged;
             TacOpsEvents.OnFfaMatchCompleted += HandleFfaMatchCompleted;
+            TacOpsEvents.OnKillhouseClearCompleted += HandleKillhouseClearCompleted;
             TacOpsMatchSettings.OnMatchSettingsChanged += HandleMatchSettingsChanged;
             TacOpsLoc.OnLanguageChanged += HandleLanguageChanged;
         }
 
         private void OnDisable()
         {
+            RestoreWorld();
             TacOpsEvents.OnGameStateChanged -= HandleGameStateChanged;
             TacOpsEvents.OnLoadoutChanged -= HandleLoadoutChanged;
             TacOpsEvents.OnSettingsChanged -= HandleSettingsChanged;
@@ -668,6 +681,7 @@ namespace TacOps.UI
             TacOpsEvents.OnWeaponHudUpdated -= HandleWeaponHudUpdated;
             TacOpsEvents.OnArmoryOpenChanged -= HandleArmoryOpenChanged;
             TacOpsEvents.OnFfaMatchCompleted -= HandleFfaMatchCompleted;
+            TacOpsEvents.OnKillhouseClearCompleted -= HandleKillhouseClearCompleted;
             TacOpsMatchSettings.OnMatchSettingsChanged -= HandleMatchSettingsChanged;
             TacOpsLoc.OnLanguageChanged -= HandleLanguageChanged;
         }
@@ -683,13 +697,20 @@ namespace TacOps.UI
                 _latestWave = loop.CurrentWave;
 
                 // Prefer authoritative GameLoop persisted settings; only migrate legacy individual keys if JSON is absent
-                if (PlayerPrefs.HasKey(PrefSens) && !PlayerPrefs.HasKey(PrefGameLoopSettings))
+                if (HasAnyLegacyFlatSettingsKey() && !PlayerPrefs.HasKey(PrefGameLoopSettings))
                 {
                     loop.ApplySettings(_settings);
+                    PurgeLegacyFlatSettingsKeys();
+                    PlayerPrefs.Save();
                 }
                 else
                 {
                     _settings = loop.CurrentSettings;
+                    if (PlayerPrefs.HasKey(PrefGameLoopSettings) && HasAnyLegacyFlatSettingsKey())
+                    {
+                        PurgeLegacyFlatSettingsKeys();
+                        PlayerPrefs.Save();
+                    }
                 }
             }
             else
@@ -699,6 +720,11 @@ namespace TacOps.UI
 
             TacOpsLoc.SetLanguage(_settings.Language);
             _loadout.ReticleColor = _settings.ReticleColor;
+            LoadPersistedWeaponAttachments(ref _loadout);
+            if (loop != null)
+            {
+                loop.SetLoadout(_loadout);
+            }
 
             string activeScene = SceneManager.GetActiveScene().name;
             if (TacOpsMapCatalog.IsHarborDepot(activeScene))
@@ -715,6 +741,13 @@ namespace TacOps.UI
                 _selectedMapScene = activeScene;
             }
 
+            EnsureTitleHeaderMetrics();
+            ResolveDynamicAarTag();
+            EnsureSettingsDisplayAndKeybindsUi();
+            EnsureV30ShellUpgrades();
+            EnsureEightWeaponLoadoutUi();
+            BuildEncoreHome();
+            DressRooms();
             ApplyLocalizedTexts();
             RefreshMapSelectorVisuals();
             RefreshMatchConfigVisuals();
@@ -723,8 +756,10 @@ namespace TacOps.UI
             RefreshSettingsControls();
             RefreshPauseTelemetry();
             RefreshArmoryVisuals();
+            RefreshDynamicAarTagText();
             if (_armoryFeedbackGroup != null) _armoryFeedbackGroup.alpha = 0f;
             SnapPanelStates();
+            SyncLoadoutPreviewStageVisibility();
             SyncCursorLock();
         }
 
@@ -886,13 +921,21 @@ namespace TacOps.UI
             if (next == GameState.Playing || next == GameState.Title)
             {
                 _hasFfaCompleted = false;
+                _hasKillhouseClearCompleted = false;
+                _isControlsGuideOpen = false;
+                RefreshControlsGuideVisibility();
             }
 
+            if (next != GameState.Title) RestoreWorld();
             if (next == GameState.Paused)
             {
                 RefreshPauseTelemetry();
                 RefreshMapSelectorVisuals();
                 RefreshMatchConfigVisuals();
+            }
+            else if (next == GameState.Loadout)
+            {
+                RefreshLoadoutVisuals();
             }
             else if (next == GameState.Victory || next == GameState.Defeat)
             {
@@ -902,21 +945,25 @@ namespace TacOps.UI
                     _latestStats = loop.CurrentStats;
                 }
                 _latestStats.Victory = next == GameState.Victory;
-                PopulateAfterActionReport(_latestStats);
+                if (!TacOpsMatchSettings.IsCircuit) PopulateAfterActionReport(_latestStats);
             }
             else if (next == GameState.Title)
             {
+                pending=false;
+                RefreshEncore();
                 RefreshTitlePersonalBest();
                 RefreshMapSelectorVisuals();
                 RefreshMatchConfigVisuals();
             }
 
+            SyncLoadoutPreviewStageVisibility();
             SyncCursorLock();
         }
 
         private void HandleMatchSettingsChanged()
         {
             RefreshMatchConfigVisuals();
+            RefreshTitlePersonalBest();
             if (_isArmoryOpen)
             {
                 RefreshArmoryVisuals();
@@ -973,8 +1020,24 @@ namespace TacOps.UI
         {
             _latestFfaCompleted = completed;
             _hasFfaCompleted = true;
+            _hasKillhouseClearCompleted = false;
             _latestStats = completed.PlayerStats;
             _latestStats.Victory = completed.PlayerWon;
+            _latestStats.IsDraw = completed.IsDraw;
+            if (_currentState == GameState.Victory || _currentState == GameState.Defeat)
+            {
+                PopulateAfterActionReport(_latestStats, recordBest: false);
+            }
+        }
+
+        private void HandleKillhouseClearCompleted(KillhouseClearCompletedEvent completed)
+        {
+            _latestClearCompleted = completed;
+            _hasKillhouseClearCompleted = true;
+            _hasFfaCompleted = false;
+            _latestStats = completed.PlayerStats;
+            _latestStats.Victory = completed.Completed;
+            _latestStats.Mode = GameModeType.KillhouseClear;
             if (_currentState == GameState.Victory || _currentState == GameState.Defeat)
             {
                 PopulateAfterActionReport(_latestStats, recordBest: false);
@@ -984,6 +1047,7 @@ namespace TacOps.UI
         private void HandleLoadoutChanged(LoadoutSelection loadout)
         {
             _loadout = loadout;
+            EnsureLoadoutAttachmentsInitialized(ref _loadout);
             RefreshLoadoutVisuals();
         }
 
@@ -996,6 +1060,7 @@ namespace TacOps.UI
 
         private void HandleLanguageChanged(GameLanguage _)
         {
+            RefreshEncore();
             ApplyLocalizedTexts();
             RefreshMapSelectorVisuals();
             RefreshMatchConfigVisuals();
@@ -1004,6 +1069,9 @@ namespace TacOps.UI
             RefreshPauseTelemetry();
             RefreshArmoryVisuals();
             UpdateSettingsValueLabels();
+            RefreshDisplayAndKeybindsLabels();
+            RefreshV30LocalizedLabels();
+            RefreshDynamicAarTagText();
             if (_currentState == GameState.Victory || _currentState == GameState.Defeat)
             {
                 PopulateAfterActionReport(_latestStats, recordBest: false);
@@ -1016,8 +1084,25 @@ namespace TacOps.UI
             GameLanguage lang = TacOpsLoc.CurrentLanguage;
             for (int i = 0; i < _localizedTexts.Length; i++)
             {
+                LocKey k = _localizedTexts[i].Key;
+                if (k == LocKey.AarTag
+                    || k == LocKey.ToggleButtonHint
+                    || k == LocKey.BtnConfirmDeploy
+                    || k == LocKey.BestScoreCap
+                    || k == LocKey.BestGradeCap
+                    || k == LocKey.BestTimeCap
+                    || k == LocKey.AarKillsCap
+                    || k == LocKey.AarHeadshotsCap
+                    || k == LocKey.AarAccuracyCap
+                    || k == LocKey.AarStreakCap
+                    || k == LocKey.AarTimeCap
+                    || k == LocKey.AarScoreCap)
+                {
+                    continue;
+                }
                 _localizedTexts[i].Apply(lang);
             }
+            RefreshV30LocalizedLabels();
         }
 
         private void HandleMatchStatsUpdated(MatchStats stats)
@@ -1051,7 +1136,7 @@ namespace TacOps.UI
             if (state == GameState.Victory || state == GameState.Defeat)
             {
                 _latestStats.Victory = state == GameState.Victory;
-                PopulateAfterActionReport(_latestStats);
+                if (!TacOpsMatchSettings.IsCircuit) PopulateAfterActionReport(_latestStats);
             }
             else if (state == GameState.Paused)
             {
@@ -1063,16 +1148,23 @@ namespace TacOps.UI
 
         public void OpenSettings()
         {
+            _isControlsGuideOpen = false;
+            RefreshControlsGuideVisibility();
             _settingsReturnState = _currentState == GameState.Paused ? GameState.Paused : GameState.Title;
             _isSettingsOpen = true;
+            SwitchSettingsTab(0);
             RefreshSettingsControls();
+            RefreshDisplayAndKeybindsLabels();
+            SyncLoadoutPreviewStageVisibility();
             SyncCursorLock();
         }
 
         public void CloseSettings()
         {
+            CancelActiveKeybindCapture();
             SavePersistedSettings();
             _isSettingsOpen = false;
+            SyncLoadoutPreviewStageVisibility();
             SyncCursorLock();
         }
 
@@ -1087,6 +1179,9 @@ namespace TacOps.UI
         private void OnDeployClicked()
         {
             _isSettingsOpen = false;
+            _isControlsGuideOpen = false;
+            RefreshControlsGuideVisibility();
+            SavePersistedWeaponAttachments(in _loadout);
 #if UNITY_WEBGL && !UNITY_EDITOR
             RequestWebGlPointerLockImmediate();
 #endif
@@ -1094,6 +1189,7 @@ namespace TacOps.UI
             if (loop != null)
             {
                 loop.SetLoadout(_loadout);
+                loop.SetGameMode(TacOpsMatchSettings.GameMode);
                 string activeScene = SceneManager.GetActiveScene().name;
                 string targetScene = TacOpsMapCatalog.ResolveLoadableSceneName(_selectedMapScene);
                 if (!string.IsNullOrEmpty(targetScene)
@@ -1109,6 +1205,22 @@ namespace TacOps.UI
             {
                 TransitionLocalFallback(GameState.Playing);
             }
+        }
+
+        private void OnSaveLoadoutAndBackClicked()
+        {
+            SavePersistedWeaponAttachments(in _loadout);
+            IGameLoopController loop = TacOpsServices.GameLoop;
+            if (loop != null)
+            {
+                loop.SetLoadout(_loadout);
+            }
+            else
+            {
+                TacOpsEvents.RaiseLoadoutChanged(_loadout);
+            }
+            TacOpsServices.Audio?.PlayUI(SoundEventId.ResupplyPickup, 0.72f);
+            OnReturnToTitleClicked();
         }
 
         private void SelectMapFromTitle(string sceneName)
@@ -1149,6 +1261,7 @@ namespace TacOps.UI
 
             s_UserSelectedMap = true;
             _selectedMapScene = sceneName;
+            PlayerPrefs.SetString(LastMap,sceneName);
             _isSettingsOpen = false;
 
             string resolvedScene = TacOpsMapCatalog.ResolveLoadableSceneName(sceneName);
@@ -1212,6 +1325,8 @@ namespace TacOps.UI
                     : (breachSelected ? LocKey.TitleSubtitleBreach : LocKey.TitleSubtitle);
                 _titleSubtitleText.text = TacOpsLoc.Get(key);
             }
+
+            RefreshGameModeSelectorVisuals();
         }
 
         private void OnOpenLoadoutClicked()
@@ -1247,8 +1362,14 @@ namespace TacOps.UI
         private void OnResetSettingsClicked()
         {
             _settings = UserSettingsData.Default;
+            TacOpsGraphicsSettings.GetNativeDisplayResolution(out int nativeW, out int nativeH);
+            _settings.DisplayMode = UserSettingsData.DisplayModeBorderless;
+            _settings.ResolutionWidth = nativeW;
+            _settings.ResolutionHeight = nativeH;
+            TacOpsGraphicsSettings.ApplyDisplay(_settings.DisplayMode, nativeW, nativeH);
             TacOpsLoc.SetLanguage(_settings.Language);
             RefreshSettingsControls();
+            RefreshDisplayAndKeybindsLabels();
             PushSettingsLive();
             SavePersistedSettings();
         }
@@ -1323,8 +1444,19 @@ namespace TacOps.UI
 
         private void SelectPrimaryWeapon(WeaponId weapon)
         {
-            _loadout.PrimaryWeapon = weapon;
-            _loadout.SecondaryWeapon = WeaponId.M1911;
+            if (LoadoutSlotRules.IsPistolWeapon(weapon))
+            {
+                _loadout.SecondaryWeapon = weapon;
+            }
+            else
+            {
+                _loadout.PrimaryWeapon = weapon;
+                if (!LoadoutSlotRules.IsPistolWeapon(_loadout.SecondaryWeapon))
+                {
+                    _loadout.SecondaryWeapon = WeaponId.M1911;
+                }
+            }
+            _inspectedLoadoutWeapon = weapon;
             _loadout.StartingFrags = 2;
 
             IGameLoopController loop = TacOpsServices.GameLoop;
@@ -1436,6 +1568,14 @@ namespace TacOps.UI
         {
             if (_suppressUiCallbacks) return;
             _settings.MusicVolume = Mathf.Clamp01(val);
+            UpdateSettingsValueLabels();
+            PushSettingsLive();
+        }
+
+        private void OnAmbienceVolChanged(float val)
+        {
+            if (_suppressUiCallbacks) return;
+            _settings.AmbienceVolume = Mathf.Clamp01(val);
             UpdateSettingsValueLabels();
             PushSettingsLive();
         }
@@ -1589,23 +1729,14 @@ namespace TacOps.UI
 
         private void OnPauseWeaponModeClicked()
         {
-            if (TacOpsMatchSettings.IsFullArsenalUnlocked)
+            // Competitive Economy integrity: never allow bypassing Economy Buy mode mid-match.
+            if (!TacOpsMatchSettings.IsFullArsenalUnlocked)
             {
-                // In Pause menu, allow switching back to Economy for next match, or keep full arsenal unlocked cleanly
-                TacOpsMatchSettings.SetWeaponMode(WeaponProgressionMode.EconomyBuy);
+                TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
                 RefreshMatchConfigVisuals();
                 return;
             }
 
-            IArmoryShopController shop = TacOpsServices.ArmoryShop;
-            if (shop != null)
-            {
-                shop.UnlockFullArsenalLive();
-            }
-            else
-            {
-                TacOpsMatchSettings.SetWeaponMode(WeaponProgressionMode.FullArsenalUnlocked);
-            }
             RefreshMatchConfigVisuals();
         }
 
@@ -1616,20 +1747,11 @@ namespace TacOps.UI
                 return;
             }
 
-            if (TacOpsMatchSettings.IsFullArsenalUnlocked)
+            if (!TacOpsMatchSettings.IsFullArsenalUnlocked)
             {
-                ShowArmoryFeedback(TacOpsLoc.Get(LocKey.ArmoryUnlockAllActive), isSuccess: true);
+                TacOpsServices.Audio?.PlayUI(SoundEventId.DryFire, 0.72f);
+                RefreshArmoryVisuals();
                 return;
-            }
-
-            IArmoryShopController shop = TacOpsServices.ArmoryShop;
-            if (shop != null)
-            {
-                shop.UnlockFullArsenalLive();
-            }
-            else
-            {
-                TacOpsMatchSettings.SetWeaponMode(WeaponProgressionMode.FullArsenalUnlocked);
             }
 
             ShowArmoryFeedback(TacOpsLoc.Get(LocKey.ArmoryUnlockAllActive), isSuccess: true);
@@ -1709,20 +1831,44 @@ namespace TacOps.UI
 
             if (_pauseWeaponModeLabel != null)
             {
-                _pauseWeaponModeLabel.text = TacOpsLoc.Get(fullArsenal ? LocKey.PauseFullArsenalActive : LocKey.PauseToggleWeaponMode);
+                _pauseWeaponModeLabel.text = TacOpsLoc.Get(fullArsenal ? LocKey.PauseFullArsenalActive : LocKey.PauseEconomyLocked);
+            }
+            if (_pauseWeaponModeButton != null)
+            {
+                _pauseWeaponModeButton.interactable = fullArsenal;
             }
             if (_pauseWeaponModeTactile != null)
             {
                 _pauseWeaponModeTactile.SetActiveChoice(fullArsenal);
             }
 
+            SetArmoryFreeUnlockChromeVisible(fullArsenal);
             if (_armoryUnlockAllLabel != null)
             {
-                _armoryUnlockAllLabel.text = TacOpsLoc.Get(fullArsenal ? LocKey.ArmoryUnlockAllActive : LocKey.ArmoryUnlockAllBtn);
+                _armoryUnlockAllLabel.text = TacOpsLoc.Get(LocKey.ArmoryUnlockAllActive);
             }
             if (_armoryUnlockAllTactile != null)
             {
                 _armoryUnlockAllTactile.SetActiveChoice(fullArsenal);
+            }
+
+            RefreshGameModeSelectorVisuals();
+        }
+
+        private void SetArmoryFreeUnlockChromeVisible(bool visible)
+        {
+            if (_armoryUnlockAllButton == null) return;
+            _armoryUnlockAllButton.gameObject.SetActive(visible);
+            Transform parent = _armoryUnlockAllButton.transform.parent;
+            if (parent == null) return;
+            string[] chromeNames = { "FreeUnlockDivider", "FreeUnlockSectionHeader", "FreeUnlockAccentFrame" };
+            for (int i = 0; i < chromeNames.Length; i++)
+            {
+                Transform child = parent.Find(chromeNames[i]);
+                if (child != null && child.gameObject.activeSelf != visible)
+                {
+                    child.gameObject.SetActive(visible);
+                }
             }
         }
 
@@ -1783,7 +1929,7 @@ namespace TacOps.UI
                 _armoryFeedbackText.text = message;
                 _armoryFeedbackText.color = isSuccess
                     ? new Color(0.28f, 0.94f, 0.52f, 1f)
-                    : TacOpsPalette.AccentAmber;
+                    : EncoreUI.Gold;
             }
             if (_armoryFeedbackBg != null)
             {
@@ -1807,10 +1953,18 @@ namespace TacOps.UI
                 _armoryCreditsText.text = TacOpsLoc.Format(LocKey.ArmoryCreditsLabelFormat, credits);
             }
 
+            if (_armoryPausedBadgeGo != null)
+            {
+                TacOpsGameLoop liveLoop = TacOpsGameLoop.Instance;
+                bool showPausedBadge = liveLoop == null || liveLoop.IsArmoryPaused;
+                _armoryPausedBadgeGo.SetActive(showPausedBadge);
+            }
+
             bool fullArsenal = TacOpsMatchSettings.IsFullArsenalUnlocked;
+            SetArmoryFreeUnlockChromeVisible(fullArsenal);
             if (_armoryUnlockAllLabel != null)
             {
-                _armoryUnlockAllLabel.text = TacOpsLoc.Get(fullArsenal ? LocKey.ArmoryUnlockAllActive : LocKey.ArmoryUnlockAllBtn);
+                _armoryUnlockAllLabel.text = TacOpsLoc.Get(LocKey.ArmoryUnlockAllActive);
             }
             if (_armoryUnlockAllTactile != null)
             {
@@ -1850,7 +2004,7 @@ namespace TacOps.UI
                     {
                         if (slotNum > 0)
                         {
-                            card.KeycapText.text = slotNum.ToString();
+                            card.KeycapText.text = (slotNum % 10).ToString();
                         }
                         card.TitleText.text = GetArmoryItemTitle(card.ItemId);
                     }
@@ -1865,10 +2019,10 @@ namespace TacOps.UI
                 {
                     card.WeaponIconImage.enabled = card.WeaponIconImage.sprite != null;
                     card.WeaponIconImage.color = ownedWeapon
-                        ? new Color(TacOpsPalette.FriendlyCyan.r, TacOpsPalette.FriendlyCyan.g, TacOpsPalette.FriendlyCyan.b, 0.96f)
+                        ? Color.white
                         : (affordable
-                            ? new Color(0.95f, 0.97f, 1.0f, 0.94f)
-                            : new Color(0.76f, 0.82f, 0.89f, 0.72f));
+                            ? Color.white
+                            : Color.white);
                 }
                 if (card.DescText != null)
                 {
@@ -1897,12 +2051,12 @@ namespace TacOps.UI
                     else if (ownedWeapon)
                     {
                         card.PriceText.text = TacOpsLoc.Get(LocKey.ArmoryOwnedTag);
-                        card.PriceText.color = TacOpsPalette.FriendlyCyan;
+                        card.PriceText.color = EncoreUI.Aqua;
                     }
                     else if (armorFull)
                     {
                         card.PriceText.text = TacOpsLoc.Get(LocKey.ArmoryFullTag);
-                        card.PriceText.color = TacOpsPalette.FriendlyCyan;
+                        card.PriceText.color = EncoreUI.Aqua;
                     }
                     else if (cost <= 0)
                     {
@@ -1912,7 +2066,7 @@ namespace TacOps.UI
                     else
                     {
                         card.PriceText.text = TacOpsLoc.Format(LocKey.ArmoryCostFormat, cost);
-                        card.PriceText.color = affordable ? TacOpsPalette.AccentAmber : TacOpsPalette.ThreatCrimson;
+                        card.PriceText.color = affordable ? EncoreUI.Gold : EncoreUI.RGB(0xC4CFD4);
                     }
                 }
 
@@ -1987,7 +2141,7 @@ namespace TacOps.UI
                 else
                 {
                     card.PriceText.text = TacOpsLoc.Format(LocKey.ArmoryCostFormat, cost);
-                    card.PriceText.color = affordable ? TacOpsPalette.AccentAmber : TacOpsPalette.ThreatCrimson;
+                    card.PriceText.color = affordable ? EncoreUI.Gold : EncoreUI.RGB(0xC4CFD4);
                 }
             }
             if (card.CategoryTagText != null)
@@ -2013,7 +2167,7 @@ namespace TacOps.UI
                     else
                     {
                         card.CategoryTagText.text = $"{code}  \u00B7  {TacOpsLoc.Format(LocKey.ArmoryLaserInstallCostFormat, cost)}";
-                        card.CategoryTagText.color = affordable ? TacOpsPalette.AccentAmber : TacOpsPalette.ThreatCrimson;
+                        card.CategoryTagText.color = affordable ? EncoreUI.Gold : TacOpsPalette.ThreatCrimson;
                     }
                 }
             }
@@ -2031,6 +2185,7 @@ namespace TacOps.UI
                 && itemId != ArmoryItemId.CarbineVx4
                 && itemId != ArmoryItemId.HeavyRifleKr76
                 && itemId != ArmoryItemId.LmgMg55
+                && itemId != ArmoryItemId.ShotgunChigurh && itemId != ArmoryItemId.SniperOryx
                 && itemId != ArmoryItemId.SniperSr7)
             {
                 return false;
@@ -2052,6 +2207,8 @@ namespace TacOps.UI
                 case ArmoryItemId.HeavyRifleKr76: return _latestFfa.HasKr76;
                 case ArmoryItemId.LmgMg55:        return _latestFfa.HasMg55;
                 case ArmoryItemId.SniperSr7:      return _latestFfa.HasSr7;
+                case ArmoryItemId.ShotgunChigurh: return _latestFfa.HasChigurh;
+                case ArmoryItemId.SniperOryx: return _latestFfa.HasOryx;
                 default:                          return false;
             }
         }
@@ -2069,7 +2226,6 @@ namespace TacOps.UI
             switch (itemId)
             {
                 case ArmoryItemId.BodyArmorLight:
-                    return _latestArmor.BodyArmor >= 49.5f;
                 case ArmoryItemId.BodyArmorHeavy:
                     return _latestArmor.MaxBodyArmor > 0.1f && _latestArmor.BodyArmor >= _latestArmor.MaxBodyArmor - 0.5f;
                 case ArmoryItemId.HelmetArmor:
@@ -2087,7 +2243,7 @@ namespace TacOps.UI
                 case ArmoryItemId.LaserAttachment: return LoadoutSlotRules.LaserAttachmentCost;
                 case ArmoryItemId.BodyArmorLight:  return 300;
                 case ArmoryItemId.HelmetArmor:     return 400;
-                case ArmoryItemId.BodyArmorHeavy:  return 600;
+                case ArmoryItemId.BodyArmorHeavy:  return 500;
                 case ArmoryItemId.HandCannonHc50:  return 650;
                 case ArmoryItemId.SmgPdw7:         return 900;
                 case ArmoryItemId.ShotgunB12:      return 1100;
@@ -2095,6 +2251,8 @@ namespace TacOps.UI
                 case ArmoryItemId.HeavyRifleKr76:  return 1600;
                 case ArmoryItemId.LmgMg55:         return 2100;
                 case ArmoryItemId.SniperSr7:       return 2400;
+                case ArmoryItemId.ShotgunChigurh: return TacOps.Combat.TacOpsArmoryShop.CostChigurh;
+                case ArmoryItemId.SniperOryx: return TacOps.Combat.TacOpsArmoryShop.CostOryx;
                 default:                           return 300;
             }
         }
@@ -2110,6 +2268,8 @@ namespace TacOps.UI
                 case ArmoryItemId.HeavyRifleKr76: return 6;
                 case ArmoryItemId.LmgMg55:        return 7;
                 case ArmoryItemId.SniperSr7:      return 8;
+                case ArmoryItemId.ShotgunChigurh: return 9;
+                case ArmoryItemId.SniperOryx: return 10;
                 default:                          return 0;
             }
         }
@@ -2125,6 +2285,8 @@ namespace TacOps.UI
                 case ArmoryItemId.HeavyRifleKr76: return TacOpsLoc.Get(LocKey.CatAssaultRifle);
                 case ArmoryItemId.LmgMg55:        return TacOpsLoc.Get(LocKey.CatLmg);
                 case ArmoryItemId.SniperSr7:      return TacOpsLoc.Get(LocKey.CatSniper);
+                case ArmoryItemId.ShotgunChigurh: return TacOpsLoc.Get(LocKey.CatShotgun);
+                case ArmoryItemId.SniperOryx: return TacOpsLoc.Get(LocKey.CatSniper);
                 default:                          return string.Empty;
             }
         }
@@ -2142,6 +2304,8 @@ namespace TacOps.UI
                 case ArmoryItemId.HeavyRifleKr76:  return TacOpsLoc.Get(LocKey.ArmoryItemKr76Name);
                 case ArmoryItemId.LmgMg55:         return TacOpsLoc.Get(LocKey.ArmoryItemMg55Name);
                 case ArmoryItemId.SniperSr7:       return TacOpsLoc.Get(LocKey.ArmoryItemSr7Name);
+                case ArmoryItemId.ShotgunChigurh: return TacOpsWeaponPresets.GetCleanDisplayName(WeaponId.Chigurh);
+                case ArmoryItemId.SniperOryx: return TacOpsWeaponPresets.GetCleanDisplayName(WeaponId.Oryx);
                 case ArmoryItemId.BodyArmorLight:  return TacOpsLoc.Get(LocKey.ArmoryItemLightArmorName);
                 case ArmoryItemId.BodyArmorHeavy:  return TacOpsLoc.Get(LocKey.ArmoryItemHeavyArmorName);
                 case ArmoryItemId.HelmetArmor:     return TacOpsLoc.Get(LocKey.ArmoryItemHelmetName);
@@ -2162,6 +2326,8 @@ namespace TacOps.UI
                 case ArmoryItemId.HeavyRifleKr76:  return TacOpsLoc.Get(LocKey.ArmoryItemKr76Desc);
                 case ArmoryItemId.LmgMg55:         return TacOpsLoc.Get(LocKey.ArmoryItemMg55Desc);
                 case ArmoryItemId.SniperSr7:       return TacOpsLoc.Get(LocKey.ArmoryItemSr7Desc);
+                case ArmoryItemId.ShotgunChigurh: return EncoreUI.L("一体消音 · 6 发逐发装填","Integral suppressor · 6 shells");
+                case ArmoryItemId.SniperOryx: return EncoreUI.L("栓动狙击 · 5 发弹匣","Bolt-action · 5 rounds");
                 case ArmoryItemId.BodyArmorLight:  return TacOpsLoc.Get(LocKey.ArmoryItemLightArmorDesc);
                 case ArmoryItemId.BodyArmorHeavy:  return TacOpsLoc.Get(LocKey.ArmoryItemHeavyArmorDesc);
                 case ArmoryItemId.HelmetArmor:     return TacOpsLoc.Get(LocKey.ArmoryItemHelmetDesc);
@@ -2176,6 +2342,7 @@ namespace TacOps.UI
             Keyboard kb = Keyboard.current;
             if (kb != null)
             {
+                if (HasModal && kb.escapeKey.wasPressedThisFrame) _modalEscapeFrame = Time.frameCount;
                 if (_isArmoryOpen && _currentState == GameState.Playing && !_isSettingsOpen)
                 {
                     if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) OnArmoryItemClicked(ArmoryItemId.HandCannonHc50);
@@ -2185,15 +2352,37 @@ namespace TacOps.UI
                     else if (kb.digit6Key.wasPressedThisFrame || kb.numpad6Key.wasPressedThisFrame) OnArmoryItemClicked(ArmoryItemId.HeavyRifleKr76);
                     else if (kb.digit7Key.wasPressedThisFrame || kb.numpad7Key.wasPressedThisFrame) OnArmoryItemClicked(ArmoryItemId.LmgMg55);
                     else if (kb.digit8Key.wasPressedThisFrame || kb.numpad8Key.wasPressedThisFrame) OnArmoryItemClicked(ArmoryItemId.SniperSr7);
+                    else if (kb.digit9Key.wasPressedThisFrame || kb.numpad9Key.wasPressedThisFrame) OnArmoryItemClicked(ArmoryItemId.ShotgunChigurh);
+                    else if (kb.digit0Key.wasPressedThisFrame || kb.numpad0Key.wasPressedThisFrame) OnArmoryItemClicked(ArmoryItemId.SniperOryx);
                     else if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) OnArmoryItemClicked(ArmoryItemId.AmmoAndGrenades);
                     else if (TacOpsServices.ArmoryShop == null && (kb.escapeKey.wasPressedThisFrame || kb.fKey.wasPressedThisFrame))
                     {
                         OnArmoryCloseClicked();
                     }
                 }
+                else if (kb.f1Key.wasPressedThisFrame && !_isArmoryOpen)
+                {
+                    TacOpsPlayerInput liveInput = FindPlayerInput();
+                    if (liveInput == null || !liveInput.IsRebinding)
+                    {
+                        TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.85f);
+                        ToggleControlsGuide();
+                    }
+                }
                 else if (kb.escapeKey.wasPressedThisFrame)
                 {
-                    if (_isSettingsOpen)
+                    TacOpsPlayerInput liveInput = FindPlayerInput();
+                    if (liveInput != null && liveInput.IsRebinding)
+                    {
+                        liveInput.CancelActiveRebind();
+                        RefreshKeybindButtonLabels();
+                    }
+                    else if (_isControlsGuideOpen)
+                    {
+                        TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.85f);
+                        SetControlsGuideOpen(false);
+                    }
+                    else if (_isSettingsOpen)
                     {
                         TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.9f);
                         OnApplyAndCloseSettingsClicked();
@@ -2214,6 +2403,9 @@ namespace TacOps.UI
             }
 
             float udt = Time.unscaledDeltaTime;
+            TickEncore(kb);
+            TickCircuit();
+            TickPhotos(kb);
             float rate = 1f / FadeDuration;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -2237,9 +2429,9 @@ namespace TacOps.UI
 
             bool showTitle = !_isSettingsOpen && _currentState == GameState.Title;
             bool showLoadout = !_isSettingsOpen && _currentState == GameState.Loadout;
-            bool showPause = !_isSettingsOpen && _currentState == GameState.Paused;
+            bool showPause = !TacOpsMatchSettings.IsCircuit && !_isSettingsOpen && _currentState == GameState.Paused;
             bool showSettings = _isSettingsOpen;
-            bool showAfterAction = !_isSettingsOpen && (_currentState == GameState.Victory || _currentState == GameState.Defeat);
+            bool showAfterAction = !TacOpsMatchSettings.IsCircuit && !_isSettingsOpen && (_currentState == GameState.Victory || _currentState == GameState.Defeat);
             bool showArmory = !_isSettingsOpen && _isArmoryOpen && _currentState == GameState.Playing;
 
             TickPanel(_titleScreen, showTitle, udt, rate);
@@ -2303,9 +2495,9 @@ namespace TacOps.UI
         {
             bool showTitle = !_isSettingsOpen && _currentState == GameState.Title;
             bool showLoadout = !_isSettingsOpen && _currentState == GameState.Loadout;
-            bool showPause = !_isSettingsOpen && _currentState == GameState.Paused;
+            bool showPause = !TacOpsMatchSettings.IsCircuit && !_isSettingsOpen && _currentState == GameState.Paused;
             bool showSettings = _isSettingsOpen;
-            bool showAfterAction = !_isSettingsOpen && (_currentState == GameState.Victory || _currentState == GameState.Defeat);
+            bool showAfterAction = !TacOpsMatchSettings.IsCircuit && !_isSettingsOpen && (_currentState == GameState.Victory || _currentState == GameState.Defeat);
             bool showArmory = !_isSettingsOpen && _isArmoryOpen && _currentState == GameState.Playing;
 
             SnapPanel(_titleScreen, showTitle);
@@ -2411,7 +2603,7 @@ namespace TacOps.UI
             tmp.fontSize = 16f;
             tmp.fontStyle = FontStyles.Bold;
             tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = TacOpsPalette.AccentAmber;
+            tmp.color = EncoreUI.Gold;
             tmp.raycastTarget = false;
             _webGlLockHintText = tmp;
 
@@ -2484,24 +2676,57 @@ namespace TacOps.UI
 
         private void RefreshTitlePersonalBest()
         {
+            ResolveTitlePersonalBestCaptions();
+            bool isClearMode = TacOpsMatchSettings.IsKillhouseClearMode;
+
+            if (isClearMode)
+            {
+                KillhouseClearBest clearBest = TacOpsGameLoop.GetKillhouseClearBest(_selectedMapScene);
+                bool hasRecord = clearBest.HasRecord;
+                string bestGrade = string.IsNullOrEmpty(clearBest.BestGrade) ? "--" : clearBest.BestGrade;
+
+                if (_bestScoreCaptionText != null) _bestScoreCaptionText.text = TacOpsLoc.Get(LocKey.BestClearTimeCap);
+                if (_bestGradeCaptionText != null) _bestGradeCaptionText.text = TacOpsLoc.Get(LocKey.BestClearGradeCap);
+                if (_bestTimeCaptionText != null) _bestTimeCaptionText.text = TacOpsLoc.Get(LocKey.BestScoreCap);
+
+                if (_bestScoreValueText != null)
+                {
+                    _bestScoreValueText.text = hasRecord ? FormatClearTime(clearBest.BestNetTimeSeconds) : TacOpsLoc.Get(LocKey.NoRecord);
+                }
+                if (_bestGradeValueText != null)
+                {
+                    _bestGradeValueText.text = hasRecord ? bestGrade : "--";
+                    _bestGradeValueText.color = GetGradeColor(bestGrade);
+                }
+                if (_bestTimeValueText != null)
+                {
+                    _bestTimeValueText.text = hasRecord ? clearBest.BestScore.ToString("N0") : "--";
+                }
+                return;
+            }
+
+            if (_bestScoreCaptionText != null) _bestScoreCaptionText.text = TacOpsLoc.Get(LocKey.BestScoreCap);
+            if (_bestGradeCaptionText != null) _bestGradeCaptionText.text = TacOpsLoc.Get(LocKey.BestGradeCap);
+            if (_bestTimeCaptionText != null) _bestTimeCaptionText.text = TacOpsLoc.Get(LocKey.BestTimeCap);
+
             MapPersonalBest mapBest = TacOpsGameLoop.GetMapPersonalBest(_selectedMapScene);
-            bool hasRecord = mapBest.HasRecord;
+            bool hasFfaRecord = mapBest.HasRecord;
             int bestScore = mapBest.BestScore;
-            string bestGrade = string.IsNullOrEmpty(mapBest.BestGrade) ? "--" : mapBest.BestGrade;
+            string ffaGrade = string.IsNullOrEmpty(mapBest.BestGrade) ? "--" : mapBest.BestGrade;
             float bestTime = mapBest.BestTimeSeconds;
 
             if (_bestScoreValueText != null)
             {
-                _bestScoreValueText.text = hasRecord ? bestScore.ToString("N0") : TacOpsLoc.Get(LocKey.NoRecord);
+                _bestScoreValueText.text = hasFfaRecord ? bestScore.ToString("N0") : TacOpsLoc.Get(LocKey.NoRecord);
             }
             if (_bestGradeValueText != null)
             {
-                _bestGradeValueText.text = hasRecord ? bestGrade : "--";
-                _bestGradeValueText.color = GetGradeColor(bestGrade);
+                _bestGradeValueText.text = hasFfaRecord ? ffaGrade : "--";
+                _bestGradeValueText.color = GetGradeColor(ffaGrade);
             }
             if (_bestTimeValueText != null)
             {
-                _bestTimeValueText.text = (hasRecord && bestTime > 0.5f) ? FormatTime(bestTime) : "--:--";
+                _bestTimeValueText.text = (hasFfaRecord && bestTime > 0.5f) ? FormatTime(bestTime) : "--:--";
             }
         }
 
@@ -2512,6 +2737,8 @@ namespace TacOps.UI
             if (_loadoutMp7Tactile != null) _loadoutMp7Tactile.SetActiveChoice(!m4Selected);
             if (_loadoutM4EquippedBadge != null) _loadoutM4EquippedBadge.SetActive(m4Selected);
             if (_loadoutMp7EquippedBadge != null) _loadoutMp7EquippedBadge.SetActive(!m4Selected);
+
+            RefreshEightWeaponLoadoutVisuals();
 
             ReticleColorOption rc = _loadout.ReticleColor;
             if (_reticleAmberTactile != null) _reticleAmberTactile.SetActiveChoice(rc == ReticleColorOption.Amber);
@@ -2535,7 +2762,16 @@ namespace TacOps.UI
 
         private void RefreshPauseTelemetry()
         {
+            RefreshIntermission();
             if (_pauseTelemetryText == null) return;
+            if (TacOpsMatchSettings.IsKillhouseClearMode)
+            {
+                string modeName = TacOpsLoc.Get(LocKey.GameModeKillhouseClear);
+                string mapName = TacOpsLoc.GetMapDisplayName(SceneManager.GetActiveScene().name);
+                string diffName = TacOpsLoc.GetDifficultyName(TacOpsMatchSettings.Difficulty);
+                _pauseTelemetryText.text = $"{modeName} // {mapName} \u00B7 {diffName}";
+                return;
+            }
             if (_hasFfaState)
             {
                 _pauseTelemetryText.text = TacOpsLoc.Format(
@@ -2562,6 +2798,7 @@ namespace TacOps.UI
             if (_masterVolSlider != null) _masterVolSlider.SetValueWithoutNotify(_settings.MasterVolume);
             if (_sfxVolSlider != null) _sfxVolSlider.SetValueWithoutNotify(_settings.SfxVolume);
             if (_musicVolSlider != null) _musicVolSlider.SetValueWithoutNotify(_settings.MusicVolume);
+            if (_ambienceVolSlider != null) _ambienceVolSlider.SetValueWithoutNotify(Mathf.Clamp01(_settings.AmbienceVolume));
             if (_toggleAdsToggle != null) _toggleAdsToggle.SetIsOnWithoutNotify(_settings.ToggleAds);
             if (_toggleCrouchToggle != null) _toggleCrouchToggle.SetIsOnWithoutNotify(_settings.ToggleCrouch);
             if (_toggleLeanToggle != null) _toggleLeanToggle.SetIsOnWithoutNotify(_settings.ToggleLean);
@@ -2581,59 +2818,27 @@ namespace TacOps.UI
             {
                 bool isZh = _settings.Language == GameLanguage.ZhCn;
                 _languageValueText.text = isZh ? TacOpsLoc.Get(LocKey.LanguageZhCnName) : TacOpsLoc.Get(LocKey.LanguageEnUsName);
-                _languageValueText.color = isZh ? TacOpsPalette.AccentAmber : TacOpsPalette.FriendlyCyan;
+                _languageValueText.color = isZh ? EncoreUI.Gold : EncoreUI.Aqua;
             }
-            if (_autoReloadStateText != null)
-            {
-                _autoReloadStateText.text = _settings.AutoReload ? TacOpsLoc.Get(LocKey.StateOn) : TacOpsLoc.Get(LocKey.StateOff);
-                _autoReloadStateText.color = _settings.AutoReload ? TacOpsPalette.AccentAmber : TacOpsPalette.HudTextMuted;
-            }
-            if (_autoReloadCheckBg != null)
-            {
-                _autoReloadCheckBg.color = _settings.AutoReload
-                    ? TacOpsPalette.AccentAmber
-                    : new Color(0.18f, 0.24f, 0.31f, 0.92f);
-            }
+            Color offBg = EncoreDesign.Slate;
+            Color holdBg = EncoreDesign.Slate;
+
+            UpdateBooleanTogglePill(_settings.AutoReload, _autoReloadStateText, _autoReloadCheckBg, offBg);
             if (_sensValueText != null) _sensValueText.text = _settings.MouseSensitivity.ToString("0.00");
             if (_adsValueText != null) _adsValueText.text = _settings.AdsSensitivityMultiplier.ToString("0.00") + "x";
             if (_fovValueText != null) _fovValueText.text = Mathf.RoundToInt(_settings.FieldOfView) + "\u00B0";
-            if (_invertYStateText != null)
-            {
-                _invertYStateText.text = _settings.InvertY ? TacOpsLoc.Get(LocKey.StateOn) : TacOpsLoc.Get(LocKey.StateOff);
-                _invertYStateText.color = _settings.InvertY ? TacOpsPalette.AccentAmber : TacOpsPalette.HudTextMuted;
-            }
-            if (_invertYCheckBg != null)
-            {
-                _invertYCheckBg.color = _settings.InvertY
-                    ? TacOpsPalette.AccentAmber
-                    : new Color(0.18f, 0.24f, 0.31f, 0.92f);
-            }
+            UpdateBooleanTogglePill(_settings.InvertY, _invertYStateText, _invertYCheckBg, offBg);
+
             if (_masterVolValueText != null) _masterVolValueText.text = Mathf.RoundToInt(_settings.MasterVolume * 100f) + "%";
             if (_sfxVolValueText != null) _sfxVolValueText.text = Mathf.RoundToInt(_settings.SfxVolume * 100f) + "%";
             if (_musicVolValueText != null) _musicVolValueText.text = Mathf.RoundToInt(_settings.MusicVolume * 100f) + "%";
-
-            Color offBg = new Color(0.18f, 0.24f, 0.31f, 0.92f);
-            Color holdBg = new Color(0.10f, 0.24f, 0.33f, 0.94f);
+            if (_ambienceVolValueText != null) _ambienceVolValueText.text = Mathf.RoundToInt(Mathf.Clamp01(_settings.AmbienceVolume) * 100f) + "%";
 
             UpdateHoldToggleVisual(_settings.ToggleAds, _toggleAdsStateText, _toggleAdsCheckBg, holdBg);
             UpdateHoldToggleVisual(_settings.ToggleCrouch, _toggleCrouchStateText, _toggleCrouchCheckBg, holdBg);
             UpdateHoldToggleVisual(_settings.ToggleLean, _toggleLeanStateText, _toggleLeanCheckBg, holdBg);
 
-            if (_shortRmbTacStanceStateText != null)
-            {
-                _shortRmbTacStanceStateText.text = _settings.ShortRightClickTacStance
-                    ? TacOpsLoc.Get(LocKey.StateOn)
-                    : TacOpsLoc.Get(LocKey.StateOff);
-                _shortRmbTacStanceStateText.color = _settings.ShortRightClickTacStance
-                    ? TacOpsPalette.AccentAmber
-                    : TacOpsPalette.HudTextMuted;
-            }
-            if (_shortRmbTacStanceCheckBg != null)
-            {
-                _shortRmbTacStanceCheckBg.color = _settings.ShortRightClickTacStance
-                    ? TacOpsPalette.AccentAmber
-                    : offBg;
-            }
+            UpdateBooleanTogglePill(_settings.ShortRightClickTacStance, _shortRmbTacStanceStateText, _shortRmbTacStanceCheckBg, offBg);
 
             int style = Mathf.Clamp(_settings.CrosshairStyle, UserSettingsData.CrosshairStyleClassic, UserSettingsData.CrosshairStyleCompact);
             if (_crosshairClassicTactile != null) _crosshairClassicTactile.SetActiveChoice(style == UserSettingsData.CrosshairStyleClassic);
@@ -2645,24 +2850,8 @@ namespace TacOps.UI
             if (_crosshairThicknessValueText != null) _crosshairThicknessValueText.text = thick.ToString("0.00") + "x";
             if (_crosshairOpacityValueText != null) _crosshairOpacityValueText.text = Mathf.RoundToInt(opacity * 100f) + "%";
 
-            if (_showDamageNumbersStateText != null)
-            {
-                _showDamageNumbersStateText.text = _settings.ShowDamageNumbers ? TacOpsLoc.Get(LocKey.StateOn) : TacOpsLoc.Get(LocKey.StateOff);
-                _showDamageNumbersStateText.color = _settings.ShowDamageNumbers ? TacOpsPalette.AccentAmber : TacOpsPalette.HudTextMuted;
-            }
-            if (_showDamageNumbersCheckBg != null)
-            {
-                _showDamageNumbersCheckBg.color = _settings.ShowDamageNumbers ? TacOpsPalette.AccentAmber : offBg;
-            }
-            if (_showRadialReloadStateText != null)
-            {
-                _showRadialReloadStateText.text = _settings.ShowRadialReloadArc ? TacOpsLoc.Get(LocKey.StateOn) : TacOpsLoc.Get(LocKey.StateOff);
-                _showRadialReloadStateText.color = _settings.ShowRadialReloadArc ? TacOpsPalette.AccentAmber : TacOpsPalette.HudTextMuted;
-            }
-            if (_showRadialReloadCheckBg != null)
-            {
-                _showRadialReloadCheckBg.color = _settings.ShowRadialReloadArc ? TacOpsPalette.AccentAmber : offBg;
-            }
+            UpdateBooleanTogglePill(_settings.ShowDamageNumbers, _showDamageNumbersStateText, _showDamageNumbersCheckBg, offBg);
+            UpdateBooleanTogglePill(_settings.ShowRadialReloadArc, _showRadialReloadStateText, _showRadialReloadCheckBg, offBg);
 
             int quality = TacOpsGraphicsSettings.NormalizeQualityPreset(_settings.GraphicsQuality);
             if (_qualityPresetTactiles != null)
@@ -2693,16 +2882,35 @@ namespace TacOps.UI
             UpdateSettingsCrosshairPreview(style, thick, opacity);
         }
 
+        private static void UpdateBooleanTogglePill(bool isOn, TMP_Text stateText, UnityEngine.UI.Image checkBg, Color offBg)
+        {
+            if (stateText != null)
+            {
+                stateText.text = TacOpsLoc.Get(isOn ? LocKey.PillOn : LocKey.PillOff);
+                bool insidePill = checkBg != null && stateText.transform.IsChildOf(checkBg.transform);
+                stateText.color = isOn
+                    ? (EncoreUI.Gold)
+                    : (insidePill ? new Color(0.84f, 0.89f, 0.95f, 0.95f) : TacOpsPalette.HudTextMuted);
+            }
+            if (checkBg != null)
+            {
+                checkBg.color = isOn ? EncoreUI.RGB(0x30392C) : offBg;
+            }
+        }
+
         private static void UpdateHoldToggleVisual(bool isToggle, TMP_Text stateText, UnityEngine.UI.Image checkBg, Color holdBg)
         {
             if (stateText != null)
             {
-                stateText.text = TacOpsLoc.Get(isToggle ? LocKey.InputModeToggle : LocKey.InputModeHold);
-                stateText.color = isToggle ? TacOpsPalette.AccentAmber : TacOpsPalette.FriendlyCyan;
+                stateText.text = TacOpsLoc.Get(isToggle ? LocKey.PillToggle : LocKey.PillHold);
+                bool insidePill = checkBg != null && stateText.transform.IsChildOf(checkBg.transform);
+                stateText.color = isToggle
+                    ? (EncoreUI.Gold)
+                    : (insidePill ? new Color(0.84f, 0.96f, 1.00f, 1f) : EncoreUI.Aqua);
             }
             if (checkBg != null)
             {
-                checkBg.color = isToggle ? TacOpsPalette.AccentAmber : holdBg;
+                checkBg.color = isToggle ? EncoreUI.RGB(0x30392C) : holdBg;
             }
         }
 
@@ -2711,15 +2919,15 @@ namespace TacOps.UI
             Color baseCol = TacOpsPalette.GetReticleColor(_settings.ReticleColor);
             if (_settingsCrosshairPreviewDot != null)
             {
-                float dotSize = (style == UserSettingsData.CrosshairStyleDot ? 11f : 8f) * Mathf.Lerp(0.8f, 1.35f, (thickness - 0.6f) / 1.2f);
+                float dotSize = (style == UserSettingsData.CrosshairStyleDot ? 11f : 6.7f) * Mathf.Lerp(0.8f, 1.35f, (thickness - 0.6f) / 1.2f);
                 _settingsCrosshairPreviewDot.rectTransform.sizeDelta = new Vector2(dotSize, dotSize);
                 _settingsCrosshairPreviewDot.color = new Color(baseCol.r, baseCol.g, baseCol.b, opacity);
             }
             if (_settingsCrosshairPreviewProngs != null)
             {
                 bool showProngs = style != UserSettingsData.CrosshairStyleDot;
-                float len = style == UserSettingsData.CrosshairStyleCompact ? 13f : 20f;
-                float gap = style == UserSettingsData.CrosshairStyleCompact ? 8f : 12f;
+                float len = style == UserSettingsData.CrosshairStyleCompact ? 9f : 13f;
+                float gap = style == UserSettingsData.CrosshairStyleCompact ? 6f : 9f;
                 float thickPx = 4.2f * thickness;
                 Color prongCol = Color.Lerp(TacOpsPalette.HudTextPrimary, baseCol, 0.35f);
                 prongCol.a = opacity;
@@ -2747,22 +2955,54 @@ namespace TacOps.UI
 
         private void PopulateAfterActionReport(MatchStats stats, bool recordBest = true)
         {
+            RefreshDynamicAarTagText();
+            ResolveAarStatTileCaptions();
+
+            if (_hasKillhouseClearCompleted)
+            {
+                PopulateKillhouseClearAar(_latestClearCompleted);
+                return;
+            }
+
+            ApplyAarTileCaptions(
+                LocKey.AarKillsCap,
+                LocKey.AarHeadshotsCap,
+                LocKey.AarAccuracyCap,
+                LocKey.AarStreakCap,
+                LocKey.AarTimeCap,
+                LocKey.AarScoreCap);
+
             bool isFfaMatch = _hasFfaCompleted || stats.EndReason != FfaMatchEndReason.None;
-            bool victory = isFfaMatch
+            bool isDraw = isFfaMatch && (_hasFfaCompleted ? _latestFfaCompleted.IsDraw : stats.IsDraw);
+            bool victory = !isDraw && (isFfaMatch
                 ? (_hasFfaCompleted ? _latestFfaCompleted.PlayerWon : stats.Victory)
-                : (stats.Victory || _currentState == GameState.Victory);
-            Color accent = victory ? TacOpsPalette.FriendlyCyan : TacOpsPalette.ThreatCrimson;
+                : (stats.Victory || _currentState == GameState.Victory));
+            Color accent = isDraw
+                ? EncoreUI.Gold
+                : (victory ? EncoreUI.Aqua : TacOpsPalette.ThreatCrimson);
 
             if (_aarVerdictText != null)
             {
-                _aarVerdictText.text = isFfaMatch
-                    ? TacOpsLoc.Get(victory ? LocKey.AarVerdictFfaVictory : LocKey.AarVerdictFfaDefeat)
-                    : TacOpsLoc.Get(victory ? LocKey.AarVerdictVictory : LocKey.AarVerdictDefeat);
+                if (isDraw)
+                {
+                    _aarVerdictText.text = TacOpsLoc.Get(LocKey.AarVerdictFfaDraw);
+                }
+                else
+                {
+                    _aarVerdictText.text = isFfaMatch
+                        ? TacOpsLoc.Get(victory ? LocKey.AarVerdictFfaVictory : LocKey.AarVerdictFfaDefeat)
+                        : TacOpsLoc.Get(victory ? LocKey.AarVerdictVictory : LocKey.AarVerdictDefeat);
+                }
                 _aarVerdictText.color = accent;
             }
             if (_aarSubtitleText != null)
             {
-                if (isFfaMatch && _hasFfaCompleted)
+                if (isDraw)
+                {
+                    int tiedKills = _hasFfaCompleted ? _latestFfaCompleted.WinnerKills : stats.Kills;
+                    _aarSubtitleText.text = TacOpsLoc.Format(LocKey.AarSubFfaDrawFormat, tiedKills);
+                }
+                else if (isFfaMatch && _hasFfaCompleted)
                 {
                     LocKey subKey = _latestFfaCompleted.EndReason == FfaMatchEndReason.TimeLimitExpired
                         ? LocKey.AarSubFfaTimeLimitFormat
@@ -2829,12 +3069,12 @@ namespace TacOps.UI
             }
 
             int hsPct = stats.Kills > 0 ? Mathf.RoundToInt((stats.Headshots * 100f) / stats.Kills) : 0;
-            if (_aarKillsValueText != null) _aarKillsValueText.text = stats.Kills.ToString();
-            if (_aarHeadshotsValueText != null) _aarHeadshotsValueText.text = $"{stats.Headshots} ({hsPct}%)";
-            if (_aarAccuracyValueText != null) _aarAccuracyValueText.text = $"{stats.AccuracyPercent:0.0}%";
-            if (_aarStreakValueText != null) _aarStreakValueText.text = (TacOpsLoc.IsChinese ? "\u00D7" : "x") + stats.BestStreak;
-            if (_aarTimeValueText != null) _aarTimeValueText.text = FormatTime(stats.ElapsedSeconds);
-            if (_aarScoreValueText != null) _aarScoreValueText.text = stats.Score.ToString("N0");
+            if (_aarKillsValueText != null) { _aarKillsValueText.text = stats.Kills.ToString(); _aarKillsValueText.color = TacOpsPalette.HudTextPrimary; }
+            if (_aarHeadshotsValueText != null) { _aarHeadshotsValueText.text = $"{stats.Headshots} ({hsPct}%)"; _aarHeadshotsValueText.color = TacOpsPalette.HudTextPrimary; }
+            if (_aarAccuracyValueText != null) { _aarAccuracyValueText.text = $"{stats.AccuracyPercent:0.0}%"; _aarAccuracyValueText.color = TacOpsPalette.HudTextPrimary; }
+            if (_aarStreakValueText != null) { _aarStreakValueText.text = (TacOpsLoc.IsChinese ? "\u00D7" : "x") + stats.BestStreak; _aarStreakValueText.color = TacOpsPalette.HudTextPrimary; }
+            if (_aarTimeValueText != null) { _aarTimeValueText.text = FormatTime(stats.ElapsedSeconds); _aarTimeValueText.color = TacOpsPalette.HudTextPrimary; }
+            if (_aarScoreValueText != null) { _aarScoreValueText.text = stats.Score.ToString("N0"); _aarScoreValueText.color = TacOpsPalette.HudTextPrimary; }
 
             // Per-map FFA personal bests are persisted by TacOpsGameLoop; avoid polluting legacy Wave keys.
             bool isNewBest;
@@ -2859,6 +3099,86 @@ namespace TacOps.UI
             }
 
             if (_aarNewBestBadge != null) _aarNewBestBadge.SetActive(isNewBest);
+        }
+
+        private void PopulateKillhouseClearAar(in KillhouseClearCompletedEvent ev)
+        {
+            ApplyAarTileCaptions(
+                LocKey.AarClearNetTimeCap,
+                LocKey.AarClearRawTimeCap,
+                LocKey.AarClearBonusCap,
+                LocKey.AarClearPenaltyCap,
+                LocKey.AarClearBreachesCap,
+                LocKey.AarClearHostagesCap);
+
+            Color accent = ev.Completed ? EncoreUI.Aqua : TacOpsPalette.ThreatCrimson;
+            if (_aarVerdictText != null)
+            {
+                _aarVerdictText.text = TacOpsLoc.Get(ev.Completed ? LocKey.AarVerdictClearComplete : LocKey.AarVerdictClearFailed);
+                _aarVerdictText.color = accent;
+            }
+            if (_aarSubtitleText != null)
+            {
+                _aarSubtitleText.text = TacOpsLoc.Format(
+                    LocKey.AarSubClearFormat,
+                    FormatClearTime(ev.NetTimeSeconds),
+                    ev.HostilesEliminated,
+                    Mathf.Max(ev.HostilesEliminated, ev.HostilesTotal),
+                    ev.BreachCount);
+            }
+            if (_aarHeaderAccent != null) _aarHeaderAccent.color = accent;
+
+            string grade = string.IsNullOrEmpty(ev.RatingGrade) ? "C" : ev.RatingGrade;
+            Color gradeCol = GetGradeColor(grade);
+            if (_aarGradeText != null)
+            {
+                _aarGradeText.text = grade;
+                _aarGradeText.color = gradeCol;
+            }
+            if (_aarGradeFrame != null)
+            {
+                _aarGradeFrame.color = Color.Lerp(TacOpsPalette.SteelDark, gradeCol, 0.30f);
+            }
+
+            if (_aarWavesValueText != null)
+            {
+                string hsCap = TacOpsLoc.Get(LocKey.AarHeadshotsCap);
+                string scoreCap = TacOpsLoc.Get(LocKey.AarScoreCap);
+                _aarWavesValueText.text = $"{hsCap}: {ev.Headshots}  \u00B7  {TacOpsLoc.Get(LocKey.AarAccuracyCap)}: {ev.PlayerStats.AccuracyPercent:0.0}%  \u00B7  {scoreCap}: {ev.TotalScore:N0}";
+            }
+
+            if (_aarKillsValueText != null)
+            {
+                _aarKillsValueText.text = FormatClearTime(ev.NetTimeSeconds);
+                _aarKillsValueText.color = gradeCol;
+            }
+            if (_aarHeadshotsValueText != null)
+            {
+                _aarHeadshotsValueText.text = FormatClearTime(ev.RawElapsedSeconds);
+                _aarHeadshotsValueText.color = TacOpsPalette.HudTextPrimary;
+            }
+            if (_aarAccuracyValueText != null)
+            {
+                _aarAccuracyValueText.text = $"-{ev.TimeBonusSeconds:0.0}s";
+                _aarAccuracyValueText.color = ev.TimeBonusSeconds > 0.05f ? new Color(0.28f, 0.94f, 0.56f, 1f) : TacOpsPalette.HudTextMuted;
+            }
+            if (_aarStreakValueText != null)
+            {
+                _aarStreakValueText.text = $"+{ev.TimePenaltySeconds:0.0}s";
+                _aarStreakValueText.color = ev.TimePenaltySeconds > 0.05f ? TacOpsPalette.ThreatCrimson : TacOpsPalette.HudTextMuted;
+            }
+            if (_aarTimeValueText != null)
+            {
+                _aarTimeValueText.text = $"{ev.BreachCount} / {ev.Headshots} HS";
+                _aarTimeValueText.color = EncoreUI.Gold;
+            }
+            if (_aarScoreValueText != null)
+            {
+                _aarScoreValueText.text = $"{ev.HostagesIntact} / {Mathf.Max(ev.HostagesIntact, ev.HostagesTotal)}";
+                _aarScoreValueText.color = ev.HostagePenalties > 0 ? TacOpsPalette.ThreatCrimson : EncoreUI.Aqua;
+            }
+
+            if (_aarNewBestBadge != null) _aarNewBestBadge.SetActive(ev.IsNewBestTime);
         }
 
         private static string ComputePerformanceGrade(in MatchStats stats, bool victory)
@@ -2897,8 +3217,8 @@ namespace TacOps.UI
         {
             switch (grade)
             {
-                case "S": return TacOpsPalette.AccentAmber;
-                case "A": return TacOpsPalette.FriendlyCyan;
+                case "S": return EncoreUI.Gold;
+                case "A": return EncoreUI.Aqua;
                 case "B": return TacOpsPalette.HudTextPrimary;
                 case "C": return TacOpsPalette.HudTextMuted;
                 case "D": return new Color(0.92f, 0.48f, 0.24f, 1f);
@@ -2920,6 +3240,78 @@ namespace TacOps.UI
         private void LoadPersistedSettings()
         {
             UserSettingsData def = UserSettingsData.Default;
+
+            // Prefer canonical TacOps_UserSettings_v1 JSON whenever present.
+            if (PlayerPrefs.HasKey(PrefGameLoopSettings))
+            {
+                string json = PlayerPrefs.GetString(PrefGameLoopSettings, string.Empty);
+                if (!string.IsNullOrEmpty(json))
+                {
+                    try
+                    {
+                        UserSettingsData parsed = JsonUtility.FromJson<UserSettingsData>(json);
+                        if (json.IndexOf("\"AmbienceVolume\"", StringComparison.Ordinal) < 0)
+                        {
+                            parsed.AmbienceVolume = def.AmbienceVolume;
+                        }
+                        if (json.IndexOf("\"AutoReload\"", StringComparison.Ordinal) < 0)
+                        {
+                            parsed.AutoReload = def.AutoReload;
+                        }
+                        if (json.IndexOf("\"ShowDamageNumbers\"", StringComparison.Ordinal) < 0)
+                        {
+                            parsed.ShowDamageNumbers = def.ShowDamageNumbers;
+                        }
+                        if (json.IndexOf("\"ShowRadialReloadArc\"", StringComparison.Ordinal) < 0)
+                        {
+                            parsed.ShowRadialReloadArc = def.ShowRadialReloadArc;
+                        }
+                        if (json.IndexOf("\"CrosshairThickness\"", StringComparison.Ordinal) < 0)
+                        {
+                            parsed.CrosshairThickness = def.CrosshairThickness;
+                        }
+                        if (json.IndexOf("\"CrosshairOpacity\"", StringComparison.Ordinal) < 0)
+                        {
+                            parsed.CrosshairOpacity = def.CrosshairOpacity;
+                        }
+
+                        parsed.MouseSensitivity = Mathf.Clamp(parsed.MouseSensitivity <= 0.01f ? def.MouseSensitivity : parsed.MouseSensitivity, 0.2f, 3.0f);
+                        parsed.AdsSensitivityMultiplier = Mathf.Clamp(parsed.AdsSensitivityMultiplier <= 0.01f ? def.AdsSensitivityMultiplier : parsed.AdsSensitivityMultiplier, 0.25f, 1.25f);
+                        parsed.FieldOfView = Mathf.Clamp(parsed.FieldOfView < 50f ? def.FieldOfView : parsed.FieldOfView, 70f, 100f);
+                        parsed.MasterVolume = Mathf.Clamp01(parsed.MasterVolume);
+                        parsed.SfxVolume = Mathf.Clamp01(parsed.SfxVolume);
+                        parsed.MusicVolume = Mathf.Clamp01(parsed.MusicVolume);
+                        parsed.AmbienceVolume = Mathf.Clamp01(parsed.AmbienceVolume);
+                        parsed.ReticleColor = (ReticleColorOption)Mathf.Clamp((int)parsed.ReticleColor, 0, 3);
+                        parsed.Language = parsed.Language == GameLanguage.EnUs ? GameLanguage.EnUs : GameLanguage.ZhCn;
+                        parsed.CrosshairStyle = Mathf.Clamp(parsed.CrosshairStyle, UserSettingsData.CrosshairStyleClassic, UserSettingsData.CrosshairStyleCompact);
+                        parsed.CrosshairThickness = Mathf.Clamp(parsed.CrosshairThickness, 0.6f, 1.8f);
+                        parsed.CrosshairOpacity = Mathf.Clamp(parsed.CrosshairOpacity, 0.25f, 1.0f);
+                        parsed.GraphicsQuality = TacOpsGraphicsSettings.NormalizeQualityPreset(
+                            PlayerPrefs.HasKey(PrefGraphicsQuality) ? PlayerPrefs.GetInt(PrefGraphicsQuality, def.GraphicsQuality) : parsed.GraphicsQuality);
+                        parsed.TargetFpsLimit = TacOpsGraphicsSettings.NormalizeFpsLimit(
+                            PlayerPrefs.HasKey(PrefTargetFpsLimit) ? PlayerPrefs.GetInt(PrefTargetFpsLimit, def.TargetFpsLimit) : parsed.TargetFpsLimit);
+                        parsed.DisplayMode = TacOpsGraphicsSettings.NormalizeDisplayMode(
+                            PlayerPrefs.HasKey(TacOpsGraphicsSettings.PrefKeyDisplayMode)
+                                ? PlayerPrefs.GetInt(TacOpsGraphicsSettings.PrefKeyDisplayMode, def.DisplayMode)
+                                : TacOpsGraphicsSettings.CurrentDisplayMode);
+                        parsed.ResolutionWidth = PlayerPrefs.HasKey(TacOpsGraphicsSettings.PrefKeyResWidth)
+                            ? PlayerPrefs.GetInt(TacOpsGraphicsSettings.PrefKeyResWidth, 0)
+                            : TacOpsGraphicsSettings.CurrentResWidth;
+                        parsed.ResolutionHeight = PlayerPrefs.HasKey(TacOpsGraphicsSettings.PrefKeyResHeight)
+                            ? PlayerPrefs.GetInt(TacOpsGraphicsSettings.PrefKeyResHeight, 0)
+                            : TacOpsGraphicsSettings.CurrentResHeight;
+                        _settings = parsed;
+                        return;
+                    }
+                    catch
+                    {
+                        // Fall through to read-only legacy flat migration or defaults if JSON is corrupt.
+                    }
+                }
+            }
+
+            // Read-only migration fallback for legacy flat PlayerPrefs keys when canonical JSON is absent.
             int savedLang = PlayerPrefs.GetInt(PrefLanguage, (int)GameLanguage.ZhCn);
             _settings = new UserSettingsData
             {
@@ -2930,6 +3322,9 @@ namespace TacOps.UI
                 MasterVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefMasterVol, def.MasterVolume)),
                 SfxVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefSfxVol, def.SfxVolume)),
                 MusicVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(PrefMusicVol, def.MusicVolume)),
+                AmbienceVolume = Mathf.Clamp01(PlayerPrefs.HasKey(PrefAmbienceVol)
+                    ? PlayerPrefs.GetFloat(PrefAmbienceVol, def.AmbienceVolume)
+                    : PlayerPrefs.GetFloat(PrefLegacyAmbienceVol, def.AmbienceVolume)),
                 ReticleColor = (ReticleColorOption)Mathf.Clamp(PlayerPrefs.GetInt(PrefReticle, (int)def.ReticleColor), 0, 3),
                 Language = savedLang == (int)GameLanguage.EnUs ? GameLanguage.EnUs : GameLanguage.ZhCn,
                 AutoReload = PlayerPrefs.GetInt(PrefAutoReload, def.AutoReload ? 1 : 0) == 1,
@@ -2943,34 +3338,2086 @@ namespace TacOps.UI
                 CrosshairThickness = Mathf.Clamp(PlayerPrefs.GetFloat(PrefCrosshairThickness, def.CrosshairThickness), 0.6f, 1.8f),
                 CrosshairOpacity = Mathf.Clamp(PlayerPrefs.GetFloat(PrefCrosshairOpacity, def.CrosshairOpacity), 0.25f, 1.0f),
                 GraphicsQuality = TacOpsGraphicsSettings.NormalizeQualityPreset(PlayerPrefs.HasKey(PrefGraphicsQuality) ? PlayerPrefs.GetInt(PrefGraphicsQuality, def.GraphicsQuality) : def.GraphicsQuality),
-                TargetFpsLimit = TacOpsGraphicsSettings.NormalizeFpsLimit(PlayerPrefs.HasKey(PrefTargetFpsLimit) ? PlayerPrefs.GetInt(PrefTargetFpsLimit, def.TargetFpsLimit) : def.TargetFpsLimit)
+                TargetFpsLimit = TacOpsGraphicsSettings.NormalizeFpsLimit(PlayerPrefs.HasKey(PrefTargetFpsLimit) ? PlayerPrefs.GetInt(PrefTargetFpsLimit, def.TargetFpsLimit) : def.TargetFpsLimit),
+                DisplayMode = TacOpsGraphicsSettings.NormalizeDisplayMode(
+                    PlayerPrefs.HasKey(TacOpsGraphicsSettings.PrefKeyDisplayMode)
+                        ? PlayerPrefs.GetInt(TacOpsGraphicsSettings.PrefKeyDisplayMode, def.DisplayMode)
+                        : TacOpsGraphicsSettings.CurrentDisplayMode),
+                ResolutionWidth = PlayerPrefs.HasKey(TacOpsGraphicsSettings.PrefKeyResWidth)
+                    ? PlayerPrefs.GetInt(TacOpsGraphicsSettings.PrefKeyResWidth, 0)
+                    : TacOpsGraphicsSettings.CurrentResWidth,
+                ResolutionHeight = PlayerPrefs.HasKey(TacOpsGraphicsSettings.PrefKeyResHeight)
+                    ? PlayerPrefs.GetInt(TacOpsGraphicsSettings.PrefKeyResHeight, 0)
+                    : TacOpsGraphicsSettings.CurrentResHeight
             };
         }
 
         private void SavePersistedSettings()
         {
-            PlayerPrefs.SetFloat(PrefSens, _settings.MouseSensitivity);
-            PlayerPrefs.SetFloat(PrefAdsMult, _settings.AdsSensitivityMultiplier);
-            PlayerPrefs.SetFloat(PrefFov, _settings.FieldOfView);
-            PlayerPrefs.SetInt(PrefInvertY, _settings.InvertY ? 1 : 0);
-            PlayerPrefs.SetFloat(PrefMasterVol, _settings.MasterVolume);
-            PlayerPrefs.SetFloat(PrefSfxVol, _settings.SfxVolume);
-            PlayerPrefs.SetFloat(PrefMusicVol, _settings.MusicVolume);
-            PlayerPrefs.SetInt(PrefReticle, (int)_settings.ReticleColor);
-            PlayerPrefs.SetInt(PrefLanguage, (int)_settings.Language);
-            PlayerPrefs.SetInt(PrefAutoReload, _settings.AutoReload ? 1 : 0);
-            PlayerPrefs.SetInt(PrefToggleAds, _settings.ToggleAds ? 1 : 0);
-            PlayerPrefs.SetInt(PrefToggleCrouch, _settings.ToggleCrouch ? 1 : 0);
-            PlayerPrefs.SetInt(PrefToggleLean, _settings.ToggleLean ? 1 : 0);
-            PlayerPrefs.SetInt(PrefShortRmbTacStance, _settings.ShortRightClickTacStance ? 1 : 0);
-            PlayerPrefs.SetInt(PrefShowDamageNumbers, _settings.ShowDamageNumbers ? 1 : 0);
-            PlayerPrefs.SetInt(PrefShowRadialReloadArc, _settings.ShowRadialReloadArc ? 1 : 0);
-            PlayerPrefs.SetInt(PrefCrosshairStyle, _settings.CrosshairStyle);
-            PlayerPrefs.SetFloat(PrefCrosshairThickness, _settings.CrosshairThickness);
-            PlayerPrefs.SetFloat(PrefCrosshairOpacity, _settings.CrosshairOpacity);
-            PlayerPrefs.SetInt(PrefGraphicsQuality, TacOpsGraphicsSettings.NormalizeQualityPreset(_settings.GraphicsQuality));
-            PlayerPrefs.SetInt(PrefTargetFpsLimit, TacOpsGraphicsSettings.NormalizeFpsLimit(_settings.TargetFpsLimit));
+            _settings.AmbienceVolume = Mathf.Clamp01(_settings.AmbienceVolume);
+            _settings.GraphicsQuality = TacOpsGraphicsSettings.NormalizeQualityPreset(_settings.GraphicsQuality);
+            _settings.TargetFpsLimit = TacOpsGraphicsSettings.NormalizeFpsLimit(_settings.TargetFpsLimit);
+            _settings.DisplayMode = TacOpsGraphicsSettings.NormalizeDisplayMode(_settings.DisplayMode);
+
+            // Persist canonical UserSettings JSON + startup graphics/display keys read by TacOpsGraphicsSettings only.
+            // Stop mirror-writing legacy flat slider/toggle keys (read-only migration remains in LoadPersistedSettings).
+            PlayerPrefs.SetString(PrefGameLoopSettings, JsonUtility.ToJson(_settings));
+            PlayerPrefs.SetInt(PrefGraphicsQuality, _settings.GraphicsQuality);
+            PlayerPrefs.SetInt(PrefTargetFpsLimit, _settings.TargetFpsLimit);
+            if (!TacOpsGraphicsSettings.HasCommandLineDisplayOverride())
+            {
+                PlayerPrefs.SetInt(TacOpsGraphicsSettings.PrefKeyDisplayMode, _settings.DisplayMode);
+                PlayerPrefs.SetInt(TacOpsGraphicsSettings.PrefKeyResWidth, Mathf.Max(0, _settings.ResolutionWidth));
+                PlayerPrefs.SetInt(TacOpsGraphicsSettings.PrefKeyResHeight, Mathf.Max(0, _settings.ResolutionHeight));
+            }
+            PurgeLegacyFlatSettingsKeys();
             PlayerPrefs.Save();
+        }
+
+        private static bool HasAnyLegacyFlatSettingsKey()
+        {
+            return PlayerPrefs.HasKey(PrefSens)
+                || PlayerPrefs.HasKey(PrefAdsMult)
+                || PlayerPrefs.HasKey(PrefFov)
+                || PlayerPrefs.HasKey(PrefInvertY)
+                || PlayerPrefs.HasKey(PrefMasterVol)
+                || PlayerPrefs.HasKey(PrefSfxVol)
+                || PlayerPrefs.HasKey(PrefMusicVol)
+                || PlayerPrefs.HasKey(PrefAmbienceVol)
+                || PlayerPrefs.HasKey(PrefLegacyAmbienceVol)
+                || PlayerPrefs.HasKey(PrefReticle)
+                || PlayerPrefs.HasKey(PrefLanguage)
+                || PlayerPrefs.HasKey(PrefAutoReload)
+                || PlayerPrefs.HasKey(PrefToggleAds)
+                || PlayerPrefs.HasKey(PrefToggleCrouch)
+                || PlayerPrefs.HasKey(PrefToggleLean)
+                || PlayerPrefs.HasKey(PrefShortRmbTacStance)
+                || PlayerPrefs.HasKey(PrefShowDamageNumbers)
+                || PlayerPrefs.HasKey(PrefShowRadialReloadArc)
+                || PlayerPrefs.HasKey(PrefCrosshairStyle)
+                || PlayerPrefs.HasKey(PrefCrosshairThickness)
+                || PlayerPrefs.HasKey(PrefCrosshairOpacity);
+        }
+
+        private static void PurgeLegacyFlatSettingsKeys()
+        {
+            PlayerPrefs.DeleteKey(PrefSens);
+            PlayerPrefs.DeleteKey(PrefAdsMult);
+            PlayerPrefs.DeleteKey(PrefFov);
+            PlayerPrefs.DeleteKey(PrefInvertY);
+            PlayerPrefs.DeleteKey(PrefMasterVol);
+            PlayerPrefs.DeleteKey(PrefSfxVol);
+            PlayerPrefs.DeleteKey(PrefMusicVol);
+            PlayerPrefs.DeleteKey(PrefAmbienceVol);
+            PlayerPrefs.DeleteKey(PrefLegacyAmbienceVol);
+            PlayerPrefs.DeleteKey(PrefReticle);
+            PlayerPrefs.DeleteKey(PrefLanguage);
+            PlayerPrefs.DeleteKey(PrefAutoReload);
+            PlayerPrefs.DeleteKey(PrefToggleAds);
+            PlayerPrefs.DeleteKey(PrefToggleCrouch);
+            PlayerPrefs.DeleteKey(PrefToggleLean);
+            PlayerPrefs.DeleteKey(PrefShortRmbTacStance);
+            PlayerPrefs.DeleteKey(PrefShowDamageNumbers);
+            PlayerPrefs.DeleteKey(PrefShowRadialReloadArc);
+            PlayerPrefs.DeleteKey(PrefCrosshairStyle);
+            PlayerPrefs.DeleteKey(PrefCrosshairThickness);
+            PlayerPrefs.DeleteKey(PrefCrosshairOpacity);
+        }
+
+        // =========================================================================
+        // Stage 1-2 Polish: MainTitle Guard, Dynamic AAR Tag, Display/Keybinds Tabs, 8-Weapon Loadout
+        // =========================================================================
+
+        private int _activeSettingsTab;
+        private GameObject _settingsGeneralTabBtnGo;
+        private GameObject _settingsKeybindsTabBtnGo;
+        private TMP_Text _settingsGeneralTabLabel;
+        private TMP_Text _settingsKeybindsTabLabel;
+        private UnityEngine.UI.Image _settingsGeneralTabBg;
+        private UnityEngine.UI.Image _settingsKeybindsTabBg;
+        private GameObject _settingsKeybindsPanel;
+        private GameObject _settingsDisplayStrip;
+        private TMP_Text _displayModeRowLabel;
+        private TMP_Text _resolutionRowLabel;
+        private TMP_Text _resolutionValueLabel;
+        private UnityEngine.UI.Image[] _displayModeBtnBgs = Array.Empty<UnityEngine.UI.Image>();
+        private TMP_Text[] _displayModeBtnLabels = Array.Empty<TMP_Text>();
+        private Vector2Int[] _availableResolutions = Array.Empty<Vector2Int>();
+
+        private struct KeybindRowRef
+        {
+            public string ActionName;
+            public LocKey LabelKey;
+            public TMP_Text ActionLabel;
+            public TMP_Text KeyValueText;
+            public UnityEngine.UI.Image KeyPillBg;
+        }
+        private readonly List<KeybindRowRef> _keybindRows = new List<KeybindRowRef>(12);
+        private TMP_Text _keybindResetLabel;
+        private string _activeRebindingAction;
+
+        private struct LoadoutWeaponBtnRef
+        {
+            public WeaponId WeaponId;
+            public UnityEngine.UI.Image BgImage;
+            public UnityEngine.UI.Image AccentBar;
+            public TMP_Text CodeText;
+            public TMP_Text SubText;
+        }
+        private GameObject _eightWeaponLoadoutRoot;
+        private readonly List<LoadoutWeaponBtnRef> _loadoutWeaponButtons = new List<LoadoutWeaponBtnRef>(10);
+        private WeaponId _inspectedLoadoutWeapon = WeaponId.M4A1;
+        private TMP_Text _loadoutLongHdrText;
+        private TMP_Text _loadoutSidearmHdrText;
+        private TMP_Text _inspectTitleText;
+        private TMP_Text _inspectOpticText;
+        private TMP_Text _inspectLaserText;
+        private TMP_Text _inspectEquippedTagText;
+        private UnityEngine.UI.Image _inspectSilhouette;
+        private readonly RectTransform[] _inspectStatFills = new RectTransform[4];
+        private readonly TMP_Text[] _inspectStatLabels = new TMP_Text[4];
+        private readonly TMP_Text[] _inspectStatValues = new TMP_Text[4];
+        private readonly Dictionary<WeaponId, Sprite> _weaponSpriteCache = new Dictionary<WeaponId, Sprite>(10);
+
+        private void EnsureTitleHeaderMetrics()
+        {
+            if (_titleMainText != null)
+            {
+                RectTransform rt = _titleMainText.rectTransform;
+                if (rt.sizeDelta.y < 60f)
+                {
+                    rt.sizeDelta = new Vector2(rt.sizeDelta.x, 62f);
+                }
+                _titleMainText.enableAutoSizing = true;
+                _titleMainText.fontSizeMin = Mathf.Min(_titleMainText.fontSizeMin, 22f);
+                _titleMainText.fontSizeMax = Mathf.Min(_titleMainText.fontSizeMax, 42f);
+                _titleMainText.characterSpacing = Mathf.Min(_titleMainText.characterSpacing, 2.2f);
+            }
+        }
+
+        private void ResolveDynamicAarTag()
+        {
+            if (_aarTagText == null && _afterActionScreen != null && _afterActionScreen.Root != null)
+            {
+                Transform tagTf = _afterActionScreen.Root.transform.Find("AfterActionCard/AarTag");
+                if (tagTf != null)
+                {
+                    _aarTagText = tagTf.GetComponent<TMP_Text>();
+                }
+            }
+        }
+
+        private void RefreshDynamicAarTagText()
+        {
+            ResolveDynamicAarTag();
+            if (_aarTagText == null) return;
+            string mapName = TacOpsLoc.GetMapDisplayName(SceneManager.GetActiveScene().name);
+            _aarTagText.text = TacOpsLoc.Format(LocKey.AarTagFormat, mapName);
+        }
+
+        private TMP_FontAsset ResolveShellFont()
+        {
+            if (_titleMainText != null && _titleMainText.font != null) return _titleMainText.font;
+            if (_pauseTelemetryText != null && _pauseTelemetryText.font != null) return _pauseTelemetryText.font;
+            if (_bestScoreValueText != null && _bestScoreValueText.font != null) return _bestScoreValueText.font;
+            return TMP_Settings.defaultFontAsset;
+        }
+
+        private Sprite ResolveBarSprite()
+        {
+            if (_armoryFeedbackBg != null && _armoryFeedbackBg.sprite != null) return _armoryFeedbackBg.sprite;
+            if (_autoReloadCheckBg != null && _autoReloadCheckBg.sprite != null) return _autoReloadCheckBg.sprite;
+            return null;
+        }
+
+        private static TacOpsPlayerInput FindPlayerInput()
+        {
+            return FindAnyObjectByType<TacOpsPlayerInput>();
+        }
+
+        private void CancelActiveKeybindCapture()
+        {
+            _activeRebindingAction = null;
+            TacOpsPlayerInput input = FindPlayerInput();
+            if (input != null && input.IsRebinding)
+            {
+                input.CancelActiveRebind();
+            }
+        }
+
+        private void EnsureSettingsDisplayAndKeybindsUi()
+        {
+            if (_settingsScreen == null || _settingsScreen.Root == null) return;
+            Transform cardTf = _settingsScreen.Root.transform.Find("SettingsCard");
+            if (cardTf is not RectTransform cardRt) return;
+            if (cardTf.Find("SettingsTabBar") != null) return;
+
+            TMP_FontAsset font = ResolveShellFont();
+            Sprite barSprite = ResolveBarSprite();
+
+            // Expand SettingsCard slightly (842 -> 906px) to cleanly host Display Mode + Resolution without crowding
+            if (cardRt.sizeDelta.y < 906f)
+            {
+                cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, 906f);
+            }
+
+            // 1. Top-Right Tab Switcher on SettingsCard header
+            GameObject tabBar = new GameObject("SettingsTabBar", typeof(RectTransform));
+            tabBar.transform.SetParent(cardTf, false);
+            RectTransform tbRt = (RectTransform)tabBar.transform;
+            tbRt.anchorMin = new Vector2(1f, 1f);
+            tbRt.anchorMax = new Vector2(1f, 1f);
+            tbRt.pivot = new Vector2(1f, 1f);
+            tbRt.anchoredPosition = new Vector2(-38f, -24f);
+            tbRt.sizeDelta = new Vector2(396f, 40f);
+
+            UnityEngine.UI.Button tabGenBtn = BuildRuntimePillButton(
+                tbRt, "TabGeneral", barSprite, font, new Vector2(0f, 0f), new Vector2(218f, 38f),
+                out _settingsGeneralTabBg, out _settingsGeneralTabLabel);
+            _settingsGeneralTabBtnGo = tabGenBtn.gameObject;
+            tabGenBtn.onClick.AddListener(() => { TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.85f); SwitchSettingsTab(0); });
+
+            UnityEngine.UI.Button tabKbBtn = BuildRuntimePillButton(
+                tbRt, "TabKeybinds", barSprite, font, new Vector2(226f, 0f), new Vector2(170f, 38f),
+                out _settingsKeybindsTabBg, out _settingsKeybindsTabLabel);
+            _settingsKeybindsTabBtnGo = tabKbBtn.gameObject;
+            tabKbBtn.onClick.AddListener(() => { TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.85f); SwitchSettingsTab(1); });
+
+            // 2. Display Mode + Resolution Row right beneath GraphicsPerformanceStrip (y = -754)
+            _availableResolutions = TacOpsGraphicsSettings.GetAvailableResolutions().ToArray();
+            GameObject dispGo = new GameObject("DisplayResolutionStrip", typeof(RectTransform));
+            dispGo.transform.SetParent(cardTf, false);
+            RectTransform dispRt = (RectTransform)dispGo.transform;
+            dispRt.anchorMin = new Vector2(0.5f, 1f);
+            dispRt.anchorMax = new Vector2(0.5f, 1f);
+            dispRt.pivot = new Vector2(0.5f, 1f);
+            dispRt.anchoredPosition = new Vector2(0f, -756f);
+            dispRt.sizeDelta = new Vector2(1144f, 48f);
+            _settingsDisplayStrip = dispGo;
+
+            // Left half: Display Mode (Fullscreen / Borderless / Windowed)
+            GameObject dmRow = CreateRuntimePanel(dispRt, "Row_DisplayMode", barSprite, new Color(0.08f, 0.115f, 0.165f, 0.90f),
+                new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(556f, 48f));
+            _displayModeRowLabel = CreateRuntimeTmp(dmRow.transform, "Label", font, 16f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft);
+            SetRuntimeRect(_displayModeRowLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(150f, 30f));
+
+            _displayModeBtnBgs = new UnityEngine.UI.Image[3];
+            _displayModeBtnLabels = new TMP_Text[3];
+            for (int i = 0; i < 3; i++)
+            {
+                int modeIdx = i;
+                UnityEngine.UI.Button mBtn = BuildRuntimePillButton(
+                    dmRow.transform, $"BtnDisplayMode_{i}", barSprite, font,
+                    new Vector2(174f + i * 124f, -8f), new Vector2(118f, 32f),
+                    out _displayModeBtnBgs[i], out _displayModeBtnLabels[i]);
+                mBtn.onClick.AddListener(() => SelectDisplayMode(modeIdx));
+            }
+
+            // Right half: Resolution Stepper (< 1920 x 1080 >)
+            GameObject resRow = CreateRuntimePanel(dispRt, "Row_Resolution", barSprite, new Color(0.08f, 0.115f, 0.165f, 0.90f),
+                new Vector2(1f, 1f), new Vector2(1f, 1f), Vector2.zero, new Vector2(556f, 48f));
+            _resolutionRowLabel = CreateRuntimeTmp(resRow.transform, "Label", font, 16f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft);
+            SetRuntimeRect(_resolutionRowLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(142f, 30f));
+
+            UnityEngine.UI.Button resPrev = BuildRuntimePillButton(resRow.transform, "BtnResPrev", barSprite, font,
+                new Vector2(174f, -8f), new Vector2(46f, 32f), out _, out TMP_Text prevTxt);
+            prevTxt.text = "<";
+            resPrev.onClick.AddListener(() => StepResolution(-1));
+
+            _resolutionValueLabel = CreateRuntimeTmp(resRow.transform, "ResolutionVal", font, 16f, EncoreUI.Gold, TextAlignmentOptions.Center);
+            _resolutionValueLabel.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(_resolutionValueLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(226f, 0f), new Vector2(256f, 32f));
+
+            UnityEngine.UI.Button resNext = BuildRuntimePillButton(resRow.transform, "BtnResNext", barSprite, font,
+                new Vector2(492f, -8f), new Vector2(46f, 32f), out _, out TMP_Text nextTxt);
+            nextTxt.text = ">";
+            resNext.onClick.AddListener(() => StepResolution(1));
+
+            // 3. Keybinds Tab Panel — Full 2-Column Scrollable 24-Key Grid (12 Core FPS + 12 Tactical, zero dead void)
+            GameObject kbPanel = new GameObject("KeybindsTabPanel", typeof(RectTransform));
+            kbPanel.transform.SetParent(cardTf, false);
+            RectTransform kbRt = (RectTransform)kbPanel.transform;
+            kbRt.anchorMin = new Vector2(0.5f, 1f);
+            kbRt.anchorMax = new Vector2(0.5f, 1f);
+            kbRt.pivot = new Vector2(0.5f, 1f);
+            kbRt.anchoredPosition = new Vector2(0f, -94f);
+            kbRt.sizeDelta = new Vector2(1144f, 714f);
+            _settingsKeybindsPanel = kbPanel;
+
+            // Scroll viewport with RectMask2D
+            GameObject scrollViewport = new GameObject("KeybindsScrollViewport", typeof(RectTransform), typeof(UnityEngine.UI.RectMask2D), typeof(UnityEngine.UI.Image));
+            scrollViewport.transform.SetParent(kbRt, false);
+            RectTransform vpRt = (RectTransform)scrollViewport.transform;
+            SetRuntimeRect(vpRt, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(1144f, 656f));
+            UnityEngine.UI.Image vpImg = scrollViewport.GetComponent<UnityEngine.UI.Image>();
+            vpImg.color = new Color(0f, 0f, 0f, 0.01f);
+            vpImg.raycastTarget = true;
+
+            GameObject scrollContent = new GameObject("KeybindsScrollContent", typeof(RectTransform));
+            scrollContent.transform.SetParent(vpRt, false);
+            RectTransform contentRt = (RectTransform)scrollContent.transform;
+            SetRuntimeRect(contentRt, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(1144f, 636f));
+
+            UnityEngine.UI.ScrollRect scrollRect = scrollViewport.AddComponent<UnityEngine.UI.ScrollRect>();
+            scrollRect.content = contentRt;
+            scrollRect.viewport = vpRt;
+            scrollRect.horizontal = false;
+            scrollRect.vertical = true;
+            scrollRect.movementType = UnityEngine.UI.ScrollRect.MovementType.Clamped;
+            scrollRect.scrollSensitivity = 36f;
+
+            // Column Section Headers
+            _keybindCoreHeaderText = CreateRuntimeTmp(contentRt, "CoreHeader", font, 14f, EncoreUI.Gold, TextAlignmentOptions.MidlineLeft);
+            _keybindCoreHeaderText.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(_keybindCoreHeaderText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(4f, 0f), new Vector2(548f, 24f));
+
+            _keybindTacticalHeaderText = CreateRuntimeTmp(contentRt, "TacticalHeader", font, 14f, EncoreUI.Aqua, TextAlignmentOptions.MidlineLeft);
+            _keybindTacticalHeaderText.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(_keybindTacticalHeaderText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(592f, 0f), new Vector2(548f, 24f));
+
+            (string action, LocKey key)[] coreDefs =
+            {
+                ("MoveForward", LocKey.KeybindMoveForward),
+                ("MoveBack",    LocKey.KeybindMoveBack),
+                ("MoveLeft",    LocKey.KeybindMoveLeft),
+                ("MoveRight",   LocKey.KeybindMoveRight),
+                ("Sprint",      LocKey.KeybindSprint),
+                ("Crouch",      LocKey.KeybindCrouch),
+                ("Jump",        LocKey.KeybindJump),
+                ("Slot1",       LocKey.KeybindSlot1),
+                ("Slot2",       LocKey.KeybindSlot2),
+                ("Slot3",       LocKey.KeybindSlot3),
+                ("Fire",        LocKey.KeybindFire),
+                ("Aim",         LocKey.KeybindAim)
+            };
+
+            (string action, LocKey key)[] tacticalDefs =
+            {
+                ("Reload",          LocKey.KeybindReload),
+                ("LeanLeft",        LocKey.KeybindLeanLeft),
+                ("LeanRight",       LocKey.KeybindLeanRight),
+                ("TacStanceToggle", LocKey.KeybindTacStance),
+                ("FireModeToggle",  LocKey.KeybindFireMode),
+                ("DropWeapon",      LocKey.KeybindDropWeapon),
+                ("Grenade",         LocKey.KeybindGrenade),
+                ("Melee",           LocKey.KeybindMelee),
+                ("Interact",        LocKey.KeybindInteract),
+                ("ToggleLaser",     LocKey.KeybindLaser),
+                ("Scoreboard",      LocKey.KeybindInspect),
+                ("QuickSwitch",     LocKey.KeybindQuickSwitch)
+            };
+
+            _keybindRows.Clear();
+            BuildKeybindColumn(contentRt, coreDefs, 0f, barSprite, font);
+            BuildKeybindColumn(contentRt, tacticalDefs, 588f, barSprite, font);
+
+            UnityEngine.UI.Button resetKbBtn = BuildRuntimePillButton(kbRt, "BtnResetKeybinds", barSprite, font,
+                new Vector2(0f, -666f), new Vector2(268f, 42f), out UnityEngine.UI.Image rstBg, out _keybindResetLabel);
+            rstBg.color = new Color(0.24f, 0.14f, 0.14f, 0.95f);
+            resetKbBtn.onClick.AddListener(OnResetAllKeybindsClicked);
+
+            UnityEngine.UI.Button kbControlsGuideBtn = BuildRuntimePillButton(kbRt, "BtnKeybindControlsGuide", barSprite, font,
+                new Vector2(886f, -666f), new Vector2(258f, 42f), out UnityEngine.UI.Image guideBg, out _settingsControlsGuideLabel);
+            guideBg.color = new Color(0.08f, 0.20f, 0.28f, 0.95f);
+            kbControlsGuideBtn.onClick.AddListener(() =>
+            {
+                TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.88f);
+                SetControlsGuideOpen(true);
+            });
+
+            kbPanel.SetActive(false);
+            TacOpsLayers.SetLayerRecursively(tabBar, TacOpsLayers.UI);
+            TacOpsLayers.SetLayerRecursively(dispGo, TacOpsLayers.UI);
+            TacOpsLayers.SetLayerRecursively(kbPanel, TacOpsLayers.UI);
+
+            SwitchSettingsTab(0);
+            RefreshDisplayAndKeybindsLabels();
+        }
+
+        private void BuildKeybindColumn(RectTransform parent, (string action, LocKey key)[] defs, float columnX, Sprite barSprite, TMP_FontAsset font)
+        {
+            for (int i = 0; i < defs.Length; i++)
+            {
+                float y = -28f - i * 50f;
+                GameObject rowPanel = CreateRuntimePanel(parent, $"Keybind_{defs[i].action}", barSprite,
+                    new Color(0.075f, 0.110f, 0.160f, 0.92f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(columnX, y), new Vector2(556f, 46f));
+
+                TMP_Text actLbl = CreateRuntimeTmp(rowPanel.transform, "ActionLabel", font, 15.5f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft);
+                actLbl.enableAutoSizing = true;
+                actLbl.fontSizeMin = 12f;
+                actLbl.fontSizeMax = 15.5f;
+                SetRuntimeRect(actLbl.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(290f, 30f));
+
+                string capturedAction = defs[i].action;
+                UnityEngine.UI.Button keyBtn = BuildRuntimePillButton(rowPanel.transform, "BtnBind", barSprite, font,
+                    new Vector2(316f, -7f), new Vector2(226f, 32f), out UnityEngine.UI.Image keyBg, out TMP_Text keyLbl);
+                keyLbl.fontSize = 14.5f;
+                keyBtn.onClick.AddListener(() => OnKeybindRowClicked(capturedAction));
+
+                _keybindRows.Add(new KeybindRowRef
+                {
+                    ActionName = capturedAction,
+                    LabelKey = defs[i].key,
+                    ActionLabel = actLbl,
+                    KeyValueText = keyLbl,
+                    KeyPillBg = keyBg
+                });
+            }
+        }
+
+        private void SwitchSettingsTab(int tabIndex)
+        {
+            _activeSettingsTab = tabIndex == 1 ? 1 : 0;
+            bool showGeneral = _activeSettingsTab == 0;
+            if (!showGeneral)
+            {
+                RefreshKeybindButtonLabels();
+            }
+            else
+            {
+                CancelActiveKeybindCapture();
+            }
+
+            if (_settingsScreen != null && _settingsScreen.Root != null)
+            {
+                Transform card = _settingsScreen.Root.transform.Find("SettingsCard");
+                if (card != null)
+                {
+                    string[] generalNames = { "SettingRows", "SettingRowsRight", "SettingsColumnDivider", "GraphicsPerformanceStrip" };
+                    for (int i = 0; i < generalNames.Length; i++)
+                    {
+                        Transform t = card.Find(generalNames[i]);
+                        if (t != null) t.gameObject.SetActive(showGeneral);
+                    }
+                }
+            }
+
+            if (_settingsDisplayStrip != null) _settingsDisplayStrip.SetActive(showGeneral);
+            if (_settingsKeybindsPanel != null) _settingsKeybindsPanel.SetActive(!showGeneral);
+
+            Color activeBg = EncoreUI.Gold;
+            Color idleBg = EncoreDesign.Slate;
+            if (_settingsGeneralTabBg != null) _settingsGeneralTabBg.color = showGeneral ? activeBg : idleBg;
+            if (_settingsKeybindsTabBg != null) _settingsKeybindsTabBg.color = !showGeneral ? activeBg : idleBg;
+            if (_settingsGeneralTabLabel != null) _settingsGeneralTabLabel.color = showGeneral ? TacOpsPalette.ShadowSlate : TacOpsPalette.HudTextPrimary;
+            if (_settingsKeybindsTabLabel != null) _settingsKeybindsTabLabel.color = !showGeneral ? TacOpsPalette.ShadowSlate : TacOpsPalette.HudTextPrimary;
+        }
+
+        private void SelectDisplayMode(int mode)
+        {
+            int normalized = TacOpsGraphicsSettings.NormalizeDisplayMode(mode);
+            _settings.DisplayMode = normalized;
+            TacOpsGraphicsSettings.GetNativeDisplayResolution(out int nativeW, out int nativeH);
+            if (normalized == UserSettingsData.DisplayModeBorderless)
+            {
+                // Borderless fullscreen always snaps to crisp 1:1 native desktop pixels so it never stretches a blurry lower-res buffer.
+                _settings.ResolutionWidth = nativeW;
+                _settings.ResolutionHeight = nativeH;
+            }
+            else if (normalized == UserSettingsData.DisplayModeWindowed
+                && (_settings.ResolutionWidth <= 0 || _settings.ResolutionWidth >= nativeW))
+            {
+                // Pick a comfortable bordered window size that fits cleanly inside the desktop work area.
+                _settings.ResolutionWidth = nativeW >= 2560 ? 1920 : 1280;
+                _settings.ResolutionHeight = nativeW >= 2560 ? 1080 : 720;
+            }
+            TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.9f);
+            TacOpsGraphicsSettings.ApplyDisplay(_settings.DisplayMode, _settings.ResolutionWidth, _settings.ResolutionHeight);
+            PushSettingsLive();
+            SavePersistedSettings();
+            RefreshDisplayAndKeybindsLabels();
+        }
+
+        private void StepResolution(int delta)
+        {
+            if (_availableResolutions == null || _availableResolutions.Length == 0)
+            {
+                _availableResolutions = TacOpsGraphicsSettings.GetAvailableResolutions().ToArray();
+            }
+            if (_availableResolutions.Length == 0) return;
+
+            int curW = _settings.ResolutionWidth > 0 ? _settings.ResolutionWidth : Screen.width;
+            int curH = _settings.ResolutionHeight > 0 ? _settings.ResolutionHeight : Screen.height;
+            int idx = _availableResolutions.Length - 1;
+            for (int i = 0; i < _availableResolutions.Length; i++)
+            {
+                if (_availableResolutions[i].x == curW && _availableResolutions[i].y == curH)
+                {
+                    idx = i;
+                    break;
+                }
+            }
+
+            idx = (idx + delta + _availableResolutions.Length) % _availableResolutions.Length;
+            _settings.ResolutionWidth = _availableResolutions[idx].x;
+            _settings.ResolutionHeight = _availableResolutions[idx].y;
+
+            TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.9f);
+            TacOpsGraphicsSettings.ApplyDisplay(_settings.DisplayMode, _settings.ResolutionWidth, _settings.ResolutionHeight);
+            PushSettingsLive();
+            SavePersistedSettings();
+            RefreshDisplayAndKeybindsLabels();
+        }
+
+        private void OnKeybindRowClicked(string actionName)
+        {
+            TacOpsPlayerInput input = FindPlayerInput();
+            if (input == null)
+            {
+                return;
+            }
+
+            TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.88f);
+            _activeRebindingAction = actionName;
+            RefreshKeybindButtonLabels();
+            input.StartInteractiveRebind(actionName, (applied, _) =>
+            {
+                _activeRebindingAction = null;
+                TacOpsServices.Audio?.PlayUI(applied ? SoundEventId.ResupplyPickup : SoundEventId.UiClick, 0.72f);
+                RefreshKeybindButtonLabels();
+            });
+        }
+
+        private void OnResetAllKeybindsClicked()
+        {
+            TacOpsPlayerInput input = FindPlayerInput();
+            if (input != null)
+            {
+                input.ResetAllBindingOverrides();
+            }
+            _activeRebindingAction = null;
+            TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.9f);
+            RefreshKeybindButtonLabels();
+        }
+
+        private void RefreshDisplayAndKeybindsLabels()
+        {
+            if (_settingsGeneralTabLabel != null) _settingsGeneralTabLabel.text = TacOpsLoc.Get(LocKey.SettingsTabGeneral);
+            if (_settingsKeybindsTabLabel != null) _settingsKeybindsTabLabel.text = TacOpsLoc.Get(LocKey.SettingsTabKeybinds);
+            if (_displayModeRowLabel != null) _displayModeRowLabel.text = TacOpsLoc.Get(LocKey.SettingDisplayMode);
+            if (_resolutionRowLabel != null) _resolutionRowLabel.text = TacOpsLoc.Get(LocKey.SettingResolution);
+            if (_keybindResetLabel != null) _keybindResetLabel.text = TacOpsLoc.Get(LocKey.KeybindResetAll);
+            if (_keybindCoreHeaderText != null) _keybindCoreHeaderText.text = TacOpsLoc.Get(LocKey.KeybindSectionCore);
+            if (_keybindTacticalHeaderText != null) _keybindTacticalHeaderText.text = TacOpsLoc.Get(LocKey.KeybindSectionTactical);
+            if (_settingsControlsGuideLabel != null) _settingsControlsGuideLabel.text = TacOpsLoc.Get(LocKey.BtnControlsGuide);
+
+            LocKey[] dmKeys = { LocKey.DisplayModeFullscreen, LocKey.DisplayModeBorderless, LocKey.DisplayModeWindowed };
+            int curMode = TacOpsGraphicsSettings.NormalizeDisplayMode(_settings.DisplayMode);
+            for (int i = 0; i < _displayModeBtnLabels.Length && i < 3; i++)
+            {
+                bool active = i == curMode;
+                if (_displayModeBtnLabels[i] != null)
+                {
+                    _displayModeBtnLabels[i].text = TacOpsLoc.Get(dmKeys[i]);
+                    _displayModeBtnLabels[i].color = active ? TacOpsPalette.ShadowSlate : TacOpsPalette.HudTextPrimary;
+                }
+                if (_displayModeBtnBgs[i] != null)
+                {
+                    _displayModeBtnBgs[i].color = active ? EncoreUI.Gold : EncoreDesign.Slate;
+                }
+            }
+
+            if (_resolutionValueLabel != null)
+            {
+                int w = _settings.ResolutionWidth >= 1280 ? _settings.ResolutionWidth : TacOpsGraphicsSettings.CurrentResWidth;
+                int h = _settings.ResolutionHeight >= 720 ? _settings.ResolutionHeight : TacOpsGraphicsSettings.CurrentResHeight;
+                _resolutionValueLabel.text = $"{w} × {h}";
+            }
+
+            RefreshKeybindButtonLabels();
+        }
+
+        private void RefreshKeybindButtonLabels()
+        {
+            TacOpsPlayerInput input = FindPlayerInput();
+            for (int i = 0; i < _keybindRows.Count; i++)
+            {
+                KeybindRowRef row = _keybindRows[i];
+                if (row.ActionLabel != null)
+                {
+                    row.ActionLabel.text = TacOpsLoc.Get(row.LabelKey);
+                }
+                bool waiting = string.Equals(_activeRebindingAction, row.ActionName, StringComparison.OrdinalIgnoreCase);
+                if (row.KeyValueText != null)
+                {
+                    row.KeyValueText.text = waiting
+                        ? TacOpsLoc.Get(LocKey.KeybindPressAnyKey)
+                        : (input != null ? input.GetBindingDisplayString(row.ActionName) : "—");
+                    row.KeyValueText.color = waiting ? TacOpsPalette.ShadowSlate : EncoreUI.Frost;
+                }
+                if (row.KeyPillBg != null)
+                {
+                    row.KeyPillBg.color = waiting
+                        ? EncoreUI.Gold
+                        : EncoreDesign.Slate;
+                }
+            }
+        }
+
+        private void CacheWeaponSpritesFromScene()
+        {
+            if (_weaponSpriteCache.Count >= 6) return;
+            if (_armoryCards != null)
+            {
+                for (int i = 0; i < _armoryCards.Length; i++)
+                {
+                    ArmoryCardSlot c = _armoryCards[i];
+                    if (c == null || c.WeaponIconImage == null || c.WeaponIconImage.sprite == null) continue;
+                    WeaponId id = c.ItemId switch
+                    {
+                        ArmoryItemId.HandCannonHc50 => WeaponId.HC50,
+                        ArmoryItemId.SmgPdw7 => WeaponId.MP7,
+                        ArmoryItemId.ShotgunB12 => WeaponId.M870,
+                        ArmoryItemId.CarbineVx4 => WeaponId.M4A1,
+                        ArmoryItemId.HeavyRifleKr76 => WeaponId.KR76,
+                        ArmoryItemId.LmgMg55 => WeaponId.MG55,
+                        ArmoryItemId.SniperSr7 => WeaponId.SR7,
+                        ArmoryItemId.ShotgunChigurh => WeaponId.Chigurh,
+                        ArmoryItemId.SniperOryx => WeaponId.Oryx,
+                        _ => WeaponId.None
+                    };
+                    if (id != WeaponId.None) _weaponSpriteCache[id] = c.WeaponIconImage.sprite;
+                }
+            }
+            if (_loadoutScreen != null && _loadoutScreen.Root != null)
+            {
+                Transform card = _loadoutScreen.Root.transform.Find("LoadoutCard");
+                if (card != null)
+                {
+                    TryCacheSpriteFromPath(card, "Card_M4A1/Silhouette", WeaponId.M4A1);
+                    TryCacheSpriteFromPath(card, "Card_MP7/Silhouette", WeaponId.MP7);
+                    TryCacheSpriteFromPath(card, "SidearmSummary/M1911Mini", WeaponId.M1911);
+                }
+            }
+        }
+
+        private void TryCacheSpriteFromPath(Transform root, string path, WeaponId id)
+        {
+            if (_weaponSpriteCache.ContainsKey(id)) return;
+            Transform tf = root.Find(path);
+            UnityEngine.UI.Image img = tf != null ? tf.GetComponent<UnityEngine.UI.Image>() : null;
+            if (img != null && img.sprite != null) _weaponSpriteCache[id] = img.sprite;
+        }
+
+        private void EnsureEightWeaponLoadoutUi()
+        {
+            if (_loadoutScreen == null || _loadoutScreen.Root == null) return;
+            Transform cardTf = _loadoutScreen.Root.transform.Find("LoadoutCard");
+            if (cardTf == null || cardTf.Find("EightWeaponArsenalRoot") != null) return;
+
+            CacheWeaponSpritesFromScene();
+            TMP_FontAsset font = ResolveShellFont();
+            Sprite barSprite = ResolveBarSprite();
+
+            // Expand LoadoutCard cleanly for the interactive 3D Weapon Turntable + 3-Slot Attachment Workshop
+            if (cardTf is RectTransform cardRt)
+            {
+                cardRt.sizeDelta = new Vector2(1160f, 800f);
+                Transform topAccent = cardTf.Find("TopAccent");
+                if (topAccent is RectTransform taRt) taRt.sizeDelta = new Vector2(1088f, 4f);
+            }
+
+            // Hide legacy 2-weapon cards, static summary strip, and old bottom reticle strip (rebuilt cleanly in left column)
+            string[] hideLegacy =
+            {
+                "Card_M4A1", "Card_MP7", "PrimaryHeader", "SidearmSummary",
+                "ReticleHeader", "Reticle_Amber", "Reticle_Crimson", "Reticle_Cyan", "Reticle_Green", "ReticlePreviewBox"
+            };
+            for (int i = 0; i < hideLegacy.Length; i++)
+            {
+                Transform oldTf = cardTf.Find(hideLegacy[i]);
+                if (oldTf != null) oldTf.gameObject.SetActive(false);
+            }
+
+            // Attach or find our isolated 3D weapon preview turntable stage
+            _loadoutPreviewStage = GetComponent<TacOpsLoadoutPreviewStage>() ?? gameObject.AddComponent<TacOpsLoadoutPreviewStage>();
+            _loadoutPreviewStage.EnsureInitialized();
+
+            GameObject rootGo = new GameObject("EightWeaponArsenalRoot", typeof(RectTransform));
+            rootGo.transform.SetParent(cardTf, false);
+            RectTransform rt = (RectTransform)rootGo.transform;
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -88f);
+            rt.sizeDelta = new Vector2(1088f, 616f);
+            _eightWeaponLoadoutRoot = rootGo;
+
+            // === LEFT COLUMN (448px): 6 Long Guns (2x3) + 2 Sidearms (2x1) + Reticle Color Picker ===
+            _loadoutLongHdrText = CreateRuntimeTmp(rt, "LongGunHeader", font, 13.5f, EncoreUI.Gold, TextAlignmentOptions.MidlineLeft);
+            _loadoutLongHdrText.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(_loadoutLongHdrText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(448f, 20f));
+
+            WeaponId[] longGuns = { WeaponId.MP7, WeaponId.M870, WeaponId.M4A1, WeaponId.KR76, WeaponId.MG55, WeaponId.SR7, WeaponId.Chigurh, WeaponId.Oryx };
+            _loadoutWeaponButtons.Clear();
+            for (int i = 0; i < longGuns.Length; i++)
+            {
+                int col = i % 2;
+                int row = i / 2;
+                AddLoadoutWeaponSelectorTile(rt, longGuns[i], barSprite, font, new Vector2(col * 228f, -24f - row * 74f), new Vector2(220f, 66f));
+            }
+
+            _loadoutSidearmHdrText = CreateRuntimeTmp(rt, "SidearmHeader", font, 13.5f, EncoreUI.Aqua, TextAlignmentOptions.MidlineLeft);
+            _loadoutSidearmHdrText.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(_loadoutSidearmHdrText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -254f), new Vector2(448f, 20f));
+
+            WeaponId[] sidearms = { WeaponId.M1911, WeaponId.HC50 };
+            for (int i = 0; i < sidearms.Length; i++)
+            {
+                AddLoadoutWeaponSelectorTile(rt, sidearms[i], barSprite, font, new Vector2(i * 228f, -278f), new Vector2(220f, 66f));
+            }
+
+            // Compact Optic Reticle Color Section inside left column (y = -362)
+            _loadoutReticleHdrText = CreateRuntimeTmp(rt, "ReticleColorHeader", font, 13.5f, TacOpsPalette.HudTextMuted, TextAlignmentOptions.MidlineLeft);
+            _loadoutReticleHdrText.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(_loadoutReticleHdrText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -362f), new Vector2(448f, 20f));
+
+            ReticleColorOption[] reticleOpts = { ReticleColorOption.Amber, ReticleColorOption.Crimson, ReticleColorOption.Cyan, ReticleColorOption.Green };
+            _workshopReticleBgs = new UnityEngine.UI.Image[4];
+            _workshopReticleLabels = new TMP_Text[4];
+            for (int i = 0; i < reticleOpts.Length; i++)
+            {
+                ReticleColorOption capturedOpt = reticleOpts[i];
+                UnityEngine.UI.Button rBtn = BuildRuntimePillButton(rt, $"WorkshopReticle_{capturedOpt}", barSprite, font,
+                    new Vector2(i * 114f, -388f), new Vector2(106f, 40f), out _workshopReticleBgs[i], out _workshopReticleLabels[i]);
+                rBtn.onClick.AddListener(() =>
+                {
+                    TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.88f);
+                    SelectReticleColor(capturedOpt);
+                });
+
+                // Crisp color swatch dot inside reticle button
+                GameObject dotGo = new GameObject("SwatchDot", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                dotGo.transform.SetParent(rBtn.transform, false);
+                RectTransform dRt = (RectTransform)dotGo.transform;
+                SetRuntimeRect(dRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(10f, 10f));
+                UnityEngine.UI.Image dImg = dotGo.GetComponent<UnityEngine.UI.Image>();
+                dImg.color = TacOpsPalette.GetReticleColor(capturedOpt);
+                dImg.raycastTarget = false;
+                _workshopReticleLabels[i].rectTransform.offsetMin = new Vector2(24f, 0f);
+            }
+
+            // Live Reticle + Laser Status Summary Card at bottom of left column (y = -442)
+            GameObject leftInfoPanel = CreateRuntimePanel(rt, "WorkshopSummaryBox", barSprite,
+                new Color(0.062f, 0.092f, 0.136f, 0.96f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -442f), new Vector2(448f, 152f));
+
+            _workshopReticleActiveText = CreateRuntimeTmp(leftInfoPanel.transform, "ActiveReticleTxt", font, 15f, EncoreUI.Gold, TextAlignmentOptions.MidlineLeft);
+            _workshopReticleActiveText.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(_workshopReticleActiveText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -14f), new Vector2(412f, 24f));
+
+            _inspectLaserText = CreateRuntimeTmp(leftInfoPanel.transform, "InspectLaser", font, 13.5f, new Color(0.76f, 0.85f, 0.92f, 0.95f), TextAlignmentOptions.MidlineLeft);
+            _inspectLaserText.enableAutoSizing = true;
+            _inspectLaserText.fontSizeMin = 11f;
+            _inspectLaserText.fontSizeMax = 13.5f;
+            SetRuntimeRect(_inspectLaserText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -44f), new Vector2(412f, 22f));
+
+            // Base Firearm Quick Specs (DMG / RPM / MAG / VEL)
+            _workshopBaseSpecsText = CreateRuntimeTmp(leftInfoPanel.transform, "BaseSpecs", font, 13.5f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft);
+            _workshopBaseSpecsText.enableAutoSizing = true;
+            _workshopBaseSpecsText.fontSizeMin = 11f;
+            _workshopBaseSpecsText.fontSizeMax = 13.5f;
+            SetRuntimeRect(_workshopBaseSpecsText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, -74f), new Vector2(412f, 24f));
+
+            _workshopSidearmSummaryText = CreateRuntimeTmp(leftInfoPanel.transform, "EquippedPairSummary", font, 13.5f, EncoreUI.Aqua, TextAlignmentOptions.MidlineLeft);
+            _workshopSidearmSummaryText.enableAutoSizing = true;
+            _workshopSidearmSummaryText.fontSizeMin = 11f;
+            _workshopSidearmSummaryText.fontSizeMax = 13.5f;
+            SetRuntimeRect(_workshopSidearmSummaryText.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(18f, 16f), new Vector2(412f, 24f));
+
+            // === RIGHT COLUMN (620px): Interactive 3D Weapon Turntable + 3-Slot Attachments + Live Stat Bars ===
+            GameObject inspPanel = CreateRuntimePanel(rt, "WeaponInspectorCard", barSprite,
+                new Color(0.052f, 0.078f, 0.118f, 0.98f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0f, 0f), new Vector2(620f, 594f));
+
+            // 1. Live 3D Weapon Turntable Viewport (604 x 268)
+            GameObject stageBox = CreateRuntimePanel(inspPanel.transform, "Preview3DViewportBox", barSprite,
+                new Color(0.026f, 0.042f, 0.068f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(604f, 268f));
+
+            GameObject rawGo = new GameObject("Preview3DRawImage", typeof(RectTransform), typeof(UnityEngine.UI.RawImage), typeof(TacOpsTurntableDragHandler));
+            rawGo.transform.SetParent(stageBox.transform, false);
+            RectTransform rawRt = (RectTransform)rawGo.transform;
+            rawRt.anchorMin = Vector2.zero;
+            rawRt.anchorMax = Vector2.one;
+            rawRt.offsetMin = new Vector2(2f, 2f);
+            rawRt.offsetMax = new Vector2(-2f, -2f);
+            _loadout3DPreviewImage = rawGo.GetComponent<UnityEngine.UI.RawImage>();
+            _loadout3DPreviewImage.texture = _loadoutPreviewStage.PreviewTexture;
+            _loadout3DPreviewImage.color = Color.white;
+            _loadout3DPreviewImage.raycastTarget = true;
+            rawGo.GetComponent<TacOpsTurntableDragHandler>().Bind(_loadoutPreviewStage);
+
+            // Fallback 2D silhouette (hidden whenever 3D model is active)
+            GameObject silGo = new GameObject("InspectSilhouette", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            silGo.transform.SetParent(stageBox.transform, false);
+            _inspectSilhouette = silGo.GetComponent<UnityEngine.UI.Image>();
+            _inspectSilhouette.preserveAspect = true;
+            _inspectSilhouette.raycastTarget = false;
+            SetRuntimeRect(_inspectSilhouette.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360f, 130f));
+
+            // Overlay header badges inside 3D viewport
+            _inspectTitleText = CreateRuntimeTmp(stageBox.transform, "InspectTitle", font, 23f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft);
+            _inspectTitleText.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(_inspectTitleText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -10f), new Vector2(360f, 30f));
+
+            _inspectEquippedTagText = CreateRuntimeTmp(stageBox.transform, "InspectEquipped", font, 13.5f, EncoreUI.Gold, TextAlignmentOptions.MidlineRight);
+            _inspectEquippedTagText.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(_inspectEquippedTagText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -12f), new Vector2(130f, 24f));
+
+            _inspectOpticText = CreateRuntimeTmp(stageBox.transform, "InspectOptic", font, 13.5f, EncoreUI.Aqua, TextAlignmentOptions.MidlineLeft);
+            SetRuntimeRect(_inspectOpticText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -40f), new Vector2(460f, 20f));
+
+            _loadoutPreviewHintText = CreateRuntimeTmp(stageBox.transform, "PreviewHint", font, 12f, new Color(0.76f, 0.84f, 0.92f, 0.86f), TextAlignmentOptions.MidlineLeft);
+            SetRuntimeRect(_loadoutPreviewHintText.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(16f, 10f), new Vector2(460f, 20f));
+
+            // 2. Per-Weapon 3-Slot Attachment Selectors (Optic / Muzzle / Underbarrel)
+            _loadoutAttachHeaderText = CreateRuntimeTmp(inspPanel.transform, "AttachHeader", font, 13.5f, EncoreUI.Gold, TextAlignmentOptions.MidlineLeft);
+            _loadoutAttachHeaderText.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(_loadoutAttachHeaderText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -284f), new Vector2(588f, 20f));
+
+            BuildAttachmentSelectorRow(inspPanel.transform, "RowAttachOptic", barSprite, font, -308f, 0,
+                out _attachOpticSlotLabel, out _attachOpticValueText, out _attachOpticPillBg);
+            BuildAttachmentSelectorRow(inspPanel.transform, "RowAttachMuzzle", barSprite, font, -354f, 1,
+                out _attachMuzzleSlotLabel, out _attachMuzzleValueText, out _attachMuzzlePillBg);
+            BuildAttachmentSelectorRow(inspPanel.transform, "RowAttachUnderbarrel", barSprite, font, -400f, 2,
+                out _attachUnderbarrelSlotLabel, out _attachUnderbarrelValueText, out _attachUnderbarrelPillBg);
+
+            // 3. Live Calculated Attachment-Modified Stat Bars (Recoil Control, Accuracy, ADS Speed, Stealth)
+            LocKey[] attachStatKeys = { LocKey.AttachStatRecoil, LocKey.AttachStatSpread, LocKey.AttachStatAdsSpeed, LocKey.AttachStatStealth };
+            for (int i = 0; i < 4; i++)
+            {
+                float y = -456f - i * 32f;
+                _inspectStatLabels[i] = CreateRuntimeTmp(inspPanel.transform, $"StatLbl_{i}", font, 14f, TacOpsPalette.HudTextMuted, TextAlignmentOptions.MidlineLeft);
+                _inspectStatLabels[i].text = TacOpsLoc.Get(attachStatKeys[i]);
+                SetRuntimeRect(_inspectStatLabels[i].rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(18f, y), new Vector2(124f, 22f));
+
+                GameObject trackGo = CreateRuntimePanel(inspPanel.transform, $"Track_{i}", barSprite,
+                    new Color(0.12f, 0.17f, 0.24f, 0.94f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(148f, y - 6f), new Vector2(340f, 10f));
+                GameObject fillGo = new GameObject("Fill", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                fillGo.transform.SetParent(trackGo.transform, false);
+                UnityEngine.UI.Image fillImg = fillGo.GetComponent<UnityEngine.UI.Image>();
+                fillImg.sprite = barSprite;
+                fillImg.type = barSprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+                fillImg.color = EncoreUI.Aqua;
+                RectTransform fRt = fillImg.rectTransform;
+                fRt.anchorMin = Vector2.zero;
+                fRt.anchorMax = new Vector2(0.5f, 1f);
+                fRt.offsetMin = Vector2.zero;
+                fRt.offsetMax = Vector2.zero;
+                _inspectStatFills[i] = fRt;
+
+                _inspectStatValues[i] = CreateRuntimeTmp(inspPanel.transform, $"StatVal_{i}", font, 14.5f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineRight);
+                _inspectStatValues[i].fontStyle = FontStyles.Bold;
+                SetRuntimeRect(_inspectStatValues[i].rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-18f, y), new Vector2(104f, 22f));
+            }
+
+            // === SPLIT FOOTER CTA: [BACK]   ...   [SAVE LOADOUT]  [DEPLOY NOW] ===
+            if (_loadoutBackButton != null && _loadoutBackButton.transform is RectTransform backRt)
+            {
+                SetRuntimeRect(backRt, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(36f, 24f), new Vector2(188f, 52f));
+            }
+
+            if (cardTf.Find("BtnLoadoutSaveOnly") == null)
+            {
+                UnityEngine.UI.Button saveBtn = BuildRuntimePillButton(cardTf, "BtnLoadoutSaveOnly", barSprite, font,
+                    Vector2.zero, new Vector2(248f, 52f), out UnityEngine.UI.Image saveBg, out _loadoutSaveBtnLabel);
+                SetRuntimeRect((RectTransform)saveBtn.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-334f, 24f), new Vector2(248f, 52f));
+                saveBg.color = new Color(0.09f, 0.24f, 0.34f, 0.96f);
+                _loadoutSaveBtnLabel.fontSize = 18f;
+                _loadoutSaveBtnLabel.fontSizeMax = 18f;
+                _loadoutSaveBtnLabel.color = new Color(0.90f, 0.97f, 1.00f, 1f);
+                saveBtn.onClick.AddListener(OnSaveLoadoutAndBackClicked);
+                TacOpsLayers.SetLayerRecursively(saveBtn.gameObject, TacOpsLayers.UI);
+            }
+
+            if (_loadoutDeployButton != null && _loadoutDeployButton.transform is RectTransform depRt)
+            {
+                SetRuntimeRect(depRt, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-36f, 24f), new Vector2(282f, 52f));
+                _loadoutDeployBtnLabel = _loadoutDeployButton.GetComponentInChildren<TMP_Text>(true);
+            }
+
+            EnsureLoadoutAttachmentsInitialized(ref _loadout);
+            _inspectedLoadoutWeapon = _loadout.PrimaryWeapon != WeaponId.None ? _loadout.PrimaryWeapon : WeaponId.M4A1;
+            TacOpsLayers.SetLayerRecursively(rootGo, TacOpsLayers.UI);
+        }
+
+        private void BuildAttachmentSelectorRow(
+            Transform parent,
+            string name,
+            Sprite barSprite,
+            TMP_FontAsset font,
+            float topY,
+            int slotKind,
+            out TMP_Text slotLabel,
+            out TMP_Text valueText,
+            out UnityEngine.UI.Image pillBg)
+        {
+            GameObject row = CreateRuntimePanel(parent, name, barSprite,
+                new Color(0.075f, 0.112f, 0.165f, 0.94f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, topY), new Vector2(588f, 40f));
+
+            slotLabel = CreateRuntimeTmp(row.transform, "SlotLabel", font, 14.5f, TacOpsPalette.HudTextMuted, TextAlignmentOptions.MidlineLeft);
+            slotLabel.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(slotLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(144f, 26f));
+
+            UnityEngine.UI.Button prevBtn = BuildRuntimePillButton(row.transform, "BtnPrev", barSprite, font,
+                new Vector2(164f, -5f), new Vector2(42f, 30f), out _, out TMP_Text prevTxt);
+            prevTxt.text = "<";
+            prevBtn.onClick.AddListener(() => CycleInspectedWeaponAttachment(slotKind, -1));
+
+            UnityEngine.UI.Button centerBtn = BuildRuntimePillButton(row.transform, "BtnCenter", barSprite, font,
+                new Vector2(212f, -5f), new Vector2(318f, 30f), out pillBg, out valueText);
+            pillBg.color = new Color(0.11f, 0.18f, 0.26f, 0.96f);
+            valueText.color = TacOpsPalette.HudTextPrimary;
+            centerBtn.onClick.AddListener(() => CycleInspectedWeaponAttachment(slotKind, 1));
+
+            UnityEngine.UI.Button nextBtn = BuildRuntimePillButton(row.transform, "BtnNext", barSprite, font,
+                new Vector2(536f, -5f), new Vector2(42f, 30f), out _, out TMP_Text nextTxt);
+            nextTxt.text = ">";
+            nextBtn.onClick.AddListener(() => CycleInspectedWeaponAttachment(slotKind, 1));
+        }
+
+        private void CycleInspectedWeaponAttachment(int slotKind, int delta)
+        {
+            WeaponId w = _inspectedLoadoutWeapon != WeaponId.None ? _inspectedLoadoutWeapon : _loadout.PrimaryWeapon;
+            EnsureLoadoutAttachmentsInitialized(ref _loadout);
+            WeaponAttachmentConfig cfg = _loadout.GetAttachmentsFor(w);
+            cfg.WeaponId = w;
+
+            bool isPistol = LoadoutSlotRules.IsPistolWeapon(w);
+
+            if (slotKind == 0)
+            {
+                OpticAttachment[] opts = isPistol
+                    ? new[] { OpticAttachment.Default, OpticAttachment.IronSights, OpticAttachment.MicroReflex }
+                    : new[] { OpticAttachment.Default, OpticAttachment.IronSights, OpticAttachment.MicroReflex, OpticAttachment.TacticalHolo, OpticAttachment.Prism172x };
+                int idx = Array.IndexOf(opts, cfg.Optic);
+                if (idx < 0) idx = 0;
+                cfg.Optic = opts[(idx + delta + opts.Length) % opts.Length];
+            }
+            else if (slotKind == 1)
+            {
+                if (w == WeaponId.Chigurh) return;
+                MuzzleAttachment[] opts = { MuzzleAttachment.Standard, MuzzleAttachment.Suppressor, MuzzleAttachment.Compensator };
+                int idx = Array.IndexOf(opts, cfg.Muzzle);
+                if (idx < 0) idx = 0;
+                cfg.Muzzle = opts[(idx + delta + opts.Length) % opts.Length];
+            }
+            else
+            {
+                UnderbarrelAttachment[] opts = isPistol
+                    ? new[] { UnderbarrelAttachment.None, UnderbarrelAttachment.TacticalLaser }
+                    : new[] { UnderbarrelAttachment.None, UnderbarrelAttachment.VerticalGrip, UnderbarrelAttachment.TacticalLaser };
+                int idx = Array.IndexOf(opts, cfg.Underbarrel);
+                if (idx < 0) idx = 0;
+                cfg.Underbarrel = opts[(idx + delta + opts.Length) % opts.Length];
+            }
+
+            _loadout.SetAttachmentsFor(in cfg);
+            SavePersistedWeaponAttachments(in _loadout);
+
+            TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.90f);
+            IGameLoopController loop = TacOpsServices.GameLoop;
+            if (loop != null)
+            {
+                loop.SetLoadout(_loadout);
+            }
+            else
+            {
+                TacOpsEvents.RaiseLoadoutChanged(_loadout);
+            }
+            TacOpsEvents.RaiseWeaponAttachmentsChanged(w, in cfg);
+            RefreshEightWeaponLoadoutVisuals();
+        }
+
+        private void AddLoadoutWeaponSelectorTile(Transform parent, WeaponId wid, Sprite barSprite, TMP_FontAsset font, Vector2 topLeftPos, Vector2 size)
+        {
+            GameObject go = new GameObject($"Tile_{wid}", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
+            go.transform.SetParent(parent, false);
+            RectTransform rt = (RectTransform)go.transform;
+            SetRuntimeRect(rt, new Vector2(0f, 1f), new Vector2(0f, 1f), topLeftPos, size);
+
+            UnityEngine.UI.Image bg = go.GetComponent<UnityEngine.UI.Image>();
+            bg.sprite = barSprite;
+            bg.type = barSprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+            bg.color = new Color(0.085f, 0.125f, 0.180f, 0.94f);
+            bg.raycastTarget = true;
+
+            GameObject accGo = new GameObject("Accent", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            accGo.transform.SetParent(go.transform, false);
+            UnityEngine.UI.Image acc = accGo.GetComponent<UnityEngine.UI.Image>();
+            acc.color = EncoreUI.Gold;
+            acc.raycastTarget = false;
+            acc.rectTransform.anchorMin = new Vector2(0f, 0.10f);
+            acc.rectTransform.anchorMax = new Vector2(0f, 0.90f);
+            acc.rectTransform.pivot = new Vector2(0f, 0.5f);
+            acc.rectTransform.anchoredPosition = new Vector2(4f, 0f);
+            acc.rectTransform.sizeDelta = new Vector2(4f, 0f);
+
+            TMP_Text codeTxt = CreateRuntimeTmp(go.transform, "Code", font, 17f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft);
+            codeTxt.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(codeTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -10f), new Vector2(204f, 24f));
+
+            TMP_Text subTxt = CreateRuntimeTmp(go.transform, "Sub", font, 11.5f, TacOpsPalette.HudTextMuted, TextAlignmentOptions.MidlineLeft);
+            subTxt.enableAutoSizing = true;
+            subTxt.fontSizeMin = 9.5f;
+            subTxt.fontSizeMax = 11.5f;
+            SetRuntimeRect(subTxt.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(16f, 10f), new Vector2(204f, 20f));
+
+            UnityEngine.UI.Button btn = go.GetComponent<UnityEngine.UI.Button>();
+            btn.transition = UnityEngine.UI.Selectable.Transition.None;
+            btn.onClick.AddListener(() =>
+            {
+                TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.9f);
+                SelectPrimaryWeapon(wid);
+            });
+
+            _loadoutWeaponButtons.Add(new LoadoutWeaponBtnRef
+            {
+                WeaponId = wid,
+                BgImage = bg,
+                AccentBar = acc,
+                CodeText = codeTxt,
+                SubText = subTxt
+            });
+        }
+
+        private void RefreshEightWeaponLoadoutVisuals()
+        {
+            if (_eightWeaponLoadoutRoot == null) return;
+            CacheWeaponSpritesFromScene();
+            EnsureLoadoutAttachmentsInitialized(ref _loadout);
+            bool isZh = TacOpsLoc.IsChinese;
+
+            if (_loadoutLongHdrText != null) _loadoutLongHdrText.text = TacOpsLoc.Get(LocKey.LoadoutPrimaryHeader);
+            if (_loadoutSidearmHdrText != null) _loadoutSidearmHdrText.text = TacOpsLoc.Get(LocKey.LoadoutSidearmHeader);
+            if (_loadoutReticleHdrText != null) _loadoutReticleHdrText.text = TacOpsLoc.Get(LocKey.LoadoutReticleHeader);
+            if (_loadoutPreviewHintText != null) _loadoutPreviewHintText.text = TacOpsLoc.Get(LocKey.LoadoutPreviewHint);
+            if (_loadoutAttachHeaderText != null) _loadoutAttachHeaderText.text = TacOpsLoc.Get(LocKey.LoadoutAttachmentsHeader);
+            if (_loadoutSaveBtnLabel != null) _loadoutSaveBtnLabel.text = TacOpsLoc.Get(LocKey.LoadoutBtnSave);
+            if (_loadoutDeployBtnLabel != null) _loadoutDeployBtnLabel.text = TacOpsLoc.Get(LocKey.LoadoutBtnDeployNow);
+
+            for (int i = 0; i < _loadoutWeaponButtons.Count; i++)
+            {
+                LoadoutWeaponBtnRef item = _loadoutWeaponButtons[i];
+                bool isEquipped = item.WeaponId == _loadout.PrimaryWeapon || item.WeaponId == _loadout.SecondaryWeapon;
+                bool isInspected = item.WeaponId == _inspectedLoadoutWeapon;
+                if (item.BgImage != null)
+                {
+                    item.BgImage.color = isInspected
+                        ? EncoreUI.RGB(0x33443A)
+                        : (isEquipped ? EncoreUI.RGB(0x2A3938) : EncoreUI.RGB(0x20292E));
+                }
+                if (item.AccentBar != null)
+                {
+                    item.AccentBar.color = isEquipped
+                        ? EncoreUI.Gold
+                        : (isInspected ? EncoreUI.Aqua : Color.clear);
+                }
+                if (item.CodeText != null)
+                {
+                    string eqTag = isEquipped ? (isZh ? "  <size=65%>已装</size>" : "  <size=65%>EQ</size>") : string.Empty;
+                    item.CodeText.text = $"{TacOpsWeaponPresets.GetShortTag(item.WeaponId)}{eqTag}";
+                    item.CodeText.color = isEquipped ? EncoreUI.Gold : TacOpsPalette.HudTextPrimary;
+                }
+                if (item.SubText != null)
+                {
+                    WeaponAttachmentConfig itemCfg = _loadout.GetAttachmentsFor(item.WeaponId);
+                    string optTxt = itemCfg.Optic == OpticAttachment.Default
+                        ? StripFactorySuppressedSuffix(TacOpsWeaponPresets.GetOpticBadgeText(item.WeaponId, isZh))
+                        : TacOpsLoc.GetOpticAttachmentName(itemCfg.Optic);
+                    item.SubText.text = itemCfg.IsSuppressed
+                        ? $"{optTxt} \u00B7 {TacOpsLoc.Get(LocKey.SuppressedBadge)}"
+                        : optTxt;
+                }
+            }
+
+            // Refresh Workshop Reticle Swatch buttons
+            ReticleColorOption[] reticleOpts = { ReticleColorOption.Amber, ReticleColorOption.Crimson, ReticleColorOption.Cyan, ReticleColorOption.Green };
+            for (int i = 0; i < reticleOpts.Length && i < _workshopReticleBgs.Length; i++)
+            {
+                bool active = _loadout.ReticleColor == reticleOpts[i];
+                if (_workshopReticleBgs[i] != null)
+                {
+                    _workshopReticleBgs[i].color = active
+                        ? new Color(0.24f, 0.30f, 0.40f, 0.98f)
+                        : new Color(0.09f, 0.13f, 0.19f, 0.92f);
+                }
+                if (_workshopReticleLabels[i] != null)
+                {
+                    _workshopReticleLabels[i].text = TacOpsLoc.GetReticleColorName(reticleOpts[i]);
+                    _workshopReticleLabels[i].color = active ? TacOpsPalette.GetReticleColor(reticleOpts[i]) : TacOpsPalette.HudTextPrimary;
+                }
+            }
+
+            WeaponId w = _inspectedLoadoutWeapon != WeaponId.None ? _inspectedLoadoutWeapon : _loadout.PrimaryWeapon;
+            WeaponAttachmentConfig cfg = _loadout.GetAttachmentsFor(w);
+            WeaponAttachmentConfig defCfg = WeaponAttachmentConfig.DefaultFor(w);
+            WeaponAttachmentModifiers mods = WeaponAttachmentModifiers.Evaluate(in cfg);
+            WeaponAttachmentModifiers defMods = WeaponAttachmentModifiers.Evaluate(in defCfg);
+
+            if (_workshopReticleActiveText != null)
+            {
+                _workshopReticleActiveText.text = TacOpsLoc.Format(LocKey.ActiveOpticFormat, TacOpsLoc.GetReticleColorName(_loadout.ReticleColor));
+                _workshopReticleActiveText.color = TacOpsPalette.GetReticleColor(_loadout.ReticleColor);
+            }
+            if (_inspectTitleText != null) _inspectTitleText.text = TacOpsWeaponPresets.GetCleanDisplayName(w);
+            if (_inspectOpticText != null)
+            {
+                string optSummary = cfg.Optic == OpticAttachment.Default
+                    ? StripFactorySuppressedSuffix(TacOpsWeaponPresets.GetOpticBadgeText(w, isZh))
+                    : TacOpsLoc.GetOpticAttachmentName(cfg.Optic);
+                string muzSummary = TacOpsLoc.GetMuzzleAttachmentName(cfg.Muzzle);
+                _inspectOpticText.text = $"{optSummary}  \u00B7  {muzSummary}";
+            }
+            if (_inspectLaserText != null)
+            {
+                bool hasLaser = cfg.HasLaser;
+                _inspectLaserText.text = TacOpsLoc.Get(hasLaser ? LocKey.LoadoutLaserYes : LocKey.LoadoutLaserNo);
+                _inspectLaserText.color = hasLaser ? new Color(0.32f, 0.92f, 0.64f, 0.96f) : new Color(0.75f, 0.82f, 0.89f, 0.86f);
+            }
+            if (_inspectEquippedTagText != null)
+            {
+                bool eq = w == _loadout.PrimaryWeapon || w == _loadout.SecondaryWeapon;
+                _inspectEquippedTagText.text = eq ? TacOpsLoc.Get(LocKey.LoadoutEquipped) : string.Empty;
+            }
+
+            TacOpsWeaponPresets.GetNormalizedStats(w, out float baseDmg, out float baseRof, out float baseMag, out float baseVel);
+            if (_workshopBaseSpecsText != null)
+            {
+                _workshopBaseSpecsText.text =
+                    $"{TacOpsLoc.Get(LocKey.ArmoryStatDamage)} {Mathf.RoundToInt(baseDmg * 100f)}  \u00B7  " +
+                    $"{TacOpsLoc.Get(LocKey.ArmoryStatFireRate)} {Mathf.RoundToInt(baseRof * 100f)}  \u00B7  " +
+                    $"{TacOpsLoc.Get(LocKey.ArmoryStatCapacity)} {Mathf.RoundToInt(baseMag * 100f)}  \u00B7  " +
+                    $"{TacOpsLoc.Get(LocKey.ArmoryStatVelocity)} {Mathf.RoundToInt(baseVel * 100f)}";
+            }
+            if (_workshopSidearmSummaryText != null)
+            {
+                string pCode = TacOpsWeaponPresets.GetShortTag(_loadout.PrimaryWeapon);
+                string sCode = TacOpsWeaponPresets.GetShortTag(_loadout.SecondaryWeapon);
+                _workshopSidearmSummaryText.text = TacOpsLoc.Format(LocKey.LoadoutActiveKitFormat, pCode, sCode);
+            }
+
+            // Refresh 3-slot attachment labels & highlight customized slots
+            if (_attachOpticSlotLabel != null) _attachOpticSlotLabel.text = TacOpsLoc.Get(LocKey.AttachSlotOptic);
+            if (_attachMuzzleSlotLabel != null) _attachMuzzleSlotLabel.text = TacOpsLoc.Get(LocKey.AttachSlotMuzzle);
+            if (_attachUnderbarrelSlotLabel != null) _attachUnderbarrelSlotLabel.text = TacOpsLoc.Get(LocKey.AttachSlotUnderbarrel);
+
+            if (_attachOpticValueText != null)
+            {
+                _attachOpticValueText.text = TacOpsLoc.GetOpticAttachmentName(cfg.Optic);
+                _attachOpticValueText.color = cfg.Optic != OpticAttachment.Default ? EncoreUI.Gold : TacOpsPalette.HudTextPrimary;
+            }
+            if (_attachOpticPillBg != null)
+            {
+                _attachOpticPillBg.color = cfg.Optic != OpticAttachment.Default
+                    ? new Color(0.20f, 0.16f, 0.08f, 0.96f)
+                    : new Color(0.11f, 0.18f, 0.26f, 0.96f);
+            }
+            if (_attachMuzzleValueText != null)
+            {
+                _attachMuzzleValueText.text = w == WeaponId.Chigurh ? EncoreUI.L("一体消音", "INTEGRAL") : TacOpsLoc.GetMuzzleAttachmentName(cfg.Muzzle);
+                _attachMuzzleValueText.color = cfg.Muzzle != MuzzleAttachment.Standard ? EncoreUI.Aqua : TacOpsPalette.HudTextPrimary;
+            }
+            if (_attachMuzzlePillBg != null)
+            {
+                _attachMuzzlePillBg.color = cfg.Muzzle != MuzzleAttachment.Standard
+                    ? new Color(0.08f, 0.20f, 0.28f, 0.96f)
+                    : new Color(0.11f, 0.18f, 0.26f, 0.96f);
+            }
+            if (_attachUnderbarrelValueText != null)
+            {
+                _attachUnderbarrelValueText.text = TacOpsLoc.GetUnderbarrelAttachmentName(cfg.Underbarrel);
+                _attachUnderbarrelValueText.color = cfg.Underbarrel != UnderbarrelAttachment.None ? new Color(0.32f, 0.94f, 0.62f, 1f) : TacOpsPalette.HudTextPrimary;
+            }
+            if (_attachUnderbarrelPillBg != null)
+            {
+                _attachUnderbarrelPillBg.color = cfg.Underbarrel != UnderbarrelAttachment.None
+                    ? new Color(0.07f, 0.20f, 0.14f, 0.96f)
+                    : new Color(0.11f, 0.18f, 0.26f, 0.96f);
+            }
+
+            // Update live interactive 3D weapon turntable!
+            bool has3D = false;
+            if (_loadoutPreviewStage != null)
+            {
+                has3D = _loadoutPreviewStage.ShowWeapon(w, in cfg, _loadout.ReticleColor);
+                if (_loadout3DPreviewImage != null)
+                {
+                    _loadout3DPreviewImage.texture = _loadoutPreviewStage.PreviewTexture;
+                    _loadout3DPreviewImage.enabled = has3D;
+                }
+            }
+            if (_inspectSilhouette != null)
+            {
+                if (!has3D && _weaponSpriteCache.TryGetValue(w, out Sprite sp) && sp != null)
+                {
+                    _inspectSilhouette.sprite = sp;
+                    _inspectSilhouette.enabled = true;
+                }
+                else
+                {
+                    _inspectSilhouette.enabled = false;
+                }
+            }
+
+            // Compute live attachment-modified performance metrics (0..1) vs factory baseline
+            float baseRecoilCtrl = Mathf.Clamp01(0.58f + (1f - baseDmg) * 0.16f);
+            float baseAccuracy   = Mathf.Clamp01(0.56f + baseVel * 0.24f);
+            float baseAdsSpeed   = Mathf.Clamp01(0.64f + (1f - baseMag) * 0.14f);
+            float baseStealth    = 0.36f;
+
+            float curRecoil  = Mathf.Clamp01(baseRecoilCtrl + (1f - (mods.VerticalRecoilMultiplier * 0.5f + mods.HorizontalRecoilMultiplier * 0.5f)) * 0.95f);
+            float curAcc     = Mathf.Clamp01(baseAccuracy + (1f - (mods.AdsSpreadMultiplier * 0.6f + mods.HipSpreadMultiplier * 0.4f)) * 0.85f);
+            float curAds     = Mathf.Clamp01(baseAdsSpeed + (1f - mods.AdsTimeMultiplier) * 1.15f);
+            float curStealth = Mathf.Clamp01(baseStealth + (1f - mods.AudibleRadiusMultiplier) * 0.85f);
+
+            float defRecoil  = Mathf.Clamp01(baseRecoilCtrl + (1f - (defMods.VerticalRecoilMultiplier * 0.5f + defMods.HorizontalRecoilMultiplier * 0.5f)) * 0.95f);
+            float defAcc     = Mathf.Clamp01(baseAccuracy + (1f - (defMods.AdsSpreadMultiplier * 0.6f + defMods.HipSpreadMultiplier * 0.4f)) * 0.85f);
+            float defAds     = Mathf.Clamp01(baseAdsSpeed + (1f - defMods.AdsTimeMultiplier) * 1.15f);
+            float defStealth = Mathf.Clamp01(baseStealth + (1f - defMods.AudibleRadiusMultiplier) * 0.85f);
+
+            float[] vals = { curRecoil, curAcc, curAds, curStealth };
+            float[] defs = { defRecoil, defAcc, defAds, defStealth };
+            LocKey[] statKeys = { LocKey.AttachStatRecoil, LocKey.AttachStatSpread, LocKey.AttachStatAdsSpeed, LocKey.AttachStatStealth };
+            for (int i = 0; i < 4; i++)
+            {
+                if (_inspectStatLabels[i] != null) _inspectStatLabels[i].text = TacOpsLoc.Get(statKeys[i]);
+                if (_inspectStatFills[i] != null)
+                {
+                    _inspectStatFills[i].anchorMax = new Vector2(Mathf.Clamp01(vals[i]), 1f);
+                    UnityEngine.UI.Image fi = _inspectStatFills[i].GetComponent<UnityEngine.UI.Image>();
+                    if (fi != null)
+                    {
+                        int deltaPts = Mathf.RoundToInt((vals[i] - defs[i]) * 100f);
+                        fi.color = deltaPts > 0
+                            ? new Color(0.26f, 0.92f, 0.58f, 1f)
+                            : (deltaPts < 0 ? EncoreUI.Gold : EncoreUI.Aqua);
+                    }
+                }
+                if (_inspectStatValues[i] != null)
+                {
+                    int score = Mathf.RoundToInt(vals[i] * 100f);
+                    int deltaPts = Mathf.RoundToInt((vals[i] - defs[i]) * 100f);
+                    if (deltaPts > 0)
+                    {
+                        _inspectStatValues[i].text = $"{score} <color=#4ADE80>+{deltaPts}</color>";
+                    }
+                    else if (deltaPts < 0)
+                    {
+                        _inspectStatValues[i].text = $"{score} <color=#FB7185>{deltaPts}</color>";
+                    }
+                    else
+                    {
+                        _inspectStatValues[i].text = score.ToString();
+                    }
+                }
+            }
+        }
+
+        private static GameObject CreateRuntimePanel(Transform parent, string name, Sprite sprite, Color color, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            go.transform.SetParent(parent, false);
+            UnityEngine.UI.Image img = go.GetComponent<UnityEngine.UI.Image>();
+            img.sprite = sprite;
+            img.type = sprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+            img.color = color;
+            SetRuntimeRect(img.rectTransform, anchor, pivot, pos, size);
+            return go;
+        }
+
+        private static TMP_Text CreateRuntimeTmp(Transform parent, string name, TMP_FontAsset font, float size, Color color, TextAlignmentOptions align)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            TextMeshProUGUI tmp = go.GetComponent<TextMeshProUGUI>();
+            if (font != null) tmp.font = font;
+            tmp.fontSize = size;
+            tmp.color = color;
+            tmp.alignment = align;
+            tmp.raycastTarget = false;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            return tmp;
+        }
+
+        private static UnityEngine.UI.Button BuildRuntimePillButton(Transform parent, string name, Sprite sprite, TMP_FontAsset font, Vector2 pos, Vector2 size, out UnityEngine.UI.Image bg, out TMP_Text label)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
+            go.transform.SetParent(parent, false);
+            SetRuntimeRect((RectTransform)go.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), pos, size);
+            bg = go.GetComponent<UnityEngine.UI.Image>();
+            bg.sprite = sprite;
+            bg.type = sprite != null ? UnityEngine.UI.Image.Type.Sliced : UnityEngine.UI.Image.Type.Simple;
+            bg.color = EncoreDesign.Slate;
+            bg.raycastTarget = true;
+
+            UnityEngine.UI.Button btn = go.GetComponent<UnityEngine.UI.Button>();
+            btn.transition = UnityEngine.UI.Selectable.Transition.None;
+            btn.targetGraphic = bg;
+
+            label = CreateRuntimeTmp(go.transform, "Label", font, 14.5f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.Center);
+            label.fontStyle = FontStyles.Bold;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 10.5f;
+            label.fontSizeMax = 14.5f;
+            label.rectTransform.anchorMin = Vector2.zero;
+            label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = new Vector2(6f, 0f);
+            label.rectTransform.offsetMax = new Vector2(-6f, 0f);
+            return btn;
+        }
+
+        private static void SetRuntimeRect(RectTransform rt, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
+        {
+            rt.anchorMin = anchor;
+            rt.anchorMax = anchor;
+            rt.pivot = pivot;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+        }
+
+        // =========================================================================
+        // Overhaul v3.0 (5.8 -> 10.0): Game Mode Selector, Ambience Slider, Direct
+        // Toggle Pills, Armory Paused Badge, Controls Reference Card & 3D Loadout
+        // =========================================================================
+
+        private bool _v30ShellBuilt;
+        private UnityEngine.UI.Slider _ambienceVolSlider;
+        private TMP_Text _ambienceVolLabelText;
+        private TMP_Text _ambienceVolValueText;
+
+        private TMP_Text _keybindCoreHeaderText;
+        private TMP_Text _keybindTacticalHeaderText;
+        private TMP_Text _settingsControlsGuideLabel;
+        private TMP_Text _pauseControlsGuideLabel;
+
+        private GameObject _gameModeSelectorRoot;
+        private TMP_Text _gameModeHeaderText;
+        private UnityEngine.UI.Image _gameModeFfaBg;
+        private TMP_Text _gameModeFfaLabel;
+        private UnityEngine.UI.Image _gameModeClearBg;
+        private TMP_Text _gameModeClearLabel;
+        private GameObject _clearModeInfoCard;
+        private TMP_Text _clearModeInfoTitle;
+        private TMP_Text _clearModeInfoDesc;
+        private TMP_Text _clearModeInfoPar;
+        private bool _cachedOrigDiffPositions;
+        private Vector2 _origDiffHeaderPos;
+        private readonly Vector2[] _origDiffBtnPos = new Vector2[4];
+
+        private TMP_Text _bestScoreCaptionText;
+        private TMP_Text _bestGradeCaptionText;
+        private TMP_Text _bestTimeCaptionText;
+        private readonly TMP_Text[] _aarStatCaptionTexts = new TMP_Text[6];
+        private bool _aarCaptionsResolved;
+
+        private GameObject _armoryPausedBadgeGo;
+        private TMP_Text _armoryPausedBadgeText;
+
+        private GameObject _controlsGuideRoot;
+        private TMP_Text _controlsGuideTitleText;
+        private TMP_Text _controlsGuideCloseLabel;
+        private readonly List<(string ActionName, LocKey LabelKey, TMP_Text ActionLbl, TMP_Text KeyLbl)> _controlsGuideRows
+            = new List<(string, LocKey, TMP_Text, TMP_Text)>(24);
+
+        private TacOpsLoadoutPreviewStage _loadoutPreviewStage;
+        private UnityEngine.UI.RawImage _loadout3DPreviewImage;
+        private TMP_Text _loadoutReticleHdrText;
+        private TMP_Text _loadoutPreviewHintText;
+        private TMP_Text _loadoutAttachHeaderText;
+        private TMP_Text _loadoutSaveBtnLabel;
+        private TMP_Text _loadoutDeployBtnLabel;
+        private TMP_Text _workshopReticleActiveText;
+        private TMP_Text _workshopBaseSpecsText;
+        private TMP_Text _workshopSidearmSummaryText;
+        private UnityEngine.UI.Image[] _workshopReticleBgs = Array.Empty<UnityEngine.UI.Image>();
+        private TMP_Text[] _workshopReticleLabels = Array.Empty<TMP_Text>();
+        private TMP_Text _attachOpticSlotLabel;
+        private TMP_Text _attachOpticValueText;
+        private UnityEngine.UI.Image _attachOpticPillBg;
+        private TMP_Text _attachMuzzleSlotLabel;
+        private TMP_Text _attachMuzzleValueText;
+        private UnityEngine.UI.Image _attachMuzzlePillBg;
+        private TMP_Text _attachUnderbarrelSlotLabel;
+        private TMP_Text _attachUnderbarrelValueText;
+        private UnityEngine.UI.Image _attachUnderbarrelPillBg;
+
+        private void EnsureV30ShellUpgrades()
+        {
+            if (_v30ShellBuilt) return;
+            _v30ShellBuilt = true;
+
+            TMP_FontAsset font = ResolveShellFont();
+            Sprite barSprite = ResolveBarSprite();
+
+            UpgradeSettingsTogglePillsToDirectStateText();
+            EnsureAmbienceVolumeSliderRow(barSprite, font);
+            EnsureTitleGameModeSelector(barSprite, font);
+            EnsureArmoryPausedBadge(barSprite, font);
+            EnsurePauseControlsGuideButton(barSprite, font);
+            EnsureControlsReferenceOverlay(barSprite, font);
+            ResolveTitlePersonalBestCaptions();
+            ResolveAarStatTileCaptions();
+        }
+
+        private void SyncLoadoutPreviewStageVisibility()
+        {
+            if (_loadoutPreviewStage == null) return;
+            bool showLoadout = !_isSettingsOpen && _currentState == GameState.Loadout;
+            _loadoutPreviewStage.SetStageActive(showLoadout);
+        }
+
+        private void UpgradeSettingsTogglePillsToDirectStateText()
+        {
+            UpgradeSingleTogglePill(_autoReloadToggle, _autoReloadStateText, _autoReloadCheckBg);
+            UpgradeSingleTogglePill(_invertYToggle, _invertYStateText, _invertYCheckBg);
+            UpgradeSingleTogglePill(_toggleAdsToggle, _toggleAdsStateText, _toggleAdsCheckBg);
+            UpgradeSingleTogglePill(_toggleCrouchToggle, _toggleCrouchStateText, _toggleCrouchCheckBg);
+            UpgradeSingleTogglePill(_toggleLeanToggle, _toggleLeanStateText, _toggleLeanCheckBg);
+            UpgradeSingleTogglePill(_shortRmbTacStanceToggle, _shortRmbTacStanceStateText, _shortRmbTacStanceCheckBg);
+            UpgradeSingleTogglePill(_showDamageNumbersToggle, _showDamageNumbersStateText, _showDamageNumbersCheckBg);
+            UpgradeSingleTogglePill(_showRadialReloadToggle, _showRadialReloadStateText, _showRadialReloadCheckBg);
+        }
+
+        private static void UpgradeSingleTogglePill(UnityEngine.UI.Toggle toggle, TMP_Text stateText, UnityEngine.UI.Image checkBg)
+        {
+            if (toggle == null || checkBg == null) return;
+
+            // Remove any legacy clunky "更改 / CHANGE" hint text inside pre-baked scene toggle pills
+            Transform oldHint = toggle.transform.Find("ToggleHint");
+            if (oldHint != null)
+            {
+                oldHint.gameObject.SetActive(false);
+            }
+
+            // Right-align pill cleanly to the row
+            if (toggle.transform is RectTransform tRt)
+            {
+                tRt.anchorMin = new Vector2(1f, 0.5f);
+                tRt.anchorMax = new Vector2(1f, 0.5f);
+                tRt.pivot = new Vector2(1f, 0.5f);
+                tRt.anchoredPosition = new Vector2(-14f, 0f);
+                tRt.sizeDelta = new Vector2(148f, 30f);
+            }
+
+            // Reparent StateText directly inside the clickable pill if it was previously sitting outside on the row
+            if (stateText != null && !stateText.transform.IsChildOf(toggle.transform))
+            {
+                stateText.transform.SetParent(toggle.transform, false);
+                RectTransform sRt = stateText.rectTransform;
+                sRt.anchorMin = Vector2.zero;
+                sRt.anchorMax = Vector2.one;
+                sRt.offsetMin = new Vector2(24f, 0f);
+                sRt.offsetMax = new Vector2(-10f, 0f);
+                stateText.alignment = TextAlignmentOptions.Center;
+                stateText.fontSize = 15f;
+                stateText.fontStyle = FontStyles.Bold;
+                stateText.raycastTarget = false;
+            }
+        }
+
+        private void EnsureAmbienceVolumeSliderRow(Sprite barSprite, TMP_FontAsset font)
+        {
+            if (_settingsScreen == null || _settingsScreen.Root == null) return;
+            Transform rightRows = _settingsScreen.Root.transform.Find("SettingsCard/SettingRowsRight");
+            if (rightRows == null || rightRows.Find("Row_AmbienceVol") != null) return;
+
+            // Compact right column cleanly to 44px rows + 5px spacing (identical to left column's 543px rhythm)
+            const float compactRowH = 44f;
+            UnityEngine.UI.VerticalLayoutGroup vlg = rightRows.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            if (vlg != null) vlg.spacing = 5f;
+
+            for (int i = 0; i < rightRows.childCount; i++)
+            {
+                Transform child = rightRows.GetChild(i);
+                if (child == null) continue;
+                RectTransform crt = child as RectTransform;
+                UnityEngine.UI.LayoutElement cle = child.GetComponent<UnityEngine.UI.LayoutElement>();
+                if (child.name.StartsWith("Row_", StringComparison.Ordinal) || child.name.Contains("CrosshairPreview"))
+                {
+                    if (crt != null) crt.sizeDelta = new Vector2(crt.sizeDelta.x, compactRowH);
+                    if (cle != null) { cle.preferredHeight = compactRowH; cle.minHeight = compactRowH; }
+                }
+                else if (child.name == "Header_Audio")
+                {
+                    if (crt != null) crt.sizeDelta = new Vector2(crt.sizeDelta.x, 26f);
+                    if (cle != null) { cle.preferredHeight = 26f; cle.minHeight = 26f; }
+                }
+            }
+
+            // Clone Row_MusicVol if available so slider visuals match 1:1 with the rest of Audio Mix
+            Transform musicRowTf = rightRows.Find("Row_MusicVol");
+            if (musicRowTf != null)
+            {
+                GameObject ambRow = Instantiate(musicRowTf.gameObject, rightRows, false);
+                ambRow.name = "Row_AmbienceVol";
+                RectTransform aRt = ambRow.GetComponent<RectTransform>();
+                if (aRt != null) aRt.sizeDelta = new Vector2(556f, compactRowH);
+                UnityEngine.UI.LayoutElement ale = ambRow.GetComponent<UnityEngine.UI.LayoutElement>();
+                if (ale != null) { ale.preferredHeight = compactRowH; ale.minHeight = compactRowH; }
+
+                Transform lblTf = ambRow.transform.Find("Label");
+                _ambienceVolLabelText = lblTf != null ? lblTf.GetComponent<TMP_Text>() : null;
+                if (_ambienceVolLabelText != null) _ambienceVolLabelText.text = TacOpsLoc.Get(LocKey.SettingAmbienceVol);
+
+                Transform valTf = ambRow.transform.Find("ValueText");
+                _ambienceVolValueText = valTf != null ? valTf.GetComponent<TMP_Text>() : null;
+
+                _ambienceVolSlider = ambRow.GetComponentInChildren<UnityEngine.UI.Slider>(true);
+                if (_ambienceVolSlider != null)
+                {
+                    _ambienceVolSlider.onValueChanged = new UnityEngine.UI.Slider.SliderEvent();
+                    _ambienceVolSlider.minValue = 0f;
+                    _ambienceVolSlider.maxValue = 1f;
+                    _ambienceVolSlider.wholeNumbers = false;
+                    _ambienceVolSlider.SetValueWithoutNotify(Mathf.Clamp01(_settings.AmbienceVolume));
+                    _ambienceVolSlider.onValueChanged.AddListener(OnAmbienceVolChanged);
+                }
+
+                TacOpsLayers.SetLayerRecursively(ambRow, TacOpsLayers.UI);
+            }
+        }
+
+        private Transform ResolveTitleContentTransform()
+        {
+            if (_titleScreen == null || _titleScreen.Root == null) return null;
+            Transform root = _titleScreen.Root.transform;
+            Transform direct = root.Find("TitleLeftRail/TitleContent");
+            if (direct != null) return direct;
+            return FindDescendantTransform(root, "TitleContent");
+        }
+
+        private static Transform FindDescendantTransform(Transform root, string exactName)
+        {
+            if (root == null || string.IsNullOrEmpty(exactName)) return null;
+            Transform[] all = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] != null && string.Equals(all[i].name, exactName, StringComparison.Ordinal))
+                {
+                    return all[i];
+                }
+            }
+            return null;
+        }
+
+        private static string StripFactorySuppressedSuffix(string rawOpticText)
+        {
+            if (string.IsNullOrEmpty(rawOpticText)) return string.Empty;
+            string cleaned = rawOpticText
+                .Replace(" \u00B7 \u6D88\u97F3", string.Empty)
+                .Replace("\u00B7 \u6D88\u97F3", string.Empty)
+                .Replace(" \u00B7 SUPPRESSED", string.Empty)
+                .Replace(" \u00B7 SUPP", string.Empty);
+            return cleaned.Trim();
+        }
+
+        private void EnsureTitleGameModeSelector(Sprite barSprite, TMP_FontAsset font)
+        {
+            Transform contentTf = ResolveTitleContentTransform();
+            if (contentTf == null || contentTf.Find("GameModeSelectorBlock") != null) return;
+
+            // Shift MatchConfigBlock (-242 -> -302) and NavButtons (-552 -> -608) down cleanly (leaves 56px clear gap above PersonalBestCard!)
+            Transform matchCfgTf = contentTf.Find("MatchConfigBlock");
+            if (matchCfgTf is RectTransform mcRt)
+            {
+                mcRt.anchoredPosition = new Vector2(mcRt.anchoredPosition.x, -302f);
+            }
+            Transform navTf = contentTf.Find("NavButtons");
+            if (navTf is RectTransform navRt)
+            {
+                navRt.anchoredPosition = new Vector2(navRt.anchoredPosition.x, -608f);
+            }
+
+            GameObject modeBlock = new GameObject("GameModeSelectorBlock", typeof(RectTransform));
+            modeBlock.transform.SetParent(contentTf, false);
+            RectTransform mbRt = (RectTransform)modeBlock.transform;
+            SetRuntimeRect(mbRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -238f), new Vector2(480f, 56f));
+            _gameModeSelectorRoot = modeBlock;
+
+            _gameModeHeaderText = CreateRuntimeTmp(mbRt, "GameModeHeader", font, 13f, EncoreUI.Gold, TextAlignmentOptions.MidlineLeft);
+            _gameModeHeaderText.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(_gameModeHeaderText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(480f, 17f));
+
+            UnityEngine.UI.Button ffaBtn = BuildRuntimePillButton(mbRt, "BtnModeFfa", barSprite, font,
+                new Vector2(0f, -20f), new Vector2(236f, 36f), out _gameModeFfaBg, out _gameModeFfaLabel);
+            ffaBtn.onClick.AddListener(() => SelectGameMode(GameModeType.FreeForAll));
+
+            UnityEngine.UI.Button clearBtn = BuildRuntimePillButton(mbRt, "BtnModeKillhouseClear", barSprite, font,
+                new Vector2(244f, -20f), new Vector2(236f, 36f), out _gameModeClearBg, out _gameModeClearLabel);
+            clearBtn.onClick.AddListener(() => SelectGameMode(GameModeType.KillhouseClear));
+
+            TacOpsLayers.SetLayerRecursively(modeBlock, TacOpsLayers.UI);
+
+            // Build Killhouse Clear briefing card inside MatchConfigBlock (visible only when Killhouse Clear is active)
+            if (matchCfgTf != null)
+            {
+                CacheOriginalDifficultyLayout(matchCfgTf);
+                GameObject infoCard = CreateRuntimePanel(matchCfgTf, "KillhouseClearInfoCard", barSprite,
+                    new Color(0.055f, 0.095f, 0.145f, 0.94f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -66f), new Vector2(480f, 224f));
+                _clearModeInfoCard = infoCard;
+
+                GameObject accGo = new GameObject("TopAccent", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                accGo.transform.SetParent(infoCard.transform, false);
+                RectTransform accRt = (RectTransform)accGo.transform;
+                accRt.anchorMin = new Vector2(0f, 1f);
+                accRt.anchorMax = new Vector2(1f, 1f);
+                accRt.pivot = new Vector2(0.5f, 1f);
+                accRt.anchoredPosition = Vector2.zero;
+                accRt.sizeDelta = new Vector2(0f, 3f);
+                accGo.GetComponent<UnityEngine.UI.Image>().color = EncoreUI.Aqua;
+
+                _clearModeInfoTitle = CreateRuntimeTmp(infoCard.transform, "InfoTitle", font, 16.5f, EncoreUI.Aqua, TextAlignmentOptions.MidlineLeft);
+                _clearModeInfoTitle.fontStyle = FontStyles.Bold;
+                _clearModeInfoTitle.enableAutoSizing = true;
+                _clearModeInfoTitle.fontSizeMin = 13f;
+                _clearModeInfoTitle.fontSizeMax = 16.5f;
+                SetRuntimeRect(_clearModeInfoTitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -14f), new Vector2(448f, 24f));
+
+                _clearModeInfoDesc = CreateRuntimeTmp(infoCard.transform, "InfoDesc", font, 14f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.TopLeft);
+                _clearModeInfoDesc.textWrappingMode = TextWrappingModes.Normal;
+                _clearModeInfoDesc.enableAutoSizing = true;
+                _clearModeInfoDesc.fontSizeMin = 11.5f;
+                _clearModeInfoDesc.fontSizeMax = 14f;
+                SetRuntimeRect(_clearModeInfoDesc.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -46f), new Vector2(448f, 58f));
+
+                _clearModeInfoPar = CreateRuntimeTmp(infoCard.transform, "InfoPar", font, 13.5f, EncoreUI.Gold, TextAlignmentOptions.TopLeft);
+                _clearModeInfoPar.textWrappingMode = TextWrappingModes.Normal;
+                _clearModeInfoPar.enableAutoSizing = true;
+                _clearModeInfoPar.fontSizeMin = 11f;
+                _clearModeInfoPar.fontSizeMax = 13.5f;
+                SetRuntimeRect(_clearModeInfoPar.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(16f, 14f), new Vector2(448f, 96f));
+
+                infoCard.SetActive(false);
+                TacOpsLayers.SetLayerRecursively(infoCard, TacOpsLayers.UI);
+            }
+        }
+
+        private void CacheOriginalDifficultyLayout(Transform matchCfgTf)
+        {
+            if (_cachedOrigDiffPositions || matchCfgTf == null) return;
+            Transform diffHdr = matchCfgTf.Find("DifficultyHeader");
+            if (diffHdr is RectTransform dhRt) _origDiffHeaderPos = dhRt.anchoredPosition;
+            string[] btnNames = { "BtnDiffRecruit", "BtnDiffVeteran", "BtnDiffElite", "BtnDiffMaster" };
+            for (int i = 0; i < btnNames.Length; i++)
+            {
+                Transform bt = matchCfgTf.Find(btnNames[i]);
+                if (bt is RectTransform brt) _origDiffBtnPos[i] = brt.anchoredPosition;
+            }
+            _cachedOrigDiffPositions = true;
+        }
+
+        private void SelectGameMode(GameModeType mode)
+        {
+            TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.90f);
+            TacOpsMatchSettings.SetGameMode(mode);
+            TacOpsServices.GameLoop?.SetGameMode(mode);
+            RefreshGameModeSelectorVisuals();
+            RefreshTitlePersonalBest();
+        }
+
+        private void RefreshGameModeSelectorVisuals()
+        {
+            if (_gameModeSelectorRoot == null) return;
+            bool isClear = TacOpsMatchSettings.IsKillhouseClearMode;
+
+            if (_gameModeHeaderText != null) _gameModeHeaderText.text = TacOpsLoc.Get(LocKey.MatchGameModeHeader);
+            if (_gameModeFfaLabel != null)
+            {
+                _gameModeFfaLabel.text = TacOpsLoc.Get(LocKey.GameModeFreeForAll);
+                _gameModeFfaLabel.color = !isClear ? TacOpsPalette.ShadowSlate : TacOpsPalette.HudTextPrimary;
+            }
+            if (_gameModeFfaBg != null)
+            {
+                _gameModeFfaBg.color = !isClear ? EncoreUI.Gold : new Color(0.11f, 0.16f, 0.23f, 0.94f);
+            }
+            if (_gameModeClearLabel != null)
+            {
+                _gameModeClearLabel.text = TacOpsLoc.Get(LocKey.GameModeKillhouseClear);
+                _gameModeClearLabel.color = isClear ? TacOpsPalette.ShadowSlate : TacOpsPalette.HudTextPrimary;
+            }
+            if (_gameModeClearBg != null)
+            {
+                _gameModeClearBg.color = isClear ? EncoreUI.Aqua : new Color(0.11f, 0.16f, 0.23f, 0.94f);
+            }
+
+            Transform contentTf = ResolveTitleContentTransform();
+            if (contentTf != null)
+            {
+                Transform matchCfgTf = contentTf.Find("MatchConfigBlock");
+                if (matchCfgTf != null)
+                {
+                    CacheOriginalDifficultyLayout(matchCfgTf);
+                    for (int i = 0; i < matchCfgTf.childCount; i++)
+                    {
+                        Transform child = matchCfgTf.GetChild(i);
+                        if (child == null) continue;
+                        string n = child.name;
+                        if (n == "KillhouseClearInfoCard")
+                        {
+                            child.gameObject.SetActive(isClear);
+                        }
+                        else if (n == "DifficultyHeader" || n.StartsWith("BtnDiff", StringComparison.Ordinal))
+                        {
+                            child.gameObject.SetActive(true);
+                        }
+                        else
+                        {
+                            child.gameObject.SetActive(!isClear);
+                        }
+                    }
+
+                    // Reposition AI Difficulty neatly at top of MatchConfigBlock when in Killhouse Clear mode
+                    Transform diffHdr = matchCfgTf.Find("DifficultyHeader");
+                    if (diffHdr is RectTransform dhRt)
+                    {
+                        dhRt.anchoredPosition = isClear ? new Vector2(_origDiffHeaderPos.x, 0f) : _origDiffHeaderPos;
+                    }
+                    string[] btnNames = { "BtnDiffRecruit", "BtnDiffVeteran", "BtnDiffElite", "BtnDiffMaster" };
+                    for (int i = 0; i < btnNames.Length; i++)
+                    {
+                        Transform bt = matchCfgTf.Find(btnNames[i]);
+                        if (bt is RectTransform brt)
+                        {
+                            brt.anchoredPosition = isClear ? new Vector2(_origDiffBtnPos[i].x, -20f) : _origDiffBtnPos[i];
+                        }
+                    }
+                }
+            }
+
+            if (_clearModeInfoCard != null && isClear)
+            {
+                if (_clearModeInfoTitle != null)
+                {
+                    _clearModeInfoTitle.text = $"{TacOpsLoc.Get(LocKey.GameModeKillhouseClear)}  //  {TacOpsLoc.GetMapDisplayName(_selectedMapScene)}";
+                }
+                if (_clearModeInfoDesc != null)
+                {
+                    _clearModeInfoDesc.text = TacOpsLoc.Get(LocKey.GameModeKillhouseClearDesc);
+                }
+                if (_clearModeInfoPar != null)
+                {
+                    GetParPreviewSeconds(_selectedMapScene, out float parS, out float parA, out float parB);
+                    _clearModeInfoPar.text = TacOpsLoc.Format(LocKey.ClearParSummaryFormat, parS, parA, parB);
+                }
+            }
+        }
+
+        private static void GetParPreviewSeconds(string sceneName, out float parS, out float parA, out float parB)
+        {
+            if (TacOpsMapCatalog.IsHarborDepot(sceneName))
+            {
+                parS = 68f; parA = 92f; parB = 122f;
+            }
+            else if (TacOpsMapCatalog.IsBreachHouse(sceneName))
+            {
+                parS = 52f; parA = 72f; parB = 98f;
+            }
+            else
+            {
+                parS = 42f; parA = 58f; parB = 78f;
+            }
+        }
+
+        private void EnsureArmoryPausedBadge(Sprite barSprite, TMP_FontAsset font)
+        {
+            if (_armoryScreen == null || _armoryScreen.Root == null) return;
+            Transform cardTf = _armoryScreen.Root.transform.Find("ArmoryShopCard");
+            if (cardTf == null || cardTf.Find("ArmoryPausedBadge") != null) return;
+
+            GameObject badge = CreateRuntimePanel(cardTf, "ArmoryPausedBadge", barSprite,
+                new Color(0.045f, 0.175f, 0.135f, 0.96f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-324f, -22f), new Vector2(226f, 38f));
+            _armoryPausedBadgeGo = badge;
+
+            GameObject dot = new GameObject("PauseDot", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            dot.transform.SetParent(badge.transform, false);
+            SetRuntimeRect((RectTransform)dot.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(9f, 9f));
+            UnityEngine.UI.Image dotImg = dot.GetComponent<UnityEngine.UI.Image>();
+            dotImg.color = new Color(0.24f, 0.94f, 0.62f, 1f);
+            dotImg.raycastTarget = false;
+
+            _armoryPausedBadgeText = CreateRuntimeTmp(badge.transform, "PauseLabel", font, 14f, new Color(0.76f, 0.99f, 0.88f, 1f), TextAlignmentOptions.MidlineLeft);
+            _armoryPausedBadgeText.fontStyle = FontStyles.Bold;
+            _armoryPausedBadgeText.enableAutoSizing = true;
+            _armoryPausedBadgeText.fontSizeMin = 11f;
+            _armoryPausedBadgeText.fontSizeMax = 14f;
+            SetRuntimeRect(_armoryPausedBadgeText.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(30f, 0f), new Vector2(186f, 26f));
+            _armoryPausedBadgeText.text = TacOpsLoc.Get(LocKey.ArmoryPausedBadge);
+
+            TacOpsLayers.SetLayerRecursively(badge, TacOpsLayers.UI);
+        }
+
+        private void EnsurePauseControlsGuideButton(Sprite barSprite, TMP_FontAsset font)
+        {
+            if (_pauseScreen == null || _pauseScreen.Root == null) return;
+            Transform pauseBtns = _pauseScreen.Root.transform.Find("PauseCard/PauseButtons");
+            if (pauseBtns == null || pauseBtns.Find("BtnPauseControlsGuide") != null) return;
+
+            UnityEngine.UI.VerticalLayoutGroup vlg = pauseBtns.GetComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            if (vlg != null) vlg.spacing = 8f;
+
+            // Slightly tighten existing 4 pause buttons so 5th "Controls Reference" button fits cleanly with zero overflow
+            for (int i = 0; i < pauseBtns.childCount; i++)
+            {
+                if (pauseBtns.GetChild(i) is RectTransform childRt)
+                {
+                    float h = i == 0 ? 50f : 44f;
+                    childRt.sizeDelta = new Vector2(childRt.sizeDelta.x, h);
+                }
+            }
+
+            UnityEngine.UI.Button guideBtn = BuildRuntimePillButton(pauseBtns, "BtnPauseControlsGuide", barSprite, font,
+                Vector2.zero, new Vector2(448f, 44f), out UnityEngine.UI.Image bg, out _pauseControlsGuideLabel);
+            bg.color = new Color(0.08f, 0.19f, 0.27f, 0.95f);
+            _pauseControlsGuideLabel.fontSize = 17f;
+            _pauseControlsGuideLabel.fontSizeMax = 17f;
+            _pauseControlsGuideLabel.color = new Color(0.86f, 0.96f, 1.00f, 1f);
+            guideBtn.transform.SetSiblingIndex(2); // Right beneath Settings
+            guideBtn.onClick.AddListener(() =>
+            {
+                TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.88f);
+                SetControlsGuideOpen(true);
+            });
+            TacOpsLayers.SetLayerRecursively(guideBtn.gameObject, TacOpsLayers.UI);
+        }
+
+        private void EnsureControlsReferenceOverlay(Sprite barSprite, TMP_FontAsset font)
+        {
+            if (_controlsGuideRoot != null) return;
+
+            GameObject overlay = new GameObject("ControlsReferenceOverlay", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            overlay.transform.SetParent(transform, false);
+            RectTransform ovRt = (RectTransform)overlay.transform;
+            ovRt.anchorMin = Vector2.zero;
+            ovRt.anchorMax = Vector2.one;
+            ovRt.offsetMin = Vector2.zero;
+            ovRt.offsetMax = Vector2.zero;
+            UnityEngine.UI.Image ovBg = overlay.GetComponent<UnityEngine.UI.Image>();
+            ovBg.color = new Color(0.015f, 0.025f, 0.040f, 0.72f);
+            ovBg.raycastTarget = true;
+
+            GameObject card = CreateRuntimePanel(ovRt, "ControlsGuideCard", barSprite,
+                new Color(0.032f, 0.050f, 0.078f, 0.98f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 672f));
+
+            GameObject topAcc = new GameObject("TopAccent", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            topAcc.transform.SetParent(card.transform, false);
+            RectTransform taRt = (RectTransform)topAcc.transform;
+            taRt.anchorMin = new Vector2(0f, 1f);
+            taRt.anchorMax = new Vector2(1f, 1f);
+            taRt.pivot = new Vector2(0.5f, 1f);
+            taRt.anchoredPosition = Vector2.zero;
+            taRt.sizeDelta = new Vector2(0f, 4f);
+            topAcc.GetComponent<UnityEngine.UI.Image>().color = EncoreUI.Aqua;
+
+            _controlsGuideTitleText = CreateRuntimeTmp(card.transform, "Title", font, 26f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft);
+            _controlsGuideTitleText.fontStyle = FontStyles.Bold;
+            SetRuntimeRect(_controlsGuideTitleText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -18f), new Vector2(560f, 34f));
+
+            UnityEngine.UI.Button closeBtn = BuildRuntimePillButton(card.transform, "BtnCloseGuide", barSprite, font,
+                Vector2.zero, new Vector2(146f, 36f), out UnityEngine.UI.Image closeBg, out _controlsGuideCloseLabel);
+            SetRuntimeRect((RectTransform)closeBtn.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, -18f), new Vector2(146f, 36f));
+            closeBg.color = new Color(0.24f, 0.14f, 0.14f, 0.95f);
+            closeBtn.onClick.AddListener(() =>
+            {
+                TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.85f);
+                SetControlsGuideOpen(false);
+            });
+
+            (string action, LocKey key)[] allControls =
+            {
+                ("MoveForward", LocKey.KeybindMoveForward), ("MoveBack", LocKey.KeybindMoveBack),
+                ("MoveLeft", LocKey.KeybindMoveLeft),       ("MoveRight", LocKey.KeybindMoveRight),
+                ("Sprint", LocKey.KeybindSprint),           ("Crouch", LocKey.KeybindCrouch),
+                ("Jump", LocKey.KeybindJump),               ("Slot1", LocKey.KeybindSlot1),
+                ("Slot2", LocKey.KeybindSlot2),             ("Slot3", LocKey.KeybindSlot3),
+                ("Fire", LocKey.KeybindFire),               ("Aim", LocKey.KeybindAim),
+                ("Reload", LocKey.KeybindReload),           ("LeanLeft", LocKey.KeybindLeanLeft),
+                ("LeanRight", LocKey.KeybindLeanRight),     ("TacStanceToggle", LocKey.KeybindTacStance),
+                ("FireModeToggle", LocKey.KeybindFireMode), ("DropWeapon", LocKey.KeybindDropWeapon),
+                ("Grenade", LocKey.KeybindGrenade),         ("Melee", LocKey.KeybindMelee),
+                ("Interact", LocKey.KeybindInteract),       ("ToggleLaser", LocKey.KeybindLaser),
+                ("Scoreboard", LocKey.KeybindInspect),      ("QuickSwitch", LocKey.KeybindQuickSwitch)
+            };
+
+            _controlsGuideRows.Clear();
+            for (int i = 0; i < allControls.Length; i++)
+            {
+                int col = i / 12;
+                int row = i % 12;
+                float x = col == 0 ? 28f : 492f;
+                float y = -74f - row * 47f;
+
+                GameObject r = CreateRuntimePanel(card.transform, $"GuideRow_{i}", barSprite,
+                    new Color(0.068f, 0.102f, 0.148f, 0.92f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x, y), new Vector2(440f, 41f));
+                TMP_Text aLbl = CreateRuntimeTmp(r.transform, "Act", font, 14.5f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft);
+                aLbl.enableAutoSizing = true;
+                aLbl.fontSizeMin = 11.5f;
+                aLbl.fontSizeMax = 14.5f;
+                SetRuntimeRect(aLbl.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(266f, 26f));
+
+                GameObject kPill = CreateRuntimePanel(r.transform, "KeyPill", barSprite,
+                    EncoreUI.RGB(0x2A3938), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(138f, 28f));
+                TMP_Text kLbl = CreateRuntimeTmp(kPill.transform, "Key", font, 14f, EncoreUI.Gold, TextAlignmentOptions.Center);
+                kLbl.fontStyle = FontStyles.Bold;
+                kLbl.rectTransform.anchorMin = Vector2.zero;
+                kLbl.rectTransform.anchorMax = Vector2.one;
+                kLbl.rectTransform.offsetMin = new Vector2(6f, 0f);
+                kLbl.rectTransform.offsetMax = new Vector2(-6f, 0f);
+
+                _controlsGuideRows.Add((allControls[i].action, allControls[i].key, aLbl, kLbl));
+            }
+
+            overlay.SetActive(false);
+            _controlsGuideRoot = overlay;
+            DressCard(card.transform,1.31f);
+            TacOpsLayers.SetLayerRecursively(overlay, TacOpsLayers.UI);
+        }
+
+        public void ToggleControlsGuide()
+        {
+            SetControlsGuideOpen(!_isControlsGuideOpen);
+        }
+
+        public void SetControlsGuideOpen(bool open)
+        {
+            _isControlsGuideOpen = open;
+            RefreshControlsGuideVisibility();
+        }
+
+        private void RefreshControlsGuideVisibility()
+        {
+            if (_controlsGuideRoot == null) return;
+            _controlsGuideRoot.SetActive(_isControlsGuideOpen);
+            if (!_isControlsGuideOpen) return;
+
+            // Keep non-blocking during live Playing so [F1] never disrupts mouse aim; modal-blocking in menus
+            UnityEngine.UI.Image bg = _controlsGuideRoot.GetComponent<UnityEngine.UI.Image>();
+            if (bg != null)
+            {
+                bool inLivePlay = _currentState == GameState.Playing && !_isSettingsOpen && !_isArmoryOpen;
+                bg.raycastTarget = !inLivePlay;
+                bg.color = inLivePlay ? new Color(0.015f, 0.025f, 0.040f, 0.36f) : new Color(0.015f, 0.025f, 0.040f, 0.72f);
+            }
+
+            if (_controlsGuideTitleText != null) _controlsGuideTitleText.text = TacOpsLoc.Get(LocKey.ControlsOverlayTitle);
+            if (_controlsGuideCloseLabel != null) _controlsGuideCloseLabel.text = TacOpsLoc.Get(LocKey.ControlsOverlayClose);
+
+            TacOpsPlayerInput input = FindPlayerInput();
+            for (int i = 0; i < _controlsGuideRows.Count; i++)
+            {
+                var row = _controlsGuideRows[i];
+                if (row.ActionLbl != null) row.ActionLbl.text = TacOpsLoc.Get(row.LabelKey);
+                if (row.KeyLbl != null) row.KeyLbl.text = input != null ? input.GetBindingDisplayString(row.ActionName) : "\u2014";
+            }
+        }
+
+        private void RefreshV30LocalizedLabels()
+        {
+            if (_ambienceVolLabelText != null) _ambienceVolLabelText.text = TacOpsLoc.Get(LocKey.SettingAmbienceVol);
+            if (_armoryPausedBadgeText != null) _armoryPausedBadgeText.text = TacOpsLoc.Get(LocKey.ArmoryPausedBadge);
+            if (_pauseControlsGuideLabel != null) _pauseControlsGuideLabel.text = TacOpsLoc.Get(LocKey.BtnControlsGuide);
+            if (_loadoutSaveBtnLabel != null) _loadoutSaveBtnLabel.text = TacOpsLoc.Get(LocKey.LoadoutBtnSave);
+            if (_loadoutDeployBtnLabel != null) _loadoutDeployBtnLabel.text = TacOpsLoc.Get(LocKey.LoadoutBtnDeployNow);
+            RefreshGameModeSelectorVisuals();
+            if (_isControlsGuideOpen) RefreshControlsGuideVisibility();
+        }
+
+        private void ResolveTitlePersonalBestCaptions()
+        {
+            if (_bestScoreCaptionText != null) return;
+            Transform contentTf = ResolveTitleContentTransform();
+            if (contentTf == null) return;
+            Transform card = contentTf.Find("PersonalBestCard");
+            if (card == null) return;
+            _bestScoreCaptionText = card.Find("ScoreCap")?.GetComponent<TMP_Text>();
+            _bestGradeCaptionText = card.Find("GradeCap")?.GetComponent<TMP_Text>();
+            _bestTimeCaptionText  = card.Find("TimeCap")?.GetComponent<TMP_Text>();
+        }
+
+        private void ResolveAarStatTileCaptions()
+        {
+            if (_aarCaptionsResolved || _afterActionScreen == null || _afterActionScreen.Root == null) return;
+            Transform card = _afterActionScreen.Root.transform.Find("AfterActionCard");
+            if (card == null) return;
+            string[] tileNames = { "Tile_Kills", "Tile_Headshots", "Tile_Accuracy", "Tile_Streak", "Tile_Time", "Tile_Score" };
+            for (int i = 0; i < tileNames.Length; i++)
+            {
+                Transform cap = card.Find($"{tileNames[i]}/Caption");
+                _aarStatCaptionTexts[i] = cap != null ? cap.GetComponent<TMP_Text>() : null;
+            }
+            _aarCaptionsResolved = true;
+        }
+
+        private void ApplyAarTileCaptions(LocKey c0, LocKey c1, LocKey c2, LocKey c3, LocKey c4, LocKey c5)
+        {
+            LocKey[] keys = { c0, c1, c2, c3, c4, c5 };
+            for (int i = 0; i < _aarStatCaptionTexts.Length && i < keys.Length; i++)
+            {
+                if (_aarStatCaptionTexts[i] != null)
+                {
+                    _aarStatCaptionTexts[i].text = TacOpsLoc.Get(keys[i]);
+                }
+            }
+        }
+
+        private static string FormatClearTime(float seconds)
+        {
+            float clamped = Mathf.Max(0f, seconds);
+            int mins = Mathf.FloorToInt(clamped / 60f);
+            float rem = clamped - mins * 60f;
+            return $"{mins:00}:{rem:00.00}";
+        }
+
+        private static void EnsureLoadoutAttachmentsInitialized(ref LoadoutSelection loadout)
+        {
+            if (loadout.WeaponAttachments == null || loadout.WeaponAttachments.Length == 0)
+            {
+                loadout.WeaponAttachments = LoadoutSelection.Default.WeaponAttachments;
+            }
+        }
+
+        [Serializable]
+        private struct AttachmentSaveBlob
+        {
+            public WeaponAttachmentConfig[] Items;
+        }
+
+        private static void LoadPersistedWeaponAttachments(ref LoadoutSelection loadout)
+        {
+            EnsureLoadoutAttachmentsInitialized(ref loadout);
+            string json = PlayerPrefs.GetString(PrefWeaponAttachments, string.Empty);
+            if (string.IsNullOrEmpty(json)) return;
+            try
+            {
+                AttachmentSaveBlob blob = JsonUtility.FromJson<AttachmentSaveBlob>(json);
+                if (blob.Items != null && blob.Items.Length > 0)
+                {
+                    for (int i = 0; i < blob.Items.Length; i++)
+                    {
+                        if (blob.Items[i].WeaponId != WeaponId.None)
+                        {
+                            loadout.SetAttachmentsFor(in blob.Items[i]);
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore corrupted legacy attachment blob and keep defaults
+            }
+        }
+
+        private static void SavePersistedWeaponAttachments(in LoadoutSelection loadout)
+        {
+            if (loadout.WeaponAttachments == null || loadout.WeaponAttachments.Length == 0) return;
+            try
+            {
+                AttachmentSaveBlob blob = new AttachmentSaveBlob { Items = loadout.WeaponAttachments };
+                PlayerPrefs.SetString(PrefWeaponAttachments, JsonUtility.ToJson(blob));
+                PlayerPrefs.Save();
+            }
+            catch
+            {
+                // Non-fatal persistence guard
+            }
         }
     }
 }

@@ -225,6 +225,16 @@ namespace TacOps.UI
                 accent = _normalAccent;
                 txt = _normalLabel;
             }
+            bool primary = name == "BtnLoadoutDeploy" || name == "BtnApplySettings" || name == "BtnAarRedeploy";
+            bool hot = highlighted || _isActiveChoice;
+            if(primary) {
+                bg = _isPressed ? EncoreUI.Aqua : highlighted ? EncoreUI.Frost : EncoreUI.Gold;
+                txt = accent = EncoreUI.Ink;
+            } else {
+                bg = _isPressed ? EncoreUI.RGB(0x384D49) : hot ? EncoreUI.RGB(0x354034) : EncoreDesign.Slate;
+                accent = hot ? EncoreUI.Gold : Color.clear;
+                txt = hot ? EncoreUI.Gold : EncoreUI.Frost;
+            }
         }
 
         public void OnPointerEnter(PointerEventData eventData)

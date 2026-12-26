@@ -13,6 +13,7 @@ namespace TacOps.Player
     /// landing/damage dips, lean/strafe/slide roll, and pause-safe unscaled micro-hitstop.
     /// </summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-120)]
     public sealed class TacOpsCameraRig : MonoBehaviour
     {
         [Header("Scene Wiring")]
@@ -40,9 +41,9 @@ namespace TacOps.Player
         [SerializeField] private float fovPunchDecaySpeed = 22f;
 
         [Header("Camera Recoil")]
-        [SerializeField] private float maxRecoilPitchDegrees = 14f;
-        [SerializeField] private float maxRecoilYawDegrees = 6f;
-        [SerializeField] private float recoilRecoveryDelay = 0.055f;
+        [SerializeField] private float maxRecoilPitchDegrees = 24f;
+        [SerializeField] private float maxRecoilYawDegrees = 16f;
+        [SerializeField] private float recoilRecoveryDelay = 0.095f;
 
         [Header("Trauma Shake & Impacts")]
         [SerializeField] private float traumaDecayPerSecond = 1.65f;
@@ -332,6 +333,7 @@ namespace TacOps.Player
             if (fovSmoothSpeed < 18f) fovSmoothSpeed = 20f;
             if (slideFovBonus < 6.0f) slideFovBonus = 6.5f;
             if (tacStanceViewmodelFovTightenDeg < 3.5f) tacStanceViewmodelFovTightenDeg = 4.0f;
+            if (maxRecoilYawDegrees < 15.5f) maxRecoilYawDegrees = 16f;
             _adsTargetVmFov = viewmodelAdsFov;
             EnsureRigDefaults();
             SyncAnglesFromTransforms();
@@ -603,16 +605,85 @@ namespace TacOps.Player
         }
 
         /// <summary>
-        /// Adds spring-damper camera recoil kick (positive pitch kicks upward; yaw kicks right/left).
+        /// Adds spring-damper camera recoil kick plus optional permanent climb fraction (positive pitch kicks upward;
+        /// yaw kicks right/left). Scaling recovery hold by fireIntervalSeconds ensures sustained auto fire genuinely
+        /// climbs and rewards manual mouse pull-down instead of resetting to zero between every round.
         /// </summary>
-        public void AddRecoil(float pitchKickDeg, float yawKickDeg, float snappiness, float recoverySpeed)
+        public void AddRecoil(
+            float pitchKickDeg,
+            float yawKickDeg,
+            float snappiness,
+            float recoverySpeed,
+            float fireIntervalSeconds = 0f,
+            float permanentClimbFraction = 0.34f)
         {
             _recoilSnappiness = Mathf.Max(2f, snappiness);
             _recoilRecoverySpeed = Mathf.Max(1f, recoverySpeed);
-            _recoilRecoveryHoldTimer = recoilRecoveryDelay;
+            float scaledHold = fireIntervalSeconds > 0.001f
+                ? Mathf.Max(recoilRecoveryDelay, fireIntervalSeconds * 1.08f)
+                : recoilRecoveryDelay;
+            _recoilRecoveryHoldTimer = Mathf.Clamp(scaledHold, .07f, .146f);
 
-            _recoilTarget.x = Mathf.Clamp(_recoilTarget.x + pitchKickDeg, -4f, maxRecoilPitchDegrees);
-            _recoilTarget.y = Mathf.Clamp(_recoilTarget.y + yawKickDeg, -maxRecoilYawDegrees, maxRecoilYawDegrees);
+            float permFrac = Mathf.Clamp(permanentClimbFraction, 0f, 0.65f);
+            float springFrac = 1f - permFrac;
+
+            // Commit part of vertical & horizontal kick into base aim orientation so full-auto sprays climb
+            // along authentic organic weapon curves and reward real horizontal + vertical mouse tracking.
+            if (permFrac > 0.001f)
+            {
+                _basePitch = Mathf.Clamp(_basePitch - pitchKickDeg * permFrac, minPitchDegrees, maxPitchDegrees);
+                _baseYaw += yawKickDeg * permFrac * 0.95f;
+                if (_baseYaw >= 360f || _baseYaw <= -360f)
+                {
+                    _baseYaw = Mathf.Repeat(_baseYaw, 360f);
+                }
+            }
+
+            _recoilTarget.x = Mathf.Clamp(_recoilTarget.x + pitchKickDeg * springFrac, -4f, maxRecoilPitchDegrees);
+            _recoilTarget.y = Mathf.Clamp(_recoilTarget.y + yawKickDeg * springFrac, -maxRecoilYawDegrees, maxRecoilYawDegrees);
+        }
+
+        /// <summary>
+        /// Adds a crisp forward-dip and shoulder-roll camera punch when releasing a frag grenade.
+        /// </summary>
+        public void AddGrenadeThrowPunch()
+        {
+            if (_currentGameState != GameState.Playing)
+            {
+                return;
+            }
+
+            _fireShakeVel.x = Mathf.Clamp(_fireShakeVel.x + 18f, -55f, 55f);
+            _fireShakeVel.z = Mathf.Clamp(_fireShakeVel.z - 16f, -55f, 55f);
+            _fireShakePosZVel = Mathf.Clamp(_fireShakePosZVel + 0.14f, -0.65f, 0.40f);
+            AddTrauma(0.085f);
+        }
+
+        /// <summary>
+        /// Adds a weighty tactical shoulder-lunge camera roll/pitch impulse on melee swing and impact.
+        /// </summary>
+        public void AddMeleeSwingPunch(bool isImpact)
+        {
+            if (_currentGameState != GameState.Playing)
+            {
+                return;
+            }
+
+            if (isImpact)
+            {
+                _fireShakeVel.x = Mathf.Clamp(_fireShakeVel.x + 28f, -65f, 65f);
+                _fireShakeVel.y = Mathf.Clamp(_fireShakeVel.y - 16f, -45f, 45f);
+                _fireShakeVel.z = Mathf.Clamp(_fireShakeVel.z + 24f, -65f, 65f);
+                _fireShakePosZVel = Mathf.Clamp(_fireShakePosZVel - 0.24f, -0.65f, 0.40f);
+                AddTrauma(0.24f);
+            }
+            else
+            {
+                _fireShakeVel.x = Mathf.Clamp(_fireShakeVel.x + 12f, -55f, 55f);
+                _fireShakeVel.y = Mathf.Clamp(_fireShakeVel.y - 10f, -35f, 35f);
+                _fireShakeVel.z = Mathf.Clamp(_fireShakeVel.z + 14f, -55f, 55f);
+                _fireShakePosZVel = Mathf.Clamp(_fireShakePosZVel + 0.12f, -0.65f, 0.40f);
+            }
         }
 
         /// <summary>
@@ -659,6 +730,7 @@ namespace TacOps.Player
                     zJolt = 0.0195f;
                     microTrauma = 0.145f;
                     break;
+                case WeaponId.Chigurh:
                 case WeaponId.M870: // B12: heavy 12ga shoulder slam
                     baseFovKick = 2.25f;
                     pitchKick = 1.32f;
@@ -683,6 +755,7 @@ namespace TacOps.Player
                     zJolt = 0.0118f;
                     microTrauma = 0.082f;
                     break;
+                case WeaponId.Oryx:
                 case WeaponId.SR7: // SR-7: titanic bolt-gun blast (gently damped in PiP ADS!)
                     baseFovKick = 2.45f;
                     pitchKick = 1.30f;
@@ -705,7 +778,8 @@ namespace TacOps.Player
             // Preserve crisp fresh transient on every shot in full-auto without saturating flat;
             // cap high-magnification scoped FOV kick proportionally so 4x/8x shots feel weighty without exploding FOV.
             float currentMainFov = mainCamera != null ? mainCamera.fieldOfView : _smoothedBaseMainFov;
-            float shotFov = baseFovKick * adsScale;
+            // The camera already follows the aim recoil. Keep separate lens motion subtle.
+            float shotFov = baseFovKick * adsScale * Mathf.Lerp(.30f, .10f, clampedAds);
             if (currentMainFov < 45f)
             {
                 shotFov = Mathf.Min(shotFov, Mathf.Max(0.45f, currentMainFov * 0.08f));
@@ -714,18 +788,18 @@ namespace TacOps.Player
             _fovPunchCurrent = Mathf.Clamp(_fovPunchCurrent * 0.42f + shotFov, -maxPunch, maxPunch);
 
             // Subtle rotational micro-trauma proportional to caliber (clamped so sustained sprays never obscure sight picture)
-            float traumaCap = Mathf.Lerp(0.32f, 0.16f, clampedAds) * pipDamp;
+            float traumaCap = Mathf.Lerp(.17f, .075f, clampedAds) * pipDamp;
             if (_trauma < traumaCap)
             {
-                _trauma = Mathf.Min(traumaCap, _trauma + microTrauma * Mathf.Lerp(1f, 0.58f, clampedAds) * pipDamp);
+                _trauma = Mathf.Min(traumaCap, _trauma + microTrauma * Mathf.Lerp(.55f, .24f, clampedAds) * pipDamp);
             }
 
             // Alternating-biased random micro roll creates authentic chamber combustion vibration
             _fireRollSign = -_fireRollSign;
             float rollBias = weaponId == WeaponId.KR76 ? 0.26f : 0f; // Subtle right-up diagonal torque on 7.62
-            float rollJitter = (_fireRollSign * Random.Range(0.78f, 1.25f) + rollBias) * rollKick * adsScale;
-            float pitchSnap = -pitchKick * adsScale;
-            float yawJitter = (Random.Range(-yawKick, yawKick) + rollBias * yawKick * 0.65f) * adsScale;
+            float rollJitter = (_fireRollSign * Random.Range(0.78f, 1.25f) + rollBias) * rollKick * adsScale * .34f;
+            float pitchSnap = -pitchKick * adsScale * .66f;
+            float yawJitter = (Random.Range(-yawKick, yawKick) + rollBias * yawKick * 0.65f) * adsScale * .49f;
 
             _fireShakeEuler.x = Mathf.Clamp(_fireShakeEuler.x + pitchSnap * 0.38f, -3.1f, 2.4f);
             _fireShakeEuler.z = Mathf.Clamp(_fireShakeEuler.z + rollJitter * 0.38f, -2.8f, 2.8f);
@@ -734,54 +808,36 @@ namespace TacOps.Player
             _fireShakeVel.y = Mathf.Clamp(_fireShakeVel.y + yawJitter * 24f, -28f, 28f);
             _fireShakeVel.z = Mathf.Clamp(_fireShakeVel.z + rollJitter * 28f, -58f, 58f);
 
-            _fireShakePosZ = Mathf.Clamp(_fireShakePosZ - zJolt * 0.38f * adsScale, -0.026f, 0.010f);
-            _fireShakePosZVel = Mathf.Clamp(_fireShakePosZVel - zJolt * 26f * adsScale, -0.60f, 0.35f);
+            _fireShakePosZ = Mathf.Clamp(_fireShakePosZ - zJolt * .21f * adsScale, -0.026f, 0.010f);
+            _fireShakePosZVel = Mathf.Clamp(_fireShakePosZVel - zJolt * 16f * adsScale, -0.60f, 0.35f);
         }
 
         /// <summary>
-        /// Delivers a crisp physical Kill-Confirm Micro-Juice focus pulse (-1.6 deg inward FOV snap on
-        /// standard kill, -2.15 deg on headshot, rapid spring rebound, ZERO input freeze) plus tight
-        /// pitch/roll/Z thump so every elimination carries unmistakable kinetic weight without disturbing ADS aim.
+        /// A short axial impulse only. No second rotation on top of the actual shot recoil.
         /// </summary>
         public void AddKillConfirmPunch(bool isHeadshot)
         {
-            if (_currentGameState != GameState.Playing)
-            {
-                return;
-            }
-
-            float pipDamp = Mathf.Lerp(1f, 0.48f, _pipScopeActiveBlend);
-            float fovScale = Mathf.Lerp(1f, 0.72f, _adsBlend) * pipDamp;
-            float targetDip = (isHeadshot ? -2.15f : -1.60f) * fovScale;
-            _killFovPulse = Mathf.Clamp(Mathf.Min(_killFovPulse * 0.35f + targetDip, targetDip), -3.2f, 1.0f);
-            _killFovPulseVel = Mathf.Clamp(_killFovPulseVel + targetDip * 14f, -48f, 32f);
-
-            float adsScale = Mathf.Lerp(1f, 0.54f, _adsBlend) * pipDamp;
-            float rollDir = Random.value > 0.5f ? 1f : -1f;
-            float thumpPitch = (isHeadshot ? 14f : 9f) * adsScale;
-            float thumpRoll = rollDir * (isHeadshot ? 13f : 8f) * adsScale;
-            float thumpZ = -(isHeadshot ? 0.20f : 0.13f) * adsScale;
-
-            _fireShakeVel.x = Mathf.Clamp(_fireShakeVel.x + thumpPitch, -55f, 55f);
-            _fireShakeVel.z = Mathf.Clamp(_fireShakeVel.z + thumpRoll, -55f, 55f);
-            _fireShakePosZVel = Mathf.Clamp(_fireShakePosZVel + thumpZ, -0.65f, 0.35f);
-
-            AddTrauma((isHeadshot ? 0.095f : 0.055f) * adsScale);
+            if (_currentGameState != GameState.Playing) return;
+            float weight = Mathf.Lerp(1f, .48f, _adsBlend) * Mathf.Lerp(1f, .15f, _pipScopeActiveBlend);
+            float dip = (isHeadshot ? -1.08f : -.74f) * weight;
+            _killFovPulse = Mathf.Min(_killFovPulse, dip);
+            _killFovPulseVel = dip * 8f;
+            _fireShakePosZVel = Mathf.Clamp(_fireShakePosZVel - (isHeadshot ? .14f : .09f)*weight, -.65f, .35f);
         }
 
         /// <summary>
         /// Triggers a damped downward camera dip proportional to fall impact speed.
         /// </summary>
-        public void TriggerLandingDip(float fallSpeedMetersPerSec)
+        public void TriggerLandingDip(float fallSpeedMetersPerSec, float weight = 1f)
         {
-            float normalized = Mathf.Clamp01((fallSpeedMetersPerSec - 2.2f) / 10f);
+            float normalized = Mathf.Clamp01((fallSpeedMetersPerSec - 1.9f) / 9.2f);
             if (normalized <= 0.01f)
             {
                 return;
             }
 
-            _landingDipVel -= Mathf.Lerp(0.85f, 3.1f, normalized);
-            AddTrauma(normalized * 0.16f);
+            _landingDipVel -= Mathf.Lerp(1.05f, 3.65f, normalized) * weight;
+            AddTrauma(normalized * 0.22f * weight);
         }
 
         /// <summary>
@@ -1218,7 +1274,7 @@ namespace TacOps.Player
         {
             float poseLerp = 1f - Mathf.Exp(-14f * dt);
             _currentEyeHeight = Mathf.Lerp(_currentEyeHeight, _targetEyeHeight, poseLerp);
-            _currentLeanOffsetX = Mathf.Lerp(_currentLeanOffsetX, _targetLeanOffsetX, poseLerp);
+            _currentLeanOffsetX = _targetLeanOffsetX;
             _currentRollDegrees = Mathf.Lerp(_currentRollDegrees, _targetRollDegrees, 1f - Mathf.Exp(-12f * dt));
             float targetTacRoll = tacStanceCameraRollDeg * _tacStanceBlend * (1f - _adsBlend);
             _currentTacStanceRollDeg = Mathf.Lerp(_currentTacStanceRollDeg, targetTacRoll, 1f - Mathf.Exp(-tacStanceRollSmoothSpeed * dt));

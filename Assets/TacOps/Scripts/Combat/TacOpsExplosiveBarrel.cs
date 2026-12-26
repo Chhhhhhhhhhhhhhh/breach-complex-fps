@@ -207,7 +207,7 @@ namespace TacOps.Combat
             }
 
             bool midAirOrShotgunInstant = IsRecentlyThrown
-                || (info.WeaponId == WeaponId.M870 && Vector3.Distance(info.SourcePosition, info.Point) <= 6.5f);
+                || ((info.WeaponId == WeaponId.M870 || info.WeaponId == WeaponId.Chigurh) && Vector3.Distance(info.SourcePosition, info.Point) <= 6.5f);
             bool killed = _currentHealth <= 0.001f || midAirOrShotgunInstant;
 
             if (killed)
@@ -270,7 +270,9 @@ namespace TacOps.Combat
 
             Vector3 dir = kickDirection.sqrMagnitude > 0.001f ? kickDirection.normalized : transform.forward;
             _lastAttacker = kicker;
-            _lastAttackerIsPlayer = true;
+            _lastAttackerIsPlayer = kicker != null
+                && (kicker.CompareTag(TacOpsLayers.TagPlayer)
+                    || kicker.GetComponent<TacOps.Player.TacOpsPlayerMotor>() != null);
 
             if (navObstacle != null)
             {
@@ -349,8 +351,8 @@ namespace TacOps.Combat
             _isBurning = true;
             _burnElapsed = 0f;
 
-            // Warn nearby enemies that this barrel is about to cook off!
-            TacOpsSquadCoordinator.NotifyGrenadeDanger(transform.position, blastRadius);
+            // Warn nearby enemies that this barrel is about to cook off (wide safety radius)!
+            TacOpsSquadCoordinator.NotifyGrenadeDanger(transform.position, blastRadius * 1.35f);
 
             ParticleSystem vfx = warningFireVfx != null ? warningFireVfx : EnsureRuntimeWarningVfx();
             if (vfx != null && !vfx.isPlaying)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using TacOps.Contracts;
 using TacOps.UI;
@@ -7,6 +8,7 @@ namespace TacOps.Combat
     /// <summary>
     /// Tactical field Armory Resupply Station on Layer 14 (Interactable).
     /// Implements IInteractable and IRadarTrackable (cyan objective marker).
+    /// Exposes ActiveStations so the HUD can project 3D world-space Armory waypoints with distance badges.
     /// Pressing [F] near any station opens the interactive TacOpsArmoryShop overlay
     /// where players spend kill Credits on weapons, ammo/grenades, Body Armor, and Helmet Armor.
     /// </summary>
@@ -14,6 +16,15 @@ namespace TacOps.Combat
     public sealed class TacOpsResupplyStation : MonoBehaviour, IInteractable, IRadarTrackable
     {
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        private static readonly List<TacOpsResupplyStation> s_ActiveStations = new List<TacOpsResupplyStation>(8);
+
+        public static IReadOnlyList<TacOpsResupplyStation> ActiveStations => s_ActiveStations;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticRegistry()
+        {
+            s_ActiveStations.Clear();
+        }
 
         [Header("Interaction Prompts")]
         [SerializeField] private bool useLocalizedPrompts = true;
@@ -77,13 +88,23 @@ namespace TacOps.Combat
 
         private void OnEnable()
         {
+            if (!s_ActiveStations.Contains(this))
+            {
+                s_ActiveStations.Add(this);
+            }
             TacOpsServices.RegisterRadarTrackable(this);
             UpdateVisualPulse();
         }
 
         private void OnDisable()
         {
+            s_ActiveStations.Remove(this);
             TacOpsServices.UnregisterRadarTrackable(this);
+        }
+
+        private void OnDestroy()
+        {
+            s_ActiveStations.Remove(this);
         }
 
         private void Update()

@@ -213,11 +213,32 @@ namespace TacOps.Weapons
         private Transform _magazine;
         private Transform _trigger;
         private Transform _muzzleSocket;
+        private Transform _muzzleTipOverride;
         private Transform _ejectSocket;
         private Transform _opticSightAnchor;
         private Transform _laserEmitter;
         private Transform _leftGripSocket;
         private Transform _rightGripSocket;
+
+        // MG-55 hinged feed cover bone & closed-rest transform for optic parenting + reticle fade
+        private Transform _mg55FeedCoverBone;
+        private Quaternion _mg55FeedCoverRestLocalRot = Quaternion.identity;
+        private Vector3 _mg55OpticLocalPosInCover = new Vector3(0f, 0.038f, -0.126f);
+        private Quaternion _mg55OpticLocalRotInCover = Quaternion.identity;
+        private float _mg55LastReticleFade = 1f;
+
+        // Active per-weapon 3D attachment config & optional custom ADS sight point in Receiver local space
+        private WeaponAttachmentConfig _activeAttachmentConfig;
+        private bool _hasActiveAttachmentConfig;
+        private bool _hasCustomOpticSightPoint;
+        private Vector3 _customOpticSightLocalPosInReceiver;
+
+        // Incremental shell-by-shell reload animator driver (B12 / M870)
+        private bool _isIncrementalShellReload;
+        private int _shellReloadStage;
+        private float _shellReloadPhaseT;
+        private bool _shellReloadStartedEmpty;
+        private int _shellReloadInsertedCount;
 
         // Cached rest poses of animated sub-parts
         private Vector3 _boltRestLocalPos;
@@ -353,12 +374,41 @@ namespace TacOps.Weapons
         private bool _isMeleeActive;
         private float _meleeProgress;
 
-        // Grenade cook/throw state
+        // Grenade cook/throw state & rigged FP hands cloned from unified FPSArms_V4
         private bool _isGrenadeActive;
         private bool _isGrenadeCooking;
         private float _grenadeThrowProgress;
         private float _grenadeCookTimer;
+        private float _grenadeFuseDuration = 4.0f;
+        private float _grenadeFuseRemaining = 4.0f;
         private Vector3 _grenadeRestLocalPos = new Vector3(0.14f, -0.16f, 0.34f);
+        private Transform _grenadeOriginalParent;
+        private bool _grenadeWeaponHiddenByRig;
+
+        private GameObject _grenadeHandsRigRoot;
+        private Transform _grenadeUpperArmL;
+        private Transform _grenadeForearmL;
+        private Transform _grenadeHandL;
+        private Transform _grenadeUpperArmR;
+        private Transform _grenadeForearmR;
+        private Transform _grenadeHandR;
+        private Transform _grenadeHandMount;
+        private Transform _grenadePullRing;
+        private Transform _grenadeSafetySpoon;
+        private Vector3 _grenadePullRingRestPos;
+        private Quaternion _grenadePullRingRestRot = Quaternion.identity;
+        private Vector3 _grenadeSafetySpoonRestPos;
+        private Quaternion _grenadeSafetySpoonRestRot = Quaternion.identity;
+        private Quaternion _grenadeUpperArmLRestRot = Quaternion.identity;
+        private Quaternion _grenadeForearmLRestRot = Quaternion.identity;
+        private Quaternion _grenadeHandLRestRot = Quaternion.identity;
+        private Quaternion _grenadeUpperArmRRestRot = Quaternion.identity;
+        private Quaternion _grenadeForearmRRestRot = Quaternion.identity;
+        private Quaternion _grenadeHandRRestRot = Quaternion.identity;
+        private readonly List<Transform> _grenadeRightFingerBones = new List<Transform>(15);
+        private readonly List<Quaternion> _grenadeRightFingerRestRots = new List<Quaternion>(15);
+        private bool _grenadeHandsRigReady;
+        private bool _grenadeRigBuildAttempted;
 
         // External locomotion feeds
         private Vector2 _lookDelta;
@@ -370,7 +420,15 @@ namespace TacOps.Weapons
         private bool _isSliding;
 
         // V13 Heavy-Tactical Motion Inertia, Vault/Mantle Choreography & Weapon Inspect [I]
-        private const float WeaponInspectDurationSeconds = 2.40f;
+        private TacticalViewmodel _tactical;
+        private float WeaponInspectDurationSeconds => _tactical ? _tactical.InspectDuration : 2.40f;
+        internal float TacticalReloadCommit => _tactical ? _tactical.CommitPoint : 0f;
+        internal string ReloadTrackKey(int shellStage)
+        {
+            var clip = _tactical ? _tactical.ReloadMotion(shellStage)?.mechanism : null;
+            return clip ? clip.name : null;
+        }
+        private int ActiveRounds => _weaponController ? _weaponController.ActiveMagazineCount : 0;
         private float _inputMoveX;
         private float _verticalVelocity;
         private bool _isVaulting;
@@ -408,7 +466,7 @@ namespace TacOps.Weapons
         public WeaponDataSO ActiveWeaponData => _activeData;
         public Animator ActiveAnimator => _activeAnimator;
         public bool UsingSkinnedAnimator => _useSkinnedAnimator;
-        public bool HasEquipAnimation => _useSkinnedAnimator && _hasEquipState;
+        public bool HasEquipAnimation => _tactical != null || (_useSkinnedAnimator && _hasEquipState);
         public bool HasFirePumpAnimation => _useSkinnedAnimator && _hasFirePumpState;
         public bool IsViewmodelVisible => _isViewmodelVisible && !_isDead;
         public bool IsScopeOverlayHidden => _isScopeOverlayHidden;
@@ -436,7 +494,7 @@ namespace TacOps.Weapons
             _tacStanceRequested = active;
             _tacStanceBlendSpeed = Mathf.Max(2f, blendSpeed);
         }
-        public bool HasArticulatedHands => _useSkinnedAnimator
+        public bool HasArticulatedHands => _tactical != null || _useSkinnedAnimator
             || (_leftWrist != null && _leftPalm != null && _leftIndexBase != null && _leftFingersBase != null && _leftThumbBase != null);
         public Transform LeftPalmTransform => _leftPalm;
         public Transform LeftWristTransform => _leftWrist;
@@ -494,6 +552,7 @@ namespace TacOps.Weapons
         private void OnEnable()
         {
             TacOpsEvents.OnLoadoutChanged += HandleLoadoutChanged;
+            TacOpsEvents.OnWeaponAttachmentsChanged += HandleWeaponAttachmentsChanged;
             TacOpsEvents.OnSettingsChanged += HandleSettingsChanged;
             TacOpsEvents.OnGameStateChanged += HandleGameStateChanged;
             TacOpsEvents.OnPlayerRespawned += HandlePlayerRespawned;
@@ -509,10 +568,20 @@ namespace TacOps.Weapons
         private void OnDisable()
         {
             TacOpsEvents.OnLoadoutChanged -= HandleLoadoutChanged;
+            TacOpsEvents.OnWeaponAttachmentsChanged -= HandleWeaponAttachmentsChanged;
             TacOpsEvents.OnSettingsChanged -= HandleSettingsChanged;
             TacOpsEvents.OnGameStateChanged -= HandleGameStateChanged;
             TacOpsEvents.OnPlayerRespawned -= HandlePlayerRespawned;
 
+            if (grenadeViewmodel != null && grenadeViewmodel.activeSelf)
+            {
+                grenadeViewmodel.SetActive(false);
+            }
+            if (_grenadeHandsRigRoot != null && _grenadeHandsRigRoot.activeSelf)
+            {
+                _grenadeHandsRigRoot.SetActive(false);
+            }
+            RestoreWeaponHiddenByGrenade();
             SetScopeOverlayHidden(false);
             RestoreDeadRenderers();
             _currentReloadCameraEuler = Vector3.zero;
@@ -522,6 +591,11 @@ namespace TacOps.Weapons
         private void OnDestroy()
         {
             SetScopeOverlayHidden(false);
+            if (_grenadeHandsRigRoot != null)
+            {
+                Destroy(_grenadeHandsRigRoot);
+                _grenadeHandsRigRoot = null;
+            }
         }
 
         /// <summary>
@@ -572,6 +646,11 @@ namespace TacOps.Weapons
                 {
                     grenadeViewmodel.SetActive(false);
                 }
+                if (_grenadeHandsRigRoot != null && _grenadeHandsRigRoot.activeSelf)
+                {
+                    _grenadeHandsRigRoot.SetActive(false);
+                }
+                RestoreWeaponHiddenByGrenade();
 
                 if (weaponPivot != null)
                 {
@@ -699,13 +778,20 @@ namespace TacOps.Weapons
             _deadDisabledRenderers.Clear();
         }
 
+        private bool IsEffectiveMagnifiedScope()
+        {
+            return _activeData != null
+                && _activeData.OpticType == OpticType.MagnifiedScope
+                && (!_hasActiveAttachmentConfig || _activeAttachmentConfig.Optic == OpticAttachment.Default);
+        }
+
         /// <summary>
         /// Backwards-compatible helper: with True 3D Dual-Render PiP sniper optics, ViewmodelCamera
         /// MUST remain enabled throughout ADS so the 3D scope housing, turrets, and PiP glass lens stay visible.
         /// </summary>
         public void SetScopeOverlayHidden(bool hidden)
         {
-            if (hidden && (_pipLensBindings.Count > 0 || (_activeData != null && _activeData.OpticType == OpticType.MagnifiedScope)))
+            if (hidden && (_pipLensBindings.Count > 0 || IsEffectiveMagnifiedScope()))
             {
                 hidden = false;
             }
@@ -719,6 +805,8 @@ namespace TacOps.Weapons
             if (viewmodelCamera != null)
             {
                 viewmodelCamera.enabled = !hidden;
+                if (TacOps.Combat.TacOpsGameLoop.Instance)
+                    TacOps.Combat.TacOpsGameLoop.Instance.RefreshCameraGrade();
             }
         }
 
@@ -770,7 +858,7 @@ namespace TacOps.Weapons
                 }
                 if (fpsArmsRoot != null)
                 {
-                    bool showLegacyArms = visible && !_useSkinnedAnimator;
+                    bool showLegacyArms = visible && !_tactical && !_useSkinnedAnimator;
                     if (fpsArmsRoot.gameObject.activeSelf != showLegacyArms)
                     {
                         fpsArmsRoot.gameObject.SetActive(showLegacyArms);
@@ -794,6 +882,11 @@ namespace TacOps.Weapons
                 {
                     grenadeViewmodel.SetActive(false);
                 }
+                if (_grenadeHandsRigRoot != null && _grenadeHandsRigRoot.activeSelf)
+                {
+                    _grenadeHandsRigRoot.SetActive(false);
+                }
+                RestoreWeaponHiddenByGrenade();
             }
         }
 
@@ -900,20 +993,32 @@ namespace TacOps.Weapons
             UpdateWeaponInspect(dt);
             UpdateRecoilSpring(dt);
 
-            if (!_useSkinnedAnimator)
+            if (!_tactical && !_useSkinnedAnimator)
             {
                 UpdateReloadSprings(dt);
             }
 
-            UpdateBoltAndTrigger(dt);
+            if (_useSkinnedAnimator && _isIncrementalShellReload)
+            {
+                UpdateIncrementalShellReloadAnimation();
+            }
+
+            if (_tactical)
+            {
+                _tactical.UpdateMovement(dt, _bobPhase, _speedNorm, Mathf.Max(_sprintBlend, _tacSprintBlend), _isGrounded);
+                _tactical.Tick(dt, _isReloading, _reloadProgress, _isIncrementalShellReload ? _shellReloadStage : 0,
+                    _shellReloadPhaseT, _isInspecting, _inspectElapsed, _equipBlend, ActiveRounds, _slideLockedBack);
+            }
+            else UpdateBoltAndTrigger(dt);
             ApplyWeaponTransform();
 
-            if (!_useSkinnedAnimator)
+            if (!_tactical && !_useSkinnedAnimator)
             {
                 UpdateReloadSubParts();
                 UpdateArmsAlignment(dt, snapImmediate: false);
             }
 
+            UpdateMg55FeedCoverReticleFade();
             UpdateReloadCameraMicroMotion(dt, snapImmediate: false);
             UpdateGrenadeViewmodel(dt);
             UpdatePipScopeLensMaterial(dt);
@@ -927,9 +1032,17 @@ namespace TacOps.Weapons
         /// </summary>
         public void BindWeapon(GameObject weaponInstance, WeaponDataSO data, bool slideLockedEmpty = false)
         {
+            RestoreWeaponHiddenByGrenade();
             SetScopeOverlayHidden(false);
             _activeWeaponObject = weaponInstance;
+            _tactical = weaponInstance ? weaponInstance.GetComponent<TacticalViewmodel>() : null;
             _activeData = data;
+            _isIncrementalShellReload = false;
+            _shellReloadStage = 0;
+            _mg55FeedCoverBone = null;
+            _mg55FeedCoverRestLocalRot = Quaternion.identity;
+            _mg55LastReticleFade = 1f;
+            _muzzleTipOverride = null;
             _slideLockedBack = slideLockedEmpty;
             _boltDisplacement = slideLockedEmpty && data != null ? data.BoltBlowbackDistance : 0f;
             _boltRearDwellTimer = 0f;
@@ -967,6 +1080,8 @@ namespace TacOps.Weapons
             _muzzleSocket = null;
             _ejectSocket = null;
             _opticSightAnchor = null;
+            _hasCustomOpticSightPoint = false;
+            _customOpticSightLocalPosInReceiver = Vector3.zero;
             _laserEmitter = null;
             _leftGripSocket = null;
             _rightGripSocket = null;
@@ -993,7 +1108,7 @@ namespace TacOps.Weapons
                 }
                 TacOpsLayers.SetLayerRecursively(weaponInstance, TacOpsLayers.Viewmodel);
 
-                _activeAnimator = weaponInstance.GetComponentInChildren<Animator>(true);
+                _activeAnimator = _tactical ? null : weaponInstance.GetComponentInChildren<Animator>(true);
                 _useSkinnedAnimator = _activeAnimator != null && _activeAnimator.runtimeAnimatorController != null;
 
                 if (_useSkinnedAnimator)
@@ -1026,6 +1141,11 @@ namespace TacOps.Weapons
                     {
                         fpsArmsRoot.gameObject.SetActive(false);
                     }
+                }
+                else if (_tactical)
+                {
+                    if (fpsArmsRoot) fpsArmsRoot.gameObject.SetActive(false);
+                    _tactical.ResetPose();
                 }
                 else if (fpsArmsRoot != null && _isViewmodelVisible && !fpsArmsRoot.gameObject.activeSelf)
                 {
@@ -1061,6 +1181,7 @@ namespace TacOps.Weapons
                 _trigger = FindSocketRecursive(root, "Trigger");
                 _leftGripSocket = FindSocketRecursive(root, leftGripName);
                 _rightGripSocket = FindSocketRecursive(root, rightGripName);
+                if (_tactical) _boltOrSlide = _magazine = _trigger = null;
 
                 // Evaluate Idle_Loop frame 0 before caching neutral Camera_Anim & OpticSightAnchor ADS alignment!
                 TryInitializeSkinnedAnimatorPose();
@@ -1073,6 +1194,32 @@ namespace TacOps.Weapons
                 }
                 if (_trigger != null) _triggerRestLocalEuler = _trigger.localEulerAngles;
 
+                if (data != null && data.WeaponId == WeaponId.MG55)
+                {
+                    _mg55FeedCoverBone = FindSocketRecursive(root, "BoltCatch");
+                    if (_mg55FeedCoverBone != null)
+                    {
+                        _mg55FeedCoverRestLocalRot = _mg55FeedCoverBone.localRotation;
+                        if (_opticSightAnchor != null)
+                        {
+                            _mg55OpticLocalPosInCover = _mg55FeedCoverBone.InverseTransformPoint(_opticSightAnchor.position);
+                            _mg55OpticLocalRotInCover = Quaternion.Inverse(_mg55FeedCoverBone.rotation) * _opticSightAnchor.rotation;
+                        }
+                    }
+                }
+
+                WeaponAttachmentConfig initialConfig = ResolveInitialAttachmentConfig(data);
+                _activeAttachmentConfig = initialConfig;
+                _hasActiveAttachmentConfig = data != null;
+                ApplyAttachmentsInternal(
+                    root,
+                    data != null ? data.WeaponId : WeaponId.None,
+                    in initialConfig,
+                    _currentReticleColor,
+                    TacOpsLayers.Viewmodel,
+                    out _muzzleTipOverride,
+                    out _hasCustomOpticSightPoint,
+                    out _customOpticSightLocalPosInReceiver);
                 DiscoverReticleRenderers(root);
                 DiscoverPipScopeLensBindings(root);
                 ComputeExactAdsLocalPose(root, data);
@@ -1095,7 +1242,7 @@ namespace TacOps.Weapons
                 TacOpsLayers.SetLayerRecursively(grenadeViewmodel, TacOpsLayers.Viewmodel);
             }
 
-            if (!_useSkinnedAnimator)
+            if (!_tactical && !_useSkinnedAnimator)
             {
                 _armsPoseInitialized = false;
                 UpdateArmsAlignment(0.016f, snapImmediate: true);
@@ -1164,6 +1311,7 @@ namespace TacOps.Weapons
             }
 
             _isInspecting = true;
+            if (_tactical) _tactical.BeginInspect();
             _inspectElapsed = 0f;
             return true;
         }
@@ -1261,9 +1409,11 @@ namespace TacOps.Weapons
         public void TriggerRecoilKick(WeaponDataSO data, float adsBlend)
         {
             if (data == null) return;
+            if (_tactical) _tactical.BeginShot(ActiveRounds, data.SecondsBetweenShots);
 
             float clampedAds = Mathf.Clamp01(adsBlend);
-            bool isMagnifiedOptic = data.OpticType == OpticType.MagnifiedScope || data.WeaponId == WeaponId.SR7;
+            bool isMagnifiedOptic = (data.OpticType == OpticType.MagnifiedScope || (data.WeaponId == WeaponId.SR7 || data.WeaponId == WeaponId.Oryx))
+                && (!_hasActiveAttachmentConfig || _activeAttachmentConfig.Optic == OpticAttachment.Default);
 
             if (Time.time - _recoilLastShotTime > 0.28f)
             {
@@ -1333,6 +1483,7 @@ namespace TacOps.Weapons
                     settleTorqueScale = 0.28f;
                     break;
 
+                case WeaponId.Chigurh:
                 case WeaponId.M870: // B12: heavy 12-gauge shoulder slam
                     hipKickZ = 0.064f;
                     adsKickZ = 0.028f;
@@ -1415,6 +1566,7 @@ namespace TacOps.Weapons
                     settleTorqueScale = 0.72f;
                     break;
 
+                case WeaponId.Oryx:
                 case WeaponId.SR7: // SR-7: titanic bolt-gun blast (tight settle inside PiP ADS!)
                     hipKickZ = 0.068f;
                     adsKickZ = 0.024f;
@@ -1466,7 +1618,16 @@ namespace TacOps.Weapons
             float targetLatX = Mathf.Lerp(hipLateralX, adsLateralX, clampedAds) * tacRecoilScale;
             float targetYawMag = Mathf.Lerp(hipYawDeg, adsYawDeg, clampedAds) * tacRecoilScale;
 
-            // Alternating-biased micro axial roll (+/-1.2..3.2 deg) + organic horizontal torque
+            // Direct the impulse into the stock. Reduce lateral noise when braced and
+            // leave the long, slower pitch return to the secondary spring.
+            float control = Mathf.Lerp(1f, .82f, clampedAds);
+            targetKickZ *= .92f * control;
+            targetPitch *= .80f * control;
+            targetRollMag *= .45f * control;
+            targetLatX *= .62f;
+            targetYawMag *= .57f;
+            _activePosC = Mathf.Max(_activePosC, 1.53f * Mathf.Sqrt(_activePosK));
+            _activeRotC = Mathf.Max(_activeRotC, 1.48f * Mathf.Sqrt(_activeRotK));
             _recoilRollAlternator = -_recoilRollAlternator;
             float rollSign = Random.value > 0.20f ? _recoilRollAlternator : -_recoilRollAlternator;
             float rollShot = (rollSign * Random.Range(0.80f, 1.18f) + diagonalTorqueBias) * targetRollMag;
@@ -1478,14 +1639,14 @@ namespace TacOps.Weapons
             float maxZ = Mathf.Lerp(-0.072f, -0.032f, clampedAds);
             _recoilPos.x = Mathf.Clamp(_recoilPos.x + lateralX * 0.48f, -0.018f, 0.018f);
             _recoilPos.y = Mathf.Clamp(_recoilPos.y + liftY * 0.46f, -0.014f, 0.022f);
-            _recoilPos.z = Mathf.Clamp(_recoilPos.z * 0.44f - targetKickZ * 0.54f, maxZ, 0.014f);
+            _recoilPos.z = Mathf.Clamp(_recoilPos.z * 0.44f - targetKickZ * .43f, maxZ, 0.014f);
 
-            _recoilEuler.x = Mathf.Clamp(_recoilEuler.x * 0.48f - targetPitch * 0.44f, -9.2f, 3.6f);
+            _recoilEuler.x = Mathf.Clamp(_recoilEuler.x * 0.48f - targetPitch * .29f, -9.2f, 3.6f);
             _recoilEuler.y = Mathf.Clamp(_recoilEuler.y + yawShot * 0.42f, -3.4f, 3.4f);
             _recoilEuler.z = Mathf.Clamp(_recoilEuler.z * 0.44f + rollShot * 0.48f, -5.2f, 5.2f);
 
             _recoilPosVel += new Vector3(lateralX * 21f, liftY * 19f, -targetKickZ * 24f);
-            _recoilEulerVel += new Vector3(-targetPitch * 22f, yawShot * 19f, rollShot * 25f);
+            _recoilEulerVel += new Vector3(-targetPitch * 28f, yawShot * 17f, rollShot * 19f);
 
             // Stage 2: Secondary weighted shoulder heave & organic torque settle (damped cleanly inside SR-7 PiP ADS)
             float settleAdsScale = isMagnifiedOptic
@@ -1528,13 +1689,16 @@ namespace TacOps.Weapons
         /// Drives the unified skinned Animator via CrossFadeInFixedTime(0.06s) with exact clip speed scaling,
         /// falling back cleanly to legacy procedural choreography if no Animator is bound.
         /// </summary>
-        public void StartReload(bool isEmpty, float durationSeconds)
+        public void StartReload(bool isEmpty, float durationSeconds, int roundsAtStart = -1, float start = 0f)
         {
             SetScopeOverlayHidden(false);
+            _isIncrementalShellReload = false;
+            _shellReloadStage = 0;
             _isReloading = true;
             _isEmptyReload = isEmpty;
-            _reloadProgress = 0f;
-            _reloadElapsedForSway = 0f;
+            if (_tactical) _tactical.BeginReload(isEmpty, roundsAtStart < 0 ? ActiveRounds : roundsAtStart, _activeData.MagazineSize);
+            _reloadProgress = start;
+            _reloadElapsedForSway = start * durationSeconds;
             _isEquippingAnim = false;
             _equipAnimRemaining = 0f;
             _isFirePumpingAnim = false;
@@ -1557,7 +1721,7 @@ namespace TacOps.Weapons
                 if (_activeAnimator.isActiveAndEnabled)
                 {
                     int stateHash = isEmpty ? HashReloadEmpty : HashReloadTactical;
-                    _activeAnimator.CrossFadeInFixedTime(stateHash, 0.06f, 0);
+                    _activeAnimator.CrossFadeInFixedTime(stateHash, 0.06f, 0, start * clipLen);
                 }
             }
             else
@@ -1571,13 +1735,118 @@ namespace TacOps.Weapons
         }
 
         /// <summary>
-        /// Cancels an active reload cleanly (on Tactical Sprint, Melee, Swap, or Resupply),
+        /// Starts incremental shell-by-shell reload (B12 / M870) driven cleanly per stage:
+        /// Stage 1 = Start cradle, Stage 2 = Per-shell insert loop, Stage 3 = Pump/Return End.
+        /// </summary>
+        public void StartIncrementalShellReload(bool startedEmpty, float startDurationSeconds)
+        {
+            SetScopeOverlayHidden(false);
+            _isReloading = true;
+            _isEmptyReload = startedEmpty;
+            if (_tactical) _tactical.BeginReload(startedEmpty, ActiveRounds, _activeData.MagazineSize);
+            _reloadProgress = 0f;
+            _reloadElapsedForSway = 0f;
+            _isEquippingAnim = false;
+            _equipAnimRemaining = 0f;
+            _isFirePumpingAnim = false;
+            _firePumpAnimRemaining = 0f;
+            _boltDisplacement = 0f;
+
+            _isIncrementalShellReload = true;
+            _shellReloadStage = 1;
+            _shellReloadPhaseT = 0f;
+            _shellReloadStartedEmpty = startedEmpty;
+            _shellReloadInsertedCount = 0;
+
+            if (_useSkinnedAnimator && _activeAnimator != null)
+            {
+                TryInitializeSkinnedAnimatorPose();
+                _activeAnimator.speed = 0f;
+                if (_activeAnimator.isActiveAndEnabled)
+                {
+                    _activeAnimator.Play(HashReloadTactical, 0, 0f);
+                    _activeAnimator.Update(0f);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Drives exact frame scrubbing of the skinned B12 shell-by-shell reload clips:
+        /// stage 1 = Start (0.00..0.19), stage 2 = InsertShell (0.19..0.41 / 0.41..0.64 seamless loop),
+        /// stage 3 = End/Pump (Fire_Pump 0..1 when empty-started, else Reload_Tactical 0.78..1.00).
+        /// </summary>
+        public void SetIncrementalShellReloadState(
+            int stage,
+            float phaseNormalized,
+            bool startedEmpty,
+            int insertedCount,
+            float overallProgressNormalized)
+        {
+            _isReloading = true;
+            _isIncrementalShellReload = true;
+            _shellReloadStage = stage;
+            _shellReloadPhaseT = Mathf.Clamp01(phaseNormalized);
+            _shellReloadStartedEmpty = startedEmpty;
+            _shellReloadInsertedCount = Mathf.Max(0, insertedCount);
+            _reloadProgress = Mathf.Clamp01(overallProgressNormalized);
+        }
+
+        private void UpdateIncrementalShellReloadAnimation()
+        {
+            if (!_useSkinnedAnimator || _activeAnimator == null || !_activeAnimator.isActiveAndEnabled)
+            {
+                return;
+            }
+
+            int stateHash = HashReloadTactical;
+            float animNormTime = 0f;
+
+            if (_shellReloadStage <= 1)
+            {
+                stateHash = HashReloadTactical;
+                animNormTime = Mathf.Lerp(0.00f, 0.19f, _shellReloadPhaseT);
+            }
+            else if (_shellReloadStage == 2)
+            {
+                stateHash = HashReloadTactical;
+                if (_shellReloadInsertedCount <= 0)
+                {
+                    animNormTime = Mathf.Lerp(0.19f, 0.41f, _shellReloadPhaseT);
+                }
+                else
+                {
+                    animNormTime = Mathf.Lerp(0.41f, 0.64f, _shellReloadPhaseT);
+                }
+            }
+            else
+            {
+                if (_shellReloadStartedEmpty && _hasFirePumpState)
+                {
+                    stateHash = HashFirePump;
+                    animNormTime = Mathf.Lerp(0.00f, 0.96f, _shellReloadPhaseT);
+                }
+                else
+                {
+                    stateHash = HashReloadTactical;
+                    animNormTime = Mathf.Lerp(0.76f, 0.99f, _shellReloadPhaseT);
+                }
+            }
+
+            _activeAnimator.speed = 0f;
+            _activeAnimator.Play(stateHash, 0, Mathf.Clamp(animNormTime, 0f, 0.995f));
+            _activeAnimator.Update(0f);
+        }
+
+        /// <summary>
+        /// Cancels an active reload cleanly (on Tactical Sprint, Melee, Swap, Fire-Interrupt, Armory, or Resupply),
         /// crossfading back to Idle_Loop in 0.08s and restoring Animator speed to 1.0.
         /// </summary>
         public void CancelReload()
         {
             _isReloading = false;
             _isEmptyReload = false;
+            _isIncrementalShellReload = false;
+            _shellReloadStage = 0;
             _reloadProgress = 0f;
 
             if (_useSkinnedAnimator && _activeAnimator != null)
@@ -1603,6 +1872,8 @@ namespace TacOps.Weapons
         {
             _isReloading = false;
             _isEmptyReload = false;
+            _isIncrementalShellReload = false;
+            _shellReloadStage = 0;
             _reloadProgress = 0f;
 
             if (_useSkinnedAnimator && _activeAnimator != null)
@@ -1630,6 +1901,11 @@ namespace TacOps.Weapons
         /// </summary>
         public void StartEquip(float durationSeconds)
         {
+            if (_tactical)
+            {
+                _tactical.BeginDraw(durationSeconds);
+                return;
+            }
             if (!_useSkinnedAnimator || _activeAnimator == null)
             {
                 return;
@@ -1743,6 +2019,18 @@ namespace TacOps.Weapons
             EnsureRigSetup();
 
             float clamped = Mathf.Clamp01(progressNormalized);
+            if (_tactical)
+            {
+                _isReloading = true;
+                _isEmptyReload = isEmptyReload;
+                _reloadProgress = clamped;
+                _reloadHipFadeBlend = 0f;
+                _tactical.BeginReload(isEmptyReload, ActiveRounds, _activeData.MagazineSize);
+                _tactical.Tick(0f, true, clamped, 0, 0f, false, 0f, 0f, ActiveRounds, false);
+                ApplyWeaponTransform();
+                UpdateReloadCameraMicroMotion(0f, true);
+                return;
+            }
 
             if (_useSkinnedAnimator && _activeAnimator != null)
             {
@@ -1826,7 +2114,7 @@ namespace TacOps.Weapons
             _meleeProgress = Mathf.Clamp01(progressNormalized);
         }
 
-        public void SetGrenadeState(bool active, bool cooking, float throwProgressNormalized)
+        public void SetGrenadeState(bool active, bool cooking, float throwProgressNormalized, float fuseRemaining = -1f, float fuseDuration = 4.0f)
         {
             if (active && !_isGrenadeActive)
             {
@@ -1836,6 +2124,14 @@ namespace TacOps.Weapons
             _isGrenadeActive = active;
             _isGrenadeCooking = cooking;
             _grenadeThrowProgress = Mathf.Clamp01(throwProgressNormalized);
+            if (fuseDuration > 0.1f)
+            {
+                _grenadeFuseDuration = fuseDuration;
+            }
+            if (fuseRemaining >= 0f)
+            {
+                _grenadeFuseRemaining = fuseRemaining;
+            }
         }
 
         public void ApplyReticleColor(ReticleColorOption option)
@@ -1856,7 +2152,9 @@ namespace TacOps.Weapons
                 hdrColor.a = 1f;
             }
 
-            bool isMagnifiedScopeWeapon = _activeData != null && _activeData.OpticType == OpticType.MagnifiedScope;
+            bool isMagnifiedScopeWeapon = _activeData != null
+                && _activeData.OpticType == OpticType.MagnifiedScope
+                && (!_hasActiveAttachmentConfig || _activeAttachmentConfig.Optic == OpticAttachment.Default);
             Color dimScopeGlassTint = new Color(0.18f, 0.20f, 0.24f, 0.35f);
 
             for (int i = 0; i < _reticleRenderers.Count; i++)
@@ -1892,8 +2190,15 @@ namespace TacOps.Weapons
             }
         }
 
+        internal Transform FlashAnchor => _muzzleTipOverride ? _muzzleTipOverride : _muzzleSocket;
+
         public Vector3 GetMuzzleWorldPosition(Transform fallbackCameraTransform)
         {
+            if (_muzzleTipOverride != null)
+            {
+                return _muzzleTipOverride.position;
+            }
+
             if (_muzzleSocket != null)
             {
                 return _muzzleSocket.position;
@@ -1909,6 +2214,11 @@ namespace TacOps.Weapons
 
         public Quaternion GetMuzzleWorldRotation(Transform fallbackCameraTransform)
         {
+            if (_muzzleTipOverride != null)
+            {
+                return _muzzleTipOverride.rotation;
+            }
+
             if (_muzzleSocket != null)
             {
                 return _muzzleSocket.rotation;
@@ -2016,6 +2326,8 @@ namespace TacOps.Weapons
                 _armsCached = true;
             }
 
+            EnsureGrenadeViewmodelVisual();
+
             if (grenadeViewmodel != null)
             {
                 _grenadeRestLocalPos = grenadeViewmodel.transform.localPosition;
@@ -2027,19 +2339,1867 @@ namespace TacOps.Weapons
             }
         }
 
+        private enum CustomReticleStyle
+        {
+            HoloCircleDot = 0,
+            PrismChevron = 1,
+            LmgWideBracket = 2,
+            GhostRing = 3,
+            MicroRedDot = 4
+        }
+
+        private const string CustomOpticContainerName = "TacOps_CustomOpticIdentity";
+        private const string MuzzleAttachContainerName = "TacOps_Attach_Muzzle";
+        private const string UnderbarrelAttachContainerName = "TacOps_Attach_Underbarrel";
+        private const string MuzzleTipChildName = "TacOps_MuzzleTip";
+
+        [System.Flags]
+        private enum ReceiverStripFlags
+        {
+            None = 0,
+            RailLaser = 1 << 0,
+            BakedOptic = 1 << 1
+        }
+
+        private readonly struct MeshStripCacheKey : System.IEquatable<MeshStripCacheKey>
+        {
+            public readonly EntityId SourceMeshId;
+            public readonly int Flags;
+
+            public MeshStripCacheKey(EntityId sourceMeshId, int flags)
+            {
+                SourceMeshId = sourceMeshId;
+                Flags = flags;
+            }
+
+            public bool Equals(MeshStripCacheKey other) => SourceMeshId.Equals(other.SourceMeshId) && Flags == other.Flags;
+            public override bool Equals(object obj) => obj is MeshStripCacheKey other && Equals(other);
+            public override int GetHashCode() => (SourceMeshId.GetHashCode() * 397) ^ Flags;
+        }
+
+        private readonly struct WeaponOpticMountSpec
+        {
+            public readonly bool MountOnBoltCatch;
+            public readonly bool MountOnSlide;
+            public readonly float RailTopY;
+            public readonly float CustomOpticCenterY;
+            public readonly float CustomOpticCenterZ;
+            public readonly float IronRearZ;
+            public readonly float IronFrontZ;
+            public readonly float IronHeightAboveRail;
+
+            public WeaponOpticMountSpec(
+                bool mountOnBoltCatch,
+                bool mountOnSlide,
+                float railTopY,
+                float customOpticCenterY,
+                float customOpticCenterZ,
+                float ironRearZ,
+                float ironFrontZ,
+                float ironHeightAboveRail)
+            {
+                MountOnBoltCatch = mountOnBoltCatch;
+                MountOnSlide = mountOnSlide;
+                RailTopY = railTopY;
+                CustomOpticCenterY = customOpticCenterY;
+                CustomOpticCenterZ = customOpticCenterZ;
+                IronRearZ = ironRearZ;
+                IronFrontZ = ironFrontZ;
+                IronHeightAboveRail = ironHeightAboveRail;
+            }
+        }
+
+        private static readonly Vector3 Mg55BoltCatchRestInReceiver = new Vector3(0f, 0.0520f, 0.1440f);
+        private static readonly Vector3 M1911SlideRestInReceiver = new Vector3(0f, 0.0260f, 0.0660f);
+
+        private static readonly Dictionary<int, Texture2D> s_customReticleTextures = new Dictionary<int, Texture2D>();
+        private static readonly Dictionary<int, Material> s_customReticleMaterials = new Dictionary<int, Material>();
+        private static readonly Dictionary<EntityId, Mesh> s_originalWeaponMeshesByFilter = new Dictionary<EntityId, Mesh>();
+        private static readonly Dictionary<MeshStripCacheKey, Mesh> s_strippedWeaponMeshesByKey = new Dictionary<MeshStripCacheKey, Mesh>();
+        private static readonly Dictionary<EntityId, Mesh> s_sourceMeshByStrippedMesh = new Dictionary<EntityId, Mesh>();
+        private static Material s_opticHousingMat;
+        private static Material s_attachmentDarkSteelMat;
+        private static Material s_attachmentPolymerMat;
+        private static Material s_attachmentAccentMat;
+        private static Material s_attachmentTritiumMat;
+        private static Material s_attachmentLensGlassMat;
+        private static Material s_grenadeBodyMat;
+        private static Material s_grenadeSpoonMat;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticAttachmentAssets()
+        {
+            s_customReticleTextures.Clear();
+            s_customReticleMaterials.Clear();
+            s_originalWeaponMeshesByFilter.Clear();
+            foreach (KeyValuePair<MeshStripCacheKey, Mesh> kvp in s_strippedWeaponMeshesByKey)
+            {
+                if (kvp.Value != null)
+                {
+                    if (Application.isPlaying) Destroy(kvp.Value);
+                    else DestroyImmediate(kvp.Value);
+                }
+            }
+            s_strippedWeaponMeshesByKey.Clear();
+            s_sourceMeshByStrippedMesh.Clear();
+            s_opticHousingMat = null;
+            s_attachmentDarkSteelMat = null;
+            s_attachmentPolymerMat = null;
+            s_attachmentAccentMat = null;
+            s_attachmentTritiumMat = null;
+            s_attachmentLensGlassMat = null;
+            s_grenadeBodyMat = null;
+            s_grenadeSpoonMat = null;
+        }
+
+        private static void EnsureAttachmentMaterials()
+        {
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            if (s_opticHousingMat == null)
+            {
+                s_opticHousingMat = CreateAttachmentLitMaterial(lit, "TacOps_CustomOpticShroudMat", new Color(0.10f, 0.11f, 0.125f, 1f), 0.65f, 0.42f);
+            }
+            if (s_attachmentDarkSteelMat == null)
+            {
+                s_attachmentDarkSteelMat = CreateAttachmentLitMaterial(lit, "TacOps_AttachDarkSteelMat", new Color(0.115f, 0.125f, 0.145f, 1f), 0.84f, 0.46f);
+            }
+            if (s_attachmentPolymerMat == null)
+            {
+                s_attachmentPolymerMat = CreateAttachmentLitMaterial(lit, "TacOps_AttachPolymerMat", new Color(0.145f, 0.155f, 0.168f, 1f), 0.16f, 0.30f);
+            }
+            if (s_attachmentAccentMat == null)
+            {
+                s_attachmentAccentMat = CreateAttachmentLitMaterial(lit, "TacOps_AttachAccentMat", new Color(0.32f, 0.35f, 0.39f, 1f), 0.88f, 0.62f);
+            }
+            if (s_attachmentTritiumMat == null)
+            {
+                Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? lit;
+                s_attachmentTritiumMat = new Material(unlit) { name = "TacOps_AttachTritiumMat" };
+                Color glow = new Color(0.55f, 2.80f, 1.35f, 1f);
+                s_attachmentTritiumMat.color = glow;
+                if (s_attachmentTritiumMat.HasProperty(BaseColorId)) s_attachmentTritiumMat.SetColor(BaseColorId, glow);
+                if (s_attachmentTritiumMat.HasProperty(EmissionColorId)) s_attachmentTritiumMat.SetColor(EmissionColorId, glow);
+            }
+            if (s_attachmentLensGlassMat == null)
+            {
+                Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Transparent");
+                s_attachmentLensGlassMat = new Material(unlit) { name = "TacOps_AttachLensGlassMat" };
+                Color tint = new Color(0.16f, 0.28f, 0.36f, 0.16f);
+                if (s_attachmentLensGlassMat.HasProperty(BaseColorId)) s_attachmentLensGlassMat.SetColor(BaseColorId, tint);
+                if (s_attachmentLensGlassMat.HasProperty(ColorId)) s_attachmentLensGlassMat.SetColor(ColorId, tint);
+                s_attachmentLensGlassMat.SetInt("_Surface", 1);
+                s_attachmentLensGlassMat.SetInt("_Blend", 0);
+                s_attachmentLensGlassMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                s_attachmentLensGlassMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                s_attachmentLensGlassMat.SetInt("_ZWrite", 0);
+                s_attachmentLensGlassMat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
+                s_attachmentLensGlassMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                s_attachmentLensGlassMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 10;
+            }
+        }
+
+        private static Material CreateAttachmentLitMaterial(Shader shader, string name, Color albedo, float metallic, float smoothness)
+        {
+            Material mat = new Material(shader) { name = name };
+            mat.color = albedo;
+            if (mat.HasProperty(BaseColorId)) mat.SetColor(BaseColorId, albedo);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+            return mat;
+        }
+
+        private void EnsureGrenadeViewmodelVisual()
+        {
+            if (grenadeViewmodel != null && grenadeViewmodel.GetComponentInChildren<Renderer>(true) != null)
+            {
+                return;
+            }
+
+            Transform parent = weaponPivot != null ? weaponPivot.parent : transform;
+            if (parent == null) parent = transform;
+
+            if (grenadeViewmodel == null)
+            {
+                grenadeViewmodel = new GameObject("VM_M67_Frag_Runtime");
+                grenadeViewmodel.transform.SetParent(parent, false);
+                grenadeViewmodel.transform.localPosition = new Vector3(0.14f, -0.14f, 0.34f);
+                grenadeViewmodel.transform.localRotation = Quaternion.identity;
+            }
+
+            if (s_grenadeBodyMat == null)
+            {
+                Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                s_grenadeBodyMat = new Material(urpLit) { name = "TacOps_VM_FragBody" };
+                s_grenadeBodyMat.color = new Color(0.24f, 0.29f, 0.20f, 1f);
+                if (s_grenadeBodyMat.HasProperty("_BaseColor")) s_grenadeBodyMat.SetColor("_BaseColor", s_grenadeBodyMat.color);
+                if (s_grenadeBodyMat.HasProperty("_Smoothness")) s_grenadeBodyMat.SetFloat("_Smoothness", 0.38f);
+
+                s_grenadeSpoonMat = new Material(urpLit) { name = "TacOps_VM_FragSpoon" };
+                s_grenadeSpoonMat.color = new Color(0.56f, 0.58f, 0.55f, 1f);
+                if (s_grenadeSpoonMat.HasProperty("_BaseColor")) s_grenadeSpoonMat.SetColor("_BaseColor", s_grenadeSpoonMat.color);
+                if (s_grenadeSpoonMat.HasProperty("_Metallic")) s_grenadeSpoonMat.SetFloat("_Metallic", 0.72f);
+            }
+
+            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            body.name = "FragBody";
+            Destroy(body.GetComponent<Collider>());
+            body.transform.SetParent(grenadeViewmodel.transform, false);
+            body.transform.localScale = new Vector3(0.068f, 0.082f, 0.068f);
+            body.GetComponent<Renderer>().sharedMaterial = s_grenadeBodyMat;
+
+            GameObject fuse = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            fuse.name = "FragFuse";
+            Destroy(fuse.GetComponent<Collider>());
+            fuse.transform.SetParent(grenadeViewmodel.transform, false);
+            fuse.transform.localPosition = new Vector3(0f, 0.044f, 0f);
+            fuse.transform.localScale = new Vector3(0.022f, 0.016f, 0.022f);
+            fuse.GetComponent<Renderer>().sharedMaterial = s_grenadeSpoonMat;
+
+            GameObject spoon = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            spoon.name = "FragSpoon";
+            Destroy(spoon.GetComponent<Collider>());
+            spoon.transform.SetParent(grenadeViewmodel.transform, false);
+            spoon.transform.localPosition = new Vector3(0.036f, 0.012f, 0f);
+            spoon.transform.localRotation = Quaternion.Euler(0f, 0f, -18f);
+            spoon.transform.localScale = new Vector3(0.010f, 0.070f, 0.016f);
+            spoon.GetComponent<Renderer>().sharedMaterial = s_grenadeSpoonMat;
+
+            TacOpsLayers.SetLayerRecursively(grenadeViewmodel, TacOpsLayers.Viewmodel);
+        }
+
+        private WeaponAttachmentConfig ResolveInitialAttachmentConfig(WeaponDataSO data)
+        {
+            if (data == null)
+            {
+                return default;
+            }
+            if (_hasActiveAttachmentConfig && _activeAttachmentConfig.WeaponId == data.WeaponId)
+            {
+                return _activeAttachmentConfig;
+            }
+            if (TacOpsServices.GameLoop != null)
+            {
+                return TacOpsServices.GameLoop.ActiveLoadout.GetAttachmentsFor(data.WeaponId);
+            }
+            return WeaponAttachmentConfig.DefaultFor(data.WeaponId);
+        }
+
+        /// <summary>
+        /// Shared static 3D attachment builder for the Loadout workshop 3D turntable preview.
+        /// Builds identical optic, muzzle, and underbarrel procedural PBR geometry directly onto
+        /// any instantiated weapon prefab, preserves SR-7 PiP scope on Default, parents MG-55 optics
+        /// onto hinged BoltCatch, and inherits weaponRoot.layer automatically.
+        /// </summary>
+        public static void ApplyAttachmentsToPreviewModel(
+            GameObject weaponRoot,
+            WeaponId weaponId,
+            in WeaponAttachmentConfig config,
+            ReticleColorOption reticleColor)
+        {
+            if (weaponRoot == null)
+            {
+                return;
+            }
+
+            int targetLayer = weaponRoot.layer;
+            ApplyAttachmentsInternal(weaponRoot.transform, weaponId, in config, reticleColor, targetLayer, out _, out _, out _);
+            ApplyReticleColorToHierarchy(weaponRoot.transform, weaponId, config.Optic, reticleColor, 3.8f);
+        }
+
+        /// <summary>
+        /// Live first-person attachment update: rebuilds optic, muzzle, and underbarrel 3D geometry
+        /// on the currently bound weapon viewmodel, refreshes muzzle tip override, reticles, PiP scope
+        /// bindings, and exact ADS eye-relief alignment.
+        /// </summary>
+        public void ApplyAttachments(
+            WeaponDataSO data,
+            in WeaponAttachmentConfig config,
+            ReticleColorOption reticleColor)
+        {
+            _activeAttachmentConfig = config;
+            _hasActiveAttachmentConfig = true;
+            _currentReticleColor = reticleColor;
+
+            if (_activeWeaponObject == null)
+            {
+                return;
+            }
+
+            WeaponId weaponId = data != null ? data.WeaponId : config.WeaponId;
+            Transform root = _activeWeaponObject.transform;
+            ApplyAttachmentsInternal(
+                root,
+                weaponId,
+                in config,
+                reticleColor,
+                TacOpsLayers.Viewmodel,
+                out _muzzleTipOverride,
+                out _hasCustomOpticSightPoint,
+                out _customOpticSightLocalPosInReceiver);
+            DiscoverReticleRenderers(root);
+            DiscoverPipScopeLensBindings(root);
+            ComputeExactAdsLocalPose(root, data ?? _activeData);
+            ApplyReticleColor(reticleColor);
+            UpdatePipScopeLensMaterial(0f);
+            _mg55LastReticleFade = -1f;
+            UpdateMg55FeedCoverReticleFade();
+        }
+
+        private static bool IsMarkedForDeletion(Transform t, Transform stopAt)
+        {
+            Transform cur = t;
+            while (cur != null && cur != stopAt)
+            {
+                if (string.Equals(cur.name, "__DeletingAttachment", System.StringComparison.Ordinal))
+                {
+                    return true;
+                }
+                cur = cur.parent;
+            }
+            return false;
+        }
+
+        private static void DestroyAttachmentNodesByName(Transform root, string targetName)
+        {
+            if (root == null) return;
+            Transform[] all = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                Transform t = all[i];
+                if (t == null || t == root) continue;
+                if (string.Equals(t.name, targetName, System.StringComparison.Ordinal))
+                {
+                    t.gameObject.name = "__DeletingAttachment";
+                    t.gameObject.SetActive(false);
+                    if (Application.isPlaying)
+                    {
+                        Destroy(t.gameObject);
+                    }
+                    else
+                    {
+                        DestroyImmediate(t.gameObject);
+                    }
+                }
+            }
+        }
+
+        private static GameObject AddAttachPart(
+            Transform parent,
+            PrimitiveType primitive,
+            string partName,
+            Vector3 localPos,
+            Vector3 localEuler,
+            Vector3 localScale,
+            Material mat,
+            bool castShadows)
+        {
+            GameObject part = GameObject.CreatePrimitive(primitive);
+            part.name = partName;
+            Collider col = part.GetComponent<Collider>();
+            if (col != null)
+            {
+                col.enabled = false;
+                if (Application.isPlaying) Destroy(col);
+                else DestroyImmediate(col);
+            }
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = localPos;
+            part.transform.localRotation = Quaternion.Euler(localEuler);
+            part.transform.localScale = localScale;
+            Renderer mr = part.GetComponent<Renderer>();
+            if (mr != null)
+            {
+                mr.sharedMaterial = mat;
+                mr.shadowCastingMode = castShadows
+                    ? UnityEngine.Rendering.ShadowCastingMode.On
+                    : UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = castShadows;
+            }
+            return part;
+        }
+
+        private static void ApplyAttachmentsInternal(
+            Transform root,
+            WeaponId weaponId,
+            in WeaponAttachmentConfig config,
+            ReticleColorOption reticleColor,
+            int targetLayer,
+            out Transform muzzleTipOverride,
+            out bool hasCustomOpticSightPoint,
+            out Vector3 customOpticSightLocalPosInReceiver)
+        {
+            muzzleTipOverride = null;
+            hasCustomOpticSightPoint = false;
+            customOpticSightLocalPosInReceiver = Vector3.zero;
+            if (root == null || weaponId == WeaponId.None)
+            {
+                return;
+            }
+
+            EnsureAttachmentMaterials();
+
+            DestroyAttachmentNodesByName(root, CustomOpticContainerName);
+            DestroyAttachmentNodesByName(root, MuzzleAttachContainerName);
+            DestroyAttachmentNodesByName(root, UnderbarrelAttachContainerName);
+
+            bool castShadows = targetLayer != TacOpsLayers.Viewmodel;
+            Transform receiver = FindSocketRecursive(root, "Receiver") ?? FindSocketRecursive(root, "Weapon_Root") ?? root;
+            Transform opticAnchor = FindSocketRecursive(root, "OpticSightAnchor");
+            Transform muzzleSocket = FindSocketRecursive(root, "MuzzleSocket");
+            Transform boltCatch = FindSocketRecursive(root, "BoltCatch");
+            Transform pumpForend = FindSocketRecursive(root, "PumpForend");
+            Transform slide = FindSocketRecursive(root, "Slide");
+
+            bool stripBakedOptic = ShouldStripBakedOptic(weaponId, config.Optic);
+            bool stripBakedLaser = HasBakedStaticRailLaser(weaponId) && config.Underbarrel != UnderbarrelAttachment.TacticalLaser;
+
+            // Synchronize baked FBX mesh islands atomically (rail laser + baked optic housing) so neither
+            // ever overwrites the other and no weapon ever renders two overlapping optics.
+            var rail = receiver.Find("TacticalRail");
+            if (!rail) SyncBakedWeaponMeshes(root, receiver, boltCatch, weaponId, stripBakedLaser, stripBakedOptic);
+
+            // 1. OPTIC ATTACHMENT (single clean optic: reuses sculpted FBX housing when matching, or strips baked
+            //    optic completely and mounts a rail/slide-seated replacement with exact ADS alignment!)
+            BuildOpticAttachment(
+                root,
+                weaponId,
+                config.Optic,
+                stripBakedOptic,
+                receiver,
+                opticAnchor,
+                boltCatch,
+                slide,
+                targetLayer,
+                castShadows,
+                out hasCustomOpticSightPoint,
+                out customOpticSightLocalPosInReceiver);
+
+            // 2. MUZZLE ATTACHMENT (Suppressor cylinder / Multi-port Compensator brake + live muzzle tip)
+            muzzleTipOverride = BuildMuzzleAttachment(weaponId, config.Muzzle, muzzleSocket, targetLayer, castShadows);
+
+            // 3. UNDERBARREL ATTACHMENT (Vertical Foregrip / Tactical Rail Laser module + factory LED sync)
+            BuildUnderbarrelAttachment(root, weaponId, config.Underbarrel, receiver, pumpForend, reticleColor, targetLayer, castShadows);
+        }
+
+        private static bool WeaponHasBakedMicroReflex(WeaponId weaponId)
+        {
+            switch (weaponId)
+            {
+                case WeaponId.M4A1:
+                case WeaponId.MP7:
+                case WeaponId.KR76:
+                case WeaponId.MG55:
+                case WeaponId.Chigurh:
+                case WeaponId.M870:
+                case WeaponId.HC50:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static bool WeaponHasBakedOpticOnReceiverMesh(WeaponId weaponId)
+        {
+            switch (weaponId)
+            {
+                case WeaponId.M4A1:
+                case WeaponId.MP7:
+                case WeaponId.KR76:
+                case WeaponId.Oryx:
+                case WeaponId.SR7:
+                case WeaponId.Chigurh:
+                case WeaponId.M870:
+                case WeaponId.HC50:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static bool ShouldStripBakedOptic(WeaponId weaponId, OpticAttachment optic)
+        {
+            if (optic == OpticAttachment.Default)
+            {
+                return false;
+            }
+
+            if (weaponId == WeaponId.M1911)
+            {
+                return false;
+            }
+
+            // Weapons whose factory FBX model already carries a sculpted Micro Reflex housing reuse that clean
+            // native housing on MicroReflex (with a crisp 2-MOA dot reticle) instead of stacking duplicate cubes.
+            if (optic == OpticAttachment.MicroReflex && WeaponHasBakedMicroReflex(weaponId))
+            {
+                return false;
+            }
+
+            return WeaponHasBakedOpticOnReceiverMesh(weaponId) || weaponId == WeaponId.MG55;
+        }
+
+        private static WeaponOpticMountSpec GetOpticMountSpec(WeaponId weaponId)
+        {
+            // Verified Unity Receiver-space (or BoltCatch-space on MG55, Slide-space on M1911) rail coordinates
+            // measured directly from VM_Rig_*.fbx so every custom optic clamp sits flush on the rail with 0mm gap.
+            switch (weaponId)
+            {
+                case WeaponId.M4A1:
+                    // Rail Y=0.0520, Z[-0.072..0.352]; top rail laser box maxY=0.0725 at Z[0.237..0.336] -> 26mm flip-up irons clear laser box cleanly
+                    return new WeaponOpticMountSpec(false, false, 0.0520f, 0.0860f, 0.0180f, -0.0250f, 0.1850f, 0.0260f);
+                case WeaponId.MP7:
+                    // Rail Y=0.0520, Z[-0.112..0.193]; folded BUIS at [-0.109..-0.087] and [0.173..0.191]
+                    return new WeaponOpticMountSpec(false, false, 0.0520f, 0.0840f, 0.0180f, -0.0620f, 0.1450f, 0.0185f);
+                case WeaponId.KR76:
+                    // Rail Y=0.0508, Z[-0.088..0.118]; front sight tower maxY=0.0590 -> 18.5mm BUIS clears it by 10mm
+                    return new WeaponOpticMountSpec(false, false, 0.0508f, 0.0830f, 0.0180f, -0.0580f, 0.0980f, 0.0185f);
+                case WeaponId.MG55:
+                    // Mounted on hinged BoltCatch (Receiver offset 0, 0.052, 0.144): top-cover rail Y=0.0110, Z[-0.246..-0.022]
+                    return new WeaponOpticMountSpec(true, false, 0.0110f, 0.0410f, -0.1260f, -0.2100f, -0.0450f, 0.0185f);
+                case WeaponId.Oryx:
+                case WeaponId.SR7:
+                    // Rail Y=0.0510, Z[-0.098..0.427]; non-default optics mount centered on mid-receiver rail (Z=+0.018)
+                    return new WeaponOpticMountSpec(false, false, 0.0510f, 0.0840f, 0.0180f, -0.0550f, 0.2400f, 0.0185f);
+                case WeaponId.Chigurh:
+                case WeaponId.M870:
+                    // Rail Y=0.0490, Z[-0.088..0.087]; barrel bead maxY=0.0520 -> 18.5mm BUIS clears cleanly on receiver rail
+                    return new WeaponOpticMountSpec(false, false, 0.0490f, 0.0810f, 0.0150f, -0.0650f, 0.0680f, 0.0185f);
+                case WeaponId.M1911:
+                    // Slide-mounted low-profile micro reflex on Slide (Receiver rest 0, 0.026, 0.066): slide top Y=0.0171
+                    return new WeaponOpticMountSpec(false, true, 0.0171f, 0.0298f, -0.0600f, -0.0900f, 0.0950f, 0.0050f);
+                case WeaponId.HC50:
+                default:
+                    return new WeaponOpticMountSpec(false, false, 0.0512f, 0.0645f, 0.0920f, -0.0360f, 0.2266f, 0.0062f);
+            }
+        }
+
+        private static void MountTacticalOptic(Transform receiver, Transform rail, WeaponId id, OpticAttachment optic,
+            Transform ironAnchor, int layer, out Vector3 sight)
+        {
+            bool pistol = LoadoutSlotRules.IsPistolWeapon(id);
+            bool scope = (id == WeaponId.SR7 || id == WeaponId.Oryx) && optic == OpticAttachment.Default;
+            bool irons = optic == OpticAttachment.IronSights ||
+                (optic == OpticAttachment.Default && (pistol || (id == WeaponId.M870 || id == WeaponId.Chigurh)));
+            var iron = receiver.Find("TacticalIron");
+            if (iron) iron.gameObject.SetActive(irons);
+            if (irons)
+            {
+                sight = ironAnchor.localPosition;
+                return;
+            }
+
+            bool micro = optic == OpticAttachment.MicroReflex || (id == WeaponId.MP7 && optic == OpticAttachment.Default);
+            string name = scope ? "DMCO" : micro ? (pistol ? "MicroRedDot" : "MicroRedDot_Picatinny") : "Holograph";
+            var source = Resources.Load<GameObject>("TacticalFPS/Sights/" + name);
+            var mount = Object.Instantiate(source, receiver, false);
+            mount.name = CustomOpticContainerName;
+            mount.transform.localPosition = rail.localPosition;
+            if (scope)
+            {
+                var lens = mount.transform.Find("SR7_PiP_Lens");
+                sight = mount.transform.localPosition + lens.localPosition;
+            }
+            else
+            {
+                var plane = mount.transform.Find("Reticle");
+                sight = mount.transform.localPosition + plane.localPosition;
+                var style = micro ? CustomReticleStyle.MicroRedDot : id switch
+                {
+                    WeaponId.MG55 => CustomReticleStyle.LmgWideBracket,
+                    WeaponId.KR76 => CustomReticleStyle.PrismChevron,
+                    _ => CustomReticleStyle.HoloCircleDot
+                };
+                var origin = new GameObject("OpticalCenter").transform;
+                origin.SetParent(mount.transform, false);
+                origin.localPosition = plane.localPosition;
+                SpawnCustomReticleQuad(origin, id, style, micro ? .010f : .0142f, 0f);
+            }
+
+            foreach (var renderer in mount.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer.name.StartsWith("CustomOpticReticle_")) continue;
+                // The regular reticle scan treats any renderer named "RedDot" as an emissive quad.
+                if (micro) renderer.name = "ReflexHousing";
+                renderer.shadowCastingMode = layer == TacOpsLayers.Viewmodel ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+            TacOpsLayers.SetLayerRecursively(mount, layer);
+        }
+
+        private static void BuildOpticAttachment(
+            Transform root,
+            WeaponId weaponId,
+            OpticAttachment optic,
+            bool stripBakedOptic,
+            Transform receiver,
+            Transform opticAnchor,
+            Transform boltCatch,
+            Transform slide,
+            int targetLayer,
+            bool castShadows,
+            out bool hasCustomSightPoint,
+            out Vector3 customSightPosInReceiver)
+        {
+            hasCustomSightPoint = false;
+            customSightPosInReceiver = Vector3.zero;
+            var tacticalRail = receiver.Find("TacticalRail");
+            if (tacticalRail)
+            {
+                if (optic != OpticAttachment.Prism172x)
+                {
+                    MountTacticalOptic(receiver, tacticalRail, weaponId, optic, opticAnchor, targetLayer, out customSightPosInReceiver);
+                    hasCustomSightPoint = true;
+                    return;
+                }
+                var irons = receiver.Find("TacticalIron");
+                if (irons) irons.gameObject.SetActive(false);
+            }
+
+            bool useCustomOverride = optic != OpticAttachment.Default;
+            bool defaultHasBespokeReticle = weaponId == WeaponId.M4A1
+                || weaponId == WeaponId.KR76
+                || weaponId == WeaponId.MG55
+                || (weaponId == WeaponId.M870 || weaponId == WeaponId.Chigurh);
+            bool preserveSr7Pip = (weaponId == WeaponId.SR7 || weaponId == WeaponId.Oryx) && !useCustomOverride;
+            bool reuseBakedMicroReflex = useCustomOverride && optic == OpticAttachment.MicroReflex && WeaponHasBakedMicroReflex(weaponId);
+            bool keepFactoryOpticHousing = !stripBakedOptic;
+
+            // Sync factory optic/lens/reticle renderers cleanly — never leave old OpticLens or SR-7 PiP lenses
+            // active underneath a replacement optic!
+            Renderer[] existing = root.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < existing.Length; i++)
+            {
+                Renderer r = existing[i];
+                if (r == null || IsMarkedForDeletion(r.transform, root)) continue;
+                string gName = r.gameObject.name;
+                string mName = r.sharedMaterial != null ? r.sharedMaterial.name : string.Empty;
+
+                bool isPipLens = gName.IndexOf("PiP_Lens", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || mName.IndexOf("PiPLens", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                if (isPipLens)
+                {
+                    r.enabled = preserveSr7Pip;
+                    continue;
+                }
+
+                bool isOpticLens = gName.IndexOf("OpticLens", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || mName.IndexOf("OpticGlass", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                if (isOpticLens)
+                {
+                    r.enabled = keepFactoryOpticHousing;
+                    continue;
+                }
+
+                if (MatchesReticleKeyword(gName) || MatchesReticleKeyword(mName))
+                {
+                    bool enableFactoryReticle = !useCustomOverride && !defaultHasBespokeReticle;
+                    r.enabled = enableFactoryReticle;
+                }
+            }
+
+            // Preserve SR-7 native dual-render PiP scope untouched on Default
+            if (preserveSr7Pip)
+            {
+                return;
+            }
+
+            // Default pistols/MP7 keep their clean factory sights without spawning extra geometry
+            if (!useCustomOverride && !defaultHasBespokeReticle)
+            {
+                return;
+            }
+
+            // Pistols with real factory Tritium Iron Sights:
+            // - M1911 already has native Tritium irons (zero fake cubes!).
+            // - HC50 has its baked Micro Reflex stripped above, exposing its real native TritiumSights_Front/Rear!
+            if (useCustomOverride && optic == OpticAttachment.IronSights && LoadoutSlotRules.IsPistolWeapon(weaponId))
+            {
+                if (weaponId == WeaponId.HC50)
+                {
+                    hasCustomSightPoint = true;
+                    customSightPosInReceiver = new Vector3(0f, 0.0574f, 0.0920f);
+                }
+                return;
+            }
+
+            WeaponOpticMountSpec spec = GetOpticMountSpec(weaponId);
+
+            // CASE A: Reusing the weapon's clean sculpted native FBX optic housing (Default bespoke reticles on
+            // M4A1/KR76/MG55/M870, or MicroReflex on any weapon with a native FBX Micro Reflex).
+            // Never spawn overlapping procedural cube shroud bars on top of the baked FBX housing!
+            if (!useCustomOverride || reuseBakedMicroReflex)
+            {
+                if (opticAnchor == null)
+                {
+                    return;
+                }
+
+                Transform reticleParent = opticAnchor;
+                Vector3 reticleLocalPos = Vector3.zero;
+                Quaternion reticleLocalRot = Quaternion.identity;
+
+                if (weaponId == WeaponId.MG55 && boltCatch != null)
+                {
+                    reticleParent = boltCatch;
+                    if (Quaternion.Angle(Quaternion.identity, boltCatch.localRotation) < 1.5f)
+                    {
+                        reticleLocalPos = boltCatch.InverseTransformPoint(opticAnchor.position);
+                        reticleLocalRot = Quaternion.Inverse(boltCatch.rotation) * opticAnchor.rotation;
+                    }
+                    else
+                    {
+                        reticleLocalPos = new Vector3(0f, 0.0380f, -0.1260f);
+                        reticleLocalRot = Quaternion.identity;
+                    }
+                }
+
+                CustomReticleStyle reticleStyle;
+                float quadSize;
+                if (reuseBakedMicroReflex)
+                {
+                    reticleStyle = CustomReticleStyle.MicroRedDot;
+                    quadSize = weaponId == WeaponId.HC50 ? 0.0135f : 0.0155f;
+                }
+                else if (weaponId == WeaponId.M4A1)
+                {
+                    reticleStyle = CustomReticleStyle.HoloCircleDot;
+                    quadSize = 0.0176f;
+                }
+                else if (weaponId == WeaponId.KR76)
+                {
+                    reticleStyle = CustomReticleStyle.PrismChevron;
+                    quadSize = 0.0170f;
+                }
+                else if (weaponId == WeaponId.MG55)
+                {
+                    reticleStyle = CustomReticleStyle.LmgWideBracket;
+                    quadSize = 0.0178f;
+                }
+                else // M870
+                {
+                    reticleStyle = CustomReticleStyle.GhostRing;
+                    quadSize = 0.0185f;
+                }
+
+                GameObject identityRoot = new GameObject(CustomOpticContainerName);
+                identityRoot.transform.SetParent(reticleParent, false);
+                identityRoot.transform.localPosition = reticleLocalPos;
+                identityRoot.transform.localRotation = reticleLocalRot;
+
+                SpawnCustomReticleQuad(identityRoot.transform, weaponId, reticleStyle, quadSize, 0f);
+                TacOpsLayers.SetLayerRecursively(identityRoot, targetLayer);
+                return;
+            }
+
+            // CASE B: Complete standalone replacement optic (baked FBX optic has been stripped cleanly on all
+            // optic-bearing weapons, or mounting a low-profile slide micro reflex onto M1911).
+            Transform mountParent = receiver;
+            if (spec.MountOnBoltCatch && boltCatch != null)
+            {
+                mountParent = boltCatch;
+            }
+            else if (spec.MountOnSlide && slide != null)
+            {
+                mountParent = slide;
+            }
+
+            if (mountParent == null)
+            {
+                return;
+            }
+
+            Vector3 containerLocalPos;
+            float yRailLocal;
+            if (optic == OpticAttachment.IronSights)
+            {
+                float ironSightY = spec.RailTopY + spec.IronHeightAboveRail;
+                containerLocalPos = new Vector3(0f, ironSightY, spec.IronRearZ);
+                yRailLocal = -spec.IronHeightAboveRail;
+
+                Vector3 sightInParent = new Vector3(0f, ironSightY, spec.IronRearZ + 0.040f);
+                hasCustomSightPoint = true;
+                customSightPosInReceiver = spec.MountOnBoltCatch
+                    ? (Mg55BoltCatchRestInReceiver + sightInParent)
+                    : sightInParent;
+            }
+            else
+            {
+                containerLocalPos = new Vector3(0f, spec.CustomOpticCenterY, spec.CustomOpticCenterZ);
+                yRailLocal = spec.RailTopY - spec.CustomOpticCenterY;
+
+                hasCustomSightPoint = true;
+                if (spec.MountOnBoltCatch)
+                {
+                    customSightPosInReceiver = Mg55BoltCatchRestInReceiver + containerLocalPos;
+                }
+                else if (spec.MountOnSlide)
+                {
+                    customSightPosInReceiver = M1911SlideRestInReceiver + containerLocalPos;
+                }
+                else
+                {
+                    customSightPosInReceiver = containerLocalPos;
+                }
+            }
+
+            GameObject customRoot = new GameObject(CustomOpticContainerName);
+            customRoot.transform.SetParent(mountParent, false);
+            customRoot.transform.localPosition = containerLocalPos;
+            customRoot.transform.localRotation = Quaternion.identity;
+
+            bool isPistol = LoadoutSlotRules.IsPistolWeapon(weaponId);
+            float scaleMult = isPistol ? 0.78f : 1.0f;
+
+            void AddBar(string name, Vector3 pos, Vector3 scale, Vector3 euler, Material mat = null)
+            {
+                AddAttachPart(
+                    customRoot.transform,
+                    PrimitiveType.Cube,
+                    name,
+                    pos,
+                    euler,
+                    scale,
+                    mat ?? s_opticHousingMat,
+                    castShadows);
+            }
+
+            bool spawnReticle = true;
+            CustomReticleStyle customReticleStyle = CustomReticleStyle.HoloCircleDot;
+            float customQuadSize = 0.020f * scaleMult;
+            float reticleLocalZ = -0.0005f;
+
+            switch (optic)
+            {
+                case OpticAttachment.IronSights:
+                {
+                    spawnReticle = false;
+                    float clampY = yRailLocal + 0.0028f;
+                    float bridgeTopRear = -0.0034f;
+                    float bridgeBot = yRailLocal + 0.0052f;
+                    float rearBridgeH = Mathf.Max(0.003f, bridgeTopRear - bridgeBot);
+
+                    // Rear flip-up aperture seated flush on the Picatinny rail
+                    AddBar("Iron_RearClamp",  new Vector3(0f,       clampY, 0f), new Vector3(0.024f, 0.0064f, 0.020f), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Iron_RearBridge", new Vector3(0f,       bridgeBot + rearBridgeH * 0.5f, 0f), new Vector3(0.019f, rearBridgeH, 0.0085f), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Iron_RearL",      new Vector3(-0.0068f, 0.0008f, 0f), new Vector3(0.0048f, 0.0096f, 0.0065f), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Iron_RearR",      new Vector3( 0.0068f, 0.0008f, 0f), new Vector3(0.0048f, 0.0096f, 0.0065f), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Iron_TritiumL",   new Vector3(-0.0062f, 0.0000f, -0.0036f), new Vector3(0.0020f, 0.0020f, 0.0012f), Vector3.zero, s_attachmentTritiumMat);
+                    AddBar("Iron_TritiumR",   new Vector3( 0.0062f, 0.0000f, -0.0036f), new Vector3(0.0020f, 0.0020f, 0.0012f), Vector3.zero, s_attachmentTritiumMat);
+
+                    // Front flip-up post seated flush on the forward Picatinny rail
+                    float frontDz = Mathf.Max(0.060f, spec.IronFrontZ - spec.IronRearZ);
+                    float bridgeTopFront = -0.0044f;
+                    float frontBridgeH = Mathf.Max(0.003f, bridgeTopFront - bridgeBot);
+                    AddBar("Iron_FrontClamp",  new Vector3(0f,       clampY, frontDz), new Vector3(0.022f, 0.0064f, 0.016f), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Iron_FrontBridge", new Vector3(0f,       bridgeBot + frontBridgeH * 0.5f, frontDz), new Vector3(0.016f, frontBridgeH, 0.0075f), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Iron_FrontWingL",  new Vector3(-0.0066f, 0.0004f, frontDz), new Vector3(0.0024f, 0.0108f, 0.0060f), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Iron_FrontWingR",  new Vector3( 0.0066f, 0.0004f, frontDz), new Vector3(0.0024f, 0.0108f, 0.0060f), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Iron_FrontPost",   new Vector3(0f,      -0.0018f, frontDz), new Vector3(0.0026f, 0.0064f, 0.0050f), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Iron_FrontDot",    new Vector3(0f,       0.0000f, frontDz - 0.0028f), new Vector3(0.0022f, 0.0022f, 0.0012f), Vector3.zero, s_attachmentTritiumMat);
+                    break;
+                }
+
+                case OpticAttachment.MicroReflex:
+                {
+                    if (!isPistol)
+                    {
+                        // Solid Picatinny rail clamp + skeletonized dual-post riser (SR-7 standalone Micro Reflex)
+                        float clampY = yRailLocal + 0.0028f;
+                        float riserBot = yRailLocal + 0.0054f;
+                        float riserTop = -0.0154f;
+                        float riserH = Mathf.Max(0.0025f, riserTop - riserBot);
+                        AddBar("Reflex_RailClamp", new Vector3(0f, clampY, 0.001f), new Vector3(0.024f, 0.0064f, 0.038f), Vector3.zero, s_attachmentDarkSteelMat);
+                        AddBar("Reflex_ClampBoltF", new Vector3(-0.0128f, clampY, 0.012f), new Vector3(0.0030f, 0.0038f, 0.0042f), Vector3.zero, s_attachmentAccentMat);
+                        AddBar("Reflex_ClampBoltR", new Vector3(-0.0128f, clampY, -0.010f), new Vector3(0.0030f, 0.0038f, 0.0042f), Vector3.zero, s_attachmentAccentMat);
+                        AddBar("Reflex_RiserF",    new Vector3(0f, riserBot + riserH * 0.5f,  0.010f), new Vector3(0.019f, riserH, 0.0095f), Vector3.zero, s_attachmentDarkSteelMat);
+                        AddBar("Reflex_RiserR",    new Vector3(0f, riserBot + riserH * 0.5f, -0.010f), new Vector3(0.019f, riserH, 0.0095f), Vector3.zero, s_attachmentDarkSteelMat);
+                    }
+
+                    // Ultra-slim open reflex frame with chamfered thin bezel and anti-reflective coated lens
+                    float baseY = isPistol ? -0.0138f * scaleMult : -0.0135f;
+                    float baseH = isPistol ? 0.0062f * scaleMult : 0.0055f;
+                    AddBar("Reflex_Base",   new Vector3(0f, baseY, 0f), new Vector3(0.026f * scaleMult, baseH, 0.032f * scaleMult), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Reflex_Top",    new Vector3(0f,       0.0125f, 0.003f) * scaleMult, new Vector3(0.022f, 0.0020f, 0.008f) * scaleMult, Vector3.zero);
+                    AddBar("Reflex_Left",   new Vector3(-0.0120f, 0.000f,  0.003f) * scaleMult, new Vector3(0.0020f, 0.023f, 0.008f) * scaleMult, Vector3.zero);
+                    AddBar("Reflex_Right",  new Vector3( 0.0120f, 0.000f,  0.003f) * scaleMult, new Vector3(0.0020f, 0.023f, 0.008f) * scaleMult, Vector3.zero);
+                    AddBar("Reflex_DiagTL", new Vector3(-0.0096f, 0.0102f, 0.003f) * scaleMult, new Vector3(0.0065f, 0.0018f, 0.008f) * scaleMult, new Vector3(0f, 0f, 45f));
+                    AddBar("Reflex_DiagTR", new Vector3( 0.0096f, 0.0102f, 0.003f) * scaleMult, new Vector3(0.0065f, 0.0018f, 0.008f) * scaleMult, new Vector3(0f, 0f, -45f));
+                    AddAttachPart(customRoot.transform, PrimitiveType.Quad, "Reflex_Glass", new Vector3(0f, 0f, 0.003f) * scaleMult, Vector3.zero, new Vector3(0.021f, 0.021f, 1f) * scaleMult, s_attachmentLensGlassMat, false);
+                    customReticleStyle = CustomReticleStyle.MicroRedDot;
+                    customQuadSize = isPistol ? 0.0130f : 0.0160f;
+                    break;
+                }
+
+                case OpticAttachment.TacticalHolo:
+                {
+                    // Rail-seated QD clamp + lower-1/3 riser bridging flush down to the Picatinny rail
+                    float clampY = yRailLocal + 0.0032f;
+                    float riserBot = yRailLocal + 0.0062f;
+                    float riserTop = -0.0178f;
+                    float riserH = Mathf.Max(0.0025f, riserTop - riserBot);
+                    AddBar("Holo_RailClamp", new Vector3(0f, clampY, 0.005f), new Vector3(0.025f, 0.0072f, 0.056f), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Holo_QdLever",   new Vector3(-0.0138f, clampY, 0.005f), new Vector3(0.0032f, 0.0052f, 0.022f), Vector3.zero, s_attachmentAccentMat);
+                    AddBar("Holo_Riser",     new Vector3(0f, riserBot + riserH * 0.5f, 0.005f), new Vector3(0.022f, riserH, 0.050f), Vector3.zero, s_attachmentDarkSteelMat);
+
+                    // Armored box-shroud holographic window with front battery module
+                    AddBar("Holo_Base",      new Vector3(0f,      -0.0155f, 0.006f), new Vector3(0.034f, 0.0065f, 0.056f), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Holo_Battery",   new Vector3(0f,      -0.0080f, 0.024f), new Vector3(0.028f, 0.012f,  0.022f), Vector3.zero, s_attachmentPolymerMat);
+                    AddBar("Holo_Top",       new Vector3(0f,       0.0160f,-0.002f), new Vector3(0.035f, 0.0028f, 0.030f), Vector3.zero);
+                    AddBar("Holo_Left",      new Vector3(-0.0165f, 0.0005f,-0.002f), new Vector3(0.0028f, 0.031f, 0.030f), Vector3.zero);
+                    AddBar("Holo_Right",     new Vector3( 0.0165f, 0.0005f,-0.002f), new Vector3(0.0028f, 0.031f, 0.030f), Vector3.zero);
+                    AddBar("Holo_SideCap",   new Vector3( 0.0185f,-0.0085f, 0.014f), new Vector3(0.0040f, 0.008f, 0.012f), Vector3.zero, s_attachmentAccentMat);
+                    AddAttachPart(customRoot.transform, PrimitiveType.Quad, "Holo_Glass", new Vector3(0f, 0f, 0.001f), Vector3.zero, new Vector3(0.028f, 0.026f, 1f), s_attachmentLensGlassMat, false);
+                    customReticleStyle = CustomReticleStyle.HoloCircleDot;
+                    customQuadSize = 0.020f;
+                    break;
+                }
+
+                case OpticAttachment.Prism172x:
+                {
+                    // Rail-seated combat clamp + cross-bolts + solid riser pillar down to Picatinny rail
+                    float clampY = yRailLocal + 0.0032f;
+                    float riserBot = yRailLocal + 0.0062f;
+                    float riserTop = -0.0188f;
+                    float riserH = Mathf.Max(0.0025f, riserTop - riserBot);
+                    AddBar("Prism_RailClamp", new Vector3(0f, clampY, 0.002f), new Vector3(0.025f, 0.0072f, 0.054f), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Prism_BoltF",     new Vector3(-0.0135f, clampY,  0.018f), new Vector3(0.0032f, 0.0042f, 0.0048f), Vector3.zero, s_attachmentAccentMat);
+                    AddBar("Prism_BoltR",     new Vector3(-0.0135f, clampY, -0.014f), new Vector3(0.0032f, 0.0042f, 0.0048f), Vector3.zero, s_attachmentAccentMat);
+                    AddBar("Prism_Riser",     new Vector3(0f, riserBot + riserH * 0.5f, 0.002f), new Vector3(0.020f, riserH, 0.044f), Vector3.zero, s_attachmentDarkSteelMat);
+
+                    // Compact 1.72x octagonal prism combat optic with elevation/windage turrets
+                    AddBar("Prism_Mount",    new Vector3(0f,      -0.0160f, 0.002f), new Vector3(0.026f, 0.0080f, 0.052f), Vector3.zero, s_attachmentDarkSteelMat);
+                    AddBar("Prism_Top",      new Vector3(0f,       0.0155f, 0.000f), new Vector3(0.022f, 0.0028f, 0.058f), Vector3.zero);
+                    AddBar("Prism_Bottom",   new Vector3(0f,      -0.0145f, 0.000f), new Vector3(0.022f, 0.0028f, 0.058f), Vector3.zero);
+                    AddBar("Prism_Left",     new Vector3(-0.0155f, 0.0005f, 0.000f), new Vector3(0.0028f, 0.022f, 0.058f), Vector3.zero);
+                    AddBar("Prism_Right",    new Vector3( 0.0155f, 0.0005f, 0.000f), new Vector3(0.0028f, 0.022f, 0.058f), Vector3.zero);
+                    AddBar("Prism_DiagTL",   new Vector3(-0.0118f, 0.0118f, 0.000f), new Vector3(0.0115f, 0.0026f, 0.058f), new Vector3(0f, 0f, 45f));
+                    AddBar("Prism_DiagTR",   new Vector3( 0.0118f, 0.0118f, 0.000f), new Vector3(0.0115f, 0.0026f, 0.058f), new Vector3(0f, 0f, -45f));
+                    AddBar("Prism_DiagBL",   new Vector3(-0.0118f,-0.0110f, 0.000f), new Vector3(0.0115f, 0.0026f, 0.058f), new Vector3(0f, 0f, -45f));
+                    AddBar("Prism_DiagBR",   new Vector3( 0.0118f,-0.0110f, 0.000f), new Vector3(0.0115f, 0.0026f, 0.058f), new Vector3(0f, 0f, 45f));
+                    AddAttachPart(customRoot.transform, PrimitiveType.Cylinder, "Prism_TurretTop", new Vector3(0f, 0.020f, 0.006f), Vector3.zero, new Vector3(0.010f, 0.0045f, 0.010f), s_attachmentAccentMat, castShadows);
+                    AddAttachPart(customRoot.transform, PrimitiveType.Cylinder, "Prism_TurretSide", new Vector3(0.020f, 0.001f, 0.006f), new Vector3(0f, 0f, 90f), new Vector3(0.010f, 0.0045f, 0.010f), s_attachmentAccentMat, castShadows);
+                    AddAttachPart(customRoot.transform, PrimitiveType.Quad, "Prism_Glass", new Vector3(0f, 0f, 0.002f), Vector3.zero, new Vector3(0.025f, 0.025f, 1f), s_attachmentLensGlassMat, false);
+                    customReticleStyle = CustomReticleStyle.PrismChevron;
+                    customQuadSize = 0.0185f;
+                    break;
+                }
+            }
+
+            if (spawnReticle)
+            {
+                SpawnCustomReticleQuad(customRoot.transform, weaponId, customReticleStyle, customQuadSize, reticleLocalZ);
+            }
+
+            TacOpsLayers.SetLayerRecursively(customRoot, targetLayer);
+        }
+
+        private static void SpawnCustomReticleQuad(
+            Transform parent,
+            WeaponId weaponId,
+            CustomReticleStyle reticleStyle,
+            float quadSize,
+            float localZ)
+        {
+            GameObject reticleQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            reticleQuad.name = $"CustomOpticReticle_{weaponId}_{reticleStyle}";
+            Collider rc = reticleQuad.GetComponent<Collider>();
+            if (rc != null)
+            {
+                rc.enabled = false;
+                if (Application.isPlaying) Destroy(rc);
+                else DestroyImmediate(rc);
+            }
+            reticleQuad.transform.SetParent(parent, false);
+            reticleQuad.transform.localPosition = new Vector3(0f, 0f, localZ);
+            reticleQuad.transform.localRotation = Quaternion.identity;
+            reticleQuad.transform.localScale = new Vector3(quadSize, quadSize, 1f);
+
+            Renderer quadRenderer = reticleQuad.GetComponent<Renderer>();
+            quadRenderer.sharedMaterial = GetOrCreateCustomReticleMaterial(reticleStyle);
+            quadRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            quadRenderer.receiveShadows = false;
+        }
+
+        private static Transform BuildMuzzleAttachment(
+            WeaponId weaponId,
+            MuzzleAttachment muzzle,
+            Transform muzzleSocket,
+            int targetLayer,
+            bool castShadows)
+        {
+            if (weaponId == WeaponId.Chigurh || muzzle == MuzzleAttachment.Standard || muzzleSocket == null)
+            {
+                return null;
+            }
+
+            GameObject container = new GameObject(MuzzleAttachContainerName);
+            container.transform.SetParent(muzzleSocket, false);
+            container.transform.localPosition = Vector3.zero;
+            container.transform.localRotation = Quaternion.identity;
+
+            bool isPistol = LoadoutSlotRules.IsPistolWeapon(weaponId);
+            bool isCompact = isPistol || weaponId == WeaponId.MP7;
+            bool isShotgun = (weaponId == WeaponId.M870 || weaponId == WeaponId.Chigurh);
+
+            float tipZ;
+            if (muzzle == MuzzleAttachment.Suppressor)
+            {
+                float tubeLen = isCompact ? 0.118f : (isShotgun ? 0.165f : 0.152f);
+                float tubeDiam = isPistol ? 0.028f : (isShotgun ? 0.040f : 0.035f);
+
+                // Quick-detach locking collar
+                AddAttachPart(container.transform, PrimitiveType.Cylinder, "Supp_Collar",
+                    new Vector3(0f, 0f, 0.009f), new Vector3(90f, 0f, 0f),
+                    new Vector3(tubeDiam * 1.08f, 0.011f, tubeDiam * 1.08f), s_attachmentAccentMat, castShadows);
+
+                // Main cylindrical baffled suppressor body
+                AddAttachPart(container.transform, PrimitiveType.Cylinder, "Supp_Body",
+                    new Vector3(0f, 0f, tubeLen * 0.5f + 0.006f), new Vector3(90f, 0f, 0f),
+                    new Vector3(tubeDiam, tubeLen * 0.5f, tubeDiam), s_attachmentDarkSteelMat, castShadows);
+
+                // Machined heat-dissipation rings
+                for (int r = 0; r < 3; r++)
+                {
+                    float zPos = Mathf.Lerp(0.032f, tubeLen - 0.024f, r / 2f);
+                    AddAttachPart(container.transform, PrimitiveType.Cylinder, $"Supp_Ring_{r}",
+                        new Vector3(0f, 0f, zPos), new Vector3(90f, 0f, 0f),
+                        new Vector3(tubeDiam * 1.05f, 0.0038f, tubeDiam * 1.05f), s_opticHousingMat, castShadows);
+                }
+
+                // Recessed dark bore cap
+                AddAttachPart(container.transform, PrimitiveType.Cylinder, "Supp_EndCap",
+                    new Vector3(0f, 0f, tubeLen + 0.006f), new Vector3(90f, 0f, 0f),
+                    new Vector3(tubeDiam * 0.92f, 0.004f, tubeDiam * 0.92f), s_attachmentAccentMat, castShadows);
+                AddAttachPart(container.transform, PrimitiveType.Cylinder, "Supp_Bore",
+                    new Vector3(0f, 0f, tubeLen + 0.009f), new Vector3(90f, 0f, 0f),
+                    new Vector3(tubeDiam * 0.38f, 0.002f, tubeDiam * 0.38f), s_attachmentPolymerMat, false);
+
+                tipZ = tubeLen + 0.014f;
+            }
+            else // MuzzleAttachment.Compensator
+            {
+                float brakeLen = isPistol ? 0.044f : (isShotgun ? 0.068f : 0.058f);
+                float brakeW = isPistol ? 0.023f : (isShotgun ? 0.034f : 0.029f);
+                float brakeH = isPistol ? 0.021f : (isShotgun ? 0.028f : 0.024f);
+
+                // Thread nut collar
+                AddAttachPart(container.transform, PrimitiveType.Cylinder, "Comp_Nut",
+                    new Vector3(0f, 0f, 0.006f), new Vector3(90f, 0f, 0f),
+                    new Vector3(brakeH * 0.95f, 0.007f, brakeH * 0.95f), s_attachmentAccentMat, castShadows);
+
+                // Dual-chamber aggressive tactical brake spine & baffle ribs
+                AddAttachPart(container.transform, PrimitiveType.Cube, "Comp_SpineTop",
+                    new Vector3(0f, brakeH * 0.34f, brakeLen * 0.5f + 0.004f), Vector3.zero,
+                    new Vector3(brakeW * 0.72f, brakeH * 0.32f, brakeLen), s_attachmentDarkSteelMat, castShadows);
+                AddAttachPart(container.transform, PrimitiveType.Cube, "Comp_SpineBot",
+                    new Vector3(0f, -brakeH * 0.34f, brakeLen * 0.5f + 0.004f), Vector3.zero,
+                    new Vector3(brakeW * 0.88f, brakeH * 0.32f, brakeLen), s_attachmentDarkSteelMat, castShadows);
+                AddAttachPart(container.transform, PrimitiveType.Cube, "Comp_Core",
+                    new Vector3(0f, 0f, brakeLen * 0.5f + 0.004f), Vector3.zero,
+                    new Vector3(brakeW * 0.42f, brakeH * 0.52f, brakeLen * 0.94f), s_opticHousingMat, castShadows);
+
+                // Three angular gas-deflecting baffle walls
+                for (int b = 0; b < 3; b++)
+                {
+                    float bz = Mathf.Lerp(0.016f, brakeLen + 0.001f, b / 2f);
+                    AddAttachPart(container.transform, PrimitiveType.Cube, $"Comp_Baffle_{b}",
+                        new Vector3(0f, 0f, bz), Vector3.zero,
+                        new Vector3(brakeW, brakeH * 0.96f, 0.0055f), s_attachmentAccentMat, castShadows);
+                }
+
+                tipZ = brakeLen + 0.008f;
+            }
+
+            GameObject tip = new GameObject(MuzzleTipChildName);
+            tip.transform.SetParent(container.transform, false);
+            tip.transform.localPosition = new Vector3(0f, 0f, tipZ);
+            tip.transform.localRotation = Quaternion.identity;
+
+            TacOpsLayers.SetLayerRecursively(container, targetLayer);
+            return tip.transform;
+        }
+
+        private static void BuildUnderbarrelAttachment(
+            Transform root,
+            WeaponId weaponId,
+            UnderbarrelAttachment underbarrel,
+            Transform receiver,
+            Transform pumpForend,
+            ReticleColorOption reticleColor,
+            int targetLayer,
+            bool castShadows)
+        {
+            if (receiver == null)
+            {
+                return;
+            }
+
+            // Toggle factory laser status LED & baked static rail laser box visibility to match Underbarrel selection
+            bool laserEquipped = underbarrel == UnderbarrelAttachment.TacticalLaser;
+            Renderer[] allRenderers = root.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < allRenderers.Length; i++)
+            {
+                Renderer r = allRenderers[i];
+                if (r == null || IsMarkedForDeletion(r.transform, root)) continue;
+                string gName = r.gameObject.name;
+                if (gName.IndexOf("PeqLed", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || gName.IndexOf("RailLaserBox", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    r.enabled = laserEquipped;
+                }
+            }
+
+            var laser = receiver.Find("TacticalLaser");
+            bool hasBakedRailLaser = !laser && HasBakedStaticRailLaser(weaponId);
+
+            if (underbarrel == UnderbarrelAttachment.None)
+            {
+                return;
+            }
+
+            // Long guns with a detailed baked rail laser box already display it natively when TacticalLaser is active;
+            // skip spawning an overlapping duplicate cube unless the weapon lacks a baked rail laser (pistols).
+            if (underbarrel == UnderbarrelAttachment.TacticalLaser && hasBakedRailLaser)
+            {
+                return;
+            }
+
+            bool isPistol = LoadoutSlotRules.IsPistolWeapon(weaponId);
+            Transform parent = (underbarrel == UnderbarrelAttachment.VerticalGrip && (weaponId == WeaponId.M870 || weaponId == WeaponId.Chigurh) && pumpForend != null)
+                ? pumpForend
+                : receiver;
+
+            GameObject container = new GameObject(UnderbarrelAttachContainerName);
+            container.transform.SetParent(parent, false);
+            container.transform.localRotation = Quaternion.identity;
+
+            if (underbarrel == UnderbarrelAttachment.VerticalGrip)
+            {
+                var grip = receiver.Find("TacticalGrip");
+                Vector3 gripAnchor = grip ? grip.localPosition : GetVerticalGripLocalPosition(weaponId, parent == pumpForend);
+                container.transform.localPosition = gripAnchor;
+
+                if (isPistol)
+                {
+                    // Sleek low-profile under-rail frame stabilizer & angled finger-rest for pistols
+                    AddAttachPart(container.transform, PrimitiveType.Cube, "PistolStab_Clamp",
+                        new Vector3(0f, 0.003f, 0f), Vector3.zero,
+                        new Vector3(0.025f, 0.011f, 0.052f), s_attachmentDarkSteelMat, castShadows);
+                    AddAttachPart(container.transform, PrimitiveType.Cube, "PistolStab_Rest",
+                        new Vector3(0f, -0.008f, -0.008f), new Vector3(16f, 0f, 0f),
+                        new Vector3(0.022f, 0.014f, 0.036f), s_attachmentPolymerMat, castShadows);
+                }
+                else
+                {
+                    float gripLen = weaponId == WeaponId.MP7 ? 0.072f : 0.094f;
+                    // Picatinny rail clamp block
+                    AddAttachPart(container.transform, PrimitiveType.Cube, "VFG_Clamp",
+                        new Vector3(0f, 0.004f, 0f), Vector3.zero,
+                        new Vector3(0.028f, 0.014f, 0.046f), s_attachmentDarkSteelMat, castShadows);
+                    // Locking cross-bolt accent
+                    AddAttachPart(container.transform, PrimitiveType.Cylinder, "VFG_Bolt",
+                        new Vector3(0f, 0.004f, 0f), new Vector3(0f, 0f, 90f),
+                        new Vector3(0.008f, 0.0165f, 0.008f), s_attachmentAccentMat, castShadows);
+                    // Ergonomic polymer shaft
+                    AddAttachPart(container.transform, PrimitiveType.Cylinder, "VFG_Shaft",
+                        new Vector3(0f, -gripLen * 0.5f, 0f), Vector3.zero,
+                        new Vector3(0.025f, gripLen * 0.5f, 0.025f), s_attachmentPolymerMat, castShadows);
+                    // Textured grip bands
+                    for (int g = 0; g < 3; g++)
+                    {
+                        float gy = Mathf.Lerp(-0.018f, -gripLen + 0.016f, g / 2f);
+                        AddAttachPart(container.transform, PrimitiveType.Cylinder, $"VFG_Rib_{g}",
+                            new Vector3(0f, gy, 0f), Vector3.zero,
+                            new Vector3(0.0268f, 0.0042f, 0.0268f), s_opticHousingMat, castShadows);
+                    }
+                    // Flared bottom battery cap
+                    AddAttachPart(container.transform, PrimitiveType.Cylinder, "VFG_Cap",
+                        new Vector3(0f, -gripLen - 0.003f, 0f), Vector3.zero,
+                        new Vector3(0.0275f, 0.0055f, 0.0275f), s_attachmentDarkSteelMat, castShadows);
+                }
+            }
+            else if (underbarrel == UnderbarrelAttachment.TacticalLaser)
+            {
+                Vector3 laserPos = laser ? laser.localPosition + new Vector3(0f, -.009f, 0f) : GetLaserModuleLocalPosition(weaponId);
+                container.transform.localPosition = laserPos;
+                float s = isPistol ? 0.80f : 1.0f;
+
+                // Compact rail-mounted tactical aiming laser housing
+                AddAttachPart(container.transform, PrimitiveType.Cube, "LaserMod_Body",
+                    Vector3.zero, Vector3.zero,
+                    new Vector3(0.028f * s, 0.020f * s, 0.068f * s), s_attachmentDarkSteelMat, castShadows);
+                AddAttachPart(container.transform, PrimitiveType.Cylinder, "LaserMod_Turret",
+                    new Vector3(0f, 0.0115f * s, -0.004f * s), Vector3.zero,
+                    new Vector3(0.010f * s, 0.0035f * s, 0.010f * s), s_attachmentAccentMat, castShadows);
+                AddAttachPart(container.transform, PrimitiveType.Cylinder, "LaserMod_EmitterBezel",
+                    new Vector3(0.005f * s, 0f, 0.036f * s), new Vector3(90f, 0f, 0f),
+                    new Vector3(0.010f * s, 0.0045f * s, 0.010f * s), s_attachmentAccentMat, castShadows);
+
+                // Rear status LED indicator tinted to reticle color
+                GameObject led = AddAttachPart(container.transform, PrimitiveType.Cube, "LaserMod_StatusLed",
+                    new Vector3(0f, 0.003f * s, -0.0345f * s), Vector3.zero,
+                    new Vector3(0.005f * s, 0.004f * s, 0.002f * s), s_attachmentTritiumMat, false);
+                Renderer ledRenderer = led.GetComponent<Renderer>();
+                if (ledRenderer != null)
+                {
+                    MaterialPropertyBlock ledMpb = new MaterialPropertyBlock();
+                    Color ledColor = TacOpsPalette.GetReticleColor(reticleColor) * 2.8f;
+                    ledColor.a = 1f;
+                    ledMpb.SetColor(BaseColorId, ledColor);
+                    ledMpb.SetColor(EmissionColorId, ledColor);
+                    ledRenderer.SetPropertyBlock(ledMpb);
+                }
+            }
+
+            TacOpsLayers.SetLayerRecursively(container, targetLayer);
+        }
+
+        private static bool HasBakedStaticRailLaser(WeaponId weaponId)
+        {
+            switch (weaponId)
+            {
+                case WeaponId.M4A1:
+                case WeaponId.MP7:
+                case WeaponId.KR76:
+                case WeaponId.MG55:
+                case WeaponId.Oryx:
+                case WeaponId.SR7:
+                case WeaponId.Chigurh:
+                case WeaponId.M870:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static bool IsBakedRailLaserIsland(
+            WeaponId weaponId,
+            float minX, float maxX,
+            float minY, float maxY,
+            float minZ, float maxZ)
+        {
+            // Verified Receiver-space bounding boxes separating ONLY the static rail laser module islands
+            // while keeping 100% of underlying Picatinny rail teeth, handguard, barrel, and iron sights intact.
+            switch (weaponId)
+            {
+                case WeaponId.M4A1:
+                    return minZ >= 0.238f && maxZ <= 0.345f && maxY > 0.0525f && minX >= -0.036f && maxX <= 0.036f;
+                case WeaponId.MP7:
+                    return minZ >= 0.112f && maxZ <= 0.200f && maxX > 0.0268f && minY >= 0.000f && maxY <= 0.030f;
+                case WeaponId.KR76:
+                    return minZ >= 0.238f && maxZ <= 0.312f && minX >= 0.0216f && minY >= 0.000f && maxY <= 0.030f;
+                case WeaponId.MG55:
+                    return minZ >= 0.298f && maxZ <= 0.354f && maxX <= -0.0305f && minY >= 0.000f && maxY <= 0.032f;
+                case WeaponId.Oryx:
+                case WeaponId.SR7:
+                    return minZ >= 0.335f && maxZ <= 0.410f && minX >= 0.0232f && minY >= 0.005f && maxY <= 0.034f;
+                case WeaponId.Chigurh:
+                case WeaponId.M870:
+                    return minZ >= 0.316f && maxZ <= 0.370f && minX < -0.0205f && maxX <= -0.0180f && minY >= -0.004f && maxY <= 0.030f;
+                default:
+                    return false;
+            }
+        }
+
+        private static bool IsBakedOpticIsland(
+            WeaponId weaponId,
+            bool isTopCoverMesh,
+            float minX, float maxX,
+            float minY, float maxY,
+            float minZ, float maxZ)
+        {
+            // Verified parent-bone-space bounding boxes separating ONLY the baked factory optic housing,
+            // riser, mount clamp, and cross-bolts while keeping 100% of Picatinny rail teeth, folded BUIS,
+            // front iron sights, barrel shroud, and baked rail laser modules completely intact.
+            if (isTopCoverMesh)
+            {
+                if (weaponId == WeaponId.MG55)
+                {
+                    // MG55_TopCover_Mesh (BoltCatch space): 6 islands of Micro Reflex + mount above top-cover rail (maxY=0.0110)
+                    return minY >= 0.0106f && maxY > 0.0120f && minZ >= -0.160f && maxZ <= -0.095f && minX >= -0.022f && maxX <= 0.022f;
+                }
+                return false;
+            }
+
+            switch (weaponId)
+            {
+                case WeaponId.M4A1:
+                    // 13 islands of baked Micro Red Dot + riser + clamp above top rail (maxY=0.0520)
+                    return minY >= 0.0518f && maxY > 0.0522f && minZ >= -0.006f && maxZ <= 0.042f && minX >= -0.020f && maxX <= 0.020f;
+                case WeaponId.MP7:
+                    // 10 islands of baked Open Micro Reflex + riser + clamp above top rail (maxY=0.0520)
+                    return minY >= 0.0518f && maxY > 0.0522f && minZ >= -0.006f && maxZ <= 0.042f && minX >= -0.020f && maxX <= 0.020f;
+                case WeaponId.KR76:
+                    // 10 islands of baked Micro Reflex + riser + clamp above top rail (maxY=0.0508)
+                    return minY >= 0.0505f && maxY > 0.0512f && minZ >= -0.006f && maxZ <= 0.042f && minX >= -0.020f && maxX <= 0.020f;
+                case WeaponId.Oryx:
+                case WeaponId.SR7:
+                    // 30 islands of baked sniper scope tube + ocular bell + rings + turrets + bubble level + mount above rail (maxY=0.0510)
+                    return minY >= 0.0508f && maxY > 0.0520f && minZ >= -0.065f && maxZ <= 0.140f && minX >= -0.052f && maxX <= 0.035f;
+                case WeaponId.Chigurh:
+                case WeaponId.M870:
+                    // 8 islands of baked Micro Reflex + riser + clamp above receiver rail (maxY=0.0490)
+                    return minY >= 0.0488f && maxY > 0.0498f && minZ >= -0.025f && maxZ <= 0.050f && minX >= -0.022f && maxX <= 0.022f;
+                case WeaponId.HC50:
+                    // 3 islands of baked Micro Reflex + mount plate on fixed barrel rib (preserves real front iron sight at Z>=0.225)
+                    return minY >= 0.0506f && maxY > 0.0535f && minZ >= 0.070f && maxZ <= 0.116f && minX >= -0.018f && maxX <= 0.018f;
+                default:
+                    return false;
+            }
+        }
+
+        private static void SyncBakedWeaponMeshes(
+            Transform root,
+            Transform receiver,
+            Transform boltCatch,
+            WeaponId weaponId,
+            bool stripBakedLaser,
+            bool stripBakedOptic)
+        {
+            if (root == null || receiver == null)
+            {
+                return;
+            }
+
+            // 1. Receiver_Mesh (handles rail laser AND/OR baked optic islands atomically)
+            ReceiverStripFlags rxFlags = ReceiverStripFlags.None;
+            if (stripBakedLaser && HasBakedStaticRailLaser(weaponId))
+            {
+                rxFlags |= ReceiverStripFlags.RailLaser;
+            }
+            if (stripBakedOptic && WeaponHasBakedOpticOnReceiverMesh(weaponId))
+            {
+                rxFlags |= ReceiverStripFlags.BakedOptic;
+            }
+
+            MeshFilter receiverFilter = FindMeshFilterByNameContains(receiver, root, "Receiver_Mesh");
+            if (receiverFilter != null)
+            {
+                SyncSingleStrippedWeaponMesh(receiverFilter, receiver, weaponId, isTopCoverMesh: false, rxFlags);
+            }
+
+            // 2. MG-55 hinged top feed cover mesh (BoltCatch space) owns the baked LMG optic
+            if (weaponId == WeaponId.MG55 && boltCatch != null)
+            {
+                MeshFilter topCoverFilter = FindMeshFilterByNameContains(boltCatch, root, "TopCover_Mesh");
+                if (topCoverFilter != null)
+                {
+                    ReceiverStripFlags tcFlags = stripBakedOptic ? ReceiverStripFlags.BakedOptic : ReceiverStripFlags.None;
+                    SyncSingleStrippedWeaponMesh(topCoverFilter, boltCatch, weaponId, isTopCoverMesh: true, tcFlags);
+                }
+            }
+        }
+
+        private static MeshFilter FindMeshFilterByNameContains(Transform searchRoot, Transform weaponRoot, string nameFragment)
+        {
+            MeshFilter[] filters = searchRoot.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                MeshFilter mf = filters[i];
+                if (mf == null || IsMarkedForDeletion(mf.transform, weaponRoot)) continue;
+                if (mf.gameObject.name.IndexOf(nameFragment, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return mf;
+                }
+            }
+            return null;
+        }
+
+        private static void SyncSingleStrippedWeaponMesh(
+            MeshFilter targetFilter,
+            Transform boneSpace,
+            WeaponId weaponId,
+            bool isTopCoverMesh,
+            ReceiverStripFlags stripFlags)
+        {
+            EntityId filterId = targetFilter.GetEntityId();
+            if (!s_originalWeaponMeshesByFilter.TryGetValue(filterId, out Mesh originalMesh) || originalMesh == null)
+            {
+                originalMesh = targetFilter.sharedMesh;
+                if (originalMesh == null)
+                {
+                    return;
+                }
+                if (s_sourceMeshByStrippedMesh.TryGetValue(originalMesh.GetEntityId(), out Mesh trueSource) && trueSource != null)
+                {
+                    originalMesh = trueSource;
+                }
+                s_originalWeaponMeshesByFilter[filterId] = originalMesh;
+            }
+
+            if (stripFlags == ReceiverStripFlags.None)
+            {
+                if (targetFilter.sharedMesh != originalMesh)
+                {
+                    targetFilter.sharedMesh = originalMesh;
+                }
+                return;
+            }
+
+            if (!originalMesh.isReadable)
+            {
+                return;
+            }
+
+            MeshStripCacheKey cacheKey = new MeshStripCacheKey(originalMesh.GetEntityId(), (int)stripFlags);
+            if (!s_strippedWeaponMeshesByKey.TryGetValue(cacheKey, out Mesh strippedMesh) || strippedMesh == null)
+            {
+                Matrix4x4 toBone = targetFilter.transform.parent == boneSpace
+                    ? Matrix4x4.TRS(targetFilter.transform.localPosition, targetFilter.transform.localRotation, targetFilter.transform.localScale)
+                    : (boneSpace.worldToLocalMatrix * targetFilter.transform.localToWorldMatrix);
+
+                strippedMesh = BuildStrippedWeaponMesh(originalMesh, weaponId, isTopCoverMesh, stripFlags, toBone);
+                if (strippedMesh != null)
+                {
+                    s_strippedWeaponMeshesByKey[cacheKey] = strippedMesh;
+                    s_sourceMeshByStrippedMesh[strippedMesh.GetEntityId()] = originalMesh;
+                }
+            }
+
+            if (strippedMesh != null && targetFilter.sharedMesh != strippedMesh)
+            {
+                targetFilter.sharedMesh = strippedMesh;
+            }
+        }
+
+        private static int FindDisjointRoot(int[] parent, int x)
+        {
+            while (parent[x] != x)
+            {
+                parent[x] = parent[parent[x]];
+                x = parent[x];
+            }
+            return x;
+        }
+
+        private static void UnionDisjoint(int[] parent, int a, int b)
+        {
+            int ra = FindDisjointRoot(parent, a);
+            int rb = FindDisjointRoot(parent, b);
+            if (ra != rb)
+            {
+                parent[rb] = ra;
+            }
+        }
+
+        private static Mesh BuildStrippedWeaponMesh(
+            Mesh source,
+            WeaponId weaponId,
+            bool isTopCoverMesh,
+            ReceiverStripFlags stripFlags,
+            Matrix4x4 toBoneSpace)
+        {
+            Vector3[] verts = source.vertices;
+            int vertCount = verts != null ? verts.Length : 0;
+            if (vertCount == 0)
+            {
+                return null;
+            }
+
+            int[] parent = new int[vertCount];
+            Vector3[] boneVerts = new Vector3[vertCount];
+            var posBucket = new Dictionary<long, int>(vertCount);
+
+            for (int i = 0; i < vertCount; i++)
+            {
+                parent[i] = i;
+                Vector3 rp = toBoneSpace.MultiplyPoint3x4(verts[i]);
+                boneVerts[i] = rp;
+
+                // Merge UV/hard-normal split vertices at identical 3D positions into true connected islands
+                long qx = Mathf.RoundToInt(rp.x * 2000f) + 50000L;
+                long qy = Mathf.RoundToInt(rp.y * 2000f) + 50000L;
+                long qz = Mathf.RoundToInt(rp.z * 2000f) + 50000L;
+                long key = (qx << 36) ^ (qy << 18) ^ qz;
+                if (posBucket.TryGetValue(key, out int existingIdx))
+                {
+                    UnionDisjoint(parent, existingIdx, i);
+                }
+                else
+                {
+                    posBucket[key] = i;
+                }
+            }
+
+            int subMeshCount = source.subMeshCount;
+            int[][] subTris = new int[subMeshCount][];
+            for (int s = 0; s < subMeshCount; s++)
+            {
+                int[] tris = source.GetTriangles(s);
+                subTris[s] = tris;
+                for (int t = 0; t + 2 < tris.Length; t += 3)
+                {
+                    int i0 = tris[t];
+                    int i1 = tris[t + 1];
+                    int i2 = tris[t + 2];
+                    UnionDisjoint(parent, i0, i1);
+                    UnionDisjoint(parent, i1, i2);
+                }
+            }
+
+            // Compute exact bone-space AABB per connected island
+            var islandBounds = new Dictionary<int, Bounds>(128);
+            for (int i = 0; i < vertCount; i++)
+            {
+                int rootIdx = FindDisjointRoot(parent, i);
+                Vector3 rp = boneVerts[i];
+                if (islandBounds.TryGetValue(rootIdx, out Bounds b))
+                {
+                    b.Encapsulate(rp);
+                    islandBounds[rootIdx] = b;
+                }
+                else
+                {
+                    islandBounds[rootIdx] = new Bounds(rp, Vector3.zero);
+                }
+            }
+
+            bool stripLaser = (stripFlags & ReceiverStripFlags.RailLaser) != 0;
+            bool stripOptic = (stripFlags & ReceiverStripFlags.BakedOptic) != 0;
+            var stripRoots = new HashSet<int>();
+            foreach (KeyValuePair<int, Bounds> kvp in islandBounds)
+            {
+                Vector3 mn = kvp.Value.min;
+                Vector3 mx = kvp.Value.max;
+                bool matchLaser = stripLaser && !isTopCoverMesh && IsBakedRailLaserIsland(weaponId, mn.x, mx.x, mn.y, mx.y, mn.z, mx.z);
+                bool matchOptic = stripOptic && IsBakedOpticIsland(weaponId, isTopCoverMesh, mn.x, mx.x, mn.y, mx.y, mn.z, mx.z);
+                if (matchLaser || matchOptic)
+                {
+                    stripRoots.Add(kvp.Key);
+                }
+            }
+
+            if (stripRoots.Count == 0)
+            {
+                return null;
+            }
+
+            bool[] stripVertex = new bool[vertCount];
+            for (int i = 0; i < vertCount; i++)
+            {
+                stripVertex[i] = stripRoots.Contains(FindDisjointRoot(parent, i));
+            }
+
+            Mesh clone = new Mesh
+            {
+                name = $"{source.name}_Stripped_{(int)stripFlags}_{weaponId}",
+                indexFormat = source.indexFormat,
+                hideFlags = HideFlags.DontSave
+            };
+            clone.vertices = verts;
+            if (source.normals != null && source.normals.Length == vertCount) clone.normals = source.normals;
+            if (source.tangents != null && source.tangents.Length == vertCount) clone.tangents = source.tangents;
+            if (source.uv != null && source.uv.Length == vertCount) clone.uv = source.uv;
+            if (source.uv2 != null && source.uv2.Length == vertCount) clone.uv2 = source.uv2;
+            if (source.colors32 != null && source.colors32.Length == vertCount) clone.colors32 = source.colors32;
+
+            clone.subMeshCount = subMeshCount;
+            var filtered = new List<int>(4096);
+            for (int s = 0; s < subMeshCount; s++)
+            {
+                filtered.Clear();
+                int[] tris = subTris[s];
+                for (int t = 0; t + 2 < tris.Length; t += 3)
+                {
+                    int i0 = tris[t];
+                    int i1 = tris[t + 1];
+                    int i2 = tris[t + 2];
+                    if (stripVertex[i0] || stripVertex[i1] || stripVertex[i2])
+                    {
+                        continue;
+                    }
+                    filtered.Add(i0);
+                    filtered.Add(i1);
+                    filtered.Add(i2);
+                }
+                clone.SetTriangles(filtered, s, false);
+            }
+
+            clone.bounds = source.bounds;
+            clone.UploadMeshData(markNoLongerReadable: true);
+            return clone;
+        }
+
+        private static Vector3 GetVerticalGripLocalPosition(WeaponId weaponId, bool parentedToPump)
+        {
+            if (parentedToPump)
+            {
+                return new Vector3(0f, -0.026f, 0.004f);
+            }
+
+            switch (weaponId)
+            {
+                case WeaponId.M4A1:  return new Vector3(0f, -0.024f, 0.235f);
+                case WeaponId.KR76:  return new Vector3(0f, -0.024f, 0.215f);
+                case WeaponId.MP7:   return new Vector3(0f, -0.024f, 0.162f);
+                case WeaponId.Chigurh:
+                case WeaponId.M870:  return new Vector3(0f, -0.032f, 0.252f);
+                case WeaponId.MG55:  return new Vector3(0f, -0.034f, 0.265f);
+                case WeaponId.Oryx:
+                case WeaponId.SR7:   return new Vector3(0f, -0.026f, 0.245f);
+                case WeaponId.HC50:  return new Vector3(0f, -0.013f, 0.175f);
+                case WeaponId.M1911:
+                default:             return new Vector3(0f, -0.012f, 0.132f);
+            }
+        }
+
+        private static Vector3 GetLaserModuleLocalPosition(WeaponId weaponId)
+        {
+            switch (weaponId)
+            {
+                case WeaponId.M4A1:  return new Vector3(-0.015f, 0.056f, 0.292f);
+                case WeaponId.KR76:  return new Vector3( 0.030f, 0.014f, 0.268f);
+                case WeaponId.MP7:   return new Vector3( 0.034f, 0.014f, 0.155f);
+                case WeaponId.Chigurh:
+                case WeaponId.M870:  return new Vector3(-0.026f, 0.012f, 0.326f);
+                case WeaponId.MG55:  return new Vector3(-0.038f, 0.016f, 0.312f);
+                case WeaponId.Oryx:
+                case WeaponId.SR7:   return new Vector3( 0.031f, 0.020f, 0.365f);
+                case WeaponId.HC50:  return new Vector3( 0.000f,-0.013f, 0.184f);
+                case WeaponId.M1911:
+                default:             return new Vector3( 0.000f,-0.011f, 0.138f);
+            }
+        }
+
+        private static Material GetOrCreateCustomReticleMaterial(CustomReticleStyle style)
+        {
+            int key = (int)style;
+            if (s_customReticleMaterials.TryGetValue(key, out Material cached) && cached != null)
+            {
+                return cached;
+            }
+
+            Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Transparent");
+            Material retMat = new Material(unlitShader) { name = $"Mat_CustomReticle_{style}" };
+            Texture2D tex = GetOrCreateCustomReticleTexture(style);
+            if (retMat.HasProperty("_BaseMap")) retMat.SetTexture("_BaseMap", tex);
+            if (retMat.HasProperty("_MainTex")) retMat.SetTexture("_MainTex", tex);
+            retMat.SetInt("_Surface", 1);
+            retMat.SetInt("_Blend", 0);
+            retMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            retMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            retMat.SetInt("_ZWrite", 0);
+            retMat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
+            retMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            retMat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + 20;
+
+            s_customReticleMaterials[key] = retMat;
+            return retMat;
+        }
+
+        private static Texture2D GetOrCreateCustomReticleTexture(CustomReticleStyle style)
+        {
+            int key = (int)style;
+            if (s_customReticleTextures.TryGetValue(key, out Texture2D cached) && cached != null)
+            {
+                return cached;
+            }
+
+            const int size = 128;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = $"Tex_Reticle_{style}",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            Color[] pixels = new Color[size * size];
+            float half = (size - 1) * 0.5f;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float nx = (x - half) / half; // -1..1
+                    float ny = (y - half) / half; // -1..1
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float a = 0f;
+
+                    switch (style)
+                    {
+                        case CustomReticleStyle.HoloCircleDot:
+                        {
+                            // 65-MOA Holographic Circle + 4 cardinal ticks + crisp center dot
+                            float dot = Mathf.Clamp01(1f - r / 0.075f);
+                            float ring = Mathf.Clamp01(1f - Mathf.Abs(r - 0.56f) / 0.048f);
+                            bool onCardX = Mathf.Abs(ny) < 0.040f && Mathf.Abs(nx) > 0.44f && Mathf.Abs(nx) < 0.72f;
+                            bool onCardY = Mathf.Abs(nx) < 0.040f && Mathf.Abs(ny) > 0.44f && Mathf.Abs(ny) < 0.72f;
+                            a = Mathf.Max(dot, ring * 0.85f, (onCardX || onCardY) ? 0.90f : 0f);
+                            break;
+                        }
+                        case CustomReticleStyle.PrismChevron:
+                        {
+                            // 1.72x Prism Inverted-V Chevron + BDC holdover stadia ticks
+                            float chevDist = Mathf.Abs((ny - 0.06f) + Mathf.Abs(nx) * 1.15f);
+                            bool inChev = Mathf.Abs(nx) <= 0.34f && ny <= 0.12f && ny >= -0.34f;
+                            float chev = inChev ? Mathf.Clamp01(1f - chevDist / 0.055f) : 0f;
+                            bool stadia1 = Mathf.Abs(ny + 0.36f) < 0.028f && Mathf.Abs(nx) < 0.16f;
+                            bool stadia2 = Mathf.Abs(ny + 0.58f) < 0.026f && Mathf.Abs(nx) < 0.10f;
+                            bool sideWings = Mathf.Abs(ny) < 0.025f && Mathf.Abs(nx) > 0.50f && Mathf.Abs(nx) < 0.82f;
+                            a = Mathf.Max(chev, (stadia1 || stadia2) ? 0.78f : 0f, sideWings ? 0.62f : 0f);
+                            break;
+                        }
+                        case CustomReticleStyle.LmgWideBracket:
+                        {
+                            // Armored LMG Wide Horizontal Suppression Brackets + Center Dot
+                            float dot = Mathf.Clamp01(1f - r / 0.080f);
+                            bool hLine = Mathf.Abs(ny) < 0.032f && Mathf.Abs(nx) > 0.24f && Mathf.Abs(nx) < 0.78f;
+                            bool vBrk = Mathf.Abs(Mathf.Abs(nx) - 0.78f) < 0.035f && Mathf.Abs(ny) < 0.26f;
+                            bool bTick = Mathf.Abs(nx) < 0.030f && ny < -0.22f && ny > -0.54f;
+                            a = Mathf.Max(dot, (hLine || vBrk) ? 0.88f : 0f, bTick ? 0.75f : 0f);
+                            break;
+                        }
+                        case CustomReticleStyle.MicroRedDot:
+                        {
+                            // Crisp 2-MOA open reflex dot with delicate outer halo
+                            float dot = Mathf.Clamp01(1f - r / 0.10f);
+                            float glow = Mathf.Clamp01(1f - r / 0.22f) * 0.35f;
+                            a = Mathf.Max(dot, glow);
+                            break;
+                        }
+                        case CustomReticleStyle.GhostRing:
+                        default:
+                        {
+                            // Ghost-Ring Buckshot Spread Circle
+                            float dot = Mathf.Clamp01(1f - r / 0.065f);
+                            float ring = Mathf.Clamp01(1f - Mathf.Abs(r - 0.68f) / 0.052f);
+                            a = Mathf.Max(dot * 0.85f, ring * 0.92f);
+                            break;
+                        }
+                    }
+
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(a));
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply(false, true);
+            s_customReticleTextures[key] = tex;
+            return tex;
+        }
+
+        private static void ApplyReticleColorToHierarchy(
+            Transform root,
+            WeaponId weaponId,
+            OpticAttachment optic,
+            ReticleColorOption option,
+            float intensity)
+        {
+            if (root == null) return;
+            Color hdrColor = option == ReticleColorOption.Crimson
+                ? new Color(4.20f, 0.16f, 0.12f, 1.0f)
+                : new Color(
+                    TacOpsPalette.GetReticleColor(option).r * intensity,
+                    TacOpsPalette.GetReticleColor(option).g * intensity,
+                    TacOpsPalette.GetReticleColor(option).b * intensity,
+                    1.0f);
+
+            bool isMagnifiedScope = (weaponId == WeaponId.SR7 || weaponId == WeaponId.Oryx) && optic == OpticAttachment.Default;
+            Color dimScopeGlassTint = new Color(0.18f, 0.20f, 0.24f, 0.35f);
+            MaterialPropertyBlock mpb = new MaterialPropertyBlock();
+
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null || IsMarkedForDeletion(r.transform, root)) continue;
+                string gName = r.gameObject.name;
+                if (gName == "ReflexHousing") continue;
+                string mName = r.sharedMaterial != null ? r.sharedMaterial.name : string.Empty;
+                if (mName.IndexOf("PiPLens", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (!MatchesReticleKeyword(gName) && !MatchesReticleKeyword(mName)) continue;
+
+                bool isScopeTubeReticle = isMagnifiedScope
+                    || mName.IndexOf("ReticleScope", System.StringComparison.OrdinalIgnoreCase) >= 0;
+
+                r.GetPropertyBlock(mpb);
+                if (isScopeTubeReticle)
+                {
+                    mpb.SetColor(BaseColorId, dimScopeGlassTint);
+                    mpb.SetColor(ColorId, dimScopeGlassTint);
+                    mpb.SetColor(EmissionColorId, Color.black);
+                }
+                else
+                {
+                    mpb.SetColor(BaseColorId, hdrColor);
+                    mpb.SetColor(ColorId, hdrColor);
+                    mpb.SetColor(EmissionColorId, hdrColor);
+                }
+                r.SetPropertyBlock(mpb);
+            }
+        }
+
+        /// <summary>
+        /// Smoothly fades MG-55 reticle emitter intensity to zero whenever the hinged top feed cover
+        /// (BoltCatch) swings open during reload, restoring full clarity once the cover latches shut.
+        /// </summary>
+        private void UpdateMg55FeedCoverReticleFade()
+        {
+            if (_activeData == null || _activeData.WeaponId != WeaponId.MG55 || _mg55FeedCoverBone == null || _reticleRenderers.Count == 0)
+            {
+                return;
+            }
+
+            float openAngle = Quaternion.Angle(_mg55FeedCoverRestLocalRot, _mg55FeedCoverBone.localRotation);
+            float fade = 1f - Mathf.Clamp01(Mathf.InverseLerp(4.0f, 18.0f, openAngle));
+            if (Mathf.Abs(fade - _mg55LastReticleFade) < 0.01f)
+            {
+                return;
+            }
+            _mg55LastReticleFade = fade;
+
+            if (_reticleMpb == null) _reticleMpb = new MaterialPropertyBlock();
+            Color baseHdr = _currentReticleColor == ReticleColorOption.Crimson
+                ? new Color(4.20f, 0.16f, 0.12f, 1.0f)
+                : TacOpsPalette.GetReticleColor(_currentReticleColor) * reticleEmissionIntensity;
+            Color scaled = new Color(baseHdr.r * fade, baseHdr.g * fade, baseHdr.b * fade, fade);
+
+            for (int i = 0; i < _reticleRenderers.Count; i++)
+            {
+                Renderer r = _reticleRenderers[i];
+                if (r == null) continue;
+                bool isCustomReticle = r.gameObject.name.StartsWith("CustomOpticReticle_", System.StringComparison.Ordinal);
+                if (!isCustomReticle) continue;
+
+                r.enabled = fade > 0.02f;
+                if (r.enabled)
+                {
+                    r.GetPropertyBlock(_reticleMpb);
+                    _reticleMpb.SetColor(BaseColorId, scaled);
+                    _reticleMpb.SetColor(ColorId, scaled);
+                    _reticleMpb.SetColor(EmissionColorId, scaled);
+                    r.SetPropertyBlock(_reticleMpb);
+                }
+            }
+        }
+
         private void ComputeExactAdsLocalPose(Transform weaponRoot, WeaponDataSO data)
         {
             Vector3 fallbackAds = data != null ? data.AdsLocalOffset : new Vector3(0f, -0.095f, 0.285f);
             _computedAdsLocalRot = Quaternion.identity;
 
-            if (!useOpticSightAnchorAlignment || _opticSightAnchor == null || weaponRoot == null)
+            if (!useOpticSightAnchorAlignment || weaponRoot == null)
+            {
+                _computedAdsLocalPos = fallbackAds;
+                return;
+            }
+
+            Vector3 sightWorldPos;
+            if (_hasCustomOpticSightPoint && _receiverTransform != null)
+            {
+                sightWorldPos = _receiverTransform.TransformPoint(_customOpticSightLocalPosInReceiver);
+            }
+            else if (_opticSightAnchor != null)
+            {
+                sightWorldPos = _opticSightAnchor.position;
+            }
+            else
             {
                 _computedAdsLocalPos = fallbackAds;
                 return;
             }
 
             Transform referenceFrame = weaponPivot != null ? weaponPivot : weaponRoot;
-            Vector3 opticLocal = referenceFrame.InverseTransformPoint(_opticSightAnchor.position);
+            Vector3 opticLocal = referenceFrame.InverseTransformPoint(sightWorldPos);
 
             if (viewmodelCamera != null && viewmodelCamera.nearClipPlane > 0.015f)
             {
@@ -2047,7 +4207,28 @@ namespace TacOps.Weapons
             }
 
             float eyeRelief = rifleEyeReliefZ;
-            if (data != null && data.AdsEyeReliefZ > 0.04f)
+            bool hasCustomOptic = data != null
+                && _hasActiveAttachmentConfig
+                && _activeAttachmentConfig.Optic != OpticAttachment.Default;
+            if (hasCustomOptic && (data.WeaponId == WeaponId.SR7 || data.WeaponId == WeaponId.Oryx))
+            {
+                eyeRelief = _activeAttachmentConfig.Optic == OpticAttachment.Prism172x
+                    ? 0.238f
+                    : (_activeAttachmentConfig.Optic == OpticAttachment.IronSights ? 0.275f : 0.262f);
+            }
+            else if (hasCustomOptic && data.WeaponId == WeaponId.HC50 && _activeAttachmentConfig.Optic == OpticAttachment.IronSights)
+            {
+                eyeRelief = 0.358f;
+            }
+            else if (hasCustomOptic && data.WeaponId == WeaponId.M1911 && _activeAttachmentConfig.Optic == OpticAttachment.MicroReflex)
+            {
+                eyeRelief = 0.340f;
+            }
+            else if (hasCustomOptic && _activeAttachmentConfig.Optic == OpticAttachment.Prism172x)
+            {
+                eyeRelief = 0.238f;
+            }
+            else if (data != null && data.AdsEyeReliefZ > 0.04f)
             {
                 eyeRelief = data.AdsEyeReliefZ;
             }
@@ -2059,6 +4240,7 @@ namespace TacOps.Weapons
                     case WeaponId.M1911:
                     case WeaponId.HC50:  eyeRelief = pistolEyeReliefZ; break;
                     case WeaponId.MG55:  eyeRelief = lmgEyeReliefZ; break;
+                    case WeaponId.Oryx:
                     case WeaponId.SR7:   eyeRelief = sniperEyeReliefZ; break;
                     default:             eyeRelief = rifleEyeReliefZ; break;
                 }
@@ -2082,7 +4264,7 @@ namespace TacOps.Weapons
             for (int rIdx = 0; rIdx < allRenderers.Length; rIdx++)
             {
                 Renderer r = allRenderers[rIdx];
-                if (r == null)
+                if (r == null || !r.enabled || IsMarkedForDeletion(r.transform, root))
                 {
                     continue;
                 }
@@ -2248,9 +4430,10 @@ namespace TacOps.Weapons
             for (int i = 0; i < allRenderers.Length; i++)
             {
                 Renderer r = allRenderers[i];
-                if (r == null) continue;
+                if (r == null || IsMarkedForDeletion(r.transform, root)) continue;
 
                 string goName = r.gameObject.name;
+                if (goName == "ReflexHousing") continue;
                 string matName = r.sharedMaterial != null ? r.sharedMaterial.name : string.Empty;
 
                 if (matName.IndexOf("PiPLens", System.StringComparison.OrdinalIgnoreCase) >= 0)
@@ -2270,9 +4453,10 @@ namespace TacOps.Weapons
                     }
 
                     bool isMagnifiedScopeReticle =
-                        (_activeData != null && _activeData.OpticType == OpticType.MagnifiedScope) ||
+                        IsEffectiveMagnifiedScope() ||
                         matName.IndexOf("ReticleScope", System.StringComparison.OrdinalIgnoreCase) >= 0;
-                    float scaleFactor = isMagnifiedScopeReticle
+                    bool isCustomIdentityReticle = goName.StartsWith("CustomOpticReticle_", System.StringComparison.Ordinal);
+                    float scaleFactor = (isMagnifiedScopeReticle || isCustomIdentityReticle)
                         ? 1.0f
                         : Mathf.Clamp(opticReticleQuadScale, 0.35f, 1.25f);
                     rt.localScale = restScale * scaleFactor;
@@ -2310,7 +4494,7 @@ namespace TacOps.Weapons
             float tacSprintReloadTarget = (_isReloading && _isTacSprinting && !_isMeleeActive && !_isGrenadeActive) ? 1f : 0f;
             float slideReloadTarget = (_isReloading && _isSliding && !_isMeleeActive && !_isGrenadeActive) ? 1f : 0f;
 
-            bool isMagnified = _activeData != null && _activeData.OpticType == OpticType.MagnifiedScope;
+            bool isMagnified = IsEffectiveMagnifiedScope();
             float slideAdsAtten = isMagnified ? 0.99f : 0.88f;
 
             _sprintBlend = Mathf.Lerp(_sprintBlend, sprintTarget * (1f - _adsEasedBlend), blendSpeed);
@@ -2352,7 +4536,7 @@ namespace TacOps.Weapons
         {
             float adsScale = Mathf.Lerp(1f, swayAdsMultiplier, _adsEasedBlend);
             adsScale *= Mathf.Lerp(1f, 0.58f, _tacStanceBlend);
-            if (_activeData != null && _activeData.OpticType == OpticType.MagnifiedScope)
+            if (IsEffectiveMagnifiedScope())
             {
                 // Keep 3D PiP circular lens rock-steady centered in ADS while _EyeOffset expresses optical eye-relief inertia
                 adsScale *= Mathf.Lerp(1f, 0.25f, _adsEasedBlend);
@@ -2377,7 +4561,7 @@ namespace TacOps.Weapons
         private void UpdateMotionInertiaAndVault(float dt)
         {
             float clampedDt = Mathf.Min(dt, 0.033f);
-            bool isMagnified = _activeData != null && _activeData.OpticType == OpticType.MagnifiedScope;
+            bool isMagnified = IsEffectiveMagnifiedScope();
             bool sprintingNow = _isSprinting || _isTacSprinting;
 
             // 1. Sprint-to-stop deceleration dip & forward pitch recovery
@@ -2528,6 +4712,7 @@ namespace TacOps.Weapons
                 }
             }
 
+            if (_tactical) return;
             float targetWeight = _isInspecting ? 1f : 0f;
             float rate = _isInspecting ? 12f : 26f; // instantaneous snappy cancel when combat action interrupts!
             _inspectWeight = Mathf.Lerp(_inspectWeight, targetWeight, 1f - Mathf.Exp(-rate * dt));
@@ -2541,7 +4726,7 @@ namespace TacOps.Weapons
 
             float t = Mathf.Clamp01(_inspectElapsed / WeaponInspectDurationSeconds);
             bool isPistol = _activeData != null && (_activeData.WeaponId == WeaponId.M1911 || _activeData.WeaponId == WeaponId.HC50);
-            bool isHeavy = _activeData != null && (_activeData.WeaponId == WeaponId.MG55 || _activeData.WeaponId == WeaponId.SR7);
+            bool isHeavy = _activeData != null && (_activeData.WeaponId == WeaponId.MG55 || (_activeData.WeaponId == WeaponId.SR7 || _activeData.WeaponId == WeaponId.Oryx));
             float rotScale = isHeavy ? 0.76f : (isPistol ? 1.08f : 0.94f);
             float zPull = isPistol ? -0.022f : (isHeavy ? -0.014f : -0.024f);
 
@@ -2599,10 +4784,9 @@ namespace TacOps.Weapons
 
         private void UpdateRecoilSpring(float dt)
         {
-            // High-stiffness under-damped tactical mechanical spring (fast punch out, weighty crisp settle),
-            // substepped cleanly so high stiffness remains 100% stable across 30-240 FPS.
-            float clampedDt = Mathf.Min(dt, 0.033f);
-            int substeps = clampedDt > 0.016f ? 2 : 1;
+            // Small bounded steps keep the initial pulse consistent across refresh rates.
+            float clampedDt = Mathf.Min(dt, .0667f);
+            int substeps = Mathf.Clamp(Mathf.CeilToInt(clampedDt * 240f), 1, 16);
             float subDt = clampedDt / substeps;
 
             float posK = Mathf.Max(recoilSpringStiffness, Mathf.Max(mechanicalPosStiffness, _activePosK));
@@ -2970,6 +5154,7 @@ namespace TacOps.Weapons
                 case WeaponId.M1911:
                 case WeaponId.HC50:  return new Vector3(hipStanceEuler.x * 0.80f, hipStanceEuler.y * 0.80f, hipStanceEuler.z * 0.75f);
                 case WeaponId.MG55:  return new Vector3(hipStanceEuler.x * 1.15f, hipStanceEuler.y * 1.12f, hipStanceEuler.z * 1.15f);
+                case WeaponId.Oryx:
                 case WeaponId.SR7:   return new Vector3(hipStanceEuler.x * 1.10f, hipStanceEuler.y * 1.05f, hipStanceEuler.z * 1.08f);
                 default:             return hipStanceEuler;
             }
@@ -2977,11 +5162,17 @@ namespace TacOps.Weapons
 
         private void ApplyWeaponTransform()
         {
-            Vector3 hipPos = _activeData != null ? _activeData.HipLocalOffset : new Vector3(0.18f, -0.17f, 0.35f);
-            float reloadHipFade = _useSkinnedAnimator
+            Vector3 hipPos = _tactical ? _tactical.hip : _activeData != null ? _activeData.HipLocalOffset : new Vector3(0.18f, -0.17f, 0.35f);
+            float reloadHipFade = _tactical || _useSkinnedAnimator
                 ? _reloadHipFadeBlend
                 : (1f - Mathf.Clamp01(_reloadPoseEulerCurrent.magnitude / 18f));
             Vector3 effectiveHipEuler = GetHipStanceEuler() * reloadHipFade;
+            if (_tactical && _isReloading)
+            {
+                // Keep the mag well visible during an exchange at the game's 68 degree viewmodel FOV.
+                float lift = SmootherStep(0f, .19f, _reloadProgress) * (1f - SmootherStep(.76f, 1f, _reloadProgress));
+                hipPos += new Vector3(-.031f, .039f, .008f) * lift;
+            }
 
             // Base Hip <-> Centered Canted Tac-Stance <-> Full ADS pose (whole weaponPivot moves -> 0.000mm hand grip lock!).
             // Blend effectiveHipEuler out completely in Tac-Stance so the barrel aligns straight forward down screen center.
@@ -2989,7 +5180,17 @@ namespace TacOps.Weapons
             Vector3 tacOffsetEuler = _activeData != null ? _activeData.TacStanceLocalEuler : new Vector3(0.0f, 0.0f, 48.0f);
             float tsU = Mathf.Clamp01(_tacStanceBlend);
             float tsSmooth = tsU * tsU * (3f - 2f * tsU); // Explicit Hermite smoothstep
-            Vector3 readyPos = hipPos + tacOffsetPos * tsSmooth;
+            // The imported receiver has a different pivot and stock length on each gun.
+            // Applying the legacy hip delta here could pull the grip behind the camera.
+            Vector3 canted = _tactical ? _tactical.canted : hipPos + tacOffsetPos;
+            Vector3 readyPos = Vector3.Lerp(hipPos, canted, tsSmooth);
+            if (_tactical && tsSmooth > 0f && tsSmooth < 1f)
+            {
+                // Let the optic pass below the sight line as the weapon rolls.
+                float arc = 4f * tsSmooth * (1f - tsSmooth);
+                readyPos.y -= .006f * arc;
+                readyPos.z += .011f * arc;
+            }
             Vector3 readyEuler = Vector3.Lerp(effectiveHipEuler, tacOffsetEuler, tsSmooth);
 
             Vector3 pos = Vector3.Lerp(readyPos, _computedAdsLocalPos, _adsEasedBlend);
@@ -2999,7 +5200,7 @@ namespace TacOps.Weapons
             if (_adsRawProgress > 0.001f && _adsRawProgress < 0.999f)
             {
                 float adsArc = Mathf.Sin(_adsRawProgress * Mathf.PI) * (1f - tsSmooth);
-                bool isMagnifiedOptic = _activeData != null && _activeData.OpticType == OpticType.MagnifiedScope;
+                bool isMagnifiedOptic = IsEffectiveMagnifiedScope();
                 float opticDamp = isMagnifiedOptic ? 0.50f : 1.0f;
                 float cantDeg = (_adsEntering ? 3.5f : -2.2f) * adsArc * opticDamp;
                 pos.y -= 0.0038f * adsArc * opticDamp;
@@ -3041,9 +5242,15 @@ namespace TacOps.Weapons
             }
 
             // Movement bob (attenuated 85% in ADS, 94% in magnified PiP ADS; during reload, smoothly layers a grounded running stride bob when sprinting!)
-            if (_isGrounded && !_isSliding && _speedNorm > 0.05f)
+            if (_tactical && _tactical.movement)
             {
-                float adsBobMin = (_activeData != null && _activeData.OpticType == OpticType.MagnifiedScope) ? 0.06f : 0.15f;
+                float weight = (1f - _adsEasedBlend) * (1f - _vaultBlendCurrent) * (1f - _slideBlend);
+                if (_isReloading || _isInspecting || _isMeleeActive) weight *= .13f;
+                _tactical.ApplyMovement(ref pos, ref euler, weight * Mathf.Lerp(1f, .36f, tsSmooth));
+            }
+            else if (_isGrounded && !_isSliding && _speedNorm > 0.05f)
+            {
+                float adsBobMin = IsEffectiveMagnifiedScope() ? 0.06f : 0.15f;
                 float adsScale = Mathf.Lerp(1f, adsBobMin, _adsEasedBlend) * Mathf.Lerp(1f, 0.52f, tsSmooth);
                 float relScale = _isReloading ? Mathf.Lerp(0.42f, 0.96f, sprintReloadWeight) : 1.0f;
                 float sprintScale = _isReloading
@@ -3062,16 +5269,24 @@ namespace TacOps.Weapons
             }
 
             // Legacy procedural reload offsets (strictly zero when unified skinned Animator owns reload!)
-            if (!_useSkinnedAnimator)
+            if (!_tactical && !_useSkinnedAnimator)
             {
                 pos += _reloadPosePosCurrent + _reloadImpulsePos;
                 euler += _reloadPoseEulerCurrent + _reloadImpulseEuler;
             }
+            else if (!_tactical && _isReloading && _activeData != null && _activeData.WeaponId == WeaponId.MG55)
+            {
+                // Keep MG55_AmmoBox_Mesh cleanly framed inside viewport during feed-cover & box-mag swap
+                float mgFrameW = SmootherStep(0.0f, 0.14f, _reloadProgress) * (1f - SmootherStep(0.84f, 1.0f, _reloadProgress));
+                pos += new Vector3(0.034f, 0.042f, 0.044f) * mgFrameW;
+                euler += new Vector3(-2.8f, 3.2f, -3.6f) * mgFrameW;
+            }
 
-            // Quick Melee Bash swing
+            // Quick Melee Bash swing (tight tactical cross-body strike keeping right sleeve back-cap outside camera!)
             if (_isMeleeActive)
             {
-                ComputeMeleePose(_meleeProgress, out Vector3 mPos, out Vector3 mEuler);
+                WeaponId meleeWeaponId = _activeData != null ? _activeData.WeaponId : WeaponId.M4A1;
+                ComputeMeleePose(_meleeProgress, meleeWeaponId, out Vector3 mPos, out Vector3 mEuler);
                 pos += mPos;
                 euler += mEuler;
             }
@@ -3096,7 +5311,7 @@ namespace TacOps.Weapons
             float raiseLower = _respawnRaiseRemaining > 0f && _respawnRaiseDuration > 0.001f
                 ? Mathf.Clamp01(_respawnRaiseRemaining / _respawnRaiseDuration)
                 : 0f;
-            float effectiveLower = _isGrenadeActive ? 1f : Mathf.Max(_equipBlend, raiseLower * raiseLower);
+            float effectiveLower = _isGrenadeActive ? 1f : Mathf.Max(_tactical ? 0f : _equipBlend, raiseLower * raiseLower);
             if (effectiveLower > 0.001f)
             {
                 float smoothLower = EaseOutExpo(effectiveLower);
@@ -3114,12 +5329,12 @@ namespace TacOps.Weapons
             }
 
             // Inertia sway + heavy-tactical movement weight (attenuated in ADS so sightline & SR-7 PiP stay locked!)
-            bool isMagForInertia = _activeData != null && _activeData.OpticType == OpticType.MagnifiedScope;
+            bool isMagForInertia = IsEffectiveMagnifiedScope();
             float inertiaAdsScale = (isMagForInertia
                 ? Mathf.Lerp(1f, 0.14f, _adsEasedBlend)
                 : Mathf.Lerp(1f, 0.28f, _adsEasedBlend)) * Mathf.Lerp(1f, 0.62f, tsSmooth);
 
-            // Rotate subtle recoil kick along canted roll angle in Tactical Stance for authentic diagonal bore-axis climb
+            // Resolve the stock movement in the local axes of the canted gun.
             Vector3 recoilPosTotal = _recoilPos + _recoilSettlePos;
             Vector3 recoilEulerTotal = _recoilEuler + _recoilSettleEuler;
             float activeCantRollDeg = tacOffsetEuler.z * tsSmooth * (1f - _adsEasedBlend);
@@ -3143,14 +5358,28 @@ namespace TacOps.Weapons
                 + _strafePosCurrent
                 + new Vector3(0f, _airFloatPosY, 0f)
                 + recoilPosTotal;
-            euler += _swayEuler
+            // The camera already applies recoil and mouse input to the sight and
+            // the ballistic ray. Keep stock travel and roll when braced, without
+            // tilting the barrel (and its parallel laser) a second time.
+            float freeAim = 1f - Mathf.Clamp01(Mathf.Max(_adsEasedBlend, tsSmooth));
+            Vector3 motionEuler = _swayEuler
                 + (_inertiaEuler * inertiaAdsScale)
                 + _strafeEulerCurrent
                 + new Vector3(_airFloatPitch, 0f, 0f)
                 + recoilEulerTotal;
+            motionEuler.x *= freeAim;
+            motionEuler.y *= freeAim;
+            euler += motionEuler;
 
             weaponPivot.localPosition = pos;
             weaponPivot.localRotation = Quaternion.Euler(euler);
+            if (_tactical && _tactical.shoulders)
+            {
+                // Anchor the sleeve openings behind the eye without moving the animated wrists.
+                Quaternion inverse = Quaternion.Inverse(weaponPivot.localRotation);
+                _tactical.shoulders.SetLocalPositionAndRotation(
+                    inverse * (new Vector3(0f, -.16f, -.12f) - pos), inverse);
+            }
         }
 
         // ------------------------------------------------------------------
@@ -3256,7 +5485,14 @@ namespace TacOps.Weapons
                 && _activeWeaponObject != null
                 && (_isReloading || _isEquippingAnim || _isFirePumpingAnim);
 
-            if (sampleCameraBone)
+            if (_tactical && _tactical.HasCameraMotion)
+            {
+                sampleCameraBone = true;
+                Vector3 angles = _tactical.cameraTrack.localEulerAngles;
+                targetEuler = Vector3.ClampMagnitude(new Vector3(WrapSignedAngle(angles.x),
+                    WrapSignedAngle(angles.y), WrapSignedAngle(angles.z)) * 0.34f, MaxCameraAnimOffsetDeg);
+            }
+            else if (sampleCameraBone)
             {
                 // Express Camera_Anim delta strictly in weapon-rig space so WeaponProceduralPivot sway/stance never leaks in.
                 Quaternion currentInRig = Quaternion.Inverse(_activeWeaponObject.transform.rotation) * _cameraAnimBone.rotation;
@@ -4122,28 +6358,283 @@ namespace TacOps.Weapons
         }
 
         // ------------------------------------------------------------------
-        // Melee & Grenade Viewmodel Poses
+        // Melee & Rigged First-Person Grenade Poses
         // ------------------------------------------------------------------
 
-        private static void ComputeMeleePose(float t, out Vector3 posOffset, out Vector3 eulerOffset)
+        /// <summary>
+        /// Tight, weighty tactical cross-body muzzle/buttstock strike tuned per weapon class so the
+        /// open shoulder/sleeve back-cap of FPSArms_V4 stays strictly outside the viewmodel frustum
+        /// across all 8 weapons (rifles, SMG, shotgun, LMG, sniper, and pistols).
+        /// </summary>
+        private static void ComputeMeleePose(float t, WeaponId weaponId, out Vector3 posOffset, out Vector3 eulerOffset)
         {
-            if (t < 0.24f)
+            bool isPistol = LoadoutSlotRules.IsPistolWeapon(weaponId);
+            bool isHeavy = weaponId == WeaponId.MG55 || (weaponId == WeaponId.SR7 || weaponId == WeaponId.Oryx);
+
+            Vector3 windupPos = isPistol
+                ? new Vector3(0.024f, -0.018f, -0.052f)
+                : (isHeavy ? new Vector3(0.030f, -0.022f, -0.060f) : new Vector3(0.032f, -0.024f, -0.064f));
+            Vector3 windupEuler = isPistol
+                ? new Vector3(-5.5f, 7.5f, -10.5f)
+                : new Vector3(-7.0f, 8.5f, -12.0f);
+
+            // Compact forward-left diagonal thrust + strong roll cant (max yaw -16 deg, max +Z 0.058m)
+            // keeps UpperArm_R back-cap well outside right/bottom frustum edges!
+            Vector3 strikePos = isPistol
+                ? new Vector3(-0.056f, 0.014f, 0.046f)
+                : (isHeavy ? new Vector3(-0.062f, 0.012f, 0.050f) : new Vector3(-0.072f, 0.018f, 0.056f));
+            Vector3 strikeEuler = isPistol
+                ? new Vector3(13.0f, -14.0f, 23.0f)
+                : (isHeavy ? new Vector3(10.5f, -14.0f, 19.0f) : new Vector3(11.5f, -16.0f, 22.0f));
+
+            Vector3 reboundPos = new Vector3(strikePos.x * 0.64f, -0.014f, strikePos.z * 0.36f);
+            Vector3 reboundEuler = new Vector3(strikeEuler.x + 3.5f, strikeEuler.y * 0.65f, strikeEuler.z * 0.72f);
+
+            if (t < 0.22f)
             {
-                float k = Mathf.SmoothStep(0f, 1f, t / 0.24f);
-                posOffset = new Vector3(0.09f, -0.03f, -0.06f) * k;
-                eulerOffset = new Vector3(-8f, 22f, -24f) * k;
+                float k = Mathf.SmoothStep(0f, 1f, t / 0.22f);
+                posOffset = windupPos * k;
+                eulerOffset = windupEuler * k;
             }
-            else if (t < 0.52f)
+            else if (t < 0.44f)
             {
-                float k = EaseOutExpo((t - 0.24f) / 0.28f);
-                posOffset = Vector3.Lerp(new Vector3(0.09f, -0.03f, -0.06f), new Vector3(-0.22f, 0.04f, 0.16f), k);
-                eulerOffset = Vector3.Lerp(new Vector3(-8f, 22f, -24f), new Vector3(14f, -48f, 34f), k);
+                float k = EaseOutExpo((t - 0.22f) / 0.22f);
+                posOffset = Vector3.Lerp(windupPos, strikePos, k);
+                eulerOffset = Vector3.Lerp(windupEuler, strikeEuler, k);
+            }
+            else if (t < 0.58f)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, (t - 0.44f) / 0.14f);
+                posOffset = Vector3.Lerp(strikePos, reboundPos, k);
+                eulerOffset = Vector3.Lerp(strikeEuler, reboundEuler, k);
             }
             else
             {
-                float k = Mathf.SmoothStep(0f, 1f, (t - 0.52f) / 0.48f);
-                posOffset = Vector3.Lerp(new Vector3(-0.22f, 0.04f, 0.16f), Vector3.zero, k);
-                eulerOffset = Vector3.Lerp(new Vector3(14f, -48f, 34f), Vector3.zero, k);
+                float k = SmootherStep(0.58f, 1.0f, t);
+                posOffset = Vector3.Lerp(reboundPos, Vector3.zero, k);
+                eulerOffset = Vector3.Lerp(reboundEuler, Vector3.zero, k);
+            }
+        }
+
+        private void RestoreWeaponHiddenByGrenade()
+        {
+            if (!_grenadeWeaponHiddenByRig)
+            {
+                return;
+            }
+            _grenadeWeaponHiddenByRig = false;
+            if (_activeWeaponObject != null && _isViewmodelVisible && !_isDead)
+            {
+                _activeWeaponObject.SetActive(true);
+            }
+        }
+
+        private bool EnsureGrenadeHandsRig()
+        {
+            if (_grenadeHandsRigReady && _grenadeHandsRigRoot != null)
+            {
+                return true;
+            }
+
+            if (_grenadeRigBuildAttempted || _activeWeaponObject == null || !_useSkinnedAnimator)
+            {
+                return false;
+            }
+
+            _grenadeRigBuildAttempted = true;
+            Transform rigParent = weaponPivot != null && weaponPivot.parent != null ? weaponPivot.parent : transform;
+
+            GameObject clone = Instantiate(_activeWeaponObject, rigParent, false);
+            clone.name = "TacOps_GrenadeHandsRig_Runtime";
+            clone.SetActive(true);
+            clone.transform.localPosition = Vector3.zero;
+            clone.transform.localRotation = Quaternion.identity;
+            clone.transform.localScale = Vector3.one;
+
+            // Snap cloned skeleton to exact clean Idle_Loop frame 0 before stripping Animator & weapon meshes
+            Animator cloneAnim = clone.GetComponentInChildren<Animator>(true);
+            if (cloneAnim != null && cloneAnim.runtimeAnimatorController != null)
+            {
+                cloneAnim.enabled = true;
+                cloneAnim.speed = 1f;
+                cloneAnim.Play(HashIdleLoop, 0, 0f);
+                cloneAnim.Update(0f);
+            }
+
+            Transform handR = FindSocketRecursive(clone.transform, "Hand_R");
+            Transform rightGrip = FindSocketRecursive(clone.transform, "RightHandGripSocket");
+            Transform weaponRoot = FindSocketRecursive(clone.transform, "Weapon_Root") ?? FindSocketRecursive(clone.transform, "Receiver");
+
+            // Compute exact palm grip mount in Hand_R local space before removing weapon geometry
+            Vector3 mountLocalPos = new Vector3(0.012f, 0.052f, 0.024f);
+            Quaternion mountLocalRot = Quaternion.identity;
+            if (handR != null && rightGrip != null)
+            {
+                mountLocalPos = handR.InverseTransformPoint(rightGrip.position + rightGrip.up * 0.014f);
+                mountLocalRot = Quaternion.Inverse(handR.rotation) * rightGrip.rotation;
+            }
+
+            // Strip Animator, event relays, audio sources, and all gun meshes (keeping pure FPSArms_V4 + Armature)
+            TacOpsViewmodelAnimEventRelay[] relays = clone.GetComponentsInChildren<TacOpsViewmodelAnimEventRelay>(true);
+            for (int i = 0; i < relays.Length; i++)
+            {
+                if (relays[i] != null) Destroy(relays[i]);
+            }
+            if (cloneAnim != null)
+            {
+                Destroy(cloneAnim);
+            }
+            if (weaponRoot != null)
+            {
+                weaponRoot.gameObject.SetActive(false);
+                Destroy(weaponRoot.gameObject);
+            }
+
+            // Ensure arms SkinnedMeshRenderer always renders cleanly on Viewmodel layer
+            SkinnedMeshRenderer[] smrs = clone.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            for (int i = 0; i < smrs.Length; i++)
+            {
+                if (smrs[i] != null)
+                {
+                    smrs[i].updateWhenOffscreen = true;
+                    smrs[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    smrs[i].enabled = true;
+                }
+            }
+            TacOpsLayers.SetLayerRecursively(clone, TacOpsLayers.Viewmodel);
+
+            _grenadeHandsRigRoot = clone;
+            _grenadeUpperArmL = FindSocketRecursive(clone.transform, "UpperArm_L");
+            _grenadeForearmL = FindSocketRecursive(clone.transform, "Forearm_L");
+            _grenadeHandL = FindSocketRecursive(clone.transform, "Hand_L");
+            _grenadeUpperArmR = FindSocketRecursive(clone.transform, "UpperArm_R");
+            _grenadeForearmR = FindSocketRecursive(clone.transform, "Forearm_R");
+            _grenadeHandR = handR;
+
+            if (_grenadeUpperArmL != null) _grenadeUpperArmLRestRot = _grenadeUpperArmL.localRotation;
+            if (_grenadeForearmL != null) _grenadeForearmLRestRot = _grenadeForearmL.localRotation;
+            if (_grenadeHandL != null) _grenadeHandLRestRot = _grenadeHandL.localRotation;
+            if (_grenadeUpperArmR != null) _grenadeUpperArmRRestRot = _grenadeUpperArmR.localRotation;
+            if (_grenadeForearmR != null) _grenadeForearmRRestRot = _grenadeForearmR.localRotation;
+            if (_grenadeHandR != null) _grenadeHandRRestRot = _grenadeHandR.localRotation;
+
+            _grenadeRightFingerBones.Clear();
+            _grenadeRightFingerRestRots.Clear();
+            if (_grenadeHandR != null)
+            {
+                Transform[] handChildren = _grenadeHandR.GetComponentsInChildren<Transform>(true);
+                for (int i = 0; i < handChildren.Length; i++)
+                {
+                    Transform ft = handChildren[i];
+                    if (ft == null || ft == _grenadeHandR) continue;
+                    string fn = ft.name;
+                    if (fn.StartsWith("Index_", System.StringComparison.OrdinalIgnoreCase)
+                        || fn.StartsWith("Middle_", System.StringComparison.OrdinalIgnoreCase)
+                        || fn.StartsWith("Ring_", System.StringComparison.OrdinalIgnoreCase)
+                        || fn.StartsWith("Pinky_", System.StringComparison.OrdinalIgnoreCase)
+                        || fn.StartsWith("Thumb_", System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        _grenadeRightFingerBones.Add(ft);
+                        _grenadeRightFingerRestRots.Add(ft.localRotation);
+                    }
+                }
+
+                GameObject mountGo = new GameObject("GrenadePalmMount");
+                mountGo.transform.SetParent(_grenadeHandR, false);
+                mountGo.transform.localPosition = mountLocalPos;
+                mountGo.transform.localRotation = mountLocalRot;
+                _grenadeHandMount = mountGo.transform;
+            }
+
+            if (grenadeViewmodel != null)
+            {
+                _grenadeOriginalParent = grenadeViewmodel.transform.parent;
+                _grenadePullRing = FindSocketRecursive(grenadeViewmodel.transform, "PullRing");
+                _grenadeSafetySpoon = FindSocketRecursive(grenadeViewmodel.transform, "SafetySpoon")
+                    ?? FindSocketRecursive(grenadeViewmodel.transform, "FragSpoon");
+                if (_grenadePullRing != null)
+                {
+                    _grenadePullRingRestPos = _grenadePullRing.localPosition;
+                    _grenadePullRingRestRot = _grenadePullRing.localRotation;
+                }
+                if (_grenadeSafetySpoon != null)
+                {
+                    _grenadeSafetySpoonRestPos = _grenadeSafetySpoon.localPosition;
+                    _grenadeSafetySpoonRestRot = _grenadeSafetySpoon.localRotation;
+                }
+            }
+
+            _grenadeHandsRigRoot.SetActive(false);
+            _grenadeHandsRigReady = _grenadeHandR != null && _grenadeHandMount != null;
+            return _grenadeHandsRigReady;
+        }
+
+        private static void SolveTwoBoneArmIK(
+            Transform upper,
+            Transform lower,
+            Transform end,
+            Vector3 targetWorldPos,
+            Vector3 poleWorldPos)
+        {
+            if (upper == null || lower == null || end == null)
+            {
+                return;
+            }
+
+            Vector3 a = upper.position;
+            Vector3 b = lower.position;
+            Vector3 c = end.position;
+            float lenA = Vector3.Distance(a, b);
+            float lenB = Vector3.Distance(b, c);
+            if (lenA < 0.01f || lenB < 0.01f)
+            {
+                return;
+            }
+
+            Vector3 toTarget = targetWorldPos - a;
+            float dist = Mathf.Clamp(toTarget.magnitude, 0.04f, (lenA + lenB) * 0.992f);
+            Vector3 targetDir = toTarget.sqrMagnitude > 1e-6f ? toTarget.normalized : Vector3.forward;
+
+            float cosA = Mathf.Clamp((lenA * lenA + dist * dist - lenB * lenB) / (2f * lenA * dist), -1f, 1f);
+            float angleA = Mathf.Acos(cosA);
+
+            Vector3 poleVec = Vector3.ProjectOnPlane(poleWorldPos - a, targetDir);
+            if (poleVec.sqrMagnitude < 1e-6f)
+            {
+                poleVec = Vector3.ProjectOnPlane(Vector3.down, targetDir);
+            }
+            Vector3 poleDir = poleVec.normalized;
+
+            Vector3 desiredB = a + (targetDir * Mathf.Cos(angleA) + poleDir * Mathf.Sin(angleA)) * lenA;
+            Vector3 curUpperDir = (b - a).normalized;
+            Vector3 desUpperDir = (desiredB - a).normalized;
+            if (curUpperDir.sqrMagnitude > 1e-6f && desUpperDir.sqrMagnitude > 1e-6f)
+            {
+                upper.rotation = Quaternion.FromToRotation(curUpperDir, desUpperDir) * upper.rotation;
+            }
+
+            Vector3 bAfter = lower.position;
+            Vector3 cAfter = end.position;
+            Vector3 curLowerDir = (cAfter - bAfter).normalized;
+            Vector3 desLowerDir = (targetWorldPos - bAfter).normalized;
+            if (curLowerDir.sqrMagnitude > 1e-6f && desLowerDir.sqrMagnitude > 1e-6f)
+            {
+                lower.rotation = Quaternion.FromToRotation(curLowerDir, desLowerDir) * lower.rotation;
+            }
+        }
+
+        private void ResetGrenadeSubPartsToRest()
+        {
+            if (_grenadePullRing != null)
+            {
+                _grenadePullRing.gameObject.SetActive(true);
+                _grenadePullRing.localPosition = _grenadePullRingRestPos;
+                _grenadePullRing.localRotation = _grenadePullRingRestRot;
+            }
+            if (_grenadeSafetySpoon != null)
+            {
+                _grenadeSafetySpoon.localPosition = _grenadeSafetySpoonRestPos;
+                _grenadeSafetySpoon.localRotation = _grenadeSafetySpoonRestRot;
             }
         }
 
@@ -4156,38 +6647,217 @@ namespace TacOps.Weapons
 
             if (!_isGrenadeActive)
             {
+                if (_grenadeHandsRigRoot != null && _grenadeHandsRigRoot.activeSelf)
+                {
+                    _grenadeHandsRigRoot.SetActive(false);
+                }
+                if (_grenadeOriginalParent != null && grenadeViewmodel.transform.parent != _grenadeOriginalParent)
+                {
+                    grenadeViewmodel.transform.SetParent(_grenadeOriginalParent, false);
+                }
+                ResetGrenadeSubPartsToRest();
                 if (grenadeViewmodel.activeSelf)
                 {
                     grenadeViewmodel.SetActive(false);
                 }
+                RestoreWeaponHiddenByGrenade();
                 return;
             }
 
-            if (!grenadeViewmodel.activeSelf)
+            bool hasRiggedHands = EnsureGrenadeHandsRig();
+
+            if (!hasRiggedHands)
             {
-                grenadeViewmodel.SetActive(true);
+                // Clean fallback if no skinned arms were bound yet
+                if (!grenadeViewmodel.activeSelf) grenadeViewmodel.SetActive(true);
+                Transform gtFallback = grenadeViewmodel.transform;
+                if (_isGrenadeCooking)
+                {
+                    _grenadeCookTimer += dt;
+                    float jitter = Mathf.Sin(_grenadeCookTimer * 36f) * 0.0025f;
+                    gtFallback.localPosition = _grenadeRestLocalPos + new Vector3(0.05f + jitter, 0.03f, -0.05f);
+                    gtFallback.localRotation = Quaternion.Euler(-16f, -12f, 10f);
+                }
+                else
+                {
+                    float tFb = EaseOutExpo(_grenadeThrowProgress);
+                    gtFallback.localPosition = Vector3.Lerp(
+                        _grenadeRestLocalPos + new Vector3(0.05f, 0.03f, -0.05f),
+                        _grenadeRestLocalPos + new Vector3(-0.08f, 0.09f, 0.28f),
+                        tFb);
+                    gtFallback.localRotation = Quaternion.Euler(Mathf.Lerp(-16f, 45f, tFb), -10f, 8f);
+                    if (_grenadeThrowProgress >= 0.45f) grenadeViewmodel.SetActive(false);
+                }
+                return;
             }
 
-            Transform gt = grenadeViewmodel.transform;
+            // Hide active firearm while rigged FPS hands own the grenade throw so sleeves never overlap
+            if (_activeWeaponObject != null && _activeWeaponObject.activeSelf)
+            {
+                _activeWeaponObject.SetActive(false);
+                _grenadeWeaponHiddenByRig = true;
+            }
+
+            if (!_grenadeHandsRigRoot.activeSelf)
+            {
+                _grenadeHandsRigRoot.SetActive(true);
+            }
+
+            // Mount M67 frag grenade snugly inside gloved right palm
+            if (_grenadeHandMount != null && grenadeViewmodel.transform.parent != _grenadeHandMount)
+            {
+                grenadeViewmodel.transform.SetParent(_grenadeHandMount, false);
+                grenadeViewmodel.transform.localPosition = new Vector3(-0.006f, 0.008f, 0.004f);
+                grenadeViewmodel.transform.localRotation = Quaternion.Euler(4f, -20f, 10f);
+                grenadeViewmodel.transform.localScale = Vector3.one;
+                TacOpsLayers.SetLayerRecursively(grenadeViewmodel, TacOpsLayers.Viewmodel);
+            }
+
+            // Restore clean rest bone rotations before composing current frame's grenade pose
+            if (_grenadeUpperArmL != null) _grenadeUpperArmL.localRotation = _grenadeUpperArmLRestRot;
+            if (_grenadeForearmL != null) _grenadeForearmL.localRotation = _grenadeForearmLRestRot;
+            if (_grenadeHandL != null) _grenadeHandL.localRotation = _grenadeHandLRestRot;
+            if (_grenadeUpperArmR != null) _grenadeUpperArmR.localRotation = _grenadeUpperArmRRestRot;
+            if (_grenadeForearmR != null) _grenadeForearmR.localRotation = _grenadeForearmRRestRot;
+            if (_grenadeHandR != null) _grenadeHandR.localRotation = _grenadeHandRRestRot;
+            for (int i = 0; i < _grenadeRightFingerBones.Count; i++)
+            {
+                if (_grenadeRightFingerBones[i] != null)
+                {
+                    _grenadeRightFingerBones[i].localRotation = _grenadeRightFingerRestRots[i];
+                }
+            }
+
+            Transform rigTf = _grenadeHandsRigRoot.transform;
+            Transform camSpace = rigTf.parent != null ? rigTf.parent : transform;
+
+            Vector3 baseInspectPos = new Vector3(0.088f, -0.112f, 0.362f);
+            Vector3 baseInspectEuler = new Vector3(-4f, -12f, 9f);
+            Vector3 cookReadyPos = new Vector3(0.150f, -0.072f, 0.302f);
+            Vector3 cookReadyEuler = new Vector3(-16f, 14f, -11f);
+
             if (_isGrenadeCooking)
             {
                 _grenadeCookTimer += dt;
-                float jitter = Mathf.Sin(_grenadeCookTimer * 36f) * 0.0025f;
-                gt.localPosition = _grenadeRestLocalPos + new Vector3(0.05f + jitter, 0.03f, -0.05f);
-                gt.localRotation = Quaternion.Euler(-16f, -12f, 10f);
+                if (!grenadeViewmodel.activeSelf)
+                {
+                    grenadeViewmodel.SetActive(true);
+                }
+
+                float raiseT = SmootherStep(0.00f, 0.14f, _grenadeCookTimer);
+                float pinPullT = SmootherStep(0.14f, 0.36f, _grenadeCookTimer);
+                float cockBackT = SmootherStep(0.34f, 0.56f, _grenadeCookTimer);
+
+                float cookUrgency = 1f - Mathf.Clamp01(_grenadeFuseRemaining / Mathf.Max(0.5f, _grenadeFuseDuration));
+                float tremorAmp = Mathf.Lerp(0.0010f, 0.0046f, cookUrgency * cookUrgency) * cockBackT;
+                Vector3 tremor = new Vector3(
+                    Mathf.Sin(_grenadeCookTimer * 44f) * tremorAmp,
+                    Mathf.Cos(_grenadeCookTimer * 53f) * tremorAmp * 0.75f,
+                    0f);
+
+                Vector3 raiseStartPos = new Vector3(0.120f, -0.255f, 0.320f);
+                Vector3 raiseStartEuler = new Vector3(24f, 4f, -12f);
+
+                Vector3 curPos = Vector3.Lerp(raiseStartPos, baseInspectPos, raiseT);
+                Vector3 curEuler = Vector3.Lerp(raiseStartEuler, baseInspectEuler, raiseT);
+                curPos = Vector3.Lerp(curPos, cookReadyPos, cockBackT) + tremor + _swayPos * 0.85f;
+                curEuler = Vector3.Lerp(curEuler, cookReadyEuler, cockBackT) + _swayEuler * 0.85f;
+
+                rigTf.localPosition = curPos;
+                rigTf.localRotation = Quaternion.Euler(curEuler);
+
+                // Animate brass PullRing extraction and SafetySpoon armed release
+                ResetGrenadeSubPartsToRest();
+                Vector3 pinWorldRest = _grenadePullRing != null
+                    ? _grenadePullRing.position
+                    : grenadeViewmodel.transform.TransformPoint(new Vector3(-0.015f, 0.048f, 0f));
+
+                Vector3 leftGuideWorld = camSpace.TransformPoint(new Vector3(-0.155f, -0.105f, 0.390f));
+                Vector3 yankEndWorld = pinWorldRest + camSpace.TransformVector(new Vector3(-0.145f, -0.025f, -0.035f));
+
+                Vector3 leftHandTargetWorld;
+                if (_grenadeCookTimer < 0.14f)
+                {
+                    Vector3 reachStart = camSpace.TransformPoint(new Vector3(-0.170f, -0.230f, 0.320f));
+                    leftHandTargetWorld = Vector3.Lerp(reachStart, pinWorldRest, raiseT);
+                }
+                else if (_grenadeCookTimer < 0.36f)
+                {
+                    leftHandTargetWorld = Vector3.Lerp(pinWorldRest, yankEndWorld, pinPullT);
+                    if (_grenadePullRing != null)
+                    {
+                        _grenadePullRing.position = leftHandTargetWorld;
+                    }
+                }
+                else
+                {
+                    leftHandTargetWorld = Vector3.Lerp(yankEndWorld, leftGuideWorld, cockBackT);
+                    if (_grenadePullRing != null)
+                    {
+                        _grenadePullRing.gameObject.SetActive(false);
+                    }
+                }
+
+                if (_grenadeSafetySpoon != null && _grenadeCookTimer >= 0.28f)
+                {
+                    float spoonPop = EaseOutCubic(Mathf.InverseLerp(0.28f, 0.42f, _grenadeCookTimer));
+                    _grenadeSafetySpoon.localRotation = _grenadeSafetySpoonRestRot * Quaternion.Euler(0f, 0f, -48f * spoonPop);
+                    _grenadeSafetySpoon.localPosition = _grenadeSafetySpoonRestPos + new Vector3(0.010f * spoonPop, 0.008f * spoonPop, 0f);
+                }
+
+                Vector3 leftPoleWorld = camSpace.TransformPoint(new Vector3(-0.42f, -0.52f, 0.05f));
+                SolveTwoBoneArmIK(_grenadeUpperArmL, _grenadeForearmL, _grenadeHandL, leftHandTargetWorld, leftPoleWorld);
             }
             else
             {
-                float t = EaseOutExpo(_grenadeThrowProgress);
-                gt.localPosition = Vector3.Lerp(
-                    _grenadeRestLocalPos + new Vector3(0.05f, 0.03f, -0.05f),
-                    _grenadeRestLocalPos + new Vector3(-0.08f, 0.09f, 0.28f),
-                    t);
-                gt.localRotation = Quaternion.Euler(Mathf.Lerp(-16f, 45f, t), -10f, 8f);
-                if (_grenadeThrowProgress >= 0.65f)
+                // Explosive overhand throw whip -> release -> clean drop-away back to firearm
+                float t = _grenadeThrowProgress;
+                float whipT = EaseOutExpo(Mathf.Clamp01(t / 0.28f));
+                float dropT = SmootherStep(0.32f, 1.00f, t);
+
+                Vector3 whipPeakPos = new Vector3(0.055f, -0.015f, 0.398f);
+                Vector3 whipPeakEuler = new Vector3(24f, -15f, 14f);
+                Vector3 dropEndPos = new Vector3(0.110f, -0.280f, 0.310f);
+                Vector3 dropEndEuler = new Vector3(36f, -6f, 6f);
+
+                Vector3 curPos = Vector3.Lerp(cookReadyPos, whipPeakPos, whipT);
+                Vector3 curEuler = Vector3.Lerp(cookReadyEuler, whipPeakEuler, whipT);
+                curPos = Vector3.Lerp(curPos, dropEndPos, dropT);
+                curEuler = Vector3.Lerp(curEuler, dropEndEuler, dropT);
+
+                rigTf.localPosition = curPos;
+                rigTf.localRotation = Quaternion.Euler(curEuler);
+
+                // Detach grenade mesh right at release point and open right fingers in follow-through
+                bool released = t >= 0.16f;
+                if (grenadeViewmodel.activeSelf == released)
                 {
-                    grenadeViewmodel.SetActive(false);
+                    grenadeViewmodel.SetActive(!released);
                 }
+
+                float openWeight = SmootherStep(0.12f, 0.34f, t);
+                if (openWeight > 0.001f)
+                {
+                    Quaternion openDelta = Quaternion.Euler(-22f * openWeight, 0f, 0f);
+                    for (int i = 0; i < _grenadeRightFingerBones.Count; i++)
+                    {
+                        if (_grenadeRightFingerBones[i] != null)
+                        {
+                            _grenadeRightFingerBones[i].localRotation = _grenadeRightFingerRestRots[i] * openDelta;
+                        }
+                    }
+                }
+
+                // Counter-balance left arm pulls naturally down-left during overhand throw
+                Vector3 leftGuideWorld = camSpace.TransformPoint(new Vector3(-0.155f, -0.105f, 0.390f));
+                Vector3 leftPullBackWorld = camSpace.TransformPoint(new Vector3(-0.260f, -0.255f, 0.270f));
+                Vector3 leftPoleWorld = camSpace.TransformPoint(new Vector3(-0.42f, -0.52f, 0.05f));
+                SolveTwoBoneArmIK(
+                    _grenadeUpperArmL,
+                    _grenadeForearmL,
+                    _grenadeHandL,
+                    Vector3.Lerp(leftGuideWorld, leftPullBackWorld, whipT),
+                    leftPoleWorld);
             }
         }
 
@@ -4197,7 +6867,24 @@ namespace TacOps.Weapons
 
         private void HandleLoadoutChanged(LoadoutSelection selection)
         {
-            ApplyReticleColor(selection.ReticleColor);
+            _currentReticleColor = selection.ReticleColor;
+            if (_activeData != null && _activeWeaponObject != null)
+            {
+                WeaponAttachmentConfig cfg = selection.GetAttachmentsFor(_activeData.WeaponId);
+                ApplyAttachments(_activeData, in cfg, selection.ReticleColor);
+            }
+            else
+            {
+                ApplyReticleColor(selection.ReticleColor);
+            }
+        }
+
+        private void HandleWeaponAttachmentsChanged(WeaponId weaponId, WeaponAttachmentConfig config)
+        {
+            if (_activeData != null && _activeData.WeaponId == weaponId && _activeWeaponObject != null)
+            {
+                ApplyAttachments(_activeData, in config, _currentReticleColor);
+            }
         }
 
         private void HandleSettingsChanged(UserSettingsData settings)

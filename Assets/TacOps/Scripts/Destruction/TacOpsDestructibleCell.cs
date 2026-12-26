@@ -144,7 +144,7 @@ namespace TacOps.Destruction
             }
 
             float mult = 1.0f;
-            if (info.WeaponId == WeaponId.M870)
+            if ((info.WeaponId == WeaponId.M870 || info.WeaponId == WeaponId.Chigurh))
             {
                 mult = _isStud ? 2.6f : 3.2f;
             }
@@ -154,7 +154,7 @@ namespace TacOps.Destruction
             }
             else if (info.IsMelee)
             {
-                mult = _isStud ? 1.5f : 2.0f;
+                mult = _isStud ? 1.85f : 2.15f;
             }
             else if (_isStud)
             {
@@ -163,6 +163,11 @@ namespace TacOps.Destruction
             }
 
             float dmg = Mathf.Max(0f, info.Amount) * mult;
+            // Guaranteed crisp 1-hit shatter on directly melee-bashed soft drywall/wood panels
+            if (info.IsMelee && !_isStud && info.Amount >= 50f)
+            {
+                dmg = Mathf.Max(dmg, _maxHealth + 1f);
+            }
             _currentHealth = Mathf.Max(0f, _currentHealth - dmg);
             bool brokenNow = _currentHealth <= 0.001f;
 

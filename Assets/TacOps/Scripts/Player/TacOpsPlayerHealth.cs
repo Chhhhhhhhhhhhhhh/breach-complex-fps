@@ -204,6 +204,34 @@ namespace TacOps.Player
             return true;
         }
 
+        /// <summary>
+        /// Incrementally adds body armor clamped to maxCap (default 100).
+        /// Returns false when armor is already at or above the effective cap.
+        /// </summary>
+        public bool AddArmor(float amount, float maxCap = DefaultMaxBodyArmor)
+        {
+            if (amount <= 0.001f)
+            {
+                return false;
+            }
+
+            float effectiveCap = Mathf.Clamp(maxCap, 0f, maxBodyArmor);
+            if (_bodyArmor >= effectiveCap - 0.5f)
+            {
+                return false;
+            }
+
+            _bodyArmor = Mathf.Min(effectiveCap, _bodyArmor + amount);
+            PublishSnapshot();
+            return true;
+        }
+
+        public bool CanAddArmor(float maxCap = DefaultMaxBodyArmor)
+        {
+            float effectiveCap = Mathf.Clamp(maxCap, 0f, maxBodyArmor);
+            return _bodyArmor < effectiveCap - 0.5f;
+        }
+
         public bool CanGrantHelmetArmor(float targetAmount)
         {
             float clampedTarget = Mathf.Clamp(targetAmount, 0f, maxHelmetArmor);

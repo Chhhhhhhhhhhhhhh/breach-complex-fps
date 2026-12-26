@@ -22,6 +22,10 @@ namespace TacOps.Contracts
         void PlayOneShot(SoundEventId id, Vector3 worldPosition, float volumeScale = 1f, float pitchScale = 1f);
         void PlayUI(SoundEventId id, float volumeScale = 1f);
         void PlayWeaponShot(WeaponId weapon, Vector3 worldPosition, bool isPlayer);
+        void PlayWeaponShotSuppressed(WeaponId weapon, Vector3 worldPosition, bool isPlayer)
+            => PlayWeaponShot(weapon, worldPosition, isPlayer);
+        void SetMusicState(MusicState state) { }
+        void PlayMusicStinger(MusicState stingerState, float volumeScale = 1f) { }
         void TriggerDuck(float strength = 1f, float duration = 0.25f);
         void SetPaused(bool paused);
         void SetLowHealthFactor(float normalized);
@@ -68,8 +72,10 @@ namespace TacOps.Contracts
         MatchStats CurrentStats { get; }
         WaveStatus CurrentWave { get; }
         string CurrentMapSceneName { get; }
+        GameModeType CurrentGameMode => TacOpsMatchSettings.GameMode;
 
         void SetLoadout(in LoadoutSelection loadout);
+        void SetGameMode(GameModeType mode) => TacOpsMatchSettings.SetGameMode(mode);
         void ApplySettings(in UserSettingsData settings);
         void OpenLoadout();
         void StartMatch();

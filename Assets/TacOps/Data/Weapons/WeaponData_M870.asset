@@ -1,0 +1,109 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2689b9fa83f22754ea838496082946a8, type: 3}
+  m_Name: WeaponData_M870
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Contracts.WeaponDataSO
+  WeaponId: 6
+  WeaponCode: B12
+  DisplayName: "Herrington 11-87 Police"
+  Category: 2
+  Slot: 3
+  ArmorySlotNumber: 4
+  ArmoryCost: 1100
+  DefaultFireMode: 0
+  SupportsAutoToggle: 0
+  BaseDamage: 21
+  HeadshotMultiplier: 1.65
+  LimbMultiplier: 0.85
+  FalloffStartMeters: 10
+  FalloffEndMeters: 28
+  MinDamageMultiplier: 0.34
+  EffectiveRange: 50
+  HitImpulse: 34
+  PelletsPerShot: 8
+  DestructibleDamageMultiplier: 3.4
+  MaxPenetrations: 0
+  ArmorPenetration: 0.25
+  TracerVelocityMetersPerSec: 340
+  TracerStreakLengthMeters: 3.2
+  RoundsPerMinute: 96
+  MagazineSize: 8
+  StartingReserveAmmo: 40
+  MaxReserveAmmo: 56
+  TacticalReloadSeconds: 1.9
+  EmptyReloadSeconds: 2.35
+  EquipSeconds: 0.3
+  SprintToFireSeconds: 0.07
+  SupportsIncrementalShellReload: 1
+  ShellReloadStartSeconds: 0.26
+  ShellInsertSeconds: 0.4
+  ShellReloadEndSeconds: 0.34
+  RecoilPitchMin: 3.7
+  RecoilPitchMax: 4.45
+  RecoilYawMin: -0.88
+  RecoilYawMax: 0.92
+  RecoilPattern:
+  - {x: 3.9, y: 0.66}
+  - {x: 4.15, y: -0.54}
+  - {x: 4.02, y: 0.58}
+  - {x: 4.24, y: -0.62}
+  RecoilHorizontalDriftScale: 1.12
+  RecoilSnappiness: 25
+  RecoilRecoverySpeed: 10.8
+  AdsRecoilMultiplier: 0.66
+  VisualKickZ: 0.056
+  VisualClimbDeg: 5
+  VisualRollDeg: 2
+  BoltBlowbackDistance: 0.085
+  OpticType: 1
+  OpticZoomFactor: 1.12
+  AdsFov: 68
+  ViewmodelAdsFov: 63
+  AdsEyeReliefZ: 0.3
+  AdsTransitionSeconds: 0.135
+  AdsMoveSpeedMultiplier: 0.6
+  HipLocalOffset: {x: 0.188, y: -0.188, z: 0.43}
+  AdsLocalOffset: {x: 0, y: -0.082, z: 0.285}
+  ReticleScale: 0.9
+  HipSpreadDegrees: 3.65
+  AdsSpreadDegrees: 2.15
+  MoveSpreadDegrees: 1.05
+  SprintSpreadDegrees: 3.1
+  AirSpreadDegrees: 4
+  SpreadPerShotDegrees: 1.15
+  MaxSpreadDegrees: 7
+  SpreadRecoveryPerSecond: 9.2
+  PresetRevision: 20
+  HasDefaultLaserAttachment: 0
+  AllowOpticAttachment: 1
+  AllowMuzzleAttachment: 1
+  AllowUnderbarrelAttachment: 1
+  TacStanceLocalOffset: {x: -0.164, y: 0.084, z: -0.145}
+  TacStanceLocalEuler: {x: 0, y: 0, z: 46}
+  TacStanceFovZoomDeg: 8.5
+  TacStanceSpreadMultiplier: 0.52
+  TacStanceMoveSpeedMultiplier: 0.9
+  TacStanceRecoilScale: 0.8
+  ViewmodelPrefab: {fileID: 1534517801409128349, guid: d1e712d92d006d142bb6dde573938809, type: 3}
+  MuzzleSocketName: MuzzleSocket
+  EjectSocketName: EjectSocket
+  OpticSightAnchorName: OpticSightAnchor
+  BoltCarrierName: PumpForend
+  MagazineName: Shell_Live
+  LeftHandGripSocketName: LeftHandGripSocket
+  RightHandGripSocketName: RightHandGripSocket
+  FireSound: 39
+  ReloadMagOutSound: 41
+  ReloadMagInSound: 41
+  ReloadBoltSound: 40
+  MuzzleLightIntensity: 6.2
+  MuzzleLightRange: 8.5

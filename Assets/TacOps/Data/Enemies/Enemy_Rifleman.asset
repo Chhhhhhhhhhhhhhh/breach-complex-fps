@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f126a1996ebdd347853d083152e2c21, type: 3}
+  m_Name: Enemy_Rifleman
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Contracts.EnemyArchetypeSO
+  Role: 0
+  DisplayName: RIFLEMAN
+  Prefab: {fileID: 1363051350324595132, guid: 0efc444578933274e81477239b4783db, type: 3}
+  MaxHealth: 100
+  HeadDamageMultiplier: 2
+  VisorDamageMultiplier: 2.25
+  LimbDamageMultiplier: 0.75
+  StaggerDamageThreshold: 30
+  StaggerDuration: 0.28
+  WalkSpeed: 3.4
+  SprintSpeed: 5.3
+  AngularSpeed: 420
+  Acceleration: 12
+  SightRange: 48
+  SightFovDegrees: 130
+  PreferredEngageDistance: 18
+  MinEngageDistance: 7.5
+  MaxAttackRange: 42
+  WeaponId: 1
+  FireSound: 4
+  BurstMinShots: 3
+  BurstMaxShots: 4
+  TimeBetweenBurstShots: 0.125
+  BurstCooldownMin: 1.15
+  BurstCooldownMax: 2.1
+  MagazineCapacity: 30
+  ReloadSeconds: 2.2
+  ShotDamage: 7.5
+  AimSpreadDegrees: 4.2
+  TelegraphSeconds: 0.38
+  CoverPreference: 0.8
+  FlankWeight: 0.25
+  GrenadeEvadeRadius: 7.5
+  SuppressionTolerance: 0.5
+  KillScore: 100
+  HeadshotBonusScore: 50
+  VisorAccentColor: {r: 0.9607843, g: 0.61960787, b: 0.043137256, a: 1}

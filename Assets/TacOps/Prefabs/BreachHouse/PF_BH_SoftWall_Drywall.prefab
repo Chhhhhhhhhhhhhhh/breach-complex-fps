@@ -716,6 +716,7 @@ MonoBehaviour:
   shotgunSplashRadius: 1.05
   explosionSplashRadius: 2.55
   kickSplashRadius: 0.85
+  meleeSplashRadius: 0.84
   navObstacle: {fileID: 7438328093309452761}
   obstacleCenter: {x: 0, y: 1.48, z: 0}
   obstacleSize: {x: 2.86, y: 2.92, z: 0.24}

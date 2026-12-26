@@ -2498,7 +2498,7 @@ GameObject:
   - component: {fileID: 8475862289799864023}
   - component: {fileID: 2963660420208936911}
   - component: {fileID: 4780870305764589132}
-  - component: {fileID: 6021409104099657643}
+  - component: {fileID: 2929454364910970270}
   m_Layer: 8
   m_Name: PF_Enemy_Rusher
   m_TagString: Enemy
@@ -2631,7 +2631,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 08b27b868e903a54b9d2f8cd94f88214, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TacOps.Runtime::TacOps.AI.TacOpsEnemyAI
-  archetype: {fileID: 11400000, guid: 52f870ab1d05e934a91dcc546335a903, type: 2}
+  archetype: {fileID: 11400000, guid: 10a2303f0e1377142aa666060cd7fb22, type: 2}
   enemyAnimator: {fileID: 8475862289799864023}
   enemyRagdoll: {fileID: 2963660420208936911}
   bodyCollider: {fileID: 7279817781837166238}
@@ -2641,7 +2641,7 @@ MonoBehaviour:
   defaultEyeHeight: 1.62
   crouchEyeHeight: 1.05
   coverArrivalThreshold: 0.72
---- !u!114 &6021409104099657643
+--- !u!114 &2929454364910970270
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

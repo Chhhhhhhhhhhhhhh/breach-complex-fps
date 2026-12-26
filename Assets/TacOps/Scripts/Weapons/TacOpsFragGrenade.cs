@@ -6,18 +6,21 @@ namespace TacOps.Weapons
 {
     /// <summary>
     /// Cookable M67 tactical frag grenade.
-    /// Uses ContinuousSpeculative Rigidbody on Layer 12 (Projectile), plays velocity-scaled bounce SFX,
-    /// and detonates with occlusion-checked radial damage, rb.WakeUp() + AddExplosionForce, VFX, and camera trauma.
+    /// Uses ContinuousDynamic Rigidbody on Layer 12 (Projectile), plays velocity-scaled bounce SFX,
+    /// and detonates with occlusion-checked radial damage, close-range self-blast reliability,
+    /// rb.WakeUp() + AddExplosionForce, VFX, audible AI threat ping, and camera trauma.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Rigidbody))]
     public sealed class TacOpsFragGrenade : MonoBehaviour
     {
+        private const float CloseRangeSelfBlastExemptMeters = 2.0f;
+
         [Header("Blast Tuning")]
         [SerializeField] private float blastRadius = 7.0f;
         [SerializeField] private float maxDamage = 175f;
         [SerializeField] private float minDamage = 25f;
-        [SerializeField] private float selfDamageScale = 0.55f;
+        [SerializeField] private float selfDamageScale = 0.72f;
         [SerializeField] private float explosionForce = 520f;
         [SerializeField] private float upwardsModifier = 1.35f;
         [SerializeField] private float cameraTraumaStrength = 0.95f;
@@ -26,7 +29,7 @@ namespace TacOps.Weapons
         [SerializeField] private float minBounceSpeed = 1.4f;
         [SerializeField] private float bounceAudioCooldown = 0.09f;
 
-        private static readonly Collider[] OverlapBuffer = new Collider[64];
+        private static readonly Collider[] OverlapBuffer = new Collider[192];
         private static readonly HashSet<IDamageable> UniqueDamageables = new HashSet<IDamageable>();
         private static readonly HashSet<Rigidbody> UniqueRigidbodies = new HashSet<Rigidbody>();
         private static readonly List<TacOpsFragGrenade> ActiveGrenadeList = new List<TacOpsFragGrenade>(8);
@@ -58,6 +61,10 @@ namespace TacOps.Weapons
 
         private void Awake()
         {
+            if (selfDamageScale < 0.70f)
+            {
+                selfDamageScale = 0.72f;
+            }
             _rb = GetComponent<Rigidbody>();
             ConfigurePhysicsBody();
         }
@@ -87,7 +94,7 @@ namespace TacOps.Weapons
                 _rb.useGravity = true;
                 _rb.isKinematic = false;
                 _rb.interpolation = RigidbodyInterpolation.Interpolate;
-                _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             }
 
             Collider col = GetComponent<Collider>() ?? GetComponentInChildren<Collider>();
@@ -201,11 +208,12 @@ namespace TacOps.Weapons
             Vector3 blastOrigin = transform.position;
             Vector3 rayOrigin = blastOrigin + Vector3.up * 0.22f;
 
-            // Visual, audio & camera trauma burst
+            // Visual, audio, audible AI threat & camera trauma burst
             TacOpsServices.Vfx?.SpawnExplosion(blastOrigin, blastRadius);
             TacOpsServices.Audio?.PlayOneShot(SoundEventId.ExplosionFrag, blastOrigin, 1.0f, Random.Range(0.95f, 1.05f));
             TacOpsServices.Audio?.TriggerDuck(1.0f, 0.45f);
             TacOpsEvents.RaiseCameraImpulseRequested(cameraTraumaStrength, blastOrigin);
+            TacOpsEvents.RaiseAudibleThreatEmitted(blastOrigin, blastRadius * 4.5f, _isPlayerOwned);
 
             int hitCount = Physics.OverlapSphereNonAlloc(
                 blastOrigin,
@@ -248,23 +256,26 @@ namespace TacOps.Weapons
 
                 Vector3 toTarget = targetPoint - blastOrigin;
                 float distance = toTarget.magnitude;
-                if (distance > blastRadius)
+                bool isSelfHit = _owner != null && damageRoot != null && (damageRoot.gameObject == _owner || damageRoot.IsChildOf(_owner.transform));
+                float effectiveDist = isSelfHit && damageRoot != null
+                    ? Mathf.Min(distance, Vector3.Distance(damageRoot.position, blastOrigin))
+                    : distance;
+                if (effectiveDist > blastRadius)
                 {
                     continue;
                 }
 
                 Vector3 dir = distance > 0.001f ? toTarget / distance : Vector3.up;
+                bool exemptCloseSelfBlast = isSelfHit && effectiveDist < CloseRangeSelfBlastExemptMeters;
 
-                // Occlusion check against world geometry (ignores target's own hierarchy)
-                if (IsOccludedByCover(rayOrigin, targetPoint, damageRoot))
+                // Occlusion check against world geometry (ignores target's own hierarchy; close-range self-blast is exempt)
+                if (!exemptCloseSelfBlast && IsOccludedByCover(rayOrigin, targetPoint, damageRoot))
                 {
                     continue;
                 }
 
-                float t = Mathf.Clamp01(distance / Mathf.Max(0.1f, blastRadius));
+                float t = Mathf.Clamp01(effectiveDist / Mathf.Max(0.1f, blastRadius));
                 float damage = Mathf.Lerp(maxDamage, minDamage, t * t);
-
-                bool isSelfHit = _owner != null && damageRoot != null && (damageRoot.gameObject == _owner || damageRoot.IsChildOf(_owner.transform));
                 if (isSelfHit)
                 {
                     damage *= selfDamageScale;
@@ -295,6 +306,51 @@ namespace TacOps.Weapons
                         scoredAnyHostileKill = true;
                     }
                     TacOpsEvents.RaiseHitConfirmed(result);
+                }
+            }
+
+            // Close-range owner/player direct fallback: guarantees standing on your own frag grenade
+            // or overcooking it in-hand deals real lethal self-blast damage even if dense destructible
+            // wall colliders crowd the overlap sphere or a floor trim clips the LOS ray!
+            if (_owner != null)
+            {
+                IDamageable ownerDamageable = _owner.GetComponent<IDamageable>()
+                    ?? _owner.GetComponentInChildren<IDamageable>();
+                if (ownerDamageable != null && ownerDamageable.IsAlive && !UniqueDamageables.Contains(ownerDamageable))
+                {
+                    Vector3 ownerTorso = _owner.transform.position + Vector3.up * 0.95f;
+                    Vector3 toOwner = ownerTorso - blastOrigin;
+                    float ownerDist = toOwner.magnitude;
+                    float feetDist = Vector3.Distance(_owner.transform.position, blastOrigin);
+                    float effectiveOwnerDist = Mathf.Min(ownerDist, feetDist);
+
+                    if (effectiveOwnerDist <= blastRadius)
+                    {
+                        bool exemptClose = effectiveOwnerDist < CloseRangeSelfBlastExemptMeters;
+                        if (exemptClose || !IsOccludedByCover(rayOrigin, ownerTorso, _owner.transform))
+                        {
+                            UniqueDamageables.Add(ownerDamageable);
+                            float tSelf = Mathf.Clamp01(effectiveOwnerDist / Mathf.Max(0.1f, blastRadius));
+                            float selfDamage = Mathf.Lerp(maxDamage, minDamage, tSelf * tSelf) * selfDamageScale;
+                            Vector3 selfDir = ownerDist > 0.001f ? (toOwner / ownerDist) : Vector3.up;
+                            DamageInfo selfInfo = new DamageInfo
+                            {
+                                Amount = selfDamage,
+                                Point = ownerTorso,
+                                Normal = -selfDir,
+                                Direction = selfDir,
+                                Impulse = explosionForce * (1f - tSelf * 0.65f) * 0.06f,
+                                HitZone = HitZone.Torso,
+                                WeaponId = WeaponId.FragM67,
+                                SourcePosition = blastOrigin,
+                                Attacker = _owner,
+                                IsPlayerSource = _isPlayerOwned,
+                                IsExplosive = true,
+                                IsMelee = false
+                            };
+                            ownerDamageable.ApplyDamage(selfInfo);
+                        }
+                    }
                 }
             }
 

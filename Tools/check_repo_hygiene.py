@@ -352,6 +352,9 @@ def scan_text(
             continue
         sanitized_line = SERIALIZED_ASSET_ALLOWLIST.sub("", line)
         tm_line = OPEN_ATTRIBUTION_URL_RE.sub("", sanitized_line) if is_attribution_doc else sanitized_line
+        if rel_path.replace("\\", "/") == "Assets/TacOps/Scripts/Editor/TacticalViewmodelBuilder.cs":
+            # Authored transform identifiers in the imported meshes, never UI text.
+            tm_line = tm_line.replace('Mount("AimPoint",', 'Mount("",').replace('Find(iron.transform, "AimPoint")', 'Find(iron.transform, "")')
 
         if fast_ci.search(sanitized_line) or fast_cs.search(sanitized_line):
             for category, rule_name, pat in rules:

@@ -58,6 +58,7 @@ namespace TacOps.Weapons
         private bool _isConsumed;
         private bool _isHovered;
         private bool _playedBounceSfx;
+        private float _nextClink;
 
         private Rigidbody _rb;
         private BoxCollider _boxCollider;
@@ -449,6 +450,7 @@ namespace TacOps.Weapons
             _rb.interpolation = RigidbodyInterpolation.Interpolate;
             _rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
             _rb.maxAngularVelocity = 12f;
+            _rb.maxDepenetrationVelocity = 1.8f;
             _rb.WakeUp();
             _rb.linearVelocity = Vector3.ClampMagnitude(initialLinearVelocity, 10f);
             _rb.angularVelocity = Vector3.ClampMagnitude(initialAngularVelocity, 9f);
@@ -871,20 +873,22 @@ namespace TacOps.Weapons
 
         private void OnCollisionEnter(Collision collision)
         {
-            if (_playedBounceSfx || _isConsumed || collision == null)
-            {
-                return;
-            }
+            if (_isConsumed || _isSettled || collision == null || collision.contactCount == 0 ||
+                (TacOpsLayers.WorldGeometryMask & (1 << collision.gameObject.layer)) == 0) return;
 
-            if (collision.relativeVelocity.sqrMagnitude >= 0.85f)
-            {
-                _playedBounceSfx = true;
-                float vol = Mathf.Clamp(collision.relativeVelocity.magnitude * 0.08f, 0.18f, 0.48f);
-                float pitch = LoadoutSlotRules.IsPistolWeapon(_weaponId)
-                    ? UnityEngine.Random.Range(1.16f, 1.28f)
-                    : UnityEngine.Random.Range(0.86f, 1.00f);
-                TacOpsServices.Audio?.PlayOneShot(SoundEventId.PropImpact, transform.position, vol, pitch);
-            }
+            ContactPoint contact = collision.GetContact(0);
+            float speed = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, contact.normal));
+            if (speed < .95f || _ageSeconds < _nextClink || (_playedBounceSfx && speed < 1.85f)) return;
+
+            float volume = Mathf.Lerp(.16f, .53f, Mathf.InverseLerp(.95f, 5.2f, speed));
+            bool light = LoadoutSlotRules.IsPistolWeapon(_weaponId);
+            if (!_playedBounceSfx)
+                TacOpsServices.Audio?.PlayOneShot(SoundEventId.PropImpact, contact.point,
+                    volume * (light ? .47f : .76f), light ? 1.22f : .93f);
+            if (TacOpsServices.Audio is TacOps.Audio.TacOpsAudioManager audio)
+                audio.PlaySurfaceImpact(SurfaceType.Metal, contact.point, volume * (_playedBounceSfx ? .38f : 1f));
+            _nextClink = _playedBounceSfx ? float.PositiveInfinity : _ageSeconds + .115f;
+            _playedBounceSfx = true;
         }
 
         private void OnDestroy()
@@ -1007,10 +1011,12 @@ namespace TacOps.Weapons
                 case WeaponId.M1911: return 1.15f;
                 case WeaponId.HC50:  return 1.55f;
                 case WeaponId.MP7:   return 2.25f;
+                case WeaponId.Chigurh:
                 case WeaponId.M870:  return 3.55f;
                 case WeaponId.M4A1:  return 3.25f;
                 case WeaponId.KR76:  return 3.70f;
                 case WeaponId.MG55:  return 5.40f;
+                case WeaponId.Oryx:
                 case WeaponId.SR7:   return 4.85f;
                 default:             return 3.00f;
             }

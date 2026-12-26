@@ -15,7 +15,7 @@ namespace TacOps.Contracts
         public const int Water         = 4;
         public const int UI            = 5;
 
-        // TacOps custom layers (6..16)
+        // TacOps custom layers (6..18)
         public const int Player        = 6;
         public const int Viewmodel     = 7;
         public const int EnemyBody     = 8;
@@ -27,6 +27,8 @@ namespace TacOps.Contracts
         public const int Interactable  = 14;
         public const int Debris        = 15;
         public const int HeldProp      = 16;
+        public const int StairWalk     = 17; // smooth support for the player and navigation only
+        public const int StairTreads   = 18; // modeled steps for ballistics, sight and dynamic bodies
 
         // Layer names
         public const string PlayerName       = "Player";
@@ -55,7 +57,8 @@ namespace TacOps.Contracts
         public const int ViewmodelMask    = 1 << Viewmodel;
         public const int EnemyBodyMask    = 1 << EnemyBody;
         public const int EnemyHitboxMask  = 1 << EnemyHitbox;
-        public const int EnvironmentMask  = 1 << Environment;
+        public const int EnvironmentMask  = (1 << Environment) | (1 << StairTreads);
+        public const int NavigationMask   = (1 << Environment) | (1 << StairWalk);
         public const int DestructibleMask = 1 << Destructible;
         public const int ProjectileMask   = 1 << Projectile;
         public const int RagdollMask      = 1 << Ragdoll;
@@ -79,18 +82,21 @@ namespace TacOps.Contracts
         public const int UICameraCullingMask        = UIMask;
 
         /// <summary>
-        /// Runtime defense-in-depth enforcing Phase 9B Debris (Layer 15) and HeldProp (Layer 16)
-        /// collision rules in PhysX matching ProjectSettings/DynamicsManager.asset.
+        /// Keep player-only stair supports separate from the visible treads and
+        /// enforce debris and held-prop contacts as in DynamicsManager.asset.
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         public static void ApplyPhysicsLayerMatrix()
         {
             for (int layer = 0; layer < 32; layer++)
             {
-                bool debrisCollides = layer == Default || layer == Environment || layer == Destructible;
+                Physics.IgnoreLayerCollision(StairWalk, layer, layer != Player);
+                bool debrisCollides = layer == Default || layer == Environment || layer == StairTreads || layer == Destructible;
                 Physics.IgnoreLayerCollision(Debris, layer, !debrisCollides);
             }
 
+            Physics.IgnoreLayerCollision(Player, StairTreads, true);
+            Physics.IgnoreLayerCollision(Ragdoll, StairTreads, false);
             Physics.IgnoreLayerCollision(HeldProp, Player, true);
             Physics.IgnoreLayerCollision(HeldProp, Viewmodel, true);
             Physics.IgnoreLayerCollision(HeldProp, EnemyHitbox, true);

@@ -163,7 +163,9 @@ namespace TacOps.Destruction
 
             Vector3 dir = kickDirection.sqrMagnitude > 0.001f ? kickDirection.normalized : transform.forward;
             _lastAttacker = kicker;
-            _lastAttackerIsPlayer = true;
+            _lastAttackerIsPlayer = kicker != null
+                && (kicker.CompareTag(TacOpsLayers.TagPlayer)
+                    || kicker.GetComponent<TacOps.Player.TacOpsPlayerMotor>() != null);
 
             body.isKinematic = false;
             body.WakeUp();
@@ -195,7 +197,7 @@ namespace TacOps.Destruction
             _currentHealth = Mathf.Max(0f, _currentHealth - dmg);
 
             float hitDist = Vector3.Distance(info.SourcePosition, info.Point);
-            bool isShotgunPointBlank = info.WeaponId == WeaponId.M870 && hitDist <= 7.0f;
+            bool isShotgunPointBlank = (info.WeaponId == WeaponId.M870 || info.WeaponId == WeaponId.Chigurh) && hitDist <= 7.0f;
             bool isMidAirShot = IsRecentlyThrown || IsAirborneHighSpeed();
 
             // Mid-air thrown shot, explosion, close shotgun blast, or second shot while already jetting -> INSTANT MEGA DETONATION!
@@ -393,6 +395,7 @@ namespace TacOps.Destruction
             TacOpsBreachAudio.Play(TacOpsBreachAudio.MegaExplosion, blastCenter, 1.0f);
             TacOpsServices.Audio?.TriggerDuck(1.0f, 0.50f);
             TacOpsEvents.RaiseCameraImpulseRequested(1.0f, blastCenter);
+            TacOpsEvents.RaiseAudibleThreatEmitted(blastCenter, blastRadius * 4.5f, isPlayerSource);
             TacOpsSquadCoordinator.NotifyGrenadeDanger(blastCenter, blastRadius * 1.35f);
 
             ApplyShockwaveDamageAndImpulse(blastCenter, attacker, isPlayerSource);

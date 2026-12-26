@@ -1,0 +1,121 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2689b9fa83f22754ea838496082946a8, type: 3}
+  m_Name: WeaponData_KR76
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Contracts.WeaponDataSO
+  WeaponId: 7
+  WeaponCode: KR76
+  DisplayName: "AK105"
+  Category: 3
+  Slot: 0
+  ArmorySlotNumber: 6
+  ArmoryCost: 1600
+  DefaultFireMode: 1
+  SupportsAutoToggle: 1
+  BaseDamage: 38
+  HeadshotMultiplier: 2.1
+  LimbMultiplier: 0.78
+  FalloffStartMeters: 34
+  FalloffEndMeters: 80
+  MinDamageMultiplier: 0.74
+  EffectiveRange: 145
+  HitImpulse: 20
+  PelletsPerShot: 1
+  DestructibleDamageMultiplier: 1.45
+  MaxPenetrations: 2
+  ArmorPenetration: 0.55
+  TracerVelocityMetersPerSec: 550
+  TracerStreakLengthMeters: 5.2
+  RoundsPerMinute: 600
+  MagazineSize: 30
+  StartingReserveAmmo: 150
+  MaxReserveAmmo: 210
+  TacticalReloadSeconds: 2
+  EmptyReloadSeconds: 2.6
+  EquipSeconds: 0.28
+  SprintToFireSeconds: 0.072
+  SupportsIncrementalShellReload: 0
+  ShellReloadStartSeconds: 0.28
+  ShellInsertSeconds: 0.42
+  ShellReloadEndSeconds: 0.34
+  RecoilPitchMin: 1.78
+  RecoilPitchMax: 2.38
+  RecoilYawMin: -1.05
+  RecoilYawMax: 1.08
+  RecoilPattern:
+  - {x: 2.12, y: 0.5}
+  - {x: 1.94, y: 0.64}
+  - {x: 2.06, y: 0.76}
+  - {x: 2.14, y: 0.8}
+  - {x: 2.1, y: 0.58}
+  - {x: 2.02, y: 0.34}
+  - {x: 2.16, y: -0.62}
+  - {x: 2.22, y: -0.86}
+  - {x: 2.14, y: -0.9}
+  - {x: 2.04, y: -0.74}
+  - {x: 1.98, y: -0.46}
+  - {x: 2.08, y: 0.56}
+  - {x: 2.16, y: 0.8}
+  - {x: 2.1, y: 0.66}
+  - {x: 2.02, y: -0.52}
+  - {x: 1.96, y: -0.64}
+  RecoilHorizontalDriftScale: 1.84
+  RecoilSnappiness: 22
+  RecoilRecoverySpeed: 9.2
+  AdsRecoilMultiplier: 0.7
+  VisualKickZ: 0.048
+  VisualClimbDeg: 3.4
+  VisualRollDeg: 1.45
+  BoltBlowbackDistance: 0.082
+  OpticType: 2
+  OpticZoomFactor: 1.72
+  AdsFov: 51
+  ViewmodelAdsFov: 58
+  AdsEyeReliefZ: 0.238
+  AdsTransitionSeconds: 0.135
+  AdsMoveSpeedMultiplier: 0.55
+  HipLocalOffset: {x: 0.182, y: -0.178, z: 0.425}
+  AdsLocalOffset: {x: 0, y: -0.084, z: 0.247}
+  ReticleScale: 0.84
+  HipSpreadDegrees: 1.85
+  AdsSpreadDegrees: 0.14
+  MoveSpreadDegrees: 1.15
+  SprintSpreadDegrees: 3.2
+  AirSpreadDegrees: 4.1
+  SpreadPerShotDegrees: 0.42
+  MaxSpreadDegrees: 6.6
+  SpreadRecoveryPerSecond: 9.4
+  PresetRevision: 20
+  HasDefaultLaserAttachment: 1
+  AllowOpticAttachment: 1
+  AllowMuzzleAttachment: 1
+  AllowUnderbarrelAttachment: 1
+  TacStanceLocalOffset: {x: -0.157, y: 0.076, z: -0.161}
+  TacStanceLocalEuler: {x: 0, y: 0, z: 47}
+  TacStanceFovZoomDeg: 11
+  TacStanceSpreadMultiplier: 0.46
+  TacStanceMoveSpeedMultiplier: 0.89
+  TacStanceRecoilScale: 0.78
+  ViewmodelPrefab: {fileID: 4256485042720467047, guid: c0c5d64b8fd92354f99cdcc9bf9c55d8, type: 3}
+  MuzzleSocketName: MuzzleSocket
+  EjectSocketName: EjectSocket
+  OpticSightAnchorName: OpticSightAnchor
+  BoltCarrierName: BoltCarrier
+  MagazineName: Magazine
+  LeftHandGripSocketName: LeftHandGripSocket
+  RightHandGripSocketName: RightHandGripSocket
+  FireSound: 1
+  ReloadMagOutSound: 8
+  ReloadMagInSound: 9
+  ReloadBoltSound: 10
+  MuzzleLightIntensity: 5.4
+  MuzzleLightRange: 7.5

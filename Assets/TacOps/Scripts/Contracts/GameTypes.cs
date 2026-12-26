@@ -51,6 +51,8 @@ namespace TacOps.Contracts
                 case WeaponId.KR76:
                 case WeaponId.MG55:
                 case WeaponId.SR7:
+                case WeaponId.Oryx:
+                case WeaponId.Chigurh:
                     return true;
                 default:
                     return false;
@@ -82,7 +84,9 @@ namespace TacOps.Contracts
         KR76 = 7,
         MG55 = 8,
         SR7 = 9,
-        HC50 = 10
+        HC50 = 10,
+        Chigurh = 11,
+        Oryx = 12
     }
 
     public enum WeaponCategory
@@ -107,6 +111,189 @@ namespace TacOps.Contracts
     {
         EconomyBuy = 0,
         FullArsenalUnlocked = 1
+    }
+
+    public enum GameModeType
+    {
+        FreeForAll = 0,
+        KillhouseClear = 1,
+        Circuit = 2
+    }
+
+    public enum OpticAttachment
+    {
+        Default = 0,
+        IronSights = 1,
+        MicroReflex = 2,
+        TacticalHolo = 3,
+        Prism172x = 4
+    }
+
+    public enum MuzzleAttachment
+    {
+        Standard = 0,
+        Suppressor = 1,
+        Compensator = 2
+    }
+
+    public enum UnderbarrelAttachment
+    {
+        None = 0,
+        VerticalGrip = 1,
+        TacticalLaser = 2
+    }
+
+    public enum MusicState
+    {
+        Menu = 0,
+        Tension = 1,
+        Combat = 2,
+        Victory = 3,
+        Defeat = 4,
+        Silent = 5
+    }
+
+    [Serializable]
+    public struct WeaponAttachmentConfig
+    {
+        public WeaponId WeaponId;
+        public OpticAttachment Optic;
+        public MuzzleAttachment Muzzle;
+        public UnderbarrelAttachment Underbarrel;
+
+        public bool HasLaser => Underbarrel == UnderbarrelAttachment.TacticalLaser;
+        public bool IsSuppressed => Muzzle == MuzzleAttachment.Suppressor;
+        public bool HasCompensator => Muzzle == MuzzleAttachment.Compensator;
+        public bool HasVerticalGrip => Underbarrel == UnderbarrelAttachment.VerticalGrip;
+
+        public static WeaponAttachmentConfig DefaultFor(WeaponId weaponId)
+        {
+            bool defaultLaser = weaponId != WeaponId.M870 && weaponId != WeaponId.Chigurh && weaponId != WeaponId.M1911;
+            MuzzleAttachment defaultMuzzle = weaponId == WeaponId.MP7 || weaponId == WeaponId.Chigurh
+                ? MuzzleAttachment.Suppressor
+                : MuzzleAttachment.Standard;
+
+            return new WeaponAttachmentConfig
+            {
+                WeaponId = weaponId,
+                Optic = OpticAttachment.Default,
+                Muzzle = defaultMuzzle,
+                Underbarrel = defaultLaser ? UnderbarrelAttachment.TacticalLaser : UnderbarrelAttachment.None
+            };
+        }
+    }
+
+    public readonly struct WeaponAttachmentModifiers
+    {
+        public readonly float VerticalRecoilMultiplier;
+        public readonly float HorizontalRecoilMultiplier;
+        public readonly float HipSpreadMultiplier;
+        public readonly float AdsSpreadMultiplier;
+        public readonly float AdsTimeMultiplier;
+        public readonly float DamageRangeMultiplier;
+        public readonly float AudibleRadiusMultiplier;
+        public readonly bool IsSuppressed;
+        public readonly bool HasLaser;
+        public readonly bool HasVerticalGrip;
+        public readonly OpticAttachment Optic;
+
+        public WeaponAttachmentModifiers(
+            float verticalRecoilMultiplier,
+            float horizontalRecoilMultiplier,
+            float hipSpreadMultiplier,
+            float adsSpreadMultiplier,
+            float adsTimeMultiplier,
+            float damageRangeMultiplier,
+            float audibleRadiusMultiplier,
+            bool isSuppressed,
+            bool hasLaser,
+            bool hasVerticalGrip,
+            OpticAttachment optic)
+        {
+            VerticalRecoilMultiplier = verticalRecoilMultiplier;
+            HorizontalRecoilMultiplier = horizontalRecoilMultiplier;
+            HipSpreadMultiplier = hipSpreadMultiplier;
+            AdsSpreadMultiplier = adsSpreadMultiplier;
+            AdsTimeMultiplier = adsTimeMultiplier;
+            DamageRangeMultiplier = damageRangeMultiplier;
+            AudibleRadiusMultiplier = audibleRadiusMultiplier;
+            IsSuppressed = isSuppressed;
+            HasLaser = hasLaser;
+            HasVerticalGrip = hasVerticalGrip;
+            Optic = optic;
+        }
+
+        public static WeaponAttachmentModifiers Evaluate(in WeaponAttachmentConfig config)
+        {
+            float vRecoil = 1f;
+            float hRecoil = 1f;
+            float hipSpread = 1f;
+            float adsSpread = 1f;
+            float adsTime = 1f;
+            float range = 1f;
+            float noise = 1f;
+
+            switch (config.Optic)
+            {
+                case OpticAttachment.IronSights:
+                    adsTime *= 0.88f;
+                    break;
+                case OpticAttachment.MicroReflex:
+                    adsTime *= 0.94f;
+                    adsSpread *= 0.94f;
+                    break;
+                case OpticAttachment.TacticalHolo:
+                    adsSpread *= 0.88f;
+                    break;
+                case OpticAttachment.Prism172x:
+                    adsTime *= 1.08f;
+                    adsSpread *= 0.80f;
+                    range *= 1.08f;
+                    break;
+            }
+
+            switch (config.Muzzle)
+            {
+                case MuzzleAttachment.Suppressor:
+                    vRecoil *= 0.92f;
+                    hRecoil *= 0.90f;
+                    adsTime *= 1.04f;
+                    range *= 0.95f;
+                    noise *= 0.35f;
+                    break;
+                case MuzzleAttachment.Compensator:
+                    vRecoil *= 0.80f;
+                    hRecoil *= 0.78f;
+                    noise *= 1.12f;
+                    break;
+            }
+
+            switch (config.Underbarrel)
+            {
+                case UnderbarrelAttachment.VerticalGrip:
+                    vRecoil *= 0.84f;
+                    hRecoil *= 0.74f;
+                    adsTime *= 0.95f;
+                    break;
+                case UnderbarrelAttachment.TacticalLaser:
+                    hipSpread *= 0.75f;
+                    adsTime *= 0.96f;
+                    break;
+            }
+
+            return new WeaponAttachmentModifiers(
+                vRecoil,
+                hRecoil,
+                hipSpread,
+                adsSpread,
+                adsTime,
+                range,
+                noise,
+                config.IsSuppressed,
+                config.HasLaser,
+                config.HasVerticalGrip,
+                config.Optic);
+        }
     }
 
     public enum FireMode
@@ -198,7 +385,11 @@ namespace TacOps.Contracts
         KickSwing = 49,
         KickHit = 50,
         PropaneHissJet = 51,
-        ExtinguisherSpray = 52
+        ExtinguisherSpray = 52,
+        ShotSuppressed = 53,
+        HostagePenalty = 54,
+        SplitCheckpoint = 55,
+        DrawSting = 56
     }
 
     public enum GameLanguage
@@ -236,7 +427,9 @@ namespace TacOps.Contracts
         HeavyRifleKr76 = 8,
         LmgMg55 = 9,
         SniperSr7 = 10,
-        LaserAttachment = 11
+        LaserAttachment = 11,
+        ShotgunChigurh = 12,
+        SniperOryx = 13
     }
 
     [Serializable]
@@ -295,6 +488,7 @@ namespace TacOps.Contracts
     {
         public FfaMatchEndReason EndReason;
         public bool PlayerWon;
+        public bool IsDraw;
         public int PlayerRank;
         public int TotalParticipants;
         public string WinnerCallsign;
@@ -314,11 +508,76 @@ namespace TacOps.Contracts
         public string SceneName;
         public int BestScore;
         public int BestKills;
+        public int BestDeaths;
         public float BestTimeSeconds;
         public int BestRank;
         public string BestGrade;
+        public bool IsVictoryRun;
 
         public bool HasRecord => BestScore > 0 || BestKills > 0;
+    }
+
+    [Serializable]
+    public struct KillhouseClearBest
+    {
+        public string SceneName;
+        public float BestNetTimeSeconds;
+        public float RawElapsedSeconds;
+        public int BestScore;
+        public int HostilesEliminated;
+        public int Headshots;
+        public int BreachCount;
+        public int HostagePenalties;
+        public string BestGrade;
+
+        public bool HasRecord => BestNetTimeSeconds > 0.1f && !string.IsNullOrEmpty(BestGrade) && BestGrade != "--";
+    }
+
+    [Serializable]
+    public struct KillhouseClearSnapshot
+    {
+        public bool IsActive;
+        public int HostilesRemaining;
+        public int HostilesTotal;
+        public int RoomsCleared;
+        public int RoomsTotal;
+        public int HostagesIntact;
+        public int HostagesTotal;
+        public int HostagePenalties;
+        public float RawElapsedSeconds;
+        public float TimeBonusSeconds;
+        public float TimePenaltySeconds;
+        public float NetTimeSeconds;
+        public float TargetParSecondsS;
+        public float TargetParSecondsA;
+        public float TargetParSecondsB;
+        public int BreachCount;
+        public int HeadshotCount;
+        public int CurrentScore;
+        public float LastSplitSeconds;
+        public string LastSplitLabel;
+    }
+
+    [Serializable]
+    public struct KillhouseClearCompletedEvent
+    {
+        public string MapSceneName;
+        public bool Completed;
+        public float RawElapsedSeconds;
+        public float TimeBonusSeconds;
+        public float TimePenaltySeconds;
+        public float NetTimeSeconds;
+        public int HostilesEliminated;
+        public int HostilesTotal;
+        public int Headshots;
+        public int BreachCount;
+        public int HostagesIntact;
+        public int HostagesTotal;
+        public int HostagePenalties;
+        public int TotalScore;
+        public string RatingGrade;
+        public bool IsNewBestTime;
+        public MatchStats PlayerStats;
     }
 
     [Serializable]
@@ -340,6 +599,8 @@ namespace TacOps.Contracts
         public bool HasKr76;
         public bool HasMg55;
         public bool HasSr7;
+        public bool HasOryx;
+        public bool HasChigurh;
         public int OwnedWeaponMask;
         public WeaponProgressionMode WeaponMode;
         public string KillerName;
@@ -372,6 +633,8 @@ namespace TacOps.Contracts
                 case WeaponId.KR76: return HasKr76;
                 case WeaponId.MG55: return HasMg55;
                 case WeaponId.SR7:  return HasSr7;
+                case WeaponId.Oryx: return HasOryx;
+                case WeaponId.Chigurh: return HasChigurh;
                 default:            return false;
             }
         }
@@ -491,6 +754,10 @@ namespace TacOps.Contracts
         public bool IsTacStanceActive;
         public float TacStanceBlend;
         public bool HasLaserInstalled;
+        public OpticAttachment ActiveOpticAttachment;
+        public MuzzleAttachment ActiveMuzzleAttachment;
+        public UnderbarrelAttachment ActiveUnderbarrelAttachment;
+        public bool IsSuppressed;
         public int ActiveLoadoutSlot;
         public LoadoutSlotHudEntry SlotPrimary;
         public LoadoutSlotHudEntry SlotSecondary;
@@ -561,6 +828,8 @@ namespace TacOps.Contracts
         public int WavesCleared;
         public int TotalWaves;
         public bool Victory;
+        public bool IsDraw;
+        public GameModeType Mode;
         public int Deaths;
         public int FinalRank;
         public int TotalParticipants;
@@ -612,7 +881,12 @@ namespace TacOps.Contracts
 
         public const int FpsLimitVSync = 0;
         public const int FpsLimitUnlimited = -1;
+        public const int DefaultFpsLimitValue = 120;
         public static readonly int[] FpsLimitOptions = { 60, 90, 120, 144, FpsLimitVSync, FpsLimitUnlimited };
+
+        public const int DisplayModeFullscreen = 0;
+        public const int DisplayModeBorderless = 1;
+        public const int DisplayModeWindowed = 2;
 
         public float MouseSensitivity;
         public float AdsSensitivityMultiplier;
@@ -621,6 +895,7 @@ namespace TacOps.Contracts
         public float MasterVolume;
         public float SfxVolume;
         public float MusicVolume;
+        public float AmbienceVolume;
         public ReticleColorOption ReticleColor;
         public GameLanguage Language;
         public bool AutoReload;
@@ -635,6 +910,9 @@ namespace TacOps.Contracts
         public float CrosshairOpacity;
         public int GraphicsQuality;
         public int TargetFpsLimit;
+        public int DisplayMode;
+        public int ResolutionWidth;
+        public int ResolutionHeight;
 
         public static UserSettingsData Default => new UserSettingsData
         {
@@ -645,6 +923,7 @@ namespace TacOps.Contracts
             MasterVolume = 0.85f,
             SfxVolume = 0.90f,
             MusicVolume = 0.65f,
+            AmbienceVolume = 0.45f,
             ReticleColor = ReticleColorOption.Crimson,
             Language = GameLanguage.ZhCn,
             AutoReload = true,
@@ -658,7 +937,10 @@ namespace TacOps.Contracts
             CrosshairThickness = 1.0f,
             CrosshairOpacity = 0.90f,
             GraphicsQuality = GraphicsPresetBalanced,
-            TargetFpsLimit = FpsLimitVSync
+            TargetFpsLimit = DefaultFpsLimitValue,
+            DisplayMode = DisplayModeBorderless,
+            ResolutionWidth = 0,
+            ResolutionHeight = 0
         };
     }
 
@@ -669,13 +951,71 @@ namespace TacOps.Contracts
         public WeaponId SecondaryWeapon;
         public ReticleColorOption ReticleColor;
         public int StartingFrags;
+        public WeaponAttachmentConfig[] WeaponAttachments;
+
+        public WeaponAttachmentConfig GetAttachmentsFor(WeaponId weaponId)
+        {
+            if (WeaponAttachments != null)
+            {
+                for (int i = 0; i < WeaponAttachments.Length; i++)
+                {
+                    if (WeaponAttachments[i].WeaponId == weaponId)
+                    {
+                        return WeaponAttachments[i];
+                    }
+                }
+            }
+
+            return WeaponAttachmentConfig.DefaultFor(weaponId);
+        }
+
+        public void SetAttachmentsFor(in WeaponAttachmentConfig config)
+        {
+            if (config.WeaponId == WeaponId.None)
+            {
+                return;
+            }
+
+            if (WeaponAttachments == null || WeaponAttachments.Length == 0)
+            {
+                WeaponAttachments = new[] { config };
+                return;
+            }
+
+            for (int i = 0; i < WeaponAttachments.Length; i++)
+            {
+                if (WeaponAttachments[i].WeaponId == config.WeaponId)
+                {
+                    WeaponAttachments[i] = config;
+                    return;
+                }
+            }
+
+            WeaponAttachmentConfig[] expanded = new WeaponAttachmentConfig[WeaponAttachments.Length + 1];
+            Array.Copy(WeaponAttachments, expanded, WeaponAttachments.Length);
+            expanded[WeaponAttachments.Length] = config;
+            WeaponAttachments = expanded;
+        }
 
         public static LoadoutSelection Default => new LoadoutSelection
         {
             PrimaryWeapon = WeaponId.M4A1,
             SecondaryWeapon = WeaponId.M1911,
             ReticleColor = ReticleColorOption.Crimson,
-            StartingFrags = 2
+            StartingFrags = 2,
+            WeaponAttachments = new[]
+            {
+                WeaponAttachmentConfig.DefaultFor(WeaponId.M1911),
+                WeaponAttachmentConfig.DefaultFor(WeaponId.HC50),
+                WeaponAttachmentConfig.DefaultFor(WeaponId.MP7),
+                WeaponAttachmentConfig.DefaultFor(WeaponId.M870),
+                WeaponAttachmentConfig.DefaultFor(WeaponId.M4A1),
+                WeaponAttachmentConfig.DefaultFor(WeaponId.KR76),
+                WeaponAttachmentConfig.DefaultFor(WeaponId.MG55),
+                WeaponAttachmentConfig.DefaultFor(WeaponId.SR7),
+                WeaponAttachmentConfig.DefaultFor(WeaponId.Chigurh),
+                WeaponAttachmentConfig.DefaultFor(WeaponId.Oryx)
+            }
         };
     }
 }

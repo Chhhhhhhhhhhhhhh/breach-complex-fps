@@ -7,14 +7,10 @@ using TacOps.Contracts;
 namespace TacOps.VFX
 {
     /// <summary>
-    /// 100% ObjectPool-backed URP Forward+ VFX manager implementing ITacOpsVfx.
-    /// Zero runtime Instantiate/Destroy churn and zero Sprites/Default untinted white quads.
-    /// Features ADS-aware minimal cordite muzzle wisp, directional side-baffle muzzle flash,
-    /// hot-brass shell ejection, high-visibility supersonic tracers, spark-first bouncing bullet
-    /// impacts (ZERO smoke/dust clouds on bullet hits), and dedicated volumetric smoke clouds
-    /// reserved exclusively for explosions, grenades, and tactical fire extinguishers.
+    /// Pooled shot, impact and environmental effects for the world and weapon cameras.
     /// </summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(40)] // resolve the socket after the viewmodel spring
     public sealed class TacOpsVfxManager : MonoBehaviour, ITacOpsVfx
     {
         [Header("Optional Scene-Wired URP Decal Materials (Auto-Fallback If Null)")]
@@ -124,6 +120,8 @@ namespace TacOps.VFX
         {
             public GameObject Root;
             public GameObject CardsObject;
+            public Transform Anchor;
+            public int Born;
             public MeshRenderer CardsRenderer;
             public Light FlashLight;
             public ParticleSystem SmokeWisp;
@@ -141,6 +139,7 @@ namespace TacOps.VFX
         {
             public GameObject Root;
             public LineRenderer Line;
+            public int Born;
             public Gradient CachedGradient;
             public GradientColorKey[] CachedColorKeys;
             public GradientAlphaKey[] CachedAlphaKeys;
@@ -176,6 +175,7 @@ namespace TacOps.VFX
             public Transform FlashTransform;
             public MeshRenderer FlashRenderer;
             public float FlashElapsed;
+            public int Born;
             public float FlashDuration;
             public float FlashBaseScale;
             public float FlashRoll;
@@ -370,24 +370,25 @@ namespace TacOps.VFX
 
             if (isArmorBreak)
             {
-                // Dramatic shattering blue-white ceramic plate burst!
+                ScatterArmorChips(origin, safeNormal, isHeadshot);
+                // Short white edge flashes keep the darker ceramic chips readable.
                 EmitDirectionalSparks(
                     item.SparksPs,
                     origin,
                     safeNormal,
-                    20,
-                    new Color(0.55f, 0.96f, 1.0f, 1.0f),
-                    new Color(0.14f, 0.68f, 1.0f, 1.0f),
+                    12,
+                    new Color(0.92f, 0.97f, 1.0f, 1.0f),
+                    new Color(0.51f, 0.69f, 0.8f, 1.0f),
                     7.4f * killMult,
-                    16.8f * killMult,
-                    0.044f,
-                    0.42f);
+                    12.8f * killMult,
+                    0.032f,
+                    0.27f);
 
                 EmitDirectionalSparks(
                     item.SparksPs,
                     origin,
                     safeNormal,
-                    10,
+                    7,
                     new Color(0.95f, 0.99f, 1.0f, 1.0f),
                     new Color(0.45f, 0.92f, 1.0f, 1.0f),
                     8.8f * killMult,
@@ -400,8 +401,8 @@ namespace TacOps.VFX
                     item.DropletsPs,
                     origin,
                     safeNormal,
-                    16,
-                    new Color(0.48f, 0.88f, 1.0f, 0.96f),
+                    6,
+                    new Color(0.69f, 0.78f, 0.81f, 0.96f),
                     new Color(0.14f, 0.24f, 0.34f, 0.95f),
                     4.8f * killMult,
                     11.6f * killMult,
@@ -649,6 +650,7 @@ namespace TacOps.VFX
             BuildProceduralMeshes();
             BuildUrpMaterials();
             InitializePools();
+            BuildArmorChips();
 
             TacOpsServices.Register<ITacOpsVfx>(this);
         }
@@ -716,22 +718,28 @@ namespace TacOps.VFX
         // ------------------------------------------------------------------
 
         public void SpawnMuzzleFlash(Vector3 position, Quaternion rotation, WeaponId weapon, bool isViewmodel)
+            => SpawnMuzzleFlash(position, rotation, weapon, isViewmodel, null, weapon == WeaponId.MP7);
+
+        internal void SpawnMuzzleFlash(Vector3 position, Quaternion rotation, WeaponId weapon,
+            bool isViewmodel, Transform anchor, bool isSuppressed)
         {
             if (_muzzlePool == null) return;
 
             MuzzleFlashItem item = _muzzlePool.Get();
+            item.Anchor = anchor;
+            item.Born = Time.frameCount;
             item.Root.transform.SetPositionAndRotation(position, rotation);
 
             int cardLayer = isViewmodel ? TacOpsLayers.Viewmodel : TacOpsLayers.Default;
             item.CardsObject.layer = cardLayer;
 
-            // Keep viewmodel compensator vents biased horizontal (+/-18 deg) so top flash never spikes into the holographic optic reticle
-            float flashRoll = isViewmodel ? Random.Range(-18f, 18f) : Random.Range(0f, 360f);
+            // Rotate the asymmetric gas plume independently of the weapon cant.
+            float flashRoll = Random.Range(-26f, 26f) + 180f * (_playerShotCounter & 1);
             item.CardsObject.transform.localRotation = Quaternion.Euler(0f, 0f, flashRoll);
 
             float adsBlend = isViewmodel ? _muzzleAdsBlend : 0f;
-            float adsFlashScale = Mathf.Lerp(1.0f, 0.78f, adsBlend);
-            float adsHdrScale = Mathf.Lerp(0.76f, 0.54f, adsBlend);
+            float adsFlashScale = Mathf.Lerp(1f, .52f, adsBlend);
+            float adsHdrScale = Mathf.Lerp(1.14f, .68f, adsBlend);
 
             float scale;
             float flashDur;
@@ -741,111 +749,125 @@ namespace TacOps.VFX
             float hipSmokeAlpha;
             float hipSmokeSize;
 
+
+
             switch (weapon)
             {
                 case WeaponId.MP7:
-                    scale = isViewmodel ? 0.082f : 0.14f;
-                    flashDur = Mathf.Clamp(muzzleFlashDuration * 0.89f, 0.032f, 0.045f);
-                    lightIntensity = 2.8f;
-                    lightRange = 4.6f;
-                    hdrColor = new Color(3.0f, 1.95f, 0.82f, 0.90f);
-                    hipSmokeAlpha = 0.075f;
-                    hipSmokeSize = isViewmodel ? 0.038f : 0.082f;
+                    // Bare muzzle defaults. Attachment suppression is applied below.
+                    scale = isViewmodel ? .078f : .148f;
+                    flashDur = .026f;
+                    lightIntensity = 2.1f;
+                    lightRange = 3.6f;
+                    hdrColor = new Color(2.35f, 1.24f, .44f, .87f);
+                    hipSmokeAlpha = .086f;
+                    hipSmokeSize = isViewmodel ? .043f : .085f;
                     break;
                 case WeaponId.M1911:
-                    scale = isViewmodel ? 0.112f : 0.18f;
-                    flashDur = Mathf.Clamp(muzzleFlashDuration * 1.12f, 0.032f, 0.045f);
-                    lightIntensity = 3.6f;
-                    lightRange = 5.6f;
-                    hdrColor = new Color(3.6f, 2.15f, 0.80f, 0.94f);
+                    scale = isViewmodel ? 0.094f : 0.16f;
+                    flashDur = Mathf.Clamp(muzzleFlashDuration * 1.04f, 0.030f, 0.042f);
+                    lightIntensity = 3.2f;
+                    lightRange = 5.4f;
+                    hdrColor = new Color(2.65f, 1.32f, 0.36f, 0.90f);
                     hipSmokeAlpha = 0.100f;
                     hipSmokeSize = isViewmodel ? 0.048f : 0.098f;
                     break;
                 case WeaponId.HC50:
-                    scale = isViewmodel ? 0.155f : 0.27f;
-                    flashDur = Mathf.Clamp(muzzleFlashDuration * 1.22f, 0.036f, 0.048f);
-                    lightIntensity = isViewmodel ? 5.2f : 5.8f;
-                    lightRange = 7.6f;
+                    scale = isViewmodel ? 0.132f : 0.25f;
+                    flashDur = Mathf.Clamp(muzzleFlashDuration * 1.18f, 0.034f, 0.046f);
+                    lightIntensity = isViewmodel ? 4.8f : 5.4f;
+                    lightRange = 7.4f;
                     hdrColor = isViewmodel
-                        ? new Color(4.6f, 2.65f, 0.88f, 0.98f)
-                        : new Color(4.8f, 1.65f, 0.44f, 0.98f);
-                    hipSmokeAlpha = 0.110f;
+                        ? new Color(3.35f, 1.62f, 0.42f, 0.95f)
+                        : new Color(3.85f, 1.32f, 0.34f, 0.96f);
+                    hipSmokeAlpha = 0.115f;
                     hipSmokeSize = isViewmodel ? 0.052f : 0.110f;
                     break;
+                case WeaponId.Chigurh:
                 case WeaponId.M870:
-                    scale = isViewmodel ? 0.148f : 0.28f;
-                    flashDur = Mathf.Clamp(muzzleFlashDuration * 1.18f, 0.036f, 0.048f);
-                    lightIntensity = isViewmodel ? 5.0f : 5.6f;
-                    lightRange = 7.4f;
+                    scale = isViewmodel ? 0.128f : 0.26f;
+                    flashDur = Mathf.Clamp(muzzleFlashDuration * 1.14f, 0.034f, 0.046f);
+                    lightIntensity = isViewmodel ? 4.6f : 5.2f;
+                    lightRange = 7.2f;
                     hdrColor = isViewmodel
-                        ? new Color(4.4f, 2.45f, 0.85f, 0.96f)
-                        : new Color(4.6f, 1.45f, 0.40f, 0.96f);
-                    hipSmokeAlpha = 0.095f;
-                    hipSmokeSize = isViewmodel ? 0.050f : 0.105f;
+                        ? new Color(3.25f, 1.48f, 0.38f, 0.94f)
+                        : new Color(3.75f, 1.24f, 0.32f, 0.95f);
+                    hipSmokeAlpha = 0.105f;
+                    hipSmokeSize = isViewmodel ? 0.052f : 0.108f;
                     break;
                 case WeaponId.KR76:
-                    scale = isViewmodel ? 0.142f : 0.26f;
-                    flashDur = Mathf.Clamp(muzzleFlashDuration * 1.10f, 0.034f, 0.046f);
-                    lightIntensity = isViewmodel ? 5.0f : 5.4f;
-                    lightRange = 7.4f;
+                    scale = isViewmodel ? 0.122f : 0.24f;
+                    flashDur = Mathf.Clamp(muzzleFlashDuration * 1.06f, 0.032f, 0.044f);
+                    lightIntensity = isViewmodel ? 4.6f : 5.0f;
+                    lightRange = 7.2f;
                     hdrColor = isViewmodel
-                        ? new Color(4.2f, 2.35f, 0.80f, 0.96f)
-                        : new Color(4.5f, 1.45f, 0.40f, 0.96f);
-                    hipSmokeAlpha = 0.095f;
+                        ? new Color(3.10f, 1.45f, 0.38f, 0.94f)
+                        : new Color(3.65f, 1.24f, 0.32f, 0.95f);
+                    hipSmokeAlpha = 0.098f;
                     hipSmokeSize = isViewmodel ? 0.048f : 0.102f;
                     break;
                 case WeaponId.MG55:
-                    scale = isViewmodel ? 0.145f : 0.28f;
-                    flashDur = Mathf.Clamp(muzzleFlashDuration * 1.12f, 0.034f, 0.046f);
-                    lightIntensity = isViewmodel ? 5.2f : 5.8f;
-                    lightRange = 8.0f;
+                    scale = isViewmodel ? 0.126f : 0.26f;
+                    flashDur = Mathf.Clamp(muzzleFlashDuration * 1.08f, 0.032f, 0.044f);
+                    lightIntensity = isViewmodel ? 4.8f : 5.4f;
+                    lightRange = 7.8f;
                     hdrColor = isViewmodel
-                        ? new Color(4.3f, 2.50f, 0.86f, 0.96f)
-                        : new Color(4.6f, 1.55f, 0.42f, 0.96f);
-                    hipSmokeAlpha = 0.092f;
+                        ? new Color(3.20f, 1.56f, 0.42f, 0.94f)
+                        : new Color(3.75f, 1.30f, 0.34f, 0.95f);
+                    hipSmokeAlpha = 0.096f;
                     hipSmokeSize = isViewmodel ? 0.048f : 0.108f;
                     break;
+                case WeaponId.Oryx:
                 case WeaponId.SR7:
-                    scale = isViewmodel ? 0.162f : 0.30f;
-                    flashDur = Mathf.Clamp(muzzleFlashDuration * 1.24f, 0.038f, 0.050f);
-                    lightIntensity = isViewmodel ? 5.8f : 6.4f;
-                    lightRange = 8.8f;
+                    scale = isViewmodel ? 0.140f : 0.28f;
+                    flashDur = Mathf.Clamp(muzzleFlashDuration * 1.18f, 0.036f, 0.048f);
+                    lightIntensity = isViewmodel ? 5.2f : 5.8f;
+                    lightRange = 8.4f;
                     hdrColor = isViewmodel
-                        ? new Color(5.2f, 3.20f, 1.15f, 0.98f)
-                        : new Color(5.0f, 1.75f, 0.50f, 0.98f);
-                    hipSmokeAlpha = 0.088f;
+                        ? new Color(3.70f, 1.92f, 0.54f, 0.96f)
+                        : new Color(4.05f, 1.42f, 0.38f, 0.96f);
+                    hipSmokeAlpha = 0.092f;
                     hipSmokeSize = isViewmodel ? 0.046f : 0.112f;
                     break;
                 default: // Carbine & rifle/LMG bursts
-                    scale = isViewmodel ? 0.128f : 0.24f;
-                    flashDur = Mathf.Clamp(muzzleFlashDuration, 0.032f, 0.045f);
-                    lightIntensity = isViewmodel ? 4.4f : 5.0f;
-                    lightRange = 6.8f;
+                    scale = isViewmodel ? 0.108f : 0.22f;
+                    flashDur = Mathf.Clamp(muzzleFlashDuration, 0.030f, 0.042f);
+                    lightIntensity = isViewmodel ? 4.0f : 4.6f;
+                    lightRange = 6.6f;
                     hdrColor = isViewmodel
-                        ? new Color(3.8f, 2.25f, 0.84f, 0.95f)
-                        : new Color(4.2f, 1.45f, 0.42f, 0.95f);
+                        ? new Color(2.85f, 1.40f, 0.38f, 0.92f)
+                        : new Color(3.45f, 1.20f, 0.32f, 0.94f);
                     hipSmokeAlpha = 0.090f;
                     hipSmokeSize = isViewmodel ? 0.046f : 0.100f;
                     break;
             }
 
+            if (isSuppressed)
+            {
+                scale *= .29f;
+                flashDur = .014f;
+                lightIntensity *= .09f;
+                lightRange *= .42f;
+                hdrColor = new Color(1.4f, .72f, .29f, .42f);
+                hipSmokeAlpha *= 1.26f;
+            }
             if (isViewmodel)
             {
                 _playerShotCounter++;
                 hdrColor = new Color(
                     hdrColor.r * adsHdrScale,
-                    hdrColor.g * adsHdrScale,
+                    hdrColor.g * adsHdrScale * .82f,
                     hdrColor.b * adsHdrScale,
                     hdrColor.a);
             }
 
-            item.BaseScale = scale * adsFlashScale * Random.Range(0.92f, 1.12f);
+            item.BaseScale = scale * adsFlashScale * Random.Range(.93f, 1.26f);
             item.BaseColor = hdrColor;
             item.Elapsed = 0f;
-            item.FlashDuration = flashDur;
-            item.LightDuration = Mathf.Clamp(muzzleLightDuration * 1.15f, 0.034f, 0.048f);
+            item.FlashDuration = flashDur * Random.Range(.68f, .88f);
+            item.LightDuration = Mathf.Min(flashDur, muzzleLightDuration) * 1.04f;
             item.TotalDuration = 0.44f;
-            item.PeakLightIntensity = lightIntensity * 1.28f * Mathf.Lerp(1.0f, 0.84f, adsBlend);
+            item.PeakLightIntensity = lightIntensity * (isViewmodel ? .44f : .86f) * Mathf.Lerp(1f, .64f, adsBlend);
 
             item.CardsObject.SetActive(true);
             item.CardsObject.transform.localScale = Vector3.one * item.BaseScale;
@@ -853,7 +875,7 @@ namespace TacOps.VFX
 
             item.FlashLight.enabled = true;
             item.FlashLight.intensity = item.PeakLightIntensity;
-            item.FlashLight.range = lightRange;
+            item.FlashLight.range = lightRange * (isViewmodel ? .56f : .84f);
             item.FlashLight.color = isViewmodel ? new Color(1f, 0.76f, 0.40f) : new Color(1f, 0.50f, 0.24f);
 
             Vector3 forward = rotation * Vector3.forward;
@@ -883,13 +905,10 @@ namespace TacOps.VFX
                         : Random.Range(0.28f, 0.40f);
 
                     // Offset start cleanly to muzzle brake side-vent so smoke drifts UP-RIGHT away from optic sightline
-                    float sideOffset = isViewmodel ? Mathf.Lerp(0.038f, 0.068f, adsSmokeAtten) : 0.02f;
-                    float upOffset = isViewmodel ? Mathf.Lerp(0.018f, 0.034f, adsSmokeAtten) : 0.02f;
-                    Vector3 spawnPos = position + forward * 0.065f + right * sideOffset + up * upOffset;
-
-                    // Rising thermal lift (+Y) + clean right-side compensator vent drift (+X) + subtle forward push
-                    Vector3 wispVel = right * Random.Range(0.72f, 1.08f)
-                        + Vector3.up * Random.Range(0.62f, 0.96f)
+                    float sideOffset = isViewmodel ? Mathf.Lerp(.008f, .023f, adsSmokeAtten) : .01f;
+                    Vector3 spawnPos = position + forward * .044f + right * sideOffset + up * .008f;
+                    Vector3 wispVel = right * Random.Range(.12f, .36f)
+                                    + Vector3.up * Random.Range(.34f, .56f)
                         + forward * Random.Range(0.20f, 0.38f);
 
                     ParticleSystem.EmitParams ep = new ParticleSystem.EmitParams
@@ -912,8 +931,8 @@ namespace TacOps.VFX
                 item.MuzzleSparks.gameObject.layer = cardLayer;
                 item.MuzzleSparks.Clear();
 
-                int sparkCount = isViewmodel ? (adsBlend > 0.5f ? 3 : 7) : 4;
-                float sparkSize = isViewmodel ? Mathf.Lerp(0.012f, 0.0075f, adsBlend) : 0.020f;
+                int sparkCount = isSuppressed ? 0 : (isViewmodel ? (adsBlend > .5f ? 1 : Random.Range(2,5)) : 4);
+                float sparkSize = isViewmodel ? Mathf.Lerp(.0068f, .004f, adsBlend) : .019f;
                 for (int i = 0; i < sparkCount; i++)
                 {
                     float sideSign = (i & 1) == 0 ? 1f : -1f;
@@ -954,16 +973,8 @@ namespace TacOps.VFX
         }
 
         /// <summary>
-        /// Razor-snappy high-velocity military ballistic tracer streak calibrated per weapon class:
-        /// - P45 Pistol: 360 m/s (3.5-4.2m golden-yellow streak)
-        /// - HC-50 Hand Cannon: 390 m/s (3.9-4.7m intense magnum amber-gold bolt)
-        /// - PDW-7 SMG: 400 m/s (3.6-4.4m crisp golden streak)
-        /// - B12 Shotgun: 340 m/s (2.6-3.4m 8-pellet golden-amber fan)
-        /// - VX-4 / KR-76 AR: 550-560 m/s (4.6-5.8m military supersonic golden-yellow streak)
-        /// - MG-55 Squad LMG: 540 m/s (4.8-6.0m vivid belt-fed golden-yellow tracer)
-        /// - SR-7 Precision Sniper: 720 m/s (5.8-6.8m incandescent gold-white high-velocity streak)
-        /// - Enemy FFA tracers: 380-520 m/s distinct crimson-orange streaks.
-        /// Visible for 1.5-3 crisp frames and arrives in near-instant lockstep with muzzle flash, sparks, and hitmarkers!
+        /// Render only the travelling luminous section of each shot. The endpoint comes
+        /// from hit detection, while speed and length control appearance only.
         /// </summary>
         public void SpawnWeaponTracer(
             Vector3 start,
@@ -975,150 +986,50 @@ namespace TacOps.VFX
         {
             if (isPlayer)
             {
-                Color coreColor;
-                Color midColor;
-                Color tailColor;
-                float startW;
-                float endW;
-                float speed;
-                float streakLen;
-                float leadMeters;
-                float minVisDur;
-
-                switch (weaponId)
+                bool pellet = (weaponId == WeaponId.M870 || weaponId == WeaponId.Chigurh);
+                bool heavy = (weaponId == WeaponId.SR7 || weaponId == WeaponId.Oryx) || weaponId == WeaponId.KR76 ||
+                             weaponId == WeaponId.MG55 || weaponId == WeaponId.HC50;
+                float speed = speedOverride > 120f ? speedOverride : weaponId switch
                 {
-                    case WeaponId.M870:
-                        coreColor = new Color(2.35f, 1.55f, 0.02f, 1.00f);
-                        midColor  = new Color(2.05f, 1.05f, 0.01f, 0.96f);
-                        tailColor = new Color(1.55f, 0.48f, 0.00f, 0.00f);
-                        startW = 0.022f;
-                        endW   = 0.048f;
-                        speed  = Random.Range(320f, 365f);
-                        streakLen = Random.Range(2.6f, 3.4f);
-                        leadMeters = 0.48f;
-                        minVisDur  = 0.030f;
-                        break;
-
-                    case WeaponId.M1911:
-                        coreColor = new Color(2.40f, 1.68f, 0.02f, 1.00f);
-                        midColor  = new Color(2.10f, 1.15f, 0.01f, 0.96f);
-                        tailColor = new Color(1.60f, 0.52f, 0.00f, 0.00f);
-                        startW = 0.024f;
-                        endW   = 0.052f;
-                        speed  = Random.Range(352f, 372f);
-                        streakLen = Random.Range(3.5f, 4.2f);
-                        leadMeters = 0.42f;
-                        minVisDur  = 0.028f;
-                        break;
-
-                    case WeaponId.HC50:
-                        coreColor = new Color(2.60f, 1.76f, 0.02f, 1.00f);
-                        midColor  = new Color(2.25f, 1.20f, 0.01f, 0.97f);
-                        tailColor = new Color(1.70f, 0.54f, 0.00f, 0.00f);
-                        startW = 0.030f;
-                        endW   = 0.066f;
-                        speed  = Random.Range(382f, 405f);
-                        streakLen = Random.Range(3.9f, 4.7f);
-                        leadMeters = 0.45f;
-                        minVisDur  = 0.030f;
-                        break;
-
-                    case WeaponId.MP7:
-                        coreColor = new Color(2.40f, 1.68f, 0.02f, 1.00f);
-                        midColor  = new Color(2.10f, 1.15f, 0.01f, 0.96f);
-                        tailColor = new Color(1.58f, 0.50f, 0.00f, 0.00f);
-                        startW = 0.024f;
-                        endW   = 0.052f;
-                        speed  = Random.Range(392f, 412f);
-                        streakLen = Random.Range(3.6f, 4.4f);
-                        leadMeters = 0.44f;
-                        minVisDur  = 0.028f;
-                        break;
-
-                    case WeaponId.KR76:
-                        coreColor = new Color(2.55f, 1.72f, 0.02f, 1.00f);
-                        midColor  = new Color(2.20f, 1.16f, 0.01f, 0.97f);
-                        tailColor = new Color(1.68f, 0.52f, 0.00f, 0.00f);
-                        startW = 0.028f;
-                        endW   = 0.062f;
-                        speed  = Random.Range(540f, 565f);
-                        streakLen = Random.Range(4.6f, 5.8f);
-                        leadMeters = 0.48f;
-                        minVisDur  = 0.030f;
-                        break;
-
-                    case WeaponId.MG55:
-                        coreColor = new Color(2.55f, 1.74f, 0.02f, 1.00f);
-                        midColor  = new Color(2.20f, 1.18f, 0.01f, 0.97f);
-                        tailColor = new Color(1.68f, 0.54f, 0.00f, 0.00f);
-                        startW = 0.030f;
-                        endW   = 0.064f;
-                        speed  = Random.Range(530f, 555f);
-                        streakLen = Random.Range(4.8f, 6.0f);
-                        leadMeters = 0.50f;
-                        minVisDur  = 0.030f;
-                        break;
-
-                    case WeaponId.SR7:
-                        coreColor = new Color(2.75f, 1.98f, 0.04f, 1.00f);
-                        midColor  = new Color(2.35f, 1.32f, 0.02f, 0.98f);
-                        tailColor = new Color(1.75f, 0.58f, 0.00f, 0.00f);
-                        startW = 0.032f;
-                        endW   = 0.068f;
-                        speed  = Random.Range(705f, 735f);
-                        streakLen = Random.Range(5.8f, 6.8f);
-                        leadMeters = 0.52f;
-                        minVisDur  = 0.036f;
-                        break;
-
-                    case WeaponId.M4A1:
-                    default:
-                        float arBase = Mathf.Clamp(tracerSpeed, 520f, 620f);
-                        coreColor = new Color(2.45f, 1.72f, 0.02f, 1.00f);
-                        midColor  = new Color(2.15f, 1.18f, 0.01f, 0.96f);
-                        tailColor = new Color(1.65f, 0.52f, 0.00f, 0.00f);
-                        startW = 0.028f;
-                        endW   = 0.062f;
-                        speed  = arBase * Random.Range(0.98f, 1.02f);
-                        streakLen = Random.Range(4.5f, 5.6f);
-                        leadMeters = 0.46f;
-                        minVisDur  = 0.028f;
-                        break;
-                }
-
-                if (speedOverride > 120f) speed = speedOverride * Random.Range(0.97f, 1.03f);
-                if (streakLengthOverride > 1.0f) streakLen = streakLengthOverride * Random.Range(0.92f, 1.08f);
-
-                SpawnTracerInternal(
-                    start,
-                    end,
-                    coreColor: coreColor,
-                    midColor: midColor,
-                    tailColor: tailColor,
-                    startWidth: startW,
-                    endWidth: endW,
-                    speed: speed,
-                    streakLength: streakLen,
-                    startLeadMeters: leadMeters,
-                    minVisibleDuration: minVisDur);
+                    WeaponId.M870 or WeaponId.Chigurh => 340f,
+                    WeaponId.M1911 => 360f,
+                    WeaponId.HC50 => 395f,
+                    WeaponId.MP7 => 400f,
+                    WeaponId.KR76 => 550f,
+                    WeaponId.MG55 => 540f,
+                    WeaponId.SR7 or WeaponId.Oryx => 720f,
+                    _ => Mathf.Clamp(tracerSpeed, 520f, 620f)
+                };
+                float length = streakLengthOverride > 1f ? streakLengthOverride : speed * .009f;
+                // A narrow leading core and a cooler fading tail. Pellets share the
+                // available brightness, especially when their projected paths overlap.
+                SpawnTracerInternal(start, end,
+                    coreColor: new Color(4.2f, 1.84f, .53f, pellet ? .55f : .98f),
+                    midColor: new Color(2.9f, 1.02f, .20f, pellet ? .21f : .58f),
+                    tailColor: new Color(.9f, .19f, .026f, 0f),
+                    startWidth: pellet ? .0019f : .0032f,
+                    endWidth: pellet ? .010f : heavy ? .023f : .019f,
+                    speed: speed * Random.Range(.98f, 1.02f),
+                    streakLength: length * Random.Range(.51f, .61f),
+                    startLeadMeters: .14f, minVisibleDuration: .027f);
             }
             else
             {
-                float enemySpeed = weaponId == WeaponId.SR7 ? 560f
+                float enemySpeed = (weaponId == WeaponId.SR7 || weaponId == WeaponId.Oryx) ? 560f
                     : (weaponId == WeaponId.MG55 || weaponId == WeaponId.KR76 || weaponId == WeaponId.M4A1 ? 440f : 380f);
                 if (speedOverride > 120f) enemySpeed = speedOverride;
-                float enemyLen = weaponId == WeaponId.SR7 ? Random.Range(4.8f, 5.8f) : Random.Range(3.6f, 4.6f);
+                float enemyLen = (weaponId == WeaponId.SR7 || weaponId == WeaponId.Oryx) ? Random.Range(4.8f, 5.8f) : Random.Range(3.6f, 4.6f);
 
                 SpawnTracerInternal(
                     start,
                     end,
-                    coreColor: new Color(2.70f, 0.36f, 0.05f, 1.00f),
-                    midColor: new Color(2.15f, 0.22f, 0.02f, 0.94f),
-                    tailColor: new Color(1.45f, 0.10f, 0.00f, 0.00f),
-                    startWidth: 0.022f,
-                    endWidth: 0.050f,
+                    coreColor: new Color(3.65f, .64f, .21f, .96f),
+                    midColor: new Color(2.15f, .22f, .03f, .59f),
+                    tailColor: new Color(1.45f, .1f, 0f, 0f),
+                    startWidth: .004f,
+                    endWidth: .018f,
                     speed: enemySpeed * Random.Range(0.96f, 1.04f),
-                    streakLength: enemyLen,
+                    streakLength: enemyLen * .72f,
                     startLeadMeters: 0.42f,
                     minVisibleDuration: 0.036f);
             }
@@ -1188,8 +1099,8 @@ namespace TacOps.VFX
             float effectiveDist = Mathf.Max(0.20f, dist - effectiveLead);
 
             // Clamp moving streak length cleanly on very close shots while staying super crisp & snappy!
-            float effectiveStreakLen = Mathf.Min(streakLength, Mathf.Max(0.45f, effectiveDist * 0.65f));
-            float initialTravel = Mathf.Min(effectiveStreakLen * 0.55f, effectiveDist * 0.35f);
+            float effectiveStreakLen = Mathf.Min(streakLength, Mathf.Max(.14f, effectiveDist * .44f));
+            float initialTravel = Mathf.Min(effectiveStreakLen * .81f, effectiveDist * .38f);
             float totalTravelNeeded = effectiveDist + effectiveStreakLen;
             float remainingTravel = Mathf.Max(0.05f, totalTravelNeeded - initialTravel);
 
@@ -1204,6 +1115,7 @@ namespace TacOps.VFX
             }
 
             TracerItem item = _tracerPool.Get();
+            item.Born = Time.frameCount;
             item.Start = effectiveStart;
             item.Direction = dir;
             item.TotalDistance = effectiveDist;
@@ -1213,14 +1125,15 @@ namespace TacOps.VFX
             item.BaseStartWidth = startWidth;
             item.BaseEndWidth = endWidth;
 
-            // Put the actual saturated chromatic HDR tint directly into MaterialPropertyBlock (_BaseColor) so tracers
-            // stay unmistakably golden-yellow (player) and crimson-orange (enemy) even when Standalone/WebGL strips
-            // URP/Particles/Unlit and falls back to URP/Unlit (which ignores LineRenderer vertex colors).
-            // Keep LineRenderer.colorGradient as a warm white->amber intensity ramp so Particles/Unlit also renders identically!
+            // Relative vertex tints are multiplied by this HDR value in the shot shader.
             item.HdrGainColor = new Color(coreColor.r, coreColor.g, coreColor.b, 1.0f);
 
-            item.CachedColorKeys[0] = new GradientColorKey(new Color(0.95f, 0.62f, 0.25f, 1.0f), 0.00f);
-            item.CachedColorKeys[1] = new GradientColorKey(new Color(1.00f, 0.85f, 0.55f, 1.0f), 0.40f);
+            Color Relative(Color color) => new Color(
+                Mathf.Clamp01(color.r / Mathf.Max(.001f, coreColor.r)),
+                Mathf.Clamp01(color.g / Mathf.Max(.001f, coreColor.g)),
+                Mathf.Clamp01(color.b / Mathf.Max(.001f, coreColor.b)), 1f);
+            item.CachedColorKeys[0] = new GradientColorKey(Relative(tailColor), 0f);
+            item.CachedColorKeys[1] = new GradientColorKey(Relative(midColor), .4f);
             item.CachedColorKeys[2] = new GradientColorKey(Color.white, 0.85f);
             item.CachedColorKeys[3] = new GradientColorKey(Color.white, 1.00f);
 
@@ -1267,10 +1180,10 @@ namespace TacOps.VFX
             if (hasCam && item.BaseEndWidth > 0.001f)
             {
                 float distFromCam = Vector3.Distance(camPos, p2);
-                float minScreenHeadWidth = distFromCam * 0.0018f;
+                float minScreenHeadWidth = distFromCam * .0032f;
                 if (minScreenHeadWidth > item.BaseEndWidth)
                 {
-                    distAntiAliasScale = Mathf.Min(3.2f, minScreenHeadWidth / item.BaseEndWidth);
+                    distAntiAliasScale = Mathf.Min(8f, minScreenHeadWidth / item.BaseEndWidth);
                 }
             }
 
@@ -1322,7 +1235,8 @@ namespace TacOps.VFX
             SpawnImpact(point, normal, surface, isPlayerShot, spawnDecal: true);
         }
 
-        public void SpawnImpact(Vector3 point, Vector3 normal, SurfaceType surface, bool isPlayerShot, bool spawnDecal)
+        public void SpawnImpact(Vector3 point, Vector3 normal, SurfaceType surface, bool isPlayerShot, bool spawnDecal,
+            Vector3 incoming = default)
         {
             if (_impactPool == null) return;
 
@@ -1348,35 +1262,25 @@ namespace TacOps.VFX
             item.FlashElapsed = 0f;
             item.FlashObject.SetActive(false);
 
+            Camera camera = ResolveMainCamera();
+            float range = camera ? Vector3.Distance(camera.transform.position, point) : 0f;
+            float readability = 1f + Mathf.Clamp((range - 4f) * .092f, 0f, 1.72f);
             switch (surface)
             {
                 case SurfaceType.Metal:
                 case SurfaceType.Explosive:
-                    // PURE blazing hot spark shower (24 bouncing high-velocity orange/gold/white-hot streaks, 0 smoke/soot puffs!)
-                    EmitDirectionalSparks(
-                        item.SparksPs,
-                        origin,
-                        safeNormal,
-                        18,
-                        new Color(1.0f, 0.88f, 0.32f, 1.0f),
-                        new Color(1.0f, 0.42f, 0.06f, 1.0f),
-                        6.5f,
-                        15.2f,
-                        0.038f,
-                        0.38f);
-                    EmitDirectionalSparks(
-                        item.SparksPs,
-                        origin,
-                        safeNormal,
-                        6,
-                        new Color(1.0f, 0.99f, 0.88f, 1.0f),
-                        new Color(1.0f, 0.84f, 0.42f, 1.0f),
-                        8.0f,
-                        16.5f,
-                        0.026f,
-                        0.24f);
-                    ArmImpactFlash(item, 0.34f, 0.038f, new Color(6.2f, 3.85f, 1.35f, 1.0f));
-                    if (spawnDecal) SpawnDecal(point, safeNormal, false, surface, 0.135f, isPlayerShot);
+                    // Glancing strikes carry the fast fragments along the surface;
+                    // the slower fan lifts away from it and falls under gravity.
+                    Vector3 reflected = incoming.sqrMagnitude > .001f
+                        ? Vector3.Reflect(incoming.normalized, safeNormal) : safeNormal;
+                    EmitDirectionalSparks(item.SparksPs, origin, safeNormal, 12,
+                        new Color(1f, .74f, .26f), new Color(1f, .37f, .065f),
+                        4.4f, 9.1f, .041f * readability, .30f);
+                    EmitDirectionalSparks(item.SparksPs, origin, safeNormal, 7,
+                        new Color(1f, .98f, .76f), new Color(1f, .69f, .27f),
+                        8.1f, 15.2f, .032f * readability, .183f, reflected);
+                    ArmImpactFlash(item, .27f * Mathf.Sqrt(readability), .032f, new Color(5.6f, 3.26f, 1.07f, 1f));
+                    if (spawnDecal) SpawnDecal(point, safeNormal, false, surface, .069f, isPlayerShot);
                     break;
 
                 case SurfaceType.Flesh:
@@ -1518,29 +1422,12 @@ namespace TacOps.VFX
 
                 case SurfaceType.Concrete:
                 default:
-                    // Concrete / Stone: sharp flint spark shower + dark concrete chips (100% smoke-free on regular gunfire!)
-                    EmitDirectionalSparks(
-                        item.SparksPs,
-                        origin,
-                        safeNormal,
-                        12,
-                        new Color(1.0f, 0.88f, 0.38f, 1.0f),
-                        new Color(1.0f, 0.50f, 0.10f, 1.0f),
-                        5.6f,
-                        13.0f,
-                        0.034f,
-                        0.34f);
-                    EmitDirectionalSparks(
-                        item.SparksPs,
-                        origin,
-                        safeNormal,
-                        5,
-                        new Color(1.0f, 0.98f, 0.85f, 1.0f),
-                        new Color(1.0f, 0.82f, 0.42f, 1.0f),
-                        6.6f,
-                        13.8f,
-                        0.025f,
-                        0.22f);
+                    EmitHitMist(item.MistPs, origin, safeNormal, 5,
+                        new Color(.76f, .72f, .65f, .74f), new Color(.46f, .435f, .41f, .45f),
+                        .35f, 1.45f, .32f * Mathf.Sqrt(readability), .325f);
+                    EmitDirectionalSparks(item.SparksPs, origin, safeNormal, 4,
+                        new Color(1f, .87f, .53f), new Color(1f, .54f, .25f),
+                        3.4f, 7.1f, .032f * readability, .131f);
                     EmitAlphaDroplets(
                         item.DropletsPs,
                         origin,
@@ -1552,8 +1439,8 @@ namespace TacOps.VFX
                         8.6f,
                         0.023f,
                         0.28f);
-                    ArmImpactFlash(item, 0.24f, 0.032f, new Color(5.0f, 3.25f, 1.42f, 1.0f));
-                    if (spawnDecal) SpawnDecal(point, safeNormal, false, surface, 0.15f, isPlayerShot);
+                    ArmImpactFlash(item, .17f * Mathf.Sqrt(readability), .025f, new Color(3.45f, 2.39f, 1.27f, .78f));
+                    if (spawnDecal) SpawnDecal(point, safeNormal, false, surface, .084f, isPlayerShot);
                     break;
             }
 
@@ -1788,11 +1675,24 @@ namespace TacOps.VFX
         // Active Pool Ticks
         // ------------------------------------------------------------------
 
+        // Sample after the weapon springs. Only the flash follows the weapon;
+        // ejected particles and the tracer remain in world space.
+        private void LateUpdate()
+        {
+            for (int i = 0; i < _activeMuzzles.Count; i++)
+            {
+                var flash = _activeMuzzles[i];
+                if (!flash.Anchor || !flash.CardsObject.activeSelf) continue;
+                flash.Root.transform.SetPositionAndRotation(flash.Anchor.position, flash.Anchor.rotation);
+            }
+        }
+
         private void TickMuzzleFlashes(float dt)
         {
             for (int i = _activeMuzzles.Count - 1; i >= 0; i--)
             {
                 MuzzleFlashItem item = _activeMuzzles[i];
+                if (item.Born == Time.frameCount) continue;
                 item.Elapsed += dt;
 
                 if (item.Elapsed >= item.FlashDuration)
@@ -1805,9 +1705,11 @@ namespace TacOps.VFX
                 else
                 {
                     float ft = item.Elapsed / Mathf.Max(0.005f, item.FlashDuration);
-                    float scale = item.BaseScale * Mathf.Lerp(1.06f, 0.58f, ft);
-                    item.CardsObject.transform.localScale = Vector3.one * scale;
+                    float scale = item.BaseScale * Mathf.Lerp(1f, .69f, ft * ft);
+                    item.CardsObject.transform.localScale = new Vector3(scale, scale, scale * (1f + .48f * ft));
                     Color faded = item.BaseColor;
+                    faded.g *= 1f - .49f * ft;
+                    faded.b *= 1f - .84f * ft;
                     faded.a *= (1f - ft * ft);
                     ApplyMpbColor(item.CardsRenderer, faded);
                 }
@@ -1824,6 +1726,7 @@ namespace TacOps.VFX
 
                 if (item.Elapsed >= item.TotalDuration)
                 {
+                    item.Anchor = null;
                     _activeMuzzles.RemoveAt(i);
                     _muzzlePool.Release(item);
                 }
@@ -1841,6 +1744,7 @@ namespace TacOps.VFX
             for (int i = _activeTracers.Count - 1; i >= 0; i--)
             {
                 TracerItem item = _activeTracers[i];
+                if (item.Born == Time.frameCount) continue;
                 item.TravelDist += item.Speed * dt;
 
                 float tailDist = item.TravelDist - item.StreakLength;
@@ -1919,6 +1823,7 @@ namespace TacOps.VFX
             for (int i = _activeImpacts.Count - 1; i >= 0; i--)
             {
                 ImpactBurstItem item = _activeImpacts[i];
+                if (item.Born == Time.frameCount) continue;
                 item.Elapsed += dt;
 
                 if (item.FlashDuration > 0f && item.FlashObject.activeSelf)
@@ -2268,7 +2173,8 @@ namespace TacOps.VFX
             float minSpeed,
             float maxSpeed,
             float size,
-            float lifetime)
+            float lifetime,
+            Vector3 reflection = default)
         {
             if (ps == null) return;
 
@@ -2282,8 +2188,10 @@ namespace TacOps.VFX
                     randVec -= normal * (normalProj * 2f);
                 }
 
-                Vector3 dir = (normal * Random.Range(0.28f, 0.95f) + randVec * 0.88f).normalized;
-                Vector3 vel = dir * Random.Range(minSpeed, maxSpeed) + Vector3.up * Random.Range(0.15f, 1.05f);
+                Vector3 dir = reflection.sqrMagnitude > .001f
+                    ? (reflection + randVec * .48f + normal * .094f).normalized
+                    : (normal * Random.Range(.07f, .48f) + randVec).normalized;
+                Vector3 vel = dir * Random.Range(minSpeed, maxSpeed) + Vector3.up * Random.Range(.12f, .72f);
                 ParticleSystem.EmitParams ep = new ParticleSystem.EmitParams
                 {
                     position = origin + normal * 0.01f,
@@ -2364,6 +2272,82 @@ namespace TacOps.VFX
                     startColor = Color.Lerp(lightTone, darkTone, Random.value)
                 };
                 ps.Emit(ep, 1);
+            }
+        }
+
+        private ParticleSystem _plateChips;
+
+        private void BuildArmorChips()
+        {
+            // A single prewarmed mesh emitter, without per-hit GameObjects or rigid bodies.
+            var root = new GameObject("Ceramic flakes");
+            root.transform.SetParent(_poolRoot, false);
+            var ps = _plateChips = root.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.maxParticles = 96;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.gravityModifier = 1.45f;
+            main.startRotation3D = true;
+            var emission = ps.emission;
+            emission.enabled = false;
+            var shape = ps.shape;
+            shape.enabled = false;
+            var collisions = ps.collision;
+            collisions.enabled = true;
+            collisions.type = ParticleSystemCollisionType.World;
+            collisions.collidesWith = TacOpsLayers.EnvironmentMask;
+            collisions.quality = ParticleSystemCollisionQuality.Low;
+            collisions.enableDynamicColliders = false;
+            collisions.bounce = .29f;
+            collisions.dampen = .38f;
+            collisions.lifetimeLoss = .28f;
+            var spin = ps.rotationOverLifetime;
+            spin.enabled = true;
+            spin.separateAxes = true;
+            spin.x = new ParticleSystem.MinMaxCurve(-16f, 16f);
+            spin.y = new ParticleSystem.MinMaxCurve(3f, 14f);
+            spin.z = new ParticleSystem.MinMaxCurve(-18f, 12f);
+            var fade = ps.sizeOverLifetime;
+            fade.enabled = true;
+            fade.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0, 1), new Keyframe(.62f, 1), new Keyframe(1, 0)));
+            Vector3[] p = { new Vector3(-.48f,-.28f,0), new Vector3(.43f,-.16f,0),
+                new Vector3(.24f,.15f,0), new Vector3(-.18f,.34f,0), new Vector3(0,0,.12f),
+                new Vector3(-.06f,0,-.09f) };
+            int[] facets = {0,1,4, 1,2,4, 2,3,4, 3,0,4, 1,0,5, 2,1,5, 3,2,5, 0,3,5};
+            var verts = new Vector3[facets.Length];
+            for (int i = 0; i < facets.Length; i++) { verts[i] = p[facets[i]]; facets[i] = i; }
+            var mesh = new Mesh { name = "Plate chip", vertices = verts, triangles = facets };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            var mat = new Material(_brassCasingMat) { name = "Exposed ceramic" };
+            mat.SetColor("_BaseColor", new Color(.35f,.41f,.46f));
+            mat.SetFloat("_Metallic", .46f);
+            mat.SetFloat("_Smoothness", .56f);
+            _ownedAssets.Add(mesh);
+            _ownedAssets.Add(mat);
+            var renderer = ps.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Mesh;
+            renderer.mesh = mesh;
+            renderer.sharedMaterial = mat;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private void ScatterArmorChips(Vector3 origin, Vector3 normal, bool helmet)
+        {
+            if (_plateChips == null) return;
+            for (int i = 0; i < (helmet ? 6 : 10); i++)
+            {
+                var dir = Vector3.ProjectOnPlane(Random.insideUnitSphere, normal) * 3.7f +
+                    normal * Random.Range(.6f, 2.6f) + Vector3.up * Random.Range(.35f, 1.85f);
+                var chip = new ParticleSystem.EmitParams {
+                    position = origin, velocity = dir, startLifetime = Random.Range(.36f,.64f),
+                    startSize = Random.Range(.033f, helmet ? .076f : .108f),
+                    rotation3D = Random.insideUnitSphere * 180f };
+                _plateChips.Emit(chip, 1);
             }
         }
 
@@ -2448,7 +2432,7 @@ namespace TacOps.VFX
 
             _impactPool = new UnityEngine.Pool.ObjectPool<ImpactBurstItem>(
                 CreateImpactBurstItem,
-                item => item.Root.SetActive(true),
+                item => { item.Born = Time.frameCount; item.Root.SetActive(true); },
                 item =>
                 {
                     item.FlashObject.SetActive(false);
@@ -2547,8 +2531,9 @@ namespace TacOps.VFX
                 1.2f,
                 0.45f,
                 TacOpsPalette.AccentAmber,
-                velocityScale: 0.045f,
-                lengthScale: 1.9f);
+                // Close to the eye the default velocity stretch can span half a pistol.
+                velocityScale: .009f,
+                lengthScale: 1.32f);
 
             root.SetActive(false);
 
@@ -2609,19 +2594,14 @@ namespace TacOps.VFX
             GameObject root = new GameObject("Pooled_ImpactBurst");
             root.transform.SetParent(_poolRoot, false);
 
-            // Spark-first bullet impact rig: bouncing molten sparks + solid chips/droplets + tight crimson hit burst (ZERO dust/smoke clouds!)
+            // One reusable emitter per role; dust and mist share the neutral soft texture.
             ParticleSystem sparks = CreateConfiguredParticleSystem(
                 root.transform,
                 "Sparks",
                 _additiveSparkMat,
                 true,
-                2.15f,
-                0.28f,
-                0.28f,
-                TacOpsPalette.AccentAmber,
-                velocityScale: 0.072f,
-                lengthScale: 2.85f,
-                enableWorldBounce: true);
+                1.46f, .76f, .36f, TacOpsPalette.AccentAmber,
+                velocityScale: .047f, lengthScale: 2.05f, enableWorldBounce: true);
 
             ParticleSystem mist = CreateConfiguredParticleSystem(
                 root.transform,
@@ -2964,7 +2944,11 @@ namespace TacOps.VFX
             colOverLife.enabled = true;
             Gradient grad = new Gradient();
             grad.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                enableWorldBounce
+                    ? new[] { new GradientColorKey(Color.white, 0f),
+                        new GradientColorKey(new Color(1f, .78f, .51f), .29f),
+                        new GradientColorKey(new Color(1f, .31f, .09f), 1f) }
+                    : new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
                 new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.86f, 0.35f), new GradientAlphaKey(0f, 1f) });
             colOverLife.color = new ParticleSystem.MinMaxGradient(grad);
 
@@ -3009,18 +2993,21 @@ namespace TacOps.VFX
                 ?? Shader.Find("Universal Render Pipeline/Unlit");
             Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
             Shader decalShader = Shader.Find("Shader Graphs/Decal");
+            // Keep vertex color and alpha in standalone builds even if URP's built-in
+            // particle variants are stripped. The same pass serves particles and lines.
+            Shader shot = Resources.Load<Shader>("Encore/Shot") ?? particleUnlit;
 
             _muzzleFlashMat = CreateUrpParticleMaterial("Mat_TacOps_MuzzleFlash", particleUnlit, _muzzleAtlasTex, true, new Color(1.0f, 0.84f, 0.52f, 1f));
             _impactFlashMat = CreateUrpParticleMaterial("Mat_TacOps_ImpactFlash", particleUnlit, _impactStarTex, true, new Color(1.0f, 0.88f, 0.56f, 1f));
-            // Alpha-blended HDR tracer material preserves saturated golden-yellow & warm orange-red bullet streaks against bright daylight sky
-            _tracerMat = CreateUrpParticleMaterial("Mat_TacOps_Tracer", particleUnlit, _tracerStreakTex, false, Color.white);
+            // Vertex color supplies the taper; additive blending preserves the background.
+            _tracerMat = CreateUrpParticleMaterial("Mat_TacOps_Tracer", shot, _tracerStreakTex, true, Color.white);
             // Neutral HDR multiplier on additive spark material so warm amber metal sparks AND vivid cyan-steel armor sparks both bloom true!
-            _additiveSparkMat = CreateUrpParticleMaterial("Mat_TacOps_Sparks", particleUnlit, _sparkStreakTex, true, new Color(3.8f, 3.8f, 3.8f, 1f));
+            _additiveSparkMat = CreateUrpParticleMaterial("Mat_TacOps_Sparks", shot, _sparkStreakTex, true, new Color(6.7f, 4.38f, 2.74f, 1f));
             // Neutral tint on alpha-blended dust/mist/droplet materials so per-emit startColor renders with accurate daylight contrast
             _alphaSmokeMat = CreateUrpParticleMaterial("Mat_TacOps_Smoke", particleUnlit, _smokePuffTex, false, new Color(0.92f, 0.93f, 0.95f, 1f));
-            _corditeSmokeMat = CreateUrpParticleMaterial("Mat_TacOps_CorditeWisp", particleUnlit, _corditeWispTex, false, new Color(0.80f, 0.84f, 0.90f, 1f));
-            _crimsonMistMat = CreateUrpParticleMaterial("Mat_TacOps_CrimsonMist", particleUnlit, _bloodMistTex, false, Color.white);
-            _alphaDropletMat = CreateUrpParticleMaterial("Mat_TacOps_ImpactDroplets", particleUnlit, _dropletStreakTex, false, Color.white);
+            _corditeSmokeMat = CreateUrpParticleMaterial("Mat_TacOps_CorditeWisp", shot, _corditeWispTex, false, new Color(0.80f, 0.84f, 0.90f, 1f));
+            _crimsonMistMat = CreateUrpParticleMaterial("Mat_TacOps_CrimsonMist", shot, _bloodMistTex, false, Color.white);
+            _alphaDropletMat = CreateUrpParticleMaterial("Mat_TacOps_ImpactDroplets", shot, _dropletStreakTex, false, Color.white);
             _shockwaveMat = CreateUrpParticleMaterial("Mat_TacOps_Shockwave", particleUnlit, _shockwaveRingTex, true, new Color(1.0f, 0.78f, 0.48f, 1f));
             _fireballMat = CreateUrpParticleMaterial("Mat_TacOps_Fireball", particleUnlit, _radialGlowTex, true, new Color(1.0f, 0.68f, 0.30f, 1f));
 
@@ -3052,6 +3039,12 @@ namespace TacOps.VFX
             mat.SetTexture(BaseMapId, mainTex);
             mat.mainTexture = mainTex;
             mat.SetColor(BaseColorId, tint);
+            if (shader.name == "Encore/Shot")
+            {
+                mat.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+                _ownedAssets.Add(mat);
+                return mat;
+            }
             mat.SetColor(ColorId, tint);
 
             // Configure URP Particles/Unlit transparent rendering cleanly
@@ -3407,16 +3400,17 @@ namespace TacOps.VFX
                         float r = Mathf.Sqrt(nx * nx + ny * ny);
                         float angle = Mathf.Atan2(ny, nx);
 
-                        float topTrim = ny > 0f ? Mathf.Lerp(1.0f, 0.48f, SmoothStepEdge(0.05f, 0.55f, ny)) : 1.0f;
-                        float sideBaffles = Mathf.Exp(-Mathf.Pow(ny / 0.13f, 2f)) * Mathf.Pow(Mathf.Clamp01(1f - Mathf.Abs(nx)), 1.35f) * 0.96f;
-                        float diagTines = Mathf.Pow(Mathf.Abs(Mathf.Sin(angle * 2f)), 14.0f) * Mathf.Pow(Mathf.Clamp01(1f - r * 1.12f), 1.65f) * 0.72f * topTrim;
-                        float vertTine = Mathf.Pow(Mathf.Abs(Mathf.Sin(angle)), 18.0f) * Mathf.Pow(Mathf.Clamp01(1f - r * 1.38f), 1.85f) * 0.50f * topTrim;
-                        float core = Mathf.Pow(Mathf.Clamp01(1f - r * 2.65f), 2.5f);
-                        float borderMask = 1f - SmoothStepEdge(0.78f, 0.96f, Mathf.Max(Mathf.Abs(nx), Mathf.Abs(ny)));
-
-                        float alpha = Mathf.Clamp01((core + sideBaffles + diagTines + vertTine) * borderMask);
-                        float heat = Mathf.Clamp01(core * 1.45f + sideBaffles * 0.45f);
-                        Color col = Color.Lerp(new Color(1.0f, 0.54f, 0.14f, alpha), new Color(1.0f, 0.98f, 0.90f, alpha), heat);
+                        float noise = Mathf.PerlinNoise(nx * 6.4f + 1.8f, ny * 5.6f + 4.6f);
+                        float fringe = Mathf.PerlinNoise(nx * 14f + 8f, ny * 15f + 1.1f);
+                        float tongues = Mathf.Pow(Mathf.Max(0f, Mathf.Cos(angle * 5f + noise * 2.6f)), 3f);
+                        float radius = .21f + tongues * .385f + noise * .42f;
+                        float body = 1f - SmoothStepEdge(.09f, radius, r + .31f * (fringe - .52f));
+                        float jets = Mathf.Exp(-Mathf.Pow((ny + .08f * (noise - .5f)) / .112f, 2f))
+                            * (1f - SmoothStepEdge(.15f, .94f, Mathf.Abs(nx)));
+                        float core = Mathf.Exp(-r * r * 14f);
+                        float alpha = Mathf.Clamp01(core + .84f * body + .47f * jets + .19f * (1f - SmoothStepEdge(0f, .95f, r)));
+                        float heat = Mathf.Clamp01(core * 1.1f + body * .28f + .12f * jets);
+                        Color col = Color.Lerp(new Color(1f, .265f, .045f, alpha), new Color(1f, .99f, .89f, alpha), heat);
                         pixels[y * width + x] = col;
                     }
                     else
@@ -3427,7 +3421,7 @@ namespace TacOps.VFX
                         float ly = v;
 
                         float throatExpand = Mathf.Lerp(0.24f, 0.44f, SmoothStepEdge(0.0f, 0.16f, ly));
-                        float widthAtY = Mathf.Max(0.045f, throatExpand * Mathf.Pow(Mathf.Clamp01(1f - ly), 0.85f));
+                        float widthAtY = Mathf.Max(.048f, throatExpand * Mathf.Pow(Mathf.Clamp01(1f - ly), .72f));
                         float coreSpear = Mathf.Exp(-Mathf.Pow(lx / widthAtY, 2f));
                         float machDiamond = Mathf.Exp(-Mathf.Pow((ly - 0.18f) / 0.14f, 2f)) * Mathf.Exp(-Mathf.Pow(lx / 0.20f, 2f)) * 0.95f;
 
@@ -3436,7 +3430,7 @@ namespace TacOps.VFX
                         float tipMask = 1f - SmoothStepEdge(0.62f, 1.0f, ly);
                         float sideBorder = 1f - SmoothStepEdge(0.74f, 0.96f, Mathf.Abs(lx));
 
-                        float alpha = Mathf.Clamp01((coreSpear * Mathf.Lerp(0.76f, 1.15f, jetNoise) * tipMask + machDiamond) * baseMask * sideBorder);
+                        float alpha = Mathf.Clamp01((coreSpear * Mathf.Lerp(.34f, 1.35f, jetNoise) * tipMask + machDiamond) * baseMask * sideBorder);
                         float heat = Mathf.Clamp01(machDiamond * 1.15f + coreSpear * (1f - ly) * 0.75f);
                         Color col = Color.Lerp(new Color(1.0f, 0.52f, 0.12f, alpha), new Color(1.0f, 0.98f, 0.88f, alpha), heat);
                         pixels[y * width + x] = col;
@@ -3584,8 +3578,8 @@ namespace TacOps.VFX
                 for (int x = 0; x < size; x++)
                 {
                     float nx = (x / (size - 1f)) * 2f - 1f;
-                    float dist = Mathf.Sqrt((nx * nx) * 6.0f + ny * ny);
-                    float a = Mathf.Pow(Mathf.Clamp01(1f - dist), 1.70f);
+                    float dist = Mathf.Sqrt(nx * nx * 2.65f + ny * ny);
+                    float a = Mathf.Pow(Mathf.Clamp01(1f - dist), 1.22f);
                     pixels[y * size + x] = new Color(1f, 1f, 1f, a);
                 }
             }
@@ -3636,8 +3630,8 @@ namespace TacOps.VFX
             {
                 float ny = (y / (height - 1f)) * 2f - 1f;
                 float absY = Mathf.Abs(ny);
-                float coreY = Mathf.Pow(Mathf.Clamp01(1f - absY * 1.25f), 1.15f);
-                float haloY = Mathf.Pow(Mathf.Clamp01(1f - absY), 1.75f);
+                float coreY = Mathf.Exp(-ny * ny * 14f);
+                float haloY = Mathf.Pow(Mathf.Clamp01(1f - absY), 1.5f);
 
                 for (int x = 0; x < width; x++)
                 {
@@ -3648,10 +3642,8 @@ namespace TacOps.VFX
 
                     // Concentrated luminous incandescent bullet head near U = 0.90 tapering cleanly to the nose
                     float headHotspot = Mathf.Exp(-Mathf.Pow((u - 0.90f) / 0.11f, 2f)) * headCap;
-                    float alpha = Mathf.Clamp01((coreY * 0.98f + haloY * 0.54f) * lengthProfile + coreY * headHotspot * 0.55f);
-                    float lum = Mathf.Clamp01(0.92f + coreY * 0.08f);
-
-                    pixels[y * width + x] = new Color(lum, lum, lum, alpha);
+                    float alpha = Mathf.Clamp01((coreY * .87f + haloY * .37f) * lengthProfile + coreY * headHotspot * .58f);
+                    pixels[y * width + x] = new Color(1, .69f + coreY * .31f, .35f + coreY * .65f, alpha);
                 }
             }
             tex.SetPixels(pixels);

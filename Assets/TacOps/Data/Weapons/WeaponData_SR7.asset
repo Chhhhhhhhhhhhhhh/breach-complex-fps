@@ -1,0 +1,109 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2689b9fa83f22754ea838496082946a8, type: 3}
+  m_Name: WeaponData_SR7
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Contracts.WeaponDataSO
+  WeaponId: 9
+  WeaponCode: SR7
+  DisplayName: "Mk14EBR"
+  Category: 5
+  Slot: 0
+  ArmorySlotNumber: 8
+  ArmoryCost: 2400
+  DefaultFireMode: 0
+  SupportsAutoToggle: 0
+  BaseDamage: 92
+  HeadshotMultiplier: 2.5
+  LimbMultiplier: 0.8
+  FalloffStartMeters: 65
+  FalloffEndMeters: 150
+  MinDamageMultiplier: 0.85
+  EffectiveRange: 220
+  HitImpulse: 38
+  PelletsPerShot: 1
+  DestructibleDamageMultiplier: 2.25
+  MaxPenetrations: 2
+  ArmorPenetration: 0.75
+  TracerVelocityMetersPerSec: 720
+  TracerStreakLengthMeters: 6.4
+  RoundsPerMinute: 88
+  MagazineSize: 10
+  StartingReserveAmmo: 40
+  MaxReserveAmmo: 60
+  TacticalReloadSeconds: 2.1
+  EmptyReloadSeconds: 2.7
+  EquipSeconds: 0.34
+  SprintToFireSeconds: 0.085
+  SupportsIncrementalShellReload: 0
+  ShellReloadStartSeconds: 0.28
+  ShellInsertSeconds: 0.42
+  ShellReloadEndSeconds: 0.34
+  RecoilPitchMin: 3.4
+  RecoilPitchMax: 4.1
+  RecoilYawMin: -0.42
+  RecoilYawMax: 0.48
+  RecoilPattern:
+  - {x: 3.65, y: 0.36}
+  - {x: 3.82, y: -0.22}
+  - {x: 3.72, y: 0.3}
+  - {x: 3.86, y: -0.26}
+  RecoilHorizontalDriftScale: 0.84
+  RecoilSnappiness: 24
+  RecoilRecoverySpeed: 9.8
+  AdsRecoilMultiplier: 0.62
+  VisualKickZ: 0.062
+  VisualClimbDeg: 4.6
+  VisualRollDeg: 1.4
+  BoltBlowbackDistance: 0.072
+  OpticType: 3
+  OpticZoomFactor: 4
+  AdsFov: 66
+  ViewmodelAdsFov: 42
+  AdsEyeReliefZ: 0.107
+  AdsTransitionSeconds: 0.22
+  AdsMoveSpeedMultiplier: 0.48
+  HipLocalOffset: {x: 0.186, y: -0.184, z: 0.435}
+  AdsLocalOffset: {x: 0, y: -0.091, z: 0.163}
+  ReticleScale: 0.78
+  HipSpreadDegrees: 3.4
+  AdsSpreadDegrees: 0.02
+  MoveSpreadDegrees: 1.65
+  SprintSpreadDegrees: 4.2
+  AirSpreadDegrees: 5.4
+  SpreadPerShotDegrees: 1.25
+  MaxSpreadDegrees: 7.5
+  SpreadRecoveryPerSecond: 8.5
+  PresetRevision: 20
+  HasDefaultLaserAttachment: 1
+  AllowOpticAttachment: 1
+  AllowMuzzleAttachment: 1
+  AllowUnderbarrelAttachment: 1
+  TacStanceLocalOffset: {x: -0.164, y: 0.078, z: -0.193}
+  TacStanceLocalEuler: {x: 0, y: 0, z: 49}
+  TacStanceFovZoomDeg: 12
+  TacStanceSpreadMultiplier: 0.42
+  TacStanceMoveSpeedMultiplier: 0.88
+  TacStanceRecoilScale: 0.8
+  ViewmodelPrefab: {fileID: 2654021558880605594, guid: 1ac6267ade0e936448b185a5846941bd, type: 3}
+  MuzzleSocketName: MuzzleSocket
+  EjectSocketName: EjectSocket
+  OpticSightAnchorName: OpticSightAnchor
+  BoltCarrierName: BoltCarrier
+  MagazineName: Magazine
+  LeftHandGripSocketName: LeftHandGripSocket
+  RightHandGripSocketName: RightHandGripSocket
+  FireSound: 1
+  ReloadMagOutSound: 8
+  ReloadMagInSound: 9
+  ReloadBoltSound: 10
+  MuzzleLightIntensity: 6.5
+  MuzzleLightRange: 9

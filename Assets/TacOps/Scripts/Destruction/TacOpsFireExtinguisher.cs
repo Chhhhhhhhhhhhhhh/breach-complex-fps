@@ -131,7 +131,7 @@ namespace TacOps.Destruction
 
             float dmg = Mathf.Max(0f, info.Amount);
             _currentHealth = Mathf.Max(0f, _currentHealth - dmg);
-            bool popNow = _currentHealth <= 0.001f || dmg >= 12f || info.IsExplosive || info.WeaponId == WeaponId.M870;
+            bool popNow = _currentHealth <= 0.001f || dmg >= 12f || info.IsExplosive || (info.WeaponId == WeaponId.M870 || info.WeaponId == WeaponId.Chigurh);
 
             if (popNow)
             {

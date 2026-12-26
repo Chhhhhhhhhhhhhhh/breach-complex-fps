@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f126a1996ebdd347853d083152e2c21, type: 3}
+  m_Name: Enemy_Rusher
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Contracts.EnemyArchetypeSO
+  Role: 1
+  DisplayName: CQB RUSHER
+  Prefab: {fileID: 6233439734337285787, guid: d53d541f8f445274b98b140ef351ef9f, type: 3}
+  MaxHealth: 85
+  HeadDamageMultiplier: 2
+  VisorDamageMultiplier: 2.25
+  LimbDamageMultiplier: 0.8
+  StaggerDamageThreshold: 24
+  StaggerDuration: 0.26
+  WalkSpeed: 4.2
+  SprintSpeed: 6.8
+  AngularSpeed: 540
+  Acceleration: 16
+  SightRange: 46
+  SightFovDegrees: 145
+  PreferredEngageDistance: 8.5
+  MinEngageDistance: 3.5
+  MaxAttackRange: 28
+  WeaponId: 2
+  FireSound: 5
+  BurstMinShots: 4
+  BurstMaxShots: 7
+  TimeBetweenBurstShots: 0.085
+  BurstCooldownMin: 0.65
+  BurstCooldownMax: 1.25
+  MagazineCapacity: 36
+  ReloadSeconds: 1.85
+  ShotDamage: 8
+  AimSpreadDegrees: 3.9
+  TelegraphSeconds: 0.3
+  CoverPreference: 0.32
+  FlankWeight: 0.9
+  GrenadeEvadeRadius: 8.2
+  SuppressionTolerance: 0.35
+  KillScore: 125
+  HeadshotBonusScore: 50
+  VisorAccentColor: {r: 0.8980392, g: 0.22352941, b: 0.20784314, a: 1}

@@ -270,10 +270,10 @@ namespace TacOps.AI
             switch (TacOpsMatchSettings.Difficulty)
             {
                 case BotDifficulty.Recruit: allowedShooters = 2; break;
-                case BotDifficulty.Elite:   allowedShooters = 4; break;
-                case BotDifficulty.Master:  allowedShooters = 5; break;
+                case BotDifficulty.Elite:   allowedShooters = 3; break;
+                case BotDifficulty.Master:  allowedShooters = 3; break;
                 case BotDifficulty.Veteran:
-                default:                    allowedShooters = Mathf.Max(3, maxSimultaneousShooters); break;
+                default:                    allowedShooters = Mathf.Max(2, maxSimultaneousShooters); break;
             }
             if (HasCommanderActive)
             {
@@ -281,8 +281,9 @@ namespace TacOps.AI
             }
 
             bool isPriorityRole = unit.Role == EnemyRole.HeavyGunner || unit.Role == EnemyRole.Commander;
+            int hardCap = Mathf.Min(4, allowedShooters + (isPriorityRole ? 1 : 0));
 
-            if (_fireTokenLeases.Count < allowedShooters || isPriorityRole)
+            if (_fireTokenLeases.Count < hardCap)
             {
                 _fireTokenLeases[id] = now + fireTokenLeaseSeconds;
                 return true;
@@ -309,7 +310,8 @@ namespace TacOps.AI
             Vector3 threatEyeWorldPos,
             bool preferFlank = false,
             Vector3? avoidHazardPos = null,
-            float avoidRadius = 0f)
+            float avoidRadius = 0f,
+            TacOpsCoverPoint excludedCover = null)
         {
             if (unit == null || !unit.IsAlive)
             {
@@ -324,10 +326,18 @@ namespace TacOps.AI
             EntityId id = unit.EntityKey;
             TacOpsCoverPoint currentCover = GetAssignedCoverPoint(unit);
 
+            BotWeaponCombatProfile wProfile = unit.ActiveWeaponProfile;
             EnemyArchetypeSO arch = unit.Archetype;
-            float preferredDist = arch != null ? arch.PreferredEngageDistance : 16f;
-            float minDist = arch != null ? arch.MinEngageDistance : 6f;
-            float maxRange = arch != null ? arch.MaxAttackRange : 40f;
+            float preferredDist = wProfile.PreferredEngageDistance > 1f
+                ? wProfile.PreferredEngageDistance
+                : (arch != null ? arch.PreferredEngageDistance : 16f);
+            float minDist = wProfile.MinEngageDistance > 0.5f
+                ? wProfile.MinEngageDistance
+                : (arch != null ? arch.MinEngageDistance : 6f);
+            float maxRange = wProfile.MaxAttackRange > 4f
+                ? wProfile.MaxAttackRange
+                : (arch != null ? arch.MaxAttackRange : 40f);
+            bool preferElevated = unit.Role == EnemyRole.Commander || unit.IsMarksman;
 
             TacOpsCoverPoint bestPoint = null;
             float bestScore = float.NegativeInfinity;
@@ -341,11 +351,18 @@ namespace TacOps.AI
                     continue;
                 }
 
+                if (excludedCover != null && candidate == excludedCover)
+                {
+                    continue;
+                }
+
                 if (!candidate.IsAvailableFor(id))
                 {
                     continue;
                 }
 
+                float duty = unit.ScorePosition(candidate, threatEyeWorldPos);
+                if (float.IsNegativeInfinity(duty)) continue;
                 float score = candidate.EvaluateTacticalScore(
                     unitPos,
                     threatEyeWorldPos,
@@ -354,9 +371,11 @@ namespace TacOps.AI
                     maxRange,
                     preferFlank,
                     avoidHazardPos,
-                    avoidRadius);
+                    avoidRadius,
+                    preferElevated);
 
                 // Small hysteresis bonus for keeping current cover if it is still safe and effective.
+                score += duty;
                 if (candidate == currentCover)
                 {
                     score += 6f;
@@ -543,7 +562,6 @@ namespace TacOps.AI
                     if (projCol != null && projCol.gameObject.activeInHierarchy)
                     {
                         BroadcastGrenadeDanger(projCol.transform.position, autoDetectedGrenadeRadius);
-                        return;
                     }
                 }
             }

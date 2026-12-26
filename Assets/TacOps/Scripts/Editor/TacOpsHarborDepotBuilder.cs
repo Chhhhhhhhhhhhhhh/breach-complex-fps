@@ -547,7 +547,59 @@ namespace TacOps.Editor
             hdMats["Mat_HD_DockGateSteel"] = gateMat;
             count++;
 
+            // 9. Container door data-plate placard material with U un-mirrored (scale=-1, offset=+1)
+            //    Fixes horizontally reversed stencil text on HD_CargoContainer_Weathered.fbx while
+            //    leaving HD_GeneratorUnit.fbx's Mat_HD_ControlPanel untouched (already left-to-right).
+            Material placardMat = EnsureContainerPlacardMaterial();
+            if (placardMat != null)
+            {
+                hdMats["Mat_HD_ContainerPlacard"] = placardMat;
+                count++;
+            }
+
             return count;
+        }
+
+        public static Material EnsureContainerPlacardMaterial()
+        {
+            Texture2D cpAlb = LoadTex($"{TexturesFolder}/T_HD_ControlPanel_Albedo.png");
+            Texture2D cpNrm = LoadTex($"{TexturesFolder}/T_HD_ControlPanel_Normal.png");
+            Texture2D cpMs = LoadTex($"{TexturesFolder}/T_HD_ControlPanel_MetallicSmoothness.png");
+            Texture2D cpAo = LoadTex($"{TexturesFolder}/T_HD_ControlPanel_AO.png");
+
+            Material placardMat = LoadOrCreateMaterial($"{MaterialsFolder}/Mat_HD_ContainerPlacard.mat", "Universal Render Pipeline/Lit");
+            Vector2 flipScale = new Vector2(-1f, 1f);
+            Vector2 flipOffset = new Vector2(1f, 0f);
+            ConfigureUrpLit(placardMat, cpAlb, cpNrm, cpMs, cpAo,
+                Color.white, 1f, 0.72f, 0.18f, 0.70f, flipScale);
+
+            placardMat.SetTextureScale(BaseMapId, flipScale);
+            placardMat.SetTextureOffset(BaseMapId, flipOffset);
+            if (placardMat.HasProperty("_MainTex"))
+            {
+                placardMat.SetTextureScale("_MainTex", flipScale);
+                placardMat.SetTextureOffset("_MainTex", flipOffset);
+            }
+            if (cpNrm != null)
+            {
+                placardMat.SetTextureScale(BumpMapId, flipScale);
+                placardMat.SetTextureOffset(BumpMapId, flipOffset);
+            }
+            if (cpMs != null)
+            {
+                placardMat.SetTextureScale(MetallicGlossMapId, flipScale);
+                placardMat.SetTextureOffset(MetallicGlossMapId, flipOffset);
+            }
+            if (cpAo != null)
+            {
+                placardMat.SetTextureScale(OcclusionMapId, flipScale);
+                placardMat.SetTextureOffset(OcclusionMapId, flipOffset);
+            }
+            placardMat.SetTexture(EmissionMapId, null);
+            placardMat.SetColor(EmissionColorId, Color.black);
+            placardMat.DisableKeyword("_EMISSION");
+            EditorUtility.SetDirty(placardMat);
+            return placardMat;
         }
 
         public static GameObject LoadHdFbx(string assetBaseName)
@@ -598,6 +650,25 @@ namespace TacOps.Editor
                 SwapMaterialByName(go, "Mat_HD_Container_Navy", variantMat);
             }
 
+            // Apply U-unmirrored placard material so ISO container door markings read left-to-right cleanly.
+            Material placardMat = null;
+            if (hdMats != null)
+            {
+                hdMats.TryGetValue("Mat_HD_ContainerPlacard", out placardMat);
+            }
+            if (placardMat == null)
+            {
+                placardMat = EnsureContainerPlacardMaterial();
+                if (hdMats != null && placardMat != null)
+                {
+                    hdMats["Mat_HD_ContainerPlacard"] = placardMat;
+                }
+            }
+            if (placardMat != null)
+            {
+                SwapMaterialByName(go, "Mat_HD_ControlPanel", placardMat);
+            }
+
             if (addCollider)
             {
                 AddSnugBoxColliderChild(go, "Col_Container", new Vector3(0f, 1.295f, 0f), new Vector3(6.06f, 2.59f, 2.44f), layer);
@@ -628,8 +699,7 @@ namespace TacOps.Editor
         {
             GameObject fbx = LoadHdFbx("HD_Forklift");
             GameObject go = InstantiateHdBase(fbx, name, parent, pos, yawDeg, hdMats, TacOpsLayers.Environment);
-            AddSnugBoxColliderChild(go, "Col_Body", new Vector3(0f, 1.12f, -0.52f), new Vector3(1.34f, 2.24f, 2.02f), TacOpsLayers.Environment);
-            AddSnugBoxColliderChild(go, "Col_Forks", new Vector3(0f, 0.09f, 1.04f), new Vector3(0.76f, 0.14f, 1.12f), TacOpsLayers.Environment);
+            TacOpsPropCollisions.Forklift(go);
             return go;
         }
 
@@ -677,8 +747,7 @@ namespace TacOps.Editor
         {
             GameObject fbx = LoadHdFbx("HD_CableSpool_Stack");
             GameObject go = InstantiateHdBase(fbx, name, parent, pos, yawDeg, hdMats, TacOpsLayers.Environment);
-            AddSnugBoxColliderChild(go, "Col_MainSpool", new Vector3(0.51f, 0.75f, 0.03f), new Vector3(1.50f, 1.50f, 0.92f), TacOpsLayers.Environment);
-            AddSnugBoxColliderChild(go, "Col_PalletReel", new Vector3(-0.67f, 0.29f, 0.08f), new Vector3(1.14f, 0.58f, 0.94f), TacOpsLayers.Environment);
+            TacOpsPropCollisions.CableReels(go);
             return go;
         }
 
@@ -790,7 +859,7 @@ namespace TacOps.Editor
             GameObject go = InstantiateHdBase(fbx, name, archParent, pos, yawDeg, hdMats, TacOpsLayers.Environment);
 
             // Exact manifest colliders matching HD_GuardTower bounds (deck top Y = 4.00m, open 1.60m +Z stair gap)
-            AddSnugBoxColliderChild(go, "Col_Deck", new Vector3(0f, 3.90f, 0f), new Vector3(3.68f, 0.20f, 3.68f), TacOpsLayers.Environment);
+            AddSnugBoxColliderChild(go, "Col_MetalDeck", new Vector3(0f, 3.90f, 0f), new Vector3(3.68f, 0.20f, 3.68f), TacOpsLayers.Environment);
             AddSnugBoxColliderChild(go, "Col_Parapet_N", new Vector3(0f, 4.55f, -1.66f), new Vector3(3.32f, 1.10f, 0.16f), TacOpsLayers.Environment);
             AddSnugBoxColliderChild(go, "Col_Parapet_E", new Vector3(1.66f, 4.55f, 0f), new Vector3(0.16f, 1.10f, 3.32f), TacOpsLayers.Environment);
             AddSnugBoxColliderChild(go, "Col_Parapet_W", new Vector3(-1.66f, 4.55f, 0f), new Vector3(0.16f, 1.10f, 3.32f), TacOpsLayers.Environment);
@@ -982,7 +1051,8 @@ namespace TacOps.Editor
         }
 
         /// <summary>
-        /// Places a non-NavMesh exterior horizon skyline ring (coastal mountain ring, distant port apron,
+        /// Places a non-NavMesh exterior horizon skyline ring (coastal mountain ring, layered mid-ground foothills,
+        /// perimeter concrete ring road &amp; security fencing, exterior watchtowers, distant logistics yard props,
         /// optional <c>+Z</c> harbor water channel, gantry cranes, transit warehouse blocks, and silo clusters)
         /// on Layer 0 (<see cref="TacOpsLayers.Default"/>) with zero colliders so reflection probes capture the
         /// skyline while Layer-10 NavMesh baking stays fast and restricted strictly to the playable compound.
@@ -994,10 +1064,21 @@ namespace TacOps.Editor
             (string name, Vector3 pos, float yaw)[] cranes,
             (string name, Vector3 pos, float yaw)[] warehouses,
             (string name, Vector3 pos, float yaw)[] silos,
-            float apronY = -0.26f)
+            float apronY = -0.26f,
+            float compoundHalfX = 56f,
+            float compoundHalfZ = 56f)
         {
             Transform grp = CreateGroup(parent, "Exterior_Skyline_Ring_NoNav");
             grp.gameObject.layer = TacOpsLayers.Default;
+
+            Material darkSteelMat = GetMatOrFallback(hdMats, "Mat_HD_DarkSteel");
+            Material slateSteelMat = GetMatOrFallback(hdMats, "Mat_HD_SlateSteel") ?? darkSteelMat;
+            Material rubberShadowMat = GetMatOrFallback(hdMats, "Mat_HD_TireRubber");
+            Material hazardMatRef = GetMatOrFallback(hdMats, "Mat_HD_HazardStripe");
+            Material concMatRef = GetMatOrFallback(hdMats, "Mat_HD_Concrete");
+            Material motorLaneMat = GetMatOrFallback(hdMats, "Mat_HD_MotorPoolLane") ?? rubberShadowMat ?? darkSteelMat;
+            Material ridgeMat = GetMatOrFallback(hdMats, "Mat_HD_MountainRidge");
+            Material yellowMat = GetMatOrFallback(hdMats, "Mat_HD_SafetyYellow") ?? hazardMatRef;
 
             // Grounding concrete quay apron skirt outside the playable perimeter (placed below Y=0 so zero z-fighting)
             Material extApronMat = GetMatOrFallback(hdMats, "Mat_HD_ExteriorApron");
@@ -1011,6 +1092,222 @@ namespace TacOps.Editor
                     new Vector3(760f, 1.0f, apronDepth),
                     extApronMat,
                     castShadows: false);
+
+                // Layered 4-sided perimeter asphalt ring road + raised concrete curbing + yellow lane dashes
+                float roadOffset = 8.5f;
+                float roadWidth = 9.0f;
+                float roadX = compoundHalfX + roadOffset;
+                float roadZ = compoundHalfZ + roadOffset;
+                float roadSpanX = (roadX + roadWidth * 0.5f) * 2f;
+                float roadSpanZ = (roadZ + roadWidth * 0.5f) * 2f;
+
+                if (motorLaneMat != null)
+                {
+                    CreateVisualBox("Skyline_PerimeterRoad_West", grp,
+                        new Vector3(-roadX, apronY + 0.03f, 0f), Quaternion.identity,
+                        new Vector3(roadWidth, 0.06f, roadSpanZ), motorLaneMat, castShadows: false);
+                    CreateVisualBox("Skyline_PerimeterRoad_East", grp,
+                        new Vector3(+roadX, apronY + 0.03f, 0f), Quaternion.identity,
+                        new Vector3(roadWidth, 0.06f, roadSpanZ), motorLaneMat, castShadows: false);
+                    CreateVisualBox("Skyline_PerimeterRoad_South", grp,
+                        new Vector3(0f, apronY + 0.03f, -roadZ), Quaternion.identity,
+                        new Vector3(roadSpanX, 0.06f, roadWidth), motorLaneMat, castShadows: false);
+                    if (!includeHarborWater || roadZ < 80f)
+                    {
+                        CreateVisualBox("Skyline_PerimeterRoad_North", grp,
+                            new Vector3(0f, apronY + 0.03f, +roadZ), Quaternion.identity,
+                            new Vector3(roadSpanX, 0.06f, roadWidth), motorLaneMat, castShadows: false);
+                    }
+
+                    // Approach arterial spurs connecting ring road toward outer warehouses & foothills
+                    CreateVisualBox("Skyline_ApproachRoad_SouthAxis", grp,
+                        new Vector3(0f, apronY + 0.028f, -roadZ - 75f), Quaternion.identity,
+                        new Vector3(11.0f, 0.056f, 150f), motorLaneMat, castShadows: false);
+                    CreateVisualBox("Skyline_ApproachRoad_WestAxis", grp,
+                        new Vector3(-roadX - 75f, apronY + 0.028f, 0f), Quaternion.identity,
+                        new Vector3(150f, 0.056f, 10.0f), motorLaneMat, castShadows: false);
+                    CreateVisualBox("Skyline_ApproachRoad_EastAxis", grp,
+                        new Vector3(+roadX + 75f, apronY + 0.028f, 0f), Quaternion.identity,
+                        new Vector3(150f, 0.056f, 10.0f), motorLaneMat, castShadows: false);
+                }
+
+                // Concrete road curbs + outer security jersey boundary + chain-link steel fence posts & top rails
+                float outerCurbX = roadX + roadWidth * 0.5f + 1.2f;
+                float outerCurbZ = roadZ + roadWidth * 0.5f + 1.2f;
+                if (concMatRef != null)
+                {
+                    CreateVisualBox("Skyline_RoadCurb_West", grp,
+                        new Vector3(-outerCurbX, apronY + 0.22f, 0f), Quaternion.identity,
+                        new Vector3(0.65f, 0.44f, outerCurbZ * 2f), concMatRef, castShadows: false);
+                    CreateVisualBox("Skyline_RoadCurb_East", grp,
+                        new Vector3(+outerCurbX, apronY + 0.22f, 0f), Quaternion.identity,
+                        new Vector3(0.65f, 0.44f, outerCurbZ * 2f), concMatRef, castShadows: false);
+                    CreateVisualBox("Skyline_RoadCurb_South", grp,
+                        new Vector3(0f, apronY + 0.22f, -outerCurbZ), Quaternion.identity,
+                        new Vector3(outerCurbX * 2f, 0.44f, 0.65f), concMatRef, castShadows: false);
+                }
+
+                if (darkSteelMat != null)
+                {
+                    // Outer steel security fence rails & corner/mid posts (crisp industrial compound silhouette)
+                    float fenceX = outerCurbX + 0.4f;
+                    float fenceZ = outerCurbZ + 0.4f;
+                    CreateVisualBox("Skyline_OuterFenceRailTop_W", grp,
+                        new Vector3(-fenceX, apronY + 2.45f, 0f), Quaternion.identity, new Vector3(0.14f, 0.14f, fenceZ * 2f), darkSteelMat, castShadows: false);
+                    CreateVisualBox("Skyline_OuterFenceRailMid_W", grp,
+                        new Vector3(-fenceX, apronY + 1.35f, 0f), Quaternion.identity, new Vector3(0.12f, 0.10f, fenceZ * 2f), darkSteelMat, castShadows: false);
+                    CreateVisualBox("Skyline_OuterFenceRailTop_E", grp,
+                        new Vector3(+fenceX, apronY + 2.45f, 0f), Quaternion.identity, new Vector3(0.14f, 0.14f, fenceZ * 2f), darkSteelMat, castShadows: false);
+                    CreateVisualBox("Skyline_OuterFenceRailMid_E", grp,
+                        new Vector3(+fenceX, apronY + 1.35f, 0f), Quaternion.identity, new Vector3(0.12f, 0.10f, fenceZ * 2f), darkSteelMat, castShadows: false);
+                    CreateVisualBox("Skyline_OuterFenceRailTop_S", grp,
+                        new Vector3(0f, apronY + 2.45f, -fenceZ), Quaternion.identity, new Vector3(fenceX * 2f, 0.14f, 0.14f), darkSteelMat, castShadows: false);
+                    CreateVisualBox("Skyline_OuterFenceRailMid_S", grp,
+                        new Vector3(0f, apronY + 1.35f, -fenceZ), Quaternion.identity, new Vector3(fenceX * 2f, 0.10f, 0.12f), darkSteelMat, castShadows: false);
+
+                    // Perimeter yard light masts along West/East/South perimeter road
+                    float mastOffset = 18f;
+                    for (float z = -fenceZ + 12f; z <= fenceZ - 12f; z += mastOffset)
+                    {
+                        CreateVisualBox($"Skyline_FencePost_W_{z:F0}", grp,
+                            new Vector3(-fenceX, apronY + 1.45f, z), Quaternion.identity, new Vector3(0.18f, 2.9f, 0.18f), darkSteelMat, castShadows: false);
+                        CreateVisualBox($"Skyline_FencePost_E_{z:F0}", grp,
+                            new Vector3(+fenceX, apronY + 1.45f, z), Quaternion.identity, new Vector3(0.18f, 2.9f, 0.18f), darkSteelMat, castShadows: false);
+                    }
+                    for (float x = -fenceX + 12f; x <= fenceX - 12f; x += mastOffset)
+                    {
+                        CreateVisualBox($"Skyline_FencePost_S_{x:F0}", grp,
+                            new Vector3(x, apronY + 1.45f, -fenceZ), Quaternion.identity, new Vector3(0.18f, 2.9f, 0.18f), darkSteelMat, castShadows: false);
+                    }
+
+                    // Tall industrial perimeter light poles with twin floodhead bars
+                    Vector3[] poleCoords =
+                    {
+                        new Vector3(-fenceX - 1.5f, apronY, -fenceZ * 0.55f),
+                        new Vector3(-fenceX - 1.5f, apronY, +fenceZ * 0.55f),
+                        new Vector3(+fenceX + 1.5f, apronY, -fenceZ * 0.55f),
+                        new Vector3(+fenceX + 1.5f, apronY, +fenceZ * 0.55f),
+                        new Vector3(-fenceX * 0.55f, apronY, -fenceZ - 1.5f),
+                        new Vector3(+fenceX * 0.55f, apronY, -fenceZ - 1.5f)
+                    };
+                    for (int i = 0; i < poleCoords.Length; i++)
+                    {
+                        Vector3 pc = poleCoords[i];
+                        CreateVisualBox($"Skyline_LightMast_{i + 1:00}", grp,
+                            new Vector3(pc.x, pc.y + 6.5f, pc.z), Quaternion.identity, new Vector3(0.28f, 13.0f, 0.28f), slateSteelMat, castShadows: false);
+                        CreateVisualBox($"Skyline_LightMastHead_{i + 1:00}", grp,
+                            new Vector3(pc.x, pc.y + 13.1f, pc.z), Quaternion.identity, new Vector3(1.8f, 0.35f, 0.55f), darkSteelMat, castShadows: false);
+                    }
+
+                    if (includeHarborWater)
+                    {
+                        CreateVisualBox("Skyline_QuayCraneRail_Inner", grp,
+                            new Vector3(0f, apronY + 0.04f, 64f), Quaternion.identity, new Vector3(340f, 0.08f, 0.55f), darkSteelMat, castShadows: false);
+                        CreateVisualBox("Skyline_QuayCraneRail_Outer", grp,
+                            new Vector3(0f, apronY + 0.04f, 78f), Quaternion.identity, new Vector3(340f, 0.08f, 0.55f), darkSteelMat, castShadows: false);
+                    }
+                }
+
+                if (yellowMat != null)
+                {
+                    // Subtle perimeter road center/shoulder tactical markings
+                    CreateVisualBox("Skyline_RoadStripe_W", grp,
+                        new Vector3(-roadX, apronY + 0.065f, 0f), Quaternion.identity, new Vector3(0.22f, 0.01f, roadSpanZ * 0.86f), yellowMat, castShadows: false);
+                    CreateVisualBox("Skyline_RoadStripe_E", grp,
+                        new Vector3(+roadX, apronY + 0.065f, 0f), Quaternion.identity, new Vector3(0.22f, 0.01f, roadSpanZ * 0.86f), yellowMat, castShadows: false);
+                    CreateVisualBox("Skyline_RoadStripe_S", grp,
+                        new Vector3(0f, apronY + 0.065f, -roadZ), Quaternion.identity, new Vector3(roadSpanX * 0.86f, 0.01f, 0.22f), yellowMat, castShadows: false);
+                }
+
+                // 4 Exterior Corner Security Watchtowers (HD_GuardTower, non-collider L0 dressing)
+                GameObject towerFbx = TryLoadHdFbx("HD_GuardTower");
+                if (towerFbx != null)
+                {
+                    float tx = outerCurbX + 5.5f;
+                    float tz = outerCurbZ + 5.5f;
+                    (string name, Vector3 pos, float yaw)[] watchtowers =
+                    {
+                        ("Skyline_Watchtower_SW", new Vector3(-tx, apronY, -tz),  45f),
+                        ("Skyline_Watchtower_SE", new Vector3(+tx, apronY, -tz), -45f),
+                        ("Skyline_Watchtower_NW", new Vector3(-tx, apronY, +tz), 135f),
+                        ("Skyline_Watchtower_NE", new Vector3(+tx, apronY, +tz), -135f)
+                    };
+                    for (int i = 0; i < watchtowers.Length; i++)
+                    {
+                        var wt = watchtowers[i];
+                        if (includeHarborWater && wt.pos.z > 86f) continue;
+                        GameObject tw = InstantiateHdBase(towerFbx, wt.name, grp, wt.pos, wt.yaw, hdMats, TacOpsLayers.Default);
+                        SetShadowCasting(tw, ShadowCastingMode.Off);
+                    }
+                }
+
+                // Exterior logistics yard props (weathered ISO containers + parked convoy trucks outside perimeter road)
+                float yardX = outerCurbX + 10.5f;
+                float yardZ = outerCurbZ + 10.5f;
+                float contH = ContainerHeightMeters;
+                (string name, Vector3 pos, float yaw, HarborContainerVariant v)[] outerYardConts =
+                {
+                    ("Skyline_OuterCont_W1", new Vector3(-yardX, apronY,         -compoundHalfZ * 0.45f), 90f, HarborContainerVariant.Olive),
+                    ("Skyline_OuterCont_W2", new Vector3(-yardX, apronY + contH, -compoundHalfZ * 0.45f), 90f, HarborContainerVariant.Tan),
+                    ("Skyline_OuterCont_W3", new Vector3(-yardX, apronY,         +compoundHalfZ * 0.40f), 88f, HarborContainerVariant.Navy),
+                    ("Skyline_OuterCont_E1", new Vector3(+yardX, apronY,         -compoundHalfZ * 0.40f), 92f, HarborContainerVariant.OxideRed),
+                    ("Skyline_OuterCont_E2", new Vector3(+yardX, apronY + contH, -compoundHalfZ * 0.40f), 92f, HarborContainerVariant.Navy),
+                    ("Skyline_OuterCont_E3", new Vector3(+yardX, apronY,         +compoundHalfZ * 0.42f), 90f, HarborContainerVariant.Olive),
+                    ("Skyline_OuterCont_S1", new Vector3(-compoundHalfX * 0.48f, apronY, -yardZ),          2f, HarborContainerVariant.Tan),
+                    ("Skyline_OuterCont_S2", new Vector3(+compoundHalfX * 0.48f, apronY, -yardZ),         -3f, HarborContainerVariant.OxideRed)
+                };
+                for (int i = 0; i < outerYardConts.Length; i++)
+                {
+                    var oc = outerYardConts[i];
+                    GameObject cgo = PlaceHdContainer(oc.name, grp, oc.pos, oc.yaw, oc.v, hdMats, addCollider: false, layer: TacOpsLayers.Default);
+                    SetShadowCasting(cgo, ShadowCastingMode.Off);
+                }
+
+                GameObject truckFbx = TryLoadHdFbx("HD_TacticalTruck");
+                if (truckFbx != null)
+                {
+                    (string name, Vector3 pos, float yaw)[] outerTrucks =
+                    {
+                        ("Skyline_OuterTruck_W", new Vector3(-roadX - 0.8f, apronY, +compoundHalfZ * 0.12f), 180f),
+                        ("Skyline_OuterTruck_S", new Vector3(+compoundHalfX * 0.22f, apronY, -roadZ - 0.8f), -90f)
+                    };
+                    for (int i = 0; i < outerTrucks.Length; i++)
+                    {
+                        var ot = outerTrucks[i];
+                        GameObject tr = InstantiateHdBase(truckFbx, ot.name, grp, ot.pos, ot.yaw, hdMats, TacOpsLayers.Default);
+                        SetShadowCasting(tr, ShadowCastingMode.Off);
+                    }
+                }
+
+                // Layered Mid-Ground Terrain Foothill Berms / Ridges (breaks up flat outer horizon between 120m and 240m!)
+                if (ridgeMat != null)
+                {
+                    (string name, Vector3 pos, Vector3 rotEuler, Vector3 scale)[] foothills =
+                    {
+                        ("Skyline_FoothillBerm_W1",  new Vector3(-165f, apronY + 3.5f,  -58f), new Vector3( 6f,  14f, -12f), new Vector3(68f, 18f, 145f)),
+                        ("Skyline_FoothillBerm_W2",  new Vector3(-172f, apronY + 5.5f,  +52f), new Vector3(-5f, -12f, -14f), new Vector3(72f, 22f, 138f)),
+                        ("Skyline_FoothillBerm_SW",  new Vector3(-132f, apronY + 6.5f, -148f), new Vector3(11f,  38f,  -8f), new Vector3(118f, 24f, 76f)),
+                        ("Skyline_FoothillBerm_S1",  new Vector3( -32f, apronY + 4.0f, -172f), new Vector3(12f,   8f,   4f), new Vector3(135f, 19f, 68f)),
+                        ("Skyline_FoothillBerm_S2",  new Vector3( +68f, apronY + 5.5f, -168f), new Vector3(11f, -14f,  -5f), new Vector3(128f, 22f, 72f)),
+                        ("Skyline_FoothillBerm_SE",  new Vector3(+145f, apronY + 6.0f, -138f), new Vector3( 9f, -42f,   9f), new Vector3(115f, 23f, 74f)),
+                        ("Skyline_FoothillBerm_E1",  new Vector3(+168f, apronY + 4.5f,  -36f), new Vector3(-6f, -10f,  13f), new Vector3(70f, 20f, 140f)),
+                        ("Skyline_FoothillBerm_E2",  new Vector3(+170f, apronY + 5.0f,  +64f), new Vector3( 5f,  16f,  12f), new Vector3(68f, 21f, 128f))
+                    };
+                    for (int i = 0; i < foothills.Length; i++)
+                    {
+                        var fh = foothills[i];
+                        CreateVisualBox(fh.name, grp, fh.pos, Quaternion.Euler(fh.rotEuler), fh.scale, ridgeMat, castShadows: false);
+                    }
+
+                    // For inland maps (Killhouse_Main without +Z sea channel), close the North mid-ground foothills too
+                    if (!includeHarborWater)
+                    {
+                        CreateVisualBox("Skyline_FoothillBerm_NW", grp,
+                            new Vector3(-86f, apronY + 5.5f, +162f), Quaternion.Euler(-11f, -18f, -6f), new Vector3(135f, 22f, 70f), ridgeMat, castShadows: false);
+                        CreateVisualBox("Skyline_FoothillBerm_NE", grp,
+                            new Vector3(+82f, apronY + 5.0f, +166f), Quaternion.Euler(-10f, +16f, +6f), new Vector3(138f, 20f, 72f), ridgeMat, castShadows: false);
+                    }
+                }
             }
 
             // Harbor sea-channel water plane opening toward Unity +Z (matches HD_Skyline_MountainRing bay opening!)
@@ -1018,7 +1315,7 @@ namespace TacOps.Editor
             {
                 Material waterMat = GetMatOrFallback(hdMats, "Mat_HD_HarborWater");
                 Material concMat = GetMatOrFallback(hdMats, "Mat_HD_Concrete");
-                Material hazardMat = GetMatOrFallback(hdMats, "Mat_HD_HazardStripe");
+                Material hazardMat = hazardMatRef;
 
                 // Quay seawall concrete bulkhead along Z = +92m where gantry cranes stand
                 CreateVisualBox("Skyline_QuaySeawall_Bulkhead", grp,
@@ -1045,6 +1342,31 @@ namespace TacOps.Editor
                 }
             }
 
+            // Helper: solid dark foundation plinth + directional ground-shadow footprint so skyline structures NEVER appear floating!
+            void AddSkylineGroundingPad(string tag, Vector3 basePos, float yaw, float plinthW, float plinthH, float plinthD, float shadowW, float shadowD)
+            {
+                Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
+                if (darkSteelMat != null)
+                {
+                    CreateVisualBox($"{tag}_FoundationPlinth", grp,
+                        new Vector3(basePos.x, apronY + plinthH * 0.42f, basePos.z),
+                        rot,
+                        new Vector3(plinthW, plinthH, plinthD),
+                        darkSteelMat,
+                        castShadows: false);
+                }
+                if (rubberShadowMat != null)
+                {
+                    // Offset slightly along sun shadow vector (+X, +Z) for crisp grounded contact & cast shadow silhouette
+                    CreateVisualBox($"{tag}_GroundShadowPad", grp,
+                        new Vector3(basePos.x + 1.8f, apronY + 0.025f, basePos.z + 2.0f),
+                        rot,
+                        new Vector3(shadowW, 0.05f, shadowD),
+                        rubberShadowMat,
+                        castShadows: false);
+                }
+            }
+
             // 320m crest radius coastal mountain horizon ring (sea-channel opening facing Unity +Z)
             GameObject mountainFbx = TryLoadHdFbx("HD_Skyline_MountainRing");
             if (mountainFbx != null)
@@ -1053,7 +1375,7 @@ namespace TacOps.Editor
                 SetShadowCasting(mRing, ShadowCastingMode.Off);
             }
 
-            // Towering 29m STS port gantry cranes
+            // Towering 29m STS port gantry cranes — sunk slightly into dark steel bogie plinths + grounded shadow pads
             if (cranes != null && cranes.Length > 0)
             {
                 GameObject craneFbx = TryLoadHdFbx("HD_Skyline_GantryCrane");
@@ -1061,14 +1383,16 @@ namespace TacOps.Editor
                 {
                     for (int i = 0; i < cranes.Length; i++)
                     {
-                        Vector3 p = new Vector3(cranes[i].pos.x, apronY, cranes[i].pos.z);
+                        Vector3 p = new Vector3(cranes[i].pos.x, apronY - 0.14f, cranes[i].pos.z);
                         GameObject c = InstantiateHdBase(craneFbx, cranes[i].name, grp, p, cranes[i].yaw, hdMats, TacOpsLayers.Default);
-                        SetShadowCasting(c, ShadowCastingMode.Off);
+                        bool nearPerimeter = p.magnitude <= 125f;
+                        SetShadowCasting(c, nearPerimeter ? ShadowCastingMode.On : ShadowCastingMode.Off);
+                        AddSkylineGroundingPad(cranes[i].name, p, cranes[i].yaw, 18.0f, 1.05f, 16.0f, 22.0f, 20.0f);
                     }
                 }
             }
 
-            // Distant harbor transit warehouse silhouette blocks
+            // Distant harbor transit warehouse silhouette blocks — anchored on dark concrete plinths + shadow pads
             if (warehouses != null && warehouses.Length > 0)
             {
                 GameObject whFbx = TryLoadHdFbx("HD_Skyline_WarehouseBlock");
@@ -1076,14 +1400,16 @@ namespace TacOps.Editor
                 {
                     for (int i = 0; i < warehouses.Length; i++)
                     {
-                        Vector3 p = new Vector3(warehouses[i].pos.x, apronY, warehouses[i].pos.z);
+                        Vector3 p = new Vector3(warehouses[i].pos.x, apronY - 0.16f, warehouses[i].pos.z);
                         GameObject w = InstantiateHdBase(whFbx, warehouses[i].name, grp, p, warehouses[i].yaw, hdMats, TacOpsLayers.Default);
-                        SetShadowCasting(w, ShadowCastingMode.Off);
+                        bool nearPerimeter = p.magnitude <= 120f;
+                        SetShadowCasting(w, nearPerimeter ? ShadowCastingMode.On : ShadowCastingMode.Off);
+                        AddSkylineGroundingPad(warehouses[i].name, p, warehouses[i].yaw, 34.0f, 0.85f, 20.0f, 38.0f, 24.5f);
                     }
                 }
             }
 
-            // Distant 4-silo industrial port storage clusters
+            // Distant 4-silo industrial port storage clusters — heavy dark plinth hides camouflaged grey base!
             if (silos != null && silos.Length > 0)
             {
                 GameObject siloFbx = TryLoadHdFbx("HD_Skyline_SiloCluster");
@@ -1091,9 +1417,11 @@ namespace TacOps.Editor
                 {
                     for (int i = 0; i < silos.Length; i++)
                     {
-                        Vector3 p = new Vector3(silos[i].pos.x, apronY, silos[i].pos.z);
+                        Vector3 p = new Vector3(silos[i].pos.x, apronY - 0.16f, silos[i].pos.z);
                         GameObject s = InstantiateHdBase(siloFbx, silos[i].name, grp, p, silos[i].yaw, hdMats, TacOpsLayers.Default);
-                        SetShadowCasting(s, ShadowCastingMode.Off);
+                        bool nearPerimeter = p.magnitude <= 120f;
+                        SetShadowCasting(s, nearPerimeter ? ShadowCastingMode.On : ShadowCastingMode.Off);
+                        AddSkylineGroundingPad(silos[i].name, p, silos[i].yaw, 19.0f, 1.35f, 19.0f, 23.0f, 23.0f);
                     }
                 }
             }
@@ -1275,7 +1603,7 @@ namespace TacOps.Editor
             return null;
         }
 
-        private static Material GetMatOrFallback(Dictionary<string, Material> hdMats, string key)
+        internal static Material GetMatOrFallback(Dictionary<string, Material> hdMats, string key)
         {
             if (hdMats != null && hdMats.TryGetValue(key, out Material m) && m != null) return m;
             if (hdMats != null && hdMats.TryGetValue("Mat_HD_Concrete", out Material c) && c != null) return c;
@@ -1935,6 +2263,11 @@ namespace TacOps.Editor
             mainUacd.cameraStack.Add(viewmodelCamera);
             mainUacd.cameraStack.Add(uiCamera);
 
+            if (mainCamera.GetComponent<TacOps.Audio.TacOpsAudioLimiter>() == null)
+            {
+                mainCamera.gameObject.AddComponent<TacOps.Audio.TacOpsAudioLimiter>();
+            }
+
             // Title Orbit Camera sweeping cinematically across the 112m x 112m 3-lane port + gantry cranes + sea channel
             GameObject orbitCenterGo = new GameObject("OrbitCenterPoint");
             orbitCenterGo.transform.SetParent(tacticalRoot.transform, false);
@@ -1957,6 +2290,8 @@ namespace TacOps.Editor
             // M. 60 Tactical CoverPoints + 30 Gunfire-Aware FFA Spawn Points (22 Ground + 8 Elevated)
             // -----------------------------------------------------------------
             List<TacOpsCoverPoint> coverPoints = PlaceCoverPoints(tacticalRoot.transform, stats);
+            TacOpsHarborRoutes.Populate(coverPoints);
+            stats.CoverPoints = coverPoints.Count;
             CreateFfaSpawnPoints(tacticalRoot.transform, out Transform[] primarySpawns, out Transform[] flankSpawns, stats);
 
             // -----------------------------------------------------------------
@@ -2053,6 +2388,7 @@ namespace TacOps.Editor
             // -----------------------------------------------------------------
             // O. Bake & Verify Continuous Layer-10 NavMesh (112x112m + 4 Stairs + 2F + East Catwalk + 2 GuardTowers)
             // -----------------------------------------------------------------
+            TacOpsStairGeometry.FitScene();
             BakeAndVerifyContinuousNavMesh(tacticalRoot.transform, playerSpawnGo.transform, primarySpawns, flankSpawns, armoryStations, coverPoints, stats);
 
             // -----------------------------------------------------------------
@@ -2236,7 +2572,9 @@ namespace TacOps.Editor
         }
 
         // =====================================================================
-        // C. CENTER LANE — 36m x 30m 2-Story Transit Sorting Warehouse
+        // C. CENTER LANE — Open-Sided PIER 07 Port Cargo Inspection Canopy & Steel Gantry Overpass
+        //    (Distinct maritime architecture: open sunlit steel frame portals, double-deck steel gantry,
+        //     maritime container inspection maze, and 2 compact breachable Customs booths — NOT BreachHouse!)
         // =====================================================================
 
         private static void BuildCenterWarehouse(
@@ -2255,90 +2593,72 @@ namespace TacOps.Editor
             Dictionary<string, Material> arenaMats,
             HarborBuildStats stats)
         {
-            // 1. 1F South Facade (Z = -15.0, yaw = 0) — 12 x 3m bays (X: -16.5..+16.5)
-            //    Open 3m freight portals at X = -16.5, -1.5, +16.5
-            PlaceWindowWithGlass(pf, f1Grp, glassGrp, "WH_1F_South_Win_W", new Vector3(-13.5f, 0f, -15.0f), 0f, stats);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_South_Breach_Drywall_W", new Vector3(-10.5f, 0f, -15.0f), 0f, isWood: false, stats);
-            PlaceDoorWithFrame(pf, f1Grp, doorsGrp, "WH_1F_South_Door_W", new Vector3(-7.5f, 0f, -15.0f), 0f, stats);
-            PlacePrefab(pf["Arch_Wall"], "WH_1F_South_Conc_W", f1Grp, new Vector3(-4.5f, 0f, -15.0f), 0f);
-            // X = -1.5 OPEN main South center freight portal
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_South_Breach_Wood_C", new Vector3(+1.5f, 0f, -15.0f), 0f, isWood: true, stats);
-            PlaceWindowWithGlass(pf, f1Grp, glassGrp, "WH_1F_South_Win_E", new Vector3(+4.5f, 0f, -15.0f), 0f, stats);
-            PlaceDoorWithFrame(pf, f1Grp, doorsGrp, "WH_1F_South_Door_E", new Vector3(+7.5f, 0f, -15.0f), 0f, stats);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_South_Breach_Drywall_E", new Vector3(+10.5f, 0f, -15.0f), 0f, isWood: false, stats);
-            PlacePrefab(pf["Arch_Wall"], "WH_1F_South_Conc_E", f1Grp, new Vector3(+13.5f, 0f, -15.0f), 0f);
-            // X = +16.5 OPEN East freight portal
+            Material darkSteelMat = HarborDepotMaterialLibrary.GetMatOrFallback(hdMats, "Mat_HD_DarkSteel");
+            Material hazardMat = HarborDepotMaterialLibrary.GetMatOrFallback(hdMats, "Mat_HD_HazardStripe");
+            Material navyMat = HarborDepotMaterialLibrary.GetMatOrFallback(hdMats, "Mat_HD_Container_Navy");
 
-            // 2. 1F North Facade (Z = +15.0, yaw = 180) — Faces North Quay & Gantry Cranes
-            //    Open 3m freight portals at X = -13.5, +1.5, +13.5
-            PlacePrefab(pf["Arch_Wall"], "WH_1F_North_StairBack_W", f1Grp, new Vector3(-16.5f, 0f, +15.0f), 180f);
-            // X = -13.5 OPEN NW dock portal
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_North_Breach_Wood_W", new Vector3(-10.5f, 0f, +15.0f), 180f, isWood: true, stats);
-            PlaceWindowWithGlass(pf, f1Grp, glassGrp, "WH_1F_North_Win_W", new Vector3(-7.5f, 0f, +15.0f), 180f, stats);
-            PlaceDoorWithFrame(pf, f1Grp, doorsGrp, "WH_1F_North_Door_W", new Vector3(-4.5f, 0f, +15.0f), 180f, stats);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_North_Breach_Drywall_C", new Vector3(-1.5f, 0f, +15.0f), 180f, isWood: false, stats);
-            // X = +1.5 OPEN main North center quay portal
-            PlacePrefab(pf["Arch_Wall"], "WH_1F_North_Conc_E1", f1Grp, new Vector3(+4.5f, 0f, +15.0f), 180f);
-            PlaceDoorWithFrame(pf, f1Grp, doorsGrp, "WH_1F_North_Door_E", new Vector3(+7.5f, 0f, +15.0f), 180f, stats);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_North_Breach_Wood_E", new Vector3(+10.5f, 0f, +15.0f), 180f, isWood: true, stats);
-            // X = +13.5 OPEN NE dock portal
-            PlacePrefab(pf["Arch_Wall"], "WH_1F_North_StairBack_E", f1Grp, new Vector3(+16.5f, 0f, +15.0f), 180f);
+            // 1. Open-Sided 1F Maritime Canopy Perimeter: wide sunlit steel drive-through portals with
+            //    targeted breachable customs checkpoints & safety bollards (zero claustrophobic BreachHouse walls!)
+            //    South Canopy Edge (Z = -15.0): open portals + SW & SE Customs Inspection Checkpoints
+            PlaceWindowWithGlass(pf, f1Grp, glassGrp, "PIER_1F_South_BoothWin_W", new Vector3(-13.5f, 0f, -15.0f), 0f, stats);
+            PlaceSoftWall(pf, softWallsGrp, "PIER_1F_South_Breach_Wood_W", new Vector3(-10.5f, 0f, -15.0f), 0f, isWood: true, stats);
+            PlaceDoorWithFrame(pf, f1Grp, doorsGrp, "PIER_1F_South_CustomsDoor_W", new Vector3(-7.5f, 0f, -15.0f), 0f, stats);
+            // X = -4.5 .. +4.5 WIDE 12m OPEN SUNLIT PORT DRIVE-THROUGH!
+            PlaceWindowWithGlass(pf, f1Grp, glassGrp, "PIER_1F_South_BoothWin_E", new Vector3(+4.5f, 0f, -15.0f), 0f, stats);
+            PlaceDoorWithFrame(pf, f1Grp, doorsGrp, "PIER_1F_South_CustomsDoor_E", new Vector3(+7.5f, 0f, -15.0f), 0f, stats);
+            PlaceSoftWall(pf, softWallsGrp, "PIER_1F_South_Breach_Drywall_E", new Vector3(+10.5f, 0f, -15.0f), 0f, isWood: false, stats);
 
-            // 3. 1F West Exterior Wall (X = -18.0, yaw = 90) — Faces West Motor Pool (10 x 3m bays: Z = -13.5..+13.5)
-            //    Open loading docks at Z = -1.5 & +1.5 (wide 6m central cross-lane doorway!)
-            PlacePrefab(pf["Arch_Wall"], "WH_1F_West_Wall_01", f1Grp, new Vector3(-18.0f, 0f, -13.5f), 90f);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_West_Breach_Drywall_S", new Vector3(-18.0f, 0f, -10.5f), 90f, isWood: false, stats);
-            PlacePrefab(pf["Arch_Wall"], "WH_1F_West_StairWall_S1", f1Grp, new Vector3(-18.0f, 0f, -7.5f), 90f);
-            PlaceWindowWithGlass(pf, f1Grp, glassGrp, "WH_1F_West_Win_S", new Vector3(-18.0f, 0f, -4.5f), 90f, stats);
-            // Z = -1.5 & +1.5 OPEN 6m West loading apron bay!
-            PlaceWindowWithGlass(pf, f1Grp, glassGrp, "WH_1F_West_Win_N", new Vector3(-18.0f, 0f, +4.5f), 90f, stats);
-            PlacePrefab(pf["Arch_Wall"], "WH_1F_West_StairWall_N1", f1Grp, new Vector3(-18.0f, 0f, +7.5f), 90f);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_West_Breach_Wood_N", new Vector3(-18.0f, 0f, +10.5f), 90f, isWood: true, stats);
-            PlacePrefab(pf["Arch_Wall"], "WH_1F_West_Wall_10", f1Grp, new Vector3(-18.0f, 0f, +13.5f), 90f);
+            //    North Quay Canopy Edge (Z = +15.0): wide sunlit harbor crane vista + NW/NE breach screens
+            PlaceSoftWall(pf, softWallsGrp, "PIER_1F_North_Breach_Wood_W", new Vector3(-10.5f, 0f, +15.0f), 180f, isWood: true, stats);
+            PlaceWindowWithGlass(pf, f1Grp, glassGrp, "PIER_1F_North_BoothWin_W", new Vector3(-7.5f, 0f, +15.0f), 180f, stats);
+            PlaceDoorWithFrame(pf, f1Grp, doorsGrp, "PIER_1F_North_CustomsDoor_W", new Vector3(-4.5f, 0f, +15.0f), 180f, stats);
+            // X = -1.5 .. +4.5 WIDE 9m OPEN QUAY CRANE VISTA!
+            PlaceDoorWithFrame(pf, f1Grp, doorsGrp, "PIER_1F_North_CustomsDoor_E", new Vector3(+7.5f, 0f, +15.0f), 180f, stats);
+            PlaceSoftWall(pf, softWallsGrp, "PIER_1F_North_Breach_Wood_E", new Vector3(+10.5f, 0f, +15.0f), 180f, isWood: true, stats);
 
-            // 4. 1F East Exterior Wall (X = +18.0, yaw = -90) — Faces East Container Maze
-            //    Open loading docks at Z = -1.5 & +1.5 (wide 6m cross-lane sightline!)
-            PlacePrefab(pf["Arch_Wall"], "WH_1F_East_Wall_01", f1Grp, new Vector3(+18.0f, 0f, -13.5f), -90f);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_East_Breach_Wood_S", new Vector3(+18.0f, 0f, -10.5f), -90f, isWood: true, stats);
-            PlacePrefab(pf["Arch_Wall"], "WH_1F_East_StairWall_S1", f1Grp, new Vector3(+18.0f, 0f, -7.5f), -90f);
-            PlaceWindowWithGlass(pf, f1Grp, glassGrp, "WH_1F_East_Win_S", new Vector3(+18.0f, 0f, -4.5f), -90f, stats);
-            // Z = -1.5 & +1.5 OPEN 6m East container yard loading bay!
-            PlaceWindowWithGlass(pf, f1Grp, glassGrp, "WH_1F_East_Win_N", new Vector3(+18.0f, 0f, +4.5f), -90f, stats);
-            PlacePrefab(pf["Arch_Wall"], "WH_1F_East_StairWall_N1", f1Grp, new Vector3(+18.0f, 0f, +7.5f), -90f);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_East_Breach_Drywall_N", new Vector3(+18.0f, 0f, +10.5f), -90f, isWood: false, stats);
-            PlacePrefab(pf["Arch_Wall"], "WH_1F_East_Wall_10", f1Grp, new Vector3(+18.0f, 0f, +13.5f), -90f);
+            //    West & East Canopy Sides (X = -18.0 & +18.0): open steel loading aprons with flanking breach panels
+            PlaceSoftWall(pf, softWallsGrp, "PIER_1F_West_Breach_Drywall_S", new Vector3(-18.0f, 0f, -10.5f), 90f, isWood: false, stats);
+            PlaceSoftWall(pf, softWallsGrp, "PIER_1F_West_Breach_Wood_N", new Vector3(-18.0f, 0f, +10.5f), 90f, isWood: true, stats);
+            PlaceSoftWall(pf, softWallsGrp, "PIER_1F_East_Breach_Wood_S", new Vector3(+18.0f, 0f, -10.5f), -90f, isWood: true, stats);
+            PlaceSoftWall(pf, softWallsGrp, "PIER_1F_East_Breach_Drywall_N", new Vector3(+18.0f, 0f, +10.5f), -90f, isWood: false, stats);
 
-            // 5. 1F Interior Breachable Sorting Partitions (rich CQB sightline breakers & B12/MG-55 breach walls!)
-            //    Central N-S Divider along X = -3.0 (West Office/Custom Sorting vs Center Lane)
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_IntSpineW_Drywall_S", new Vector3(-3.0f, 0f, -10.5f), 90f, isWood: false, stats);
-            PlaceDoorWithFrame(pf, f1Grp, doorsGrp, "WH_1F_IntSpineW_Door_S", new Vector3(-3.0f, 0f, -7.5f), 90f, stats);
-            // Z = -4.5, -1.5, +1.5 OPEN central sorting atrium crossroads
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_IntSpineW_Wood_N1", new Vector3(-3.0f, 0f, +4.5f), 90f, isWood: true, stats);
-            PlaceWindowWithGlass(pf, f1Grp, glassGrp, "WH_1F_IntSpineW_Win_N", new Vector3(-3.0f, 0f, +7.5f), 90f, stats);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_IntSpineW_Drywall_N2", new Vector3(-3.0f, 0f, +10.5f), 90f, isWood: false, stats);
+            //    Maritime Steel Canopy Fascia & Yellow-Black Hazard Gate Bollards (instant port identity!)
+            if (darkSteelMat != null && hazardMat != null)
+            {
+                float[] gateBeamZs = { -15.0f, +15.0f };
+                for (int i = 0; i < gateBeamZs.Length; i++)
+                {
+                    HarborDepotMaterialLibrary.CreateVisualBox($"PIER_CanopyHeaderBeam_{i}", fixturesGrp,
+                        new Vector3(0f, 6.45f, gateBeamZs[i]), Quaternion.identity, new Vector3(36.4f, 0.72f, 0.55f), navyMat ?? darkSteelMat, castShadows: true);
+                    HarborDepotMaterialLibrary.CreateVisualBox($"PIER_CanopyHazardTrim_{i}", fixturesGrp,
+                        new Vector3(0f, 6.02f, gateBeamZs[i]), Quaternion.identity, new Vector3(36.4f, 0.22f, 0.62f), hazardMat, castShadows: false);
+                }
+                float[] gateBeamXs = { -18.0f, +18.0f };
+                for (int i = 0; i < gateBeamXs.Length; i++)
+                {
+                    HarborDepotMaterialLibrary.CreateVisualBox($"PIER_SideCanopyBeam_{i}", fixturesGrp,
+                        new Vector3(gateBeamXs[i], 6.45f, 0f), Quaternion.identity, new Vector3(0.55f, 0.72f, 30.4f), navyMat ?? darkSteelMat, castShadows: true);
+                    HarborDepotMaterialLibrary.CreateVisualBox($"PIER_SideHazardTrim_{i}", fixturesGrp,
+                        new Vector3(gateBeamXs[i], 6.02f, 0f), Quaternion.identity, new Vector3(0.62f, 0.22f, 30.4f), hazardMat, castShadows: false);
+                }
+            }
 
-            //    Central N-S Divider along X = +3.0 (Center Lane vs East Freight Bay)
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_IntSpineE_Wood_S1", new Vector3(+3.0f, 0f, -10.5f), -90f, isWood: true, stats);
-            PlaceWindowWithGlass(pf, f1Grp, glassGrp, "WH_1F_IntSpineE_Win_S", new Vector3(+3.0f, 0f, -7.5f), -90f, stats);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_IntSpineE_Drywall_S2", new Vector3(+3.0f, 0f, -4.5f), -90f, isWood: false, stats);
-            // Z = -1.5, +1.5, +4.5 OPEN central sorting atrium crossroads
-            PlaceDoorWithFrame(pf, f1Grp, doorsGrp, "WH_1F_IntSpineE_Door_N", new Vector3(+3.0f, 0f, +7.5f), -90f, stats);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_IntSpineE_Wood_N", new Vector3(+3.0f, 0f, +10.5f), -90f, isWood: true, stats);
+            // 2. Interior 1F Breachable Customs Inspection Dividers (compact & open-air, NOT office walls!)
+            PlaceSoftWall(pf, softWallsGrp, "PIER_1F_CustomsDivW_S", new Vector3(-3.0f, 0f, -10.5f), 90f, isWood: false, stats);
+            PlaceDoorWithFrame(pf, f1Grp, doorsGrp, "PIER_1F_CustomsDoorW_S", new Vector3(-3.0f, 0f, -7.5f), 90f, stats);
+            PlaceSoftWall(pf, softWallsGrp, "PIER_1F_CustomsDivW_N", new Vector3(-3.0f, 0f, +10.5f), 90f, isWood: true, stats);
 
-            //    E-W Interior Bay Partitions at Z = -9.0 & Z = +9.0 (wide 3m passages kept open!)
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_BaySouth_Wood_W", new Vector3(-7.5f, 0f, -9.0f), 0f, isWood: true, stats);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_BaySouth_Drywall_E", new Vector3(+7.5f, 0f, -9.0f), 0f, isWood: false, stats);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_BayNorth_Drywall_W", new Vector3(-7.5f, 0f, +9.0f), 180f, isWood: false, stats);
-            PlaceSoftWall(pf, softWallsGrp, "WH_1F_BayNorth_Wood_E", new Vector3(+7.5f, 0f, +9.0f), 180f, isWood: true, stats);
+            PlaceSoftWall(pf, softWallsGrp, "PIER_1F_CustomsDivE_S", new Vector3(+3.0f, 0f, -10.5f), -90f, isWood: true, stats);
+            PlaceDoorWithFrame(pf, f1Grp, doorsGrp, "PIER_1F_CustomsDoorE_N", new Vector3(+3.0f, 0f, +7.5f), -90f, stats);
+            PlaceSoftWall(pf, softWallsGrp, "PIER_1F_CustomsDivE_N", new Vector3(+3.0f, 0f, +10.5f), -90f, isWood: false, stats);
 
-            // 6. 4 Wide Industrial Steel Staircases (1F Y=0.00 -> 2F Y=3.30m — instant 4-corner vertical flanking!)
+            // 3. 4 Wide Industrial Steel Staircases (1F Y=0.00 -> 2F Gantry Deck Y=3.30m)
             PlacePrefab(pf["Arch_Staircase"], "WH_Stair_NW_1F_To_2F", f1Grp, new Vector3(-16.2f, 0f, +6.60f), 0f);
             PlacePrefab(pf["Arch_Staircase"], "WH_Stair_NE_1F_To_2F", f1Grp, new Vector3(+16.2f, 0f, +6.60f), 0f);
             PlacePrefab(pf["Arch_Staircase"], "WH_Stair_SW_1F_To_2F", f1Grp, new Vector3(-16.2f, 0f, -6.60f), 180f);
             PlacePrefab(pf["Arch_Staircase"], "WH_Stair_SE_1F_To_2F", f1Grp, new Vector3(+16.2f, 0f, -6.60f), 180f);
 
-            // 7. 2F Floor Slabs (Y = 3.30m — Wide North Catwalk, South Glass Dispatch Office & Balconies, Central Skybridge)
-            //    Leaves TWO massive 12m x 18m sunlit double-height cargo atriums open over the 1F sorting floor!
+            // 4. 2F Steel Gantry Deck Slabs (Y = 3.30m — Open-Air Maritime Control Overpass & Central Skybridge)
             float[] rowXs = { -15f, -9f, -3f, +3f, +9f, +15f };
             int slabIdx = 0;
             for (int i = 0; i < rowXs.Length; i++)
@@ -2348,7 +2668,6 @@ namespace TacOps.Editor
                 slabIdx++;
                 PlacePrefab(pf["Arch_FloorSlab"], $"WH_2F_Slab_South_{slabIdx:00}", f2Grp, new Vector3(rowXs[i], SecondFloorY, -12f), 0f);
             }
-            // Central 6m x 18m elevated skybridge linking South Glass Office <-> North Catwalk
             float[] bridgeZs = { -6f, 0f, +6f };
             for (int i = 0; i < bridgeZs.Length; i++)
             {
@@ -2356,14 +2675,12 @@ namespace TacOps.Editor
                 PlacePrefab(pf["Arch_FloorSlab"], $"WH_2F_Slab_Skybridge_{i + 1:00}", f2Grp, new Vector3(0f, SecondFloorY, bridgeZs[i]), 0f);
             }
 
-            // 8. 2F North Catwalk Inner Atrium Railings (Z = +9.0; X = -16.5 & +16.5 stay OPEN for NW/NE stairs; X = -1.5/+1.5 open to skybridge!)
+            // 5. 2F Open-Air Industrial Guardrails (replaces closed BreachHouse concrete walls with 360° maritime sightlines!)
             float[] railInnerXs = { -13.5f, -10.5f, -7.5f, -4.5f, +4.5f, +7.5f, +10.5f, +13.5f };
             for (int i = 0; i < railInnerXs.Length; i++)
             {
                 PlacePrefab(pf["Arch_Railing"], $"WH_2F_NorthCatwalk_Rail_{i + 1:00}", f2Grp, new Vector3(railInnerXs[i], SecondFloorY, +9.0f), 0f);
             }
-
-            // 9. 2F Central Skybridge Railings (X = -3.0 & +3.0, Z = -7.5..+7.5)
             float[] bridgeRailZs = { -7.5f, -4.5f, -1.5f, +1.5f, +4.5f, +7.5f };
             for (int i = 0; i < bridgeRailZs.Length; i++)
             {
@@ -2371,54 +2688,35 @@ namespace TacOps.Editor
                 PlacePrefab(pf["Arch_Railing"], $"WH_2F_Skybridge_RailE_{i + 1:00}", f2Grp, new Vector3(+3.0f, SecondFloorY, bridgeRailZs[i]), -90f);
             }
 
-            // 10. 2F South Panoramic Glass Dispatch Office (X: -9..+9, Z: -15..-9) + Open SW/SE Overlook Balconies
-            //     Inner Atrium Edge (Z = -9.0) — X = -16.5 & +16.5 stay OPEN for SW/SE stairs!
+            //    2F South Control Gantry — panoramic glass booth center + open steel railings on wings
             PlacePrefab(pf["Arch_Railing"], "WH_2F_SouthBalc_RailW_1", f2Grp, new Vector3(-13.5f, SecondFloorY, -9.0f), 180f);
             PlacePrefab(pf["Arch_Railing"], "WH_2F_SouthBalc_RailW_2", f2Grp, new Vector3(-10.5f, SecondFloorY, -9.0f), 180f);
             PlaceWindowWithGlass(pf, f2Grp, glassGrp, "WH_2F_Office_InnerWin_W", new Vector3(-7.5f, SecondFloorY, -9.0f), 0f, stats);
-            PlaceSoftWall(pf, softWallsGrp, "WH_2F_Office_InnerBreach_W", new Vector3(-4.5f, SecondFloorY, -9.0f), 0f, isWood: false, stats);
+            PlaceSoftWall(pf, softWallsGrp, "WH_2F_Office_InnerBreach_W", new Vector3(-4.5f, SecondFloorY, -9.0f), 0f, isWood: true, stats);
             PlaceDoorWithFrame(pf, f2Grp, doorsGrp, "WH_2F_Office_BridgeDoor", new Vector3(-1.5f, SecondFloorY, -9.0f), 0f, stats);
-            // X = +1.5 OPEN wide skybridge <-> glass office entry!
-            PlaceSoftWall(pf, softWallsGrp, "WH_2F_Office_InnerBreach_E", new Vector3(+4.5f, SecondFloorY, -9.0f), 0f, isWood: false, stats);
+            PlaceSoftWall(pf, softWallsGrp, "WH_2F_Office_InnerBreach_E", new Vector3(+4.5f, SecondFloorY, -9.0f), 0f, isWood: true, stats);
             PlaceWindowWithGlass(pf, f2Grp, glassGrp, "WH_2F_Office_InnerWin_E", new Vector3(+7.5f, SecondFloorY, -9.0f), 0f, stats);
             PlacePrefab(pf["Arch_Railing"], "WH_2F_SouthBalc_RailE_1", f2Grp, new Vector3(+10.5f, SecondFloorY, -9.0f), 180f);
             PlacePrefab(pf["Arch_Railing"], "WH_2F_SouthBalc_RailE_2", f2Grp, new Vector3(+13.5f, SecondFloorY, -9.0f), 180f);
 
-            //     2F South Exterior Facade (Z = -15.0) overlooking Player Spawn & South Courtyard
-            PlacePrefab(pf["Arch_Railing"], "WH_2F_SouthExt_BalcRail_W1", f2Grp, new Vector3(-16.5f, SecondFloorY, -15.0f), 0f);
-            PlacePrefab(pf["Arch_Railing"], "WH_2F_SouthExt_BalcRail_W2", f2Grp, new Vector3(-13.5f, SecondFloorY, -15.0f), 0f);
-            PlacePrefab(pf["Arch_Railing"], "WH_2F_SouthExt_BalcRail_W3", f2Grp, new Vector3(-10.5f, SecondFloorY, -15.0f), 0f);
-            PlaceWindowWithGlass(pf, f2Grp, glassGrp, "WH_2F_Office_SouthWin_W", new Vector3(-7.5f, SecondFloorY, -15.0f), 0f, stats);
-            PlacePrefab(pf["Arch_Wall"], "WH_2F_Office_SouthConc_W", f2Grp, new Vector3(-4.5f, SecondFloorY, -15.0f), 0f);
-            PlaceWindowWithGlass(pf, f2Grp, glassGrp, "WH_2F_Office_SouthWin_C", new Vector3(-1.5f, SecondFloorY, -15.0f), 0f, stats);
-            PlaceSoftWall(pf, softWallsGrp, "WH_2F_Office_SouthBreach_C", new Vector3(+1.5f, SecondFloorY, -15.0f), 0f, isWood: false, stats);
-            PlacePrefab(pf["Arch_Wall"], "WH_2F_Office_SouthConc_E", f2Grp, new Vector3(+4.5f, SecondFloorY, -15.0f), 0f);
-            PlaceWindowWithGlass(pf, f2Grp, glassGrp, "WH_2F_Office_SouthWin_E", new Vector3(+7.5f, SecondFloorY, -15.0f), 0f, stats);
-            PlacePrefab(pf["Arch_Railing"], "WH_2F_SouthExt_BalcRail_E1", f2Grp, new Vector3(+10.5f, SecondFloorY, -15.0f), 0f);
-            PlacePrefab(pf["Arch_Railing"], "WH_2F_SouthExt_BalcRail_E2", f2Grp, new Vector3(+13.5f, SecondFloorY, -15.0f), 0f);
-            PlacePrefab(pf["Arch_Railing"], "WH_2F_SouthExt_BalcRail_E3", f2Grp, new Vector3(+16.5f, SecondFloorY, -15.0f), 0f);
+            //    2F South & North Outer Edges: open-air industrial railings + targeted glass sniper ports (NOT solid concrete walls!)
+            float[] all12Xs = { -16.5f, -13.5f, -10.5f, -7.5f, -4.5f, -1.5f, +1.5f, +4.5f, +7.5f, +10.5f, +13.5f, +16.5f };
+            for (int i = 0; i < all12Xs.Length; i++)
+            {
+                float x = all12Xs[i];
+                if (Mathf.Abs(x) == 7.5f || Mathf.Abs(x) == 1.5f)
+                {
+                    PlaceWindowWithGlass(pf, f2Grp, glassGrp, $"PIER_2F_SouthPort_{i + 1:00}", new Vector3(x, SecondFloorY, -15.0f), 0f, stats);
+                    PlaceWindowWithGlass(pf, f2Grp, glassGrp, $"PIER_2F_NorthPort_{i + 1:00}", new Vector3(x, SecondFloorY, +15.0f), 180f, stats);
+                }
+                else
+                {
+                    PlacePrefab(pf["Arch_Railing"], $"PIER_2F_SouthRail_{i + 1:00}", f2Grp, new Vector3(x, SecondFloorY, -15.0f), 0f);
+                    PlacePrefab(pf["Arch_Railing"], $"PIER_2F_NorthRail_{i + 1:00}", f2Grp, new Vector3(x, SecondFloorY, +15.0f), 180f);
+                }
+            }
 
-            //     2F Office <-> SW/SE Balcony Side Dividers (X = -9.0 & +9.0)
-            PlaceDoorWithFrame(pf, f2Grp, doorsGrp, "WH_2F_Office_WestDoor", new Vector3(-9.0f, SecondFloorY, -13.5f), 90f, stats);
-            // Z = -10.5 OPEN 3m walkway from West balcony into office
-            PlaceDoorWithFrame(pf, f2Grp, doorsGrp, "WH_2F_Office_EastDoor", new Vector3(+9.0f, SecondFloorY, -13.5f), -90f, stats);
-            // Z = -10.5 OPEN 3m walkway from East balcony into office
-
-            //     2F North Exterior Facade (Z = +15.0) — mix of solid cover, sniper windows & breachable wood walls looking out to North Quay & gantry cranes!
-            PlacePrefab(pf["Arch_Railing"], "WH_2F_NorthExt_Rail_W1", f2Grp, new Vector3(-16.5f, SecondFloorY, +15.0f), 180f);
-            PlacePrefab(pf["Arch_Railing"], "WH_2F_NorthExt_Rail_W2", f2Grp, new Vector3(-13.5f, SecondFloorY, +15.0f), 180f);
-            PlacePrefab(pf["Arch_Wall"], "WH_2F_NorthExt_Wall_W1", f2Grp, new Vector3(-10.5f, SecondFloorY, +15.0f), 180f);
-            PlaceWindowWithGlass(pf, f2Grp, glassGrp, "WH_2F_NorthExt_Win_W", new Vector3(-7.5f, SecondFloorY, +15.0f), 180f, stats);
-            PlaceSoftWall(pf, softWallsGrp, "WH_2F_NorthExt_Breach_W", new Vector3(-4.5f, SecondFloorY, +15.0f), 180f, isWood: true, stats);
-            PlacePrefab(pf["Arch_Wall"], "WH_2F_NorthExt_Wall_C1", f2Grp, new Vector3(-1.5f, SecondFloorY, +15.0f), 180f);
-            PlacePrefab(pf["Arch_Wall"], "WH_2F_NorthExt_Wall_C2", f2Grp, new Vector3(+1.5f, SecondFloorY, +15.0f), 180f);
-            PlaceSoftWall(pf, softWallsGrp, "WH_2F_NorthExt_Breach_E", new Vector3(+4.5f, SecondFloorY, +15.0f), 180f, isWood: true, stats);
-            PlaceWindowWithGlass(pf, f2Grp, glassGrp, "WH_2F_NorthExt_Win_E", new Vector3(+7.5f, SecondFloorY, +15.0f), 180f, stats);
-            PlacePrefab(pf["Arch_Wall"], "WH_2F_NorthExt_Wall_E1", f2Grp, new Vector3(+10.5f, SecondFloorY, +15.0f), 180f);
-            PlacePrefab(pf["Arch_Railing"], "WH_2F_NorthExt_Rail_E1", f2Grp, new Vector3(+13.5f, SecondFloorY, +15.0f), 180f);
-            PlacePrefab(pf["Arch_Railing"], "WH_2F_NorthExt_Rail_E2", f2Grp, new Vector3(+16.5f, SecondFloorY, +15.0f), 180f);
-
-            //     2F West & East Exterior Clerestory Walls + Open Overlook Balcony Railings
+            //    2F West & East Outer Overlook Railings (open views to Motor Pool & Container Maze!)
             PlacePrefab(pf["Arch_Railing"], "WH_2F_WestExt_Balc_S1", f2Grp, new Vector3(-18.0f, SecondFloorY, -13.5f), 90f);
             PlacePrefab(pf["Arch_Railing"], "WH_2F_WestExt_Balc_S2", f2Grp, new Vector3(-18.0f, SecondFloorY, -10.5f), 90f);
             PlacePrefab(pf["Arch_Railing"], "WH_2F_WestExt_Balc_N1", f2Grp, new Vector3(-18.0f, SecondFloorY, +10.5f), 90f);
@@ -2428,14 +2726,7 @@ namespace TacOps.Editor
             PlacePrefab(pf["Arch_Railing"], "WH_2F_EastExt_Balc_N1", f2Grp, new Vector3(+18.0f, SecondFloorY, +10.5f), -90f);
             PlacePrefab(pf["Arch_Railing"], "WH_2F_EastExt_Balc_N2", f2Grp, new Vector3(+18.0f, SecondFloorY, +13.5f), -90f);
 
-            float[] sideStairClerestoryZs = { -7.5f, -4.5f, -1.5f, +1.5f, +4.5f, +7.5f };
-            for (int i = 0; i < sideStairClerestoryZs.Length; i++)
-            {
-                PlacePrefab(pf["Arch_Wall"], $"WH_2F_WestClerestory_{i + 1:00}", f2Grp, new Vector3(-18.0f, SecondFloorY, sideStairClerestoryZs[i]), 90f);
-                PlacePrefab(pf["Arch_Wall"], $"WH_2F_EastClerestory_{i + 1:00}", f2Grp, new Vector3(+18.0f, SecondFloorY, sideStairClerestoryZs[i]), -90f);
-            }
-
-            // 11. Structural Concrete Pillars (1F scaled 0.99Y so top embeds cleanly inside 2F slab with zero poke-through)
+            // 6. Heavy Industrial Steel Gantry Columns (supports the elevated port canopy cleanly)
             float[] pilXs = { -18f, -12f, -9f, -3f, +3f, +9f, +12f, +18f };
             float[] pilZs = { -15f, -9f, +9f, +15f };
             int pIdx = 0;
@@ -2463,24 +2754,21 @@ namespace TacOps.Editor
                 }
             }
 
-            // 12. Open Skylight Roof Trusses (Y = 6.60m) — alternating sunlit shafts down into West & East double-height atriums!
-            float[] roofZs = { -12f, -6f, 0f, +6f, +12f };
+            // 7. Open-Air Maritime Canopy Steel Roof Grid (wide sunlit skylight strips across the entire central hub!)
+            float[] roofZs = { -12f, 0f, +12f };
             int rIdx = 0;
             for (int xi = 0; xi < rowXs.Length; xi++)
             {
                 for (int zi = 0; zi < roofZs.Length; zi++)
                 {
-                    // Leave 4 dramatic skylight bay openings over West & East atriums for golden-afternoon sunbeams!
-                    bool isOpenSkylight = (Mathf.Abs(rowXs[xi]) > 8.5f && Mathf.Abs(rowXs[xi]) < 9.5f) &&
-                                          (Mathf.Abs(roofZs[zi]) > 5.5f && Mathf.Abs(roofZs[zi]) < 6.5f);
-                    if (isOpenSkylight) continue;
+                    if (Mathf.Abs(rowXs[xi]) > 8.5f && Mathf.Abs(rowXs[xi]) < 9.5f && Mathf.Abs(roofZs[zi]) < 1f) continue;
                     rIdx++;
                     PlacePrefab(pf["Arch_RoofTruss"], $"WH_RoofSkylight_{rIdx:00}", roofGrp, new Vector3(rowXs[xi], RoofTrussY, roofZs[zi]), 0f);
                 }
             }
 
-            // 13. Brand-New Overhead Industrial Kit: HD_CeilingTruss_8m + HD_VentDuct_8m + HD_HighBayLight w/ Practical Light Pools!
-            float[] trussSpanXs = { -12f, -4f, +4f, +12f }; // 4 x 8.0m exact snap = 32.0m interior clear span!
+            // 8. Overhead Steel Crane Trusses, Vent Ducts & Practical Maritime Sodium High-Bay Lights
+            float[] trussSpanXs = { -12f, -4f, +4f, +12f };
             float[] trussRowZs = { -12f, -6f, 0f, +6f, +12f };
             for (int zi = 0; zi < trussRowZs.Length; zi++)
             {
@@ -2512,10 +2800,9 @@ namespace TacOps.Editor
                 }
             }
 
-            Color warmLed = HarborDepotMaterialLibrary.ParseHex("#FFF2DD", new Color(1.000f, 0.949f, 0.867f, 1f));
-            Color coolLed = HarborDepotMaterialLibrary.ParseHex("#E8F2FF", new Color(0.910f, 0.949f, 1.000f, 1f));
+            Color warmLed = HarborDepotMaterialLibrary.ParseHex("#FFE6BC", new Color(1.000f, 0.902f, 0.737f, 1f));
+            Color coolLed = HarborDepotMaterialLibrary.ParseHex("#D6ECFF", new Color(0.839f, 0.925f, 1.000f, 1f));
 
-            // 1F Under-Slab HD_HighBayLight fixtures (Mixed GI; WH_Lamp_1F_Center casts hero soft PCF shadows!)
             (string name, float x, float z, bool warm, float intensity, float range, bool heroShadow)[] lamps1F =
             {
                 ("WH_Lamp_1F_SW",      -10.5f, -12.0f, true,  10.5f, 12.0f, false),
@@ -2543,7 +2830,6 @@ namespace TacOps.Editor
                 stats.HighBayLights++;
             }
 
-            // 2F & Double-Height Atrium Overhead HD_HighBayLight fixtures (2 hero atrium soft-shadow lights over forklifts!)
             (string name, float x, float z, bool warm, float intensity, float range, bool heroShadow)[] lamps2F =
             {
                 ("WH_Lamp_2F_OfficeW",  -6.0f, -12.0f, true,  10.0f, 12.5f, false),
@@ -2574,9 +2860,11 @@ namespace TacOps.Editor
                 stats.HighBayLights++;
             }
 
-            // 14. Center Warehouse Hero Interior Cover (Forklifts, Sunlit Atrium Container, Cable Spools, Hesco Buffers)
+            // 9. PIER 07 Ground Cargo Inspection Hub: 3 angled shipping containers + forklifts + Hesco inspection lanes!
             HarborDepotMaterialLibrary.PlaceHdContainer("WH_1F_AtriumContainer_Tan", f1Grp, new Vector3(+9.2f, 0f, +2.8f), 10f, HarborContainerVariant.Tan, hdMats);
-            stats.WeatheredContainers++;
+            HarborDepotMaterialLibrary.PlaceHdContainer("PIER_1F_CanopyContainer_Navy", f1Grp, new Vector3(-9.2f, 0f, +2.6f), -12f, HarborContainerVariant.Navy, hdMats);
+            HarborDepotMaterialLibrary.PlaceHdContainer("PIER_1F_CanopyContainer_Oxide", f1Grp, new Vector3(+8.8f, 0f, -9.8f), 84f, HarborContainerVariant.OxideRed, hdMats);
+            stats.WeatheredContainers += 3;
 
             HarborDepotMaterialLibrary.PlaceHdForklift("WH_1F_Forklift_WestAtrium", f1Grp, new Vector3(-8.4f, 0f, -2.6f), 42f, hdMats);
             HarborDepotMaterialLibrary.PlaceHdForklift("WH_1F_Forklift_EastFreight", f1Grp, new Vector3(+10.8f, 0f, -5.2f), -138f, hdMats);
@@ -2588,12 +2876,17 @@ namespace TacOps.Editor
             HarborDepotMaterialLibrary.PlaceHdCableSpoolStack("WH_1F_CableSpool_SE", f1Grp, new Vector3(+5.6f, 0f, -12.4f), 64f, hdMats);
             stats.CableSpools += 4;
 
-            // Waist-high Hesco vault cover inside central open crossing & 2F wide North catwalk flank
-            HarborDepotMaterialLibrary.PlaceHdHescoBarrier("WH_1F_Hesco_WestAtrium", f1Grp, new Vector3(-8.8f, 0f, +4.4f), -14f, hdMats);
+            HarborDepotMaterialLibrary.PlaceHdHescoBarrier("WH_1F_Hesco_WestAtrium", f1Grp, new Vector3(-8.8f, 0f, +6.4f), -14f, hdMats);
             HarborDepotMaterialLibrary.PlaceHdHescoBarrier("WH_1F_Hesco_CenterMid", f1Grp, new Vector3(0.0f, 0f, -2.8f), 0f, hdMats);
+            HarborDepotMaterialLibrary.PlaceHdHescoBarrier("PIER_1F_Hesco_NorthCrossing", f1Grp, new Vector3(0.0f, 0f, +6.2f), 8f, hdMats);
+            stats.HescoBarriers += 3;
+
+            // Extra mid-yard tactical cover breaking up the widest open stretches of West & East yards
+            HarborDepotMaterialLibrary.PlaceHdHescoBarrier("West_Hesco_MidStretch", f1Grp, new Vector3(-26.8f, 0f, -23.5f), 22f, hdMats);
+            HarborDepotMaterialLibrary.PlaceHdHescoBarrier("East_Hesco_SouthStretch", f1Grp, new Vector3(+26.5f, 0f, -27.2f), -18f, hdMats);
             stats.HescoBarriers += 2;
 
-            // 2F Skybridge mid micro-cover barriers (tactical crouch peek fights across elevated bridge!)
+            // 2F Gantry Skybridge & Overlook micro-cover barriers
             PlaceArenaStaticProp(fbxJersey, "WH_2F_BridgeBarrier_S", f2Grp, new Vector3(-0.6f, SecondFloorY, -2.6f), 10f, arenaMats);
             PlaceArenaStaticProp(fbxJersey, "WH_2F_BridgeBarrier_N", f2Grp, new Vector3(+0.6f, SecondFloorY, +2.6f), -10f, arenaMats);
             PlaceArenaStaticProp(fbxJersey, "WH_2F_NorthCatBarrier_W", f2Grp, new Vector3(-7.2f, SecondFloorY, +11.8f), 78f, arenaMats);
@@ -3117,24 +3410,27 @@ namespace TacOps.Editor
             decalMats.TryGetValue("Decal_LaneStencil_01", out Material stencilMat);
             decalMats.TryGetValue("Decal_TireMarks_01", out Material tireMat);
 
-            // 8 BAY 07 Lane Stencils (courtyard spawn framing, dock portals, truck bays)
-            (Vector3 p, float yaw, float w, float h, float fade)[] stencils =
+            // Distinct PIER 07 Maritime Port Lane Markings (eliminates BreachHouse BAY 07 copy-paste decals!)
+            Material hazardLaneMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/TacOps/Art/HarborDepot/Materials/Mat_HD_HazardStripe.mat");
+            if (hazardLaneMat != null)
             {
-                (new Vector3(  0.0f, 0f, -36.8f),   0f, 6.2f, 6.2f, 0.88f), // Hero sightline right in front of spawn!
-                (new Vector3(  0.0f, 0f, -18.2f),   0f, 5.4f, 5.4f, 0.84f),
-                (new Vector3(  0.0f, 0f, +18.2f), 180f, 5.4f, 5.4f, 0.84f),
-                (new Vector3(  0.0f, 0f, +46.5f), 180f, 6.4f, 6.4f, 0.88f),
-                (new Vector3(-36.0f, 0f, -43.5f),   0f, 6.0f, 6.0f, 0.84f),
-                (new Vector3(-21.5f, 0f,   0.0f), -90f, 5.0f, 5.0f, 0.82f),
-                (new Vector3(+21.5f, 0f,   0.0f), +90f, 5.0f, 5.0f, 0.82f),
-                (new Vector3(+36.0f, 0f, +45.5f), 180f, 6.0f, 6.0f, 0.84f)
-            };
-            for (int i = 0; i < stencils.Length; i++)
-            {
-                var d = stencils[i];
-                HarborDepotMaterialLibrary.PlaceWeatheringDecal($"Decal_BayStencil_{i + 1:00}", grp, d.p, d.yaw, d.w, d.h, stencilMat, d.fade, 105f);
-                stats.WeatheringDecals++;
+                (string name, Vector3 p, float yaw, Vector3 scale)[] portStripes =
+                {
+                    ("PIER07_Crosswalk_SouthSpawn", new Vector3(  0.0f, 0.015f, -36.5f),  0f, new Vector3(11.5f, 0.02f, 1.15f)),
+                    ("PIER07_LaneBar_SouthPortal",  new Vector3(  0.0f, 0.015f, -17.5f),  0f, new Vector3(12.0f, 0.02f, 0.85f)),
+                    ("PIER07_LaneBar_NorthPortal",  new Vector3(  0.0f, 0.015f, +17.5f),  0f, new Vector3(12.0f, 0.02f, 0.85f)),
+                    ("PIER07_Crosswalk_NorthQuay",  new Vector3(  0.0f, 0.015f, +45.5f),  0f, new Vector3(13.0f, 0.02f, 1.15f)),
+                    ("PIER07_LaneBar_WestEntry",    new Vector3(-20.5f, 0.015f,   0.0f), 90f, new Vector3( 9.0f, 0.02f, 0.85f)),
+                    ("PIER07_LaneBar_EastEntry",    new Vector3(+20.5f, 0.015f,   0.0f), 90f, new Vector3( 9.0f, 0.02f, 0.85f))
+                };
+                for (int i = 0; i < portStripes.Length; i++)
+                {
+                    var s = portStripes[i];
+                    HarborDepotMaterialLibrary.CreateVisualBox(s.name, grp, s.p, Quaternion.Euler(0f, s.yaw, 0f), s.scale, hazardLaneMat, castShadows: false);
+                    stats.WeatheringDecals++;
+                }
             }
+            _ = stencilMat;
 
             // 14 Heavy Truck & Forklift Treaded Tire Marks along West convoy lane, courtyards & warehouse bays
             (Vector3 p, float yaw, float w, float h, float fade)[] tires =
@@ -3247,7 +3543,7 @@ namespace TacOps.Editor
 
             const float apronY = -0.26f;
             HarborDepotMaterialLibrary.PlaceExteriorSkylineRing(
-                parent, hdMats, includeHarborWater: true, cranes, warehouses, silos, apronY);
+                parent, hdMats, includeHarborWater: true, cranes, warehouses, silos, apronY, compoundHalfX: 56f, compoundHalfZ: 56f);
 
             // Distant background quay container stacks tying the +56m perimeter smoothly into the +82m gantry cranes (no colliders)
             Transform quayProps = HarborDepotMaterialLibrary.CreateGroup(parent, "Skyline_Quay_Containers_NoNav");
@@ -3591,7 +3887,7 @@ namespace TacOps.Editor
             surface.agentTypeID = 0;
             surface.collectObjects = CollectObjects.All;
             surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
-            surface.layerMask = TacOpsLayers.EnvironmentMask; // Layer 10 ONLY (continuous under all SoftWalls/Doors, ignores L0 skyline!)
+            surface.layerMask = TacOpsLayers.NavigationMask;
             surface.ignoreNavMeshAgent = true;
             surface.overrideVoxelSize = true;
             surface.voxelSize = 0.18f;

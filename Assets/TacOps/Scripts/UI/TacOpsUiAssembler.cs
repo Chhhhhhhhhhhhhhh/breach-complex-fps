@@ -607,25 +607,32 @@ namespace TacOps.UI
             StretchFull(ffaTopBarText.rectTransform, 12f, 1f, 12f, 1f);
             ffaTopBarBg.gameObject.SetActive(false);
 
-            // --- E2. Slim Spawn Invulnerability Shield Badge ---
-            UnityEngine.UI.Image spawnInvulnBg = CreateImage(root, "SpawnInvulnBanner", null, new Color(0.045f, 0.135f, 0.195f, 0.48f), sliced: false);
-            SetAnchorPosSize(spawnInvulnBg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(208f, 22f));
+            // --- E2. High-Contrast Spawn Invulnerability Shield Badge ---
+            UnityEngine.UI.Image spawnInvulnBg = CreateImage(root, "SpawnInvulnBanner", assets.BarTac, new Color(0.020f, 0.045f, 0.080f, 0.90f), sliced: true);
+            SetAnchorPosSize(spawnInvulnBg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(316f, 34f));
             CanvasGroup spawnInvulnGroup = spawnInvulnBg.gameObject.AddComponent<CanvasGroup>();
             spawnInvulnGroup.alpha = 0f;
             spawnInvulnGroup.blocksRaycasts = false;
             spawnInvulnGroup.interactable = false;
 
+            UnityEngine.UI.Image spawnInvulnAccent = CreateImage(spawnInvulnBg.transform, "TopCyanAccent", null, TacOpsPalette.FriendlyCyan, sliced: false);
+            spawnInvulnAccent.rectTransform.anchorMin = new Vector2(0f, 1f);
+            spawnInvulnAccent.rectTransform.anchorMax = new Vector2(1f, 1f);
+            spawnInvulnAccent.rectTransform.pivot = new Vector2(0.5f, 1f);
+            spawnInvulnAccent.rectTransform.anchoredPosition = Vector2.zero;
+            spawnInvulnAccent.rectTransform.sizeDelta = new Vector2(0f, 2.5f);
+
             UnityEngine.UI.Image spawnShieldPip = CreateImage(spawnInvulnBg.transform, "ShieldPip", null, TacOpsPalette.FriendlyCyan, sliced: false);
-            SetAnchorPosSize(spawnShieldPip.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(6.5f, 6.5f));
+            SetAnchorPosSize(spawnShieldPip.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(9f, 9f));
             spawnShieldPip.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
 
             TextMeshProUGUI spawnInvulnText = CreateTmp(
                 spawnInvulnBg.transform, "SpawnInvulnText", assets,
                 TacOpsLoc.Format(LocKey.HudSpawnInvulnFormat, TacOpsMatchSettings.DefaultPlayerSpawnInvulnSeconds),
-                12f, TacOpsPalette.FriendlyCyan, TextAlignmentOptions.Center, 1.0f, autoSize: true, minFontScale: 0.76f);
+                16.5f, new Color(0.94f, 0.99f, 1.00f, 1f), TextAlignmentOptions.Center, 1.0f, autoSize: true, minFontScale: 0.80f);
             spawnInvulnText.fontStyle = FontStyles.Bold;
-            AddHudShadow(spawnInvulnText, 1.0f, -1.0f, 0.90f);
-            StretchFull(spawnInvulnText.rectTransform, left: 28f, bottom: 0f, right: 12f, top: 0f);
+            AddHudShadow(spawnInvulnText, 1.2f, -1.2f, 0.95f);
+            StretchFull(spawnInvulnText.rectTransform, left: 32f, bottom: 0f, right: 12f, top: 0f);
 
             // --- F. Wave Notification Banner (sleek soft-gradient, hidden unless announcing) ---
             RectTransform bannerRoot = CreateRect(root, "WaveNotificationBanner");
@@ -886,13 +893,13 @@ namespace TacOps.UI
             StretchFull(reloadFill.rectTransform);
             reloadTrack.gameObject.SetActive(false);
 
-            // Auto-fading subtle footer hotkey hint (fades out cleanly after 6.5s so live screen stays uncluttered)
+            // Clean legible bottom hotkey hint strip (14.5pt at 720p+)
             TextMeshProUGUI keyHintText = CreateLocTmp(
                 weaponCardBg.transform, "SlotKeyHints", assets, hudBindings, LocKey.HudSlotKeyHints,
-                10.5f, new Color(0.84f, 0.89f, 0.95f, 0.72f),
-                TextAlignmentOptions.MidlineRight, zhCharSpacing: 0.25f, enCharSpacing: 0.45f, autoSize: true, minFontScale: 0.64f);
-            AddHudShadow(keyHintText, 0.95f, -0.95f, 0.86f);
-            SetAnchorPosSize(keyHintText.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-2f, -4f), new Vector2(390f, 16f));
+                14.5f, new Color(0.90f, 0.94f, 0.98f, 0.94f),
+                TextAlignmentOptions.MidlineRight, zhCharSpacing: 0.25f, enCharSpacing: 0.45f, autoSize: true, minFontScale: 0.88f);
+            AddHudShadow(keyHintText, 1.0f, -1.0f, 0.90f);
+            SetAnchorPosSize(keyHintText.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-2f, -4f), new Vector2(700f, 26f));
             CanvasGroup keyHintGroup = keyHintText.gameObject.AddComponent<CanvasGroup>();
             keyHintGroup.alpha = 1f;
             keyHintGroup.blocksRaycasts = false;
@@ -1216,18 +1223,18 @@ namespace TacOps.UI
 
             TextMeshProUGUI mainTitle = CreateLocTmp(
                 titleContent, "MainTitle", assets, shellBindings, LocKey.TitleMainBreach,
-                44f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft,
-                zhCharSpacing: 3.0f, enCharSpacing: 2.4f, autoSize: true, minFontScale: 0.76f);
-            SetAnchorPosSize(mainTitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -42f), new Vector2(480f, 48f));
+                42f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft,
+                zhCharSpacing: 2.2f, enCharSpacing: 2.0f, autoSize: true, minFontScale: 0.54f);
+            SetAnchorPosSize(mainTitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -40f), new Vector2(480f, 62f));
 
             TextMeshProUGUI subtitle = CreateLocTmp(
                 titleContent, "Subtitle", assets, shellBindings, LocKey.TitleSubtitleBreach,
                 15f, new Color(0.75f, 0.82f, 0.89f, 1.0f), TextAlignmentOptions.MidlineLeft,
                 zhCharSpacing: 2.2f, enCharSpacing: 3.8f, autoSize: true, minFontScale: 0.74f);
-            SetAnchorPosSize(subtitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -92f), new Vector2(480f, 20f));
+            SetAnchorPosSize(subtitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -101f), new Vector2(480f, 20f));
 
             UnityEngine.UI.Image titleRule = CreateImage(titleContent, "TitleRule", assets.BarTac, TacOpsPalette.AccentAmber, sliced: true);
-            SetAnchorPosSize(titleRule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -118f), new Vector2(132f, 3.5f));
+            SetAnchorPosSize(titleRule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -123f), new Vector2(132f, 3.5f));
 
             // 3-Map Sector Selector (BreachHouse + HarborDepot [大型三线] featured row + Killhouse_Main classic row)
             RectTransform titleMapBlock = CreateRect(titleContent, "MapSelectorBlock");
@@ -1758,9 +1765,10 @@ namespace TacOps.UI
             UnityEngine.UI.Image aarTopAccent = CreateImage(aarCard.transform, "HeaderAccent", assets.BarTac, TacOpsPalette.FriendlyCyan, sliced: true);
             SetAnchorPosSize(aarTopAccent.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(836f, 6f));
 
-            TextMeshProUGUI aarTag = CreateLocTmp(
-                aarCard.transform, "AarTag", assets, shellBindings, LocKey.AarTag,
-                14f, TacOpsPalette.HudTextMuted, TextAlignmentOptions.MidlineLeft, zhCharSpacing: 2.2f, enCharSpacing: 5.0f, autoSize: true, minFontScale: 0.78f);
+            TextMeshProUGUI aarTag = CreateTmp(
+                aarCard.transform, "AarTag", assets,
+                TacOpsLoc.Format(LocKey.AarTagFormat, TacOpsLoc.Get(LocKey.TitleMainBreach, GameLanguage.ZhCn)),
+                14f, TacOpsPalette.HudTextMuted, TextAlignmentOptions.MidlineLeft, 2.2f, autoSize: true, minFontScale: 0.78f);
             SetAnchorPosSize(aarTag.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -22f), new Vector2(660f, 20f));
 
             TextMeshProUGUI aarVerdict = CreateTmp(
@@ -2457,7 +2465,7 @@ namespace TacOps.UI
                 SetAnchorPosSize(wIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(390f, 0f), new Vector2(48f, 18f));
                 wIcon.enabled = assets.WeaponM1911 != null;
 
-                TextMeshProUGUI rWpn = CreateTmp(rowBg.transform, "WeaponText", assets, "P45", 13.5f, new Color(0.80f, 0.86f, 0.93f, 0.95f), TextAlignmentOptions.MidlineLeft, 0.5f, autoSize: true, minFontScale: 0.72f);
+                TextMeshProUGUI rWpn = CreateTmp(rowBg.transform, "WeaponText", assets, TacOpsWeaponPresets.GetShortTag(WeaponId.M1911), 13.5f, new Color(0.80f, 0.86f, 0.93f, 0.95f), TextAlignmentOptions.MidlineLeft, 0.5f, autoSize: true, minFontScale: 0.72f);
                 SetAnchorPosSize(rWpn.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(444f, 0f), new Vector2(158f, 24f));
 
                 TextMeshProUGUI rKills = CreateTmp(rowBg.transform, "KillsText", assets, "0", 15f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.Center, 0.5f);
@@ -2651,7 +2659,7 @@ namespace TacOps.UI
             StretchFull(catTxt.rectTransform, 3f, 0f, 3f, 0f);
 
             TextMeshProUGUI titleTxt = CreateTmp(
-                go.transform, "ItemTitle", assets, itemId.ToString(),
+                go.transform, "ItemTitle", assets, TacOpsWeaponPresets.GetCleanDisplayName(weaponId),
                 17.5f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft, 1.0f, autoSize: true, minFontScale: 0.76f);
             titleTxt.fontStyle = FontStyles.Bold;
             SetAnchorPosSize(titleTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(242f, -6f), new Vector2(408f, 24f));
@@ -2981,7 +2989,7 @@ namespace TacOps.UI
                 const float chipW = 126f;
                 const float chipH = 26f;
                 const float chipGap = 7f;
-                string[] initialLabels = { "[1] \u2014", "[2] \u2014", "[3] P45" };
+                string[] initialLabels = { "[1] \u2014", "[2] \u2014", "[3] WK-11" };
 
                 for (int i = 0; i < LoadoutSlotRules.SlotCount; i++)
                 {
@@ -3072,14 +3080,16 @@ namespace TacOps.UI
                 Transform keyHintTf = weaponCard.Find("SlotKeyHints");
                 if (keyHintTf is RectTransform khRt)
                 {
-                    khRt.sizeDelta = new Vector2(390f, khRt.sizeDelta.y > 1f ? khRt.sizeDelta.y : 16f);
+                    khRt.sizeDelta = new Vector2(Mathf.Max(khRt.sizeDelta.x, 700f), 26f);
                     TMP_Text khTmp = khRt.GetComponent<TMP_Text>();
                     if (khTmp != null)
                     {
                         khTmp.text = TacOpsLoc.Get(LocKey.HudSlotKeyHints, TacOpsLoc.CurrentLanguage);
                         khTmp.enableAutoSizing = true;
-                        khTmp.fontSizeMax = 10.5f;
-                        khTmp.fontSizeMin = 6.8f;
+                        khTmp.fontSize = 14.5f;
+                        khTmp.fontSizeMax = 15.0f;
+                        khTmp.fontSizeMin = 13.0f;
+                        khTmp.color = new Color(0.90f, 0.94f, 0.98f, 0.96f);
                         AddOrUpdateBinding(bindings, khTmp, LocKey.HudSlotKeyHints, 0.25f, 0.45f);
                     }
                 }
@@ -3872,15 +3882,18 @@ namespace TacOps.UI
                 zhCharSpacing: compact ? 1.3f : 1.8f, enCharSpacing: compact ? 1.8f : 2.6f, autoSize: true, minFontScale: 0.74f);
             SetAnchorPosSize(lbl.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(compact ? 16f : 22f, 0f), new Vector2(compact ? 228f : 256f, 32f));
 
+            bool isHoldTogglePair = offLabelKey == LocKey.InputModeHold || offLabelKey == LocKey.PillHold;
+            LocKey pillOnKey = isHoldTogglePair ? LocKey.PillToggle : LocKey.PillOn;
+            LocKey pillOffKey = isHoldTogglePair ? LocKey.PillHold : LocKey.PillOff;
+
             GameObject toggleGo = new GameObject("Toggle", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Toggle));
             toggleGo.transform.SetParent(rowBg.transform, false);
             RectTransform tRt = (RectTransform)toggleGo.transform;
-            SetAnchorPosSize(tRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(compact ? 252f : 288f, 0f), new Vector2(compact ? 156f : 156f, compact ? 30f : 34f));
+            SetAnchorPosSize(tRt, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(compact ? -14f : -20f, 0f), new Vector2(compact ? 148f : 164f, compact ? 30f : 34f));
 
-            bool isHoldTogglePair = offLabelKey == LocKey.InputModeHold;
             Color inactiveBg = isHoldTogglePair
-                ? new Color(0.10f, 0.24f, 0.33f, 0.94f)
-                : new Color(0.18f, 0.24f, 0.31f, 0.92f);
+                ? new Color(0.10f, 0.24f, 0.34f, 0.95f)
+                : new Color(0.16f, 0.21f, 0.28f, 0.94f);
 
             checkBg = toggleGo.GetComponent<UnityEngine.UI.Image>();
             checkBg.sprite = assets.BarTac;
@@ -3889,27 +3902,23 @@ namespace TacOps.UI
             checkBg.raycastTarget = true;
 
             UnityEngine.UI.Image checkMark = CreateImage(toggleGo.transform, "CheckMark", assets.BarTac, TacOpsPalette.ShadowSlate, sliced: true);
-            SetAnchorPosSize(checkMark.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(13f, 16f));
+            SetAnchorPosSize(checkMark.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(10f, 14f));
 
-            TextMeshProUGUI toggleBtnTxt = CreateLocTmp(
-                toggleGo.transform, "ToggleHint", assets, bindings, LocKey.ToggleButtonHint,
-                compact ? 14.5f : 16f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.Center, zhCharSpacing: 1.8f, enCharSpacing: 2.6f);
-            StretchFull(toggleBtnTxt.rectTransform, left: 26f, bottom: 0f, right: 8f, top: 0f);
+            // Direct state text INSIDE the clickable pill (ON / OFF / HOLD / TOGGLE — zero clunky "CHANGE" text!)
+            Color initialStateColor = initialOn
+                ? TacOpsPalette.ShadowSlate
+                : (isHoldTogglePair ? new Color(0.84f, 0.96f, 1.00f, 1f) : new Color(0.82f, 0.87f, 0.93f, 0.95f));
+            stateText = CreateTmp(
+                toggleGo.transform, "StateText", assets,
+                TacOpsLoc.Get(initialOn ? pillOnKey : pillOffKey, GameLanguage.ZhCn),
+                compact ? 15f : 16.5f, initialStateColor, TextAlignmentOptions.Center, 1.4f, autoSize: true, minFontScale: 0.78f);
+            stateText.fontStyle = FontStyles.Bold;
+            StretchFull(stateText.rectTransform, left: 24f, bottom: 0f, right: 10f, top: 0f);
 
             UnityEngine.UI.Toggle toggle = toggleGo.GetComponent<UnityEngine.UI.Toggle>();
             toggle.targetGraphic = checkBg;
             toggle.graphic = checkMark;
             toggle.SetIsOnWithoutNotify(initialOn);
-
-            Color initialStateColor = initialOn
-                ? TacOpsPalette.AccentAmber
-                : (isHoldTogglePair ? TacOpsPalette.FriendlyCyan : TacOpsPalette.HudTextMuted);
-            stateText = CreateTmp(
-                rowBg.transform, "StateText", assets,
-                TacOpsLoc.Get(initialOn ? onLabelKey : offLabelKey, GameLanguage.ZhCn),
-                compact ? 16f : 18f, initialStateColor, TextAlignmentOptions.MidlineRight, 1.6f, autoSize: true, minFontScale: 0.76f);
-            stateText.fontStyle = FontStyles.Bold;
-            SetAnchorPosSize(stateText.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(compact ? -16f : -22f, 0f), new Vector2(compact ? 116f : 140f, 32f));
 
             return toggle;
         }

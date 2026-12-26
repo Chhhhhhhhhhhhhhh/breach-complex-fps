@@ -60,8 +60,8 @@ namespace TacOps.Editor
         public const float ReflectionIntensity = 1.12f;
         public const string SubtractiveShadowHex = "#5A7090";
 
-        public const string HorizonFogHex = "#C0CBE0";
-        public const float HorizonFogDensity = 0.0028f;
+        public const string HorizonFogHex = "#C4CFE2";
+        public const float HorizonFogDensity = 0.0032f;
 
         // =====================================================================
         // Canonical Asset Paths
@@ -678,6 +678,18 @@ namespace TacOps.Editor
             dirty |= SetBoolIfChanged(so.FindProperty("m_RequireDepthTexture"), true);
             // Zero shaders sample _CameraOpaqueTexture — disabling eliminates a full-screen HDR color copy every frame.
             dirty |= SetBoolIfChanged(so.FindProperty("m_RequireOpaqueTexture"), false);
+            // Strip unused URP feature keyword dimensions (zero cookies, zero rendering light layers, zero LOD crossfade,
+            // zero Unity terrains in project) to cut ForwardLit shader variants ~8x with zero visual change.
+            // Keep LensFlare post-process shader support enabled (true) because Unity 6000.6 PostProcess constructor
+            // unconditionally loads LensFlareScreenSpace & LensFlareDataDriven passes; keeping them prevents all 8
+            // stripped-shader errors in Player.log with zero runtime GPU cost (passes early-out when inactive) and
+            // zero Lit shader variant overhead.
+            dirty |= SetBoolIfChanged(so.FindProperty("m_SupportsLightCookies"), false);
+            dirty |= SetBoolIfChanged(so.FindProperty("m_SupportsLightLayers"), false);
+            dirty |= SetBoolIfChanged(so.FindProperty("m_EnableLODCrossFade"), false);
+            dirty |= SetBoolIfChanged(so.FindProperty("m_SupportsTerrainHoles"), false);
+            dirty |= SetBoolIfChanged(so.FindProperty("m_SupportDataDrivenLensFlare"), true);
+            dirty |= SetBoolIfChanged(so.FindProperty("m_SupportScreenSpaceLensFlare"), true);
 
             if (dirty)
             {
@@ -754,19 +766,21 @@ namespace TacOps.Editor
             if (pcIndex < 0) pcIndex = 1;
 
             // Keep index 0 ("Mobile" / WebGL) strictly untouched!
+            // PC quality tiers default vSyncCount=0 so runtime TacOpsGraphicsSettings/TacOpsFrameRateGuard
+            // controls the 120 FPS default & 60 FPS menu cap cleanly without broken D3D11 VSync transients.
             bool dirty = false;
-            dirty |= ConfigureQualityLevelEntry(levelsProp.GetArrayElementAtIndex(pcIndex), TacOpsGraphicsSettings.QualityNameBalanced, balancedRp, aa: 2, aniso: 2, vsync: 1, skinWeights: 4);
+            dirty |= ConfigureQualityLevelEntry(levelsProp.GetArrayElementAtIndex(pcIndex), TacOpsGraphicsSettings.QualityNameBalanced, balancedRp, aa: 2, aniso: 2, vsync: 0, skinWeights: 4);
 
             int lowIdx = EnsureClonedQualityLevel(levelsProp, pcIndex, TacOpsGraphicsSettings.QualityNameLow, ref dirty);
             if (lowIdx >= 0)
             {
-                dirty |= ConfigureQualityLevelEntry(levelsProp.GetArrayElementAtIndex(lowIdx), TacOpsGraphicsSettings.QualityNameLow, lowRp, aa: 0, aniso: 1, vsync: 1, skinWeights: 2);
+                dirty |= ConfigureQualityLevelEntry(levelsProp.GetArrayElementAtIndex(lowIdx), TacOpsGraphicsSettings.QualityNameLow, lowRp, aa: 0, aniso: 1, vsync: 0, skinWeights: 2);
             }
 
             int ultraIdx = EnsureClonedQualityLevel(levelsProp, pcIndex, TacOpsGraphicsSettings.QualityNameUltra, ref dirty);
             if (ultraIdx >= 0)
             {
-                dirty |= ConfigureQualityLevelEntry(levelsProp.GetArrayElementAtIndex(ultraIdx), TacOpsGraphicsSettings.QualityNameUltra, ultraRp, aa: 4, aniso: 2, vsync: 1, skinWeights: 4);
+                dirty |= ConfigureQualityLevelEntry(levelsProp.GetArrayElementAtIndex(ultraIdx), TacOpsGraphicsSettings.QualityNameUltra, ultraRp, aa: 4, aniso: 2, vsync: 0, skinWeights: 4);
             }
 
             dirty |= SetIntIfChanged(qSo.FindProperty("m_CurrentQuality"), pcIndex);
@@ -944,14 +958,14 @@ namespace TacOps.Editor
                 ["M_CratePolymer"]            = (new Color(0.95f, 0.97f, 0.93f, 1f), -1f,   0.72f),
                 ["M_WoodPlanks"]              = (new Color(0.96f, 0.94f, 0.91f, 1f), -1f,   0.72f),
 
-                // BreachHouse
-                ["Mat_BH_Drywall"]            = (new Color(0.82f, 0.81f, 0.79f, 1f), -1f,   0.72f),
-                ["Mat_BH_Concrete"]           = (new Color(0.96f, 0.97f, 0.98f, 1f), 0.76f, 0.72f),
+                // BreachHouse (lifted interior wall/floor albedos & softer AO for crisp indoor figure-ground readability)
+                ["Mat_BH_Drywall"]            = (new Color(0.92f, 0.91f, 0.89f, 1f), -1f,   0.52f),
+                ["Mat_BH_Concrete"]           = (new Color(1.00f, 1.00f, 1.00f, 1f), 0.58f, 0.48f),
                 ["Mat_BH_YardConcrete"]       = (new Color(0.94f, 0.95f, 0.97f, 1f), 0.68f, 0.72f),
-                ["Mat_BH_DarkMetal"]          = (new Color(0.96f, 0.97f, 1.00f, 1f), -1f,   0.66f),
-                ["Mat_BH_StairGrating"]       = (new Color(0.96f, 0.98f, 1.00f, 1f), -1f,   0.62f),
-                ["Mat_BH_GalvSteel"]          = (new Color(0.96f, 0.97f, 1.00f, 1f), -1f,   0.66f),
-                ["Mat_BH_OfficeSteel"]        = (new Color(0.95f, 0.96f, 0.98f, 1f), -1f,   0.68f),
+                ["Mat_BH_DarkMetal"]          = (new Color(1.00f, 1.00f, 1.00f, 1f), -1f,   0.44f),
+                ["Mat_BH_StairGrating"]       = (new Color(0.98f, 0.99f, 1.00f, 1f), -1f,   0.54f),
+                ["Mat_BH_GalvSteel"]          = (new Color(0.98f, 0.99f, 1.00f, 1f), -1f,   0.56f),
+                ["Mat_BH_OfficeSteel"]        = (new Color(1.00f, 1.00f, 1.00f, 1f), -1f,   0.48f),
 
                 // HarborDepot
                 ["Mat_HD_DarkSteel"]          = (new Color(0.96f, 0.98f, 1.00f, 1f), -1f,   0.70f),
@@ -1469,7 +1483,7 @@ namespace TacOps.Editor
                     // Baked indoor practicals: direct + soft shadows + multi-bounce GI baked offline into
                     // Directional Lightmaps & 3D LightProbes -> ZERO real-time point-light shadow passes (was 18/frame!).
                     l.lightmapBakeType = LightmapBakeType.Baked;
-                    l.bounceIntensity = isKillhouse ? 1.80f : 2.05f;
+                    l.bounceIntensity = isKillhouse ? 1.80f : (isBreach ? 2.45f : 2.05f);
                     summary.MixedPointLights++;
 
                     bool heroShadow = false;
@@ -1525,37 +1539,42 @@ namespace TacOps.Editor
                                      string.Equals(lname, "Bounce_1F_CargoHall_S", StringComparison.OrdinalIgnoreCase) ||
                                      string.Equals(lname, "Bounce_1F_CargoHall_N", StringComparison.OrdinalIgnoreCase);
 
+                        Color warmFocal = new Color(1.000f, 0.914f, 0.768f, 1f);
+                        Color coolFocal = new Color(0.845f, 0.918f, 1.000f, 1f);
+                        Color neutralFill = new Color(0.933f, 0.961f, 1.000f, 1f);
+
                         if (heroShadow)
                         {
                             bool isCool = string.Equals(lname, "Bounce_1F_CargoHall_S", StringComparison.OrdinalIgnoreCase);
-                            l.color = isCool ? coolIndustrial : warmNeutral;
-                            l.intensity = 15.5f;
+                            l.color = isCool ? coolFocal : warmFocal;
+                            l.intensity = 21.5f;
                             l.range = 14.0f;
                         }
                         else if (lname.IndexOf("Tunnel", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
-                            l.color = warmNeutral; l.intensity = 12.0f; l.range = 11.5f;
+                            l.color = warmFocal; l.intensity = 16.0f; l.range = 12.5f;
                         }
                         else if (lname.IndexOf("AtriumStair", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
-                            l.intensity = 11.5f; l.range = 13.5f;
+                            l.color = neutralFill; l.intensity = 16.0f; l.range = 14.5f;
                         }
                         else if (lname.IndexOf("BoilerRoom", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                  lname.IndexOf("CentralCrossroads", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
-                            l.intensity = 10.8f; l.range = 13.0f;
+                            l.color = lname.IndexOf("BoilerRoom", StringComparison.OrdinalIgnoreCase) >= 0 ? warmFocal : coolFocal;
+                            l.intensity = 16.5f; l.range = 14.0f;
                         }
                         else if (lname.StartsWith("Bounce_1F_", StringComparison.OrdinalIgnoreCase))
                         {
-                            l.intensity = 10.0f; l.range = 12.0f;
+                            l.intensity = 15.0f; l.range = 13.8f;
                         }
                         else if (lname.StartsWith("Bounce_2F_", StringComparison.OrdinalIgnoreCase))
                         {
-                            l.intensity = 10.5f; l.range = 12.5f;
+                            l.intensity = 14.0f; l.range = 14.0f;
                         }
                         else
                         {
-                            l.intensity = 10.5f; l.range = 12.5f;
+                            l.intensity = 14.5f; l.range = 13.5f;
                         }
                     }
                     else if (isKillhouse)
@@ -2726,7 +2745,9 @@ namespace TacOps.Editor
                 rp.boxProjection = true;
                 rp.resolution = 256;
                 rp.hdr = true;
-                rp.intensity = ReflectionIntensity;
+                rp.intensity = (isBreach && string.Equals(rp.name, "ReflectionProbe_BH_1F", StringComparison.OrdinalIgnoreCase))
+                    ? ReflectionIntensity * 1.14f
+                    : ReflectionIntensity;
                 rp.farClipPlane = HarborDepotMaterialLibrary.DefaultCameraFarClip;
                 rp.cullingMask = TacOpsLayers.WorldGeometryMask;
                 rp.mode = ReflectionProbeMode.Baked;

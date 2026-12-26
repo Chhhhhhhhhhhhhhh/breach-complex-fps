@@ -15,12 +15,12 @@ MonoBehaviour:
   Events:
   - EventId: 1
     Clips:
-    - {fileID: 8300000, guid: ab5b10f71c04311429f0898302734cac, type: 3}
-    - {fileID: 8300000, guid: 821a61f6cbfc3c74787cd47bda429b27, type: 3}
-    - {fileID: 8300000, guid: 660210a1f82cf9943a6a2ed2eb674a81, type: 3}
-    - {fileID: 8300000, guid: 64870c447b9f2e04da97e04a78d2f98c, type: 3}
+    - {fileID: 8300000, guid: cb0b54daea07495b9595e5ff7a070b91, type: 3}
+    - {fileID: 8300000, guid: 1f0e6a1e5d74434ab7d867d083662211, type: 3}
+    - {fileID: 8300000, guid: ac7360b89f964d688c3f623df408691b, type: 3}
+    - {fileID: 8300000, guid: 7f2fdf3126c24df1980ccbce5cd33ef5, type: 3}
     Bus: 0
-    Volume: 0.94
+    Volume: 0.84
     PitchMin: 0.97
     PitchMax: 1.03
     SpatialBlend: 0.25
@@ -31,12 +31,12 @@ MonoBehaviour:
     DuckDuration: 0.24
   - EventId: 2
     Clips:
-    - {fileID: 8300000, guid: 3150beebb95dd3345a74f974414298a2, type: 3}
-    - {fileID: 8300000, guid: c6a4a6fabe0fb3b47937d92a97ddf5b0, type: 3}
-    - {fileID: 8300000, guid: c652f0ae8f5091f4ca3133e489fdc76f, type: 3}
-    - {fileID: 8300000, guid: 67f29601891ebcd4bb6c9c14bdded108, type: 3}
+    - {fileID: 8300000, guid: 26d3f92e92ea40349b75b8983cc272b4, type: 3}
+    - {fileID: 8300000, guid: 3caf3b6215a74547bd7960f88c5e8350, type: 3}
+    - {fileID: 8300000, guid: e71f0958faf548a7976b4bc222242882, type: 3}
+    - {fileID: 8300000, guid: 4a8ed7c43ef04bf38d9c06a6977c76b4, type: 3}
     Bus: 0
-    Volume: 0.88
+    Volume: 0.8
     PitchMin: 0.97
     PitchMax: 1.04
     SpatialBlend: 0.25
@@ -47,12 +47,12 @@ MonoBehaviour:
     DuckDuration: 0.16
   - EventId: 3
     Clips:
-    - {fileID: 8300000, guid: 800015cc7369b0e4cad43e3d4ee5f88d, type: 3}
-    - {fileID: 8300000, guid: ccdf8f01fc9be9749a7462800efe2dc4, type: 3}
-    - {fileID: 8300000, guid: f169c9fa968a7eb4f90ec86f384c9227, type: 3}
-    - {fileID: 8300000, guid: ffaf76763b70b8a4e9e016ff89750434, type: 3}
+    - {fileID: 8300000, guid: e338e05851604ec19fbde0121578772e, type: 3}
+    - {fileID: 8300000, guid: f33dd040a96d467792adb4db04f925e1, type: 3}
+    - {fileID: 8300000, guid: 24f3d1be7ee84d8b9280533173c16d56, type: 3}
+    - {fileID: 8300000, guid: 3ec56bb23021491e9e73eb4b4727a009, type: 3}
     Bus: 0
-    Volume: 0.92
+    Volume: 0.82
     PitchMin: 0.97
     PitchMax: 1.03
     SpatialBlend: 0.25
@@ -68,7 +68,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 9d11e6ffcc0039d4fbe23e9ba783ba22, type: 3}
     - {fileID: 8300000, guid: c17a8538bf4d3df488f29a0cc0f24581, type: 3}
     Bus: 0
-    Volume: 0.84
+    Volume: 0.78
     PitchMin: 0.95
     PitchMax: 1.05
     SpatialBlend: 1
@@ -84,7 +84,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: c5079f2294d9e634085810d666990965, type: 3}
     - {fileID: 8300000, guid: b476075d75c545e49aae6c53c367bf6e, type: 3}
     Bus: 0
-    Volume: 0.78
+    Volume: 0.74
     PitchMin: 0.95
     PitchMax: 1.06
     SpatialBlend: 1
@@ -100,7 +100,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: e63b60b87a9761d44b5e17e4ecd6d70b, type: 3}
     - {fileID: 8300000, guid: ac065ed8ba8831141a6cf1b1936f581e, type: 3}
     Bus: 0
-    Volume: 0.9
+    Volume: 0.8
     PitchMin: 0.94
     PitchMax: 1.04
     SpatialBlend: 1
@@ -198,7 +198,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 8d7c6513b4c0f5b4182c5023db839502, type: 3}
     - {fileID: 8300000, guid: 8ae186434a283624288ff2c3f6587aa4, type: 3}
     Bus: 1
-    Volume: 0.88
+    Volume: 0.78
     PitchMin: 0.97
     PitchMax: 1.04
     SpatialBlend: 0
@@ -212,7 +212,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 46633736f23fafa4ba29ede338c2b2bc, type: 3}
     - {fileID: 8300000, guid: 8aa229f46898ce142baba0f682568e9f, type: 3}
     Bus: 1
-    Volume: 0.96
+    Volume: 0.8
     PitchMin: 0.98
     PitchMax: 1.03
     SpatialBlend: 0
@@ -226,7 +226,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 95054cba1a530394fad8bd30ad326c79, type: 3}
     - {fileID: 8300000, guid: fd03662278b38a4479b5ca301253a153, type: 3}
     Bus: 1
-    Volume: 0.92
+    Volume: 0.8
     PitchMin: 0.98
     PitchMax: 1.02
     SpatialBlend: 0
@@ -388,7 +388,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: d20b3d4390999aa4aa704144ea748b17, type: 3}
     - {fileID: 8300000, guid: 992b365736b64bb44adfc2497962c13c, type: 3}
     Bus: 0
-    Volume: 1
+    Volume: 0.74
     PitchMin: 0.94
     PitchMax: 1.04
     SpatialBlend: 0.85
@@ -402,7 +402,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 09d792bae456f8d46ba4e5a97361ab14, type: 3}
     - {fileID: 8300000, guid: 205b3dd8087e95546866512eb05c4329, type: 3}
     Bus: 0
-    Volume: 1
+    Volume: 0.74
     PitchMin: 0.93
     PitchMax: 1.03
     SpatialBlend: 0.85
@@ -417,7 +417,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 27aabc6e8dbfb7b49a983c63f71dc023, type: 3}
     - {fileID: 8300000, guid: 9687d3d1545a3c747849f4ae6817cd2d, type: 3}
     Bus: 1
-    Volume: 0.86
+    Volume: 0.78
     PitchMin: 0.95
     PitchMax: 1.05
     SpatialBlend: 0
@@ -457,7 +457,7 @@ MonoBehaviour:
     Clips:
     - {fileID: 8300000, guid: e950fc5ee061e7342b8bbcef6fe2fcac, type: 3}
     Bus: 2
-    Volume: 0.84
+    Volume: 0.62
     PitchMin: 1
     PitchMax: 1
     SpatialBlend: 0
@@ -470,7 +470,7 @@ MonoBehaviour:
     Clips:
     - {fileID: 8300000, guid: 3e6ebbe4e84abf141a474bb0a8a29d9f, type: 3}
     Bus: 2
-    Volume: 0.84
+    Volume: 0.62
     PitchMin: 1
     PitchMax: 1
     SpatialBlend: 0
@@ -481,9 +481,9 @@ MonoBehaviour:
     DuckDuration: 0.35
   - EventId: 33
     Clips:
-    - {fileID: 8300000, guid: d487f2204516f014b8f988afdf098f8c, type: 3}
-    Bus: 2
-    Volume: 0.88
+    - {fileID: 8300000, guid: 7a9e4102b8c34d6f9a1204c8e5173b02, type: 3}
+    Bus: 4
+    Volume: 0.66
     PitchMin: 1
     PitchMax: 1
     SpatialBlend: 0
@@ -494,9 +494,9 @@ MonoBehaviour:
     DuckDuration: 0.8
   - EventId: 34
     Clips:
-    - {fileID: 8300000, guid: 6980c2156552fd549ae1a53f39cb33e9, type: 3}
-    Bus: 2
-    Volume: 0.88
+    - {fileID: 8300000, guid: 7a9e4102b8c34d6f9a1204c8e5173b03, type: 3}
+    Bus: 4
+    Volume: 0.66
     PitchMin: 1
     PitchMax: 1
     SpatialBlend: 0
@@ -535,7 +535,7 @@ MonoBehaviour:
     Clips:
     - {fileID: 8300000, guid: 4ac7199a0616f354f934f91be75e9726, type: 3}
     Bus: 2
-    Volume: 0.86
+    Volume: 0.6
     PitchMin: 1
     PitchMax: 1
     SpatialBlend: 0
@@ -548,7 +548,7 @@ MonoBehaviour:
     Clips:
     - {fileID: 8300000, guid: df7cece09b951414fa8b7d0920e03dec, type: 3}
     Bus: 0
-    Volume: 0.64
+    Volume: 0.44
     PitchMin: 0.96
     PitchMax: 1.04
     SpatialBlend: 0
@@ -557,12 +557,67 @@ MonoBehaviour:
     Priority: 80
     DuckStrength: 0
     DuckDuration: 0
+  - EventId: 53
+    Clips:
+    - {fileID: 8300000, guid: 53507e5289a142ffb0c2d4932915b4b9, type: 3}
+    - {fileID: 8300000, guid: 0fc44551852742f180466c0812d21eaa, type: 3}
+    - {fileID: 8300000, guid: 71ad6874e09c45a999ed4dcc4effee7f, type: 3}
+    - {fileID: 8300000, guid: 4624699d0b944748a76ee46ab6688348, type: 3}
+    Bus: 0
+    Volume: 0.78
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0.14
+    MinDistance: 1.6
+    MaxDistance: 42
+    Priority: 8
+    DuckStrength: 0.18
+    DuckDuration: 0.14
+  - EventId: 54
+    Clips:
+    - {fileID: 8300000, guid: 7a9e4102b8c34d6f9a1204c8e5173b05, type: 3}
+    Bus: 1
+    Volume: 0.78
+    PitchMin: 0.99
+    PitchMax: 1.01
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 20
+    Priority: 2
+    DuckStrength: 0.28
+    DuckDuration: 0.3
+  - EventId: 55
+    Clips:
+    - {fileID: 8300000, guid: 7a9e4102b8c34d6f9a1204c8e5173b06, type: 3}
+    Bus: 1
+    Volume: 0.76
+    PitchMin: 0.99
+    PitchMax: 1.01
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 20
+    Priority: 4
+    DuckStrength: 0.12
+    DuckDuration: 0.18
+  - EventId: 56
+    Clips:
+    - {fileID: 8300000, guid: 7a9e4102b8c34d6f9a1204c8e5173b04, type: 3}
+    Bus: 4
+    Volume: 0.66
+    PitchMin: 1
+    PitchMax: 1
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 10
+    Priority: 10
+    DuckStrength: 0.45
+    DuckDuration: 0.65
   SurfaceImpacts:
   - Surface: 0
     Clips:
-    - {fileID: 8300000, guid: 6a43d152e900a054ea007ea69bff3562, type: 3}
-    - {fileID: 8300000, guid: 750c7e4759963d94cb5c451d8ec26236, type: 3}
-    - {fileID: 8300000, guid: c20fc49a95ecdda4eb6b3e48392f67a3, type: 3}
+    - {fileID: 8300000, guid: 767d287860164361b4a14b38d663a92c, type: 3}
+    - {fileID: 8300000, guid: 45247f59f2f74f0892f9457258a5be9e, type: 3}
+    - {fileID: 8300000, guid: d39e5335dfde4bb68a6580b6b95c529a, type: 3}
     Volume: 0.7
     PitchMin: 0.92
     PitchMax: 1.1
@@ -570,9 +625,9 @@ MonoBehaviour:
     MaxDistance: 42
   - Surface: 1
     Clips:
-    - {fileID: 8300000, guid: 39be3d3166de49a44a46d86834e5593f, type: 3}
-    - {fileID: 8300000, guid: 754c19a49e6166840ac52e6c437a77e5, type: 3}
-    - {fileID: 8300000, guid: 5ef5d20a99b3e81438a1a4751d1849ec, type: 3}
+    - {fileID: 8300000, guid: b63751bf1b3840a4ac1f449c02fdf7f9, type: 3}
+    - {fileID: 8300000, guid: 554c70c6bc9b4045836de002f3d704ba, type: 3}
+    - {fileID: 8300000, guid: 64f0b92589ae4fe4a563fd4b66f826b9, type: 3}
     Volume: 0.78
     PitchMin: 0.92
     PitchMax: 1.1
@@ -619,9 +674,9 @@ MonoBehaviour:
     MaxDistance: 32
   - Surface: 6
     Clips:
-    - {fileID: 8300000, guid: 39be3d3166de49a44a46d86834e5593f, type: 3}
-    - {fileID: 8300000, guid: 754c19a49e6166840ac52e6c437a77e5, type: 3}
-    - {fileID: 8300000, guid: 5ef5d20a99b3e81438a1a4751d1849ec, type: 3}
+    - {fileID: 8300000, guid: b63751bf1b3840a4ac1f449c02fdf7f9, type: 3}
+    - {fileID: 8300000, guid: 554c70c6bc9b4045836de002f3d704ba, type: 3}
+    - {fileID: 8300000, guid: 64f0b92589ae4fe4a563fd4b66f826b9, type: 3}
     Volume: 0.8
     PitchMin: 0.88
     PitchMax: 1.02
@@ -648,7 +703,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 2868fa35ce142b9459ab4fc605d73d08, type: 3}
     - {fileID: 8300000, guid: bf27a774b31768440a37ba6e9df02e59, type: 3}
     Bus: 1
-    Volume: 0.95
+    Volume: 0.78
     PitchMin: 0.97
     PitchMax: 1.03
     SpatialBlend: 0
@@ -665,9 +720,9 @@ MonoBehaviour:
     - {fileID: 8300000, guid: c0c76bb6623a2124390bb433937e8443, type: 3}
     - {fileID: 8300000, guid: 6187096ff5b48284386ca078b4a79ae9, type: 3}
     Bus: 0
-    Volume: 0.34
-    PitchMin: 0.9
-    PitchMax: 1.12
+    Volume: 0.24
+    PitchMin: 0.84
+    PitchMax: 0.98
     SpatialBlend: 0.85
     MinDistance: 0.8
     MaxDistance: 14
@@ -675,20 +730,20 @@ MonoBehaviour:
     DuckStrength: 0
     DuckDuration: 0.22
   AmbienceLoop: {fileID: 8300000, guid: f594a58e1574d6948a72255557eaa842, type: 3}
-  AmbienceBaseVolume: 0.42
+  AmbienceBaseVolume: 0.55
   CombatMusicLoop: {fileID: 8300000, guid: f40815bdfd35476439bf056e034972c1, type: 3}
-  CombatMusicBaseVolume: 0.56
+  CombatMusicBaseVolume: 0.66
   TensionMusicLoop: {fileID: 8300000, guid: 35c2da53b3056134c9356efc17410c75, type: 3}
-  TensionMusicBaseVolume: 0.46
+  TensionMusicBaseVolume: 0.62
   HeartbeatLoop: {fileID: 8300000, guid: 859fc9755bfc8364e8e31f7e5ab260f4, type: 3}
-  HeartbeatBaseVolume: 0.72
+  HeartbeatBaseVolume: 0.68
   WeaponBanks:
   - WeaponCode: VX4
     FireClips:
-    - {fileID: 8300000, guid: ab5b10f71c04311429f0898302734cac, type: 3}
-    - {fileID: 8300000, guid: 821a61f6cbfc3c74787cd47bda429b27, type: 3}
-    - {fileID: 8300000, guid: 660210a1f82cf9943a6a2ed2eb674a81, type: 3}
-    - {fileID: 8300000, guid: 64870c447b9f2e04da97e04a78d2f98c, type: 3}
+    - {fileID: 8300000, guid: cb0b54daea07495b9595e5ff7a070b91, type: 3}
+    - {fileID: 8300000, guid: 1f0e6a1e5d74434ab7d867d083662211, type: 3}
+    - {fileID: 8300000, guid: ac7360b89f964d688c3f623df408691b, type: 3}
+    - {fileID: 8300000, guid: 7f2fdf3126c24df1980ccbce5cd33ef5, type: 3}
     FireTailClips: []
     ReloadMagOutClips:
     - {fileID: 8300000, guid: 3260c7a6c1c8b3540b339270960a3de5, type: 3}
@@ -702,7 +757,7 @@ MonoBehaviour:
     EquipClips:
     - {fileID: 8300000, guid: 567b5904ed043bf45ae81eae7e3ae5bc, type: 3}
     - {fileID: 8300000, guid: 8075e6f1c4f56404d9387a09e5df3462, type: 3}
-    FireVolume: 0.96
+    FireVolume: 0.84
     FireTailVolume: 0
     EnemyFireVolumeScale: 0.86
     ReloadVolume: 0.86
@@ -721,10 +776,10 @@ MonoBehaviour:
     EmitShellCasingEcho: 1
   - WeaponCode: PDW7
     FireClips:
-    - {fileID: 8300000, guid: 3150beebb95dd3345a74f974414298a2, type: 3}
-    - {fileID: 8300000, guid: c6a4a6fabe0fb3b47937d92a97ddf5b0, type: 3}
-    - {fileID: 8300000, guid: c652f0ae8f5091f4ca3133e489fdc76f, type: 3}
-    - {fileID: 8300000, guid: 67f29601891ebcd4bb6c9c14bdded108, type: 3}
+    - {fileID: 8300000, guid: 26d3f92e92ea40349b75b8983cc272b4, type: 3}
+    - {fileID: 8300000, guid: 3caf3b6215a74547bd7960f88c5e8350, type: 3}
+    - {fileID: 8300000, guid: e71f0958faf548a7976b4bc222242882, type: 3}
+    - {fileID: 8300000, guid: 4a8ed7c43ef04bf38d9c06a6977c76b4, type: 3}
     FireTailClips: []
     ReloadMagOutClips:
     - {fileID: 8300000, guid: 3260c7a6c1c8b3540b339270960a3de5, type: 3}
@@ -738,7 +793,7 @@ MonoBehaviour:
     EquipClips:
     - {fileID: 8300000, guid: 567b5904ed043bf45ae81eae7e3ae5bc, type: 3}
     - {fileID: 8300000, guid: 8075e6f1c4f56404d9387a09e5df3462, type: 3}
-    FireVolume: 0.9
+    FireVolume: 0.8
     FireTailVolume: 0
     EnemyFireVolumeScale: 0.84
     ReloadVolume: 0.84
@@ -757,9 +812,9 @@ MonoBehaviour:
     EmitShellCasingEcho: 1
   - WeaponCode: B12
     FireClips:
-    - {fileID: 8300000, guid: 4b4e24f88695aa24798ede9475a7d124, type: 3}
-    - {fileID: 8300000, guid: 4f130958c814a3641b97ccaa55c30648, type: 3}
-    - {fileID: 8300000, guid: 41dd2dd803340b64ea7374618d09e023, type: 3}
+    - {fileID: 8300000, guid: 26056f3418c3402ba7041655ceef1429, type: 3}
+    - {fileID: 8300000, guid: 1082da0c5c5743f8a8fadcfb436aa99c, type: 3}
+    - {fileID: 8300000, guid: e1c5864cde9b424ba03e87032089c3fc, type: 3}
     FireTailClips: []
     ReloadMagOutClips:
     - {fileID: 8300000, guid: 225153e47dcd4e74384c43544149477d, type: 3}
@@ -773,7 +828,7 @@ MonoBehaviour:
     EquipClips:
     - {fileID: 8300000, guid: 567b5904ed043bf45ae81eae7e3ae5bc, type: 3}
     - {fileID: 8300000, guid: 8075e6f1c4f56404d9387a09e5df3462, type: 3}
-    FireVolume: 1.12
+    FireVolume: 0.88
     FireTailVolume: 0
     EnemyFireVolumeScale: 0.9
     ReloadVolume: 0.9
@@ -792,10 +847,10 @@ MonoBehaviour:
     EmitShellCasingEcho: 0
   - WeaponCode: P45
     FireClips:
-    - {fileID: 8300000, guid: 800015cc7369b0e4cad43e3d4ee5f88d, type: 3}
-    - {fileID: 8300000, guid: ccdf8f01fc9be9749a7462800efe2dc4, type: 3}
-    - {fileID: 8300000, guid: f169c9fa968a7eb4f90ec86f384c9227, type: 3}
-    - {fileID: 8300000, guid: ffaf76763b70b8a4e9e016ff89750434, type: 3}
+    - {fileID: 8300000, guid: e338e05851604ec19fbde0121578772e, type: 3}
+    - {fileID: 8300000, guid: f33dd040a96d467792adb4db04f925e1, type: 3}
+    - {fileID: 8300000, guid: 24f3d1be7ee84d8b9280533173c16d56, type: 3}
+    - {fileID: 8300000, guid: 3ec56bb23021491e9e73eb4b4727a009, type: 3}
     FireTailClips: []
     ReloadMagOutClips:
     - {fileID: 8300000, guid: 3260c7a6c1c8b3540b339270960a3de5, type: 3}
@@ -809,7 +864,7 @@ MonoBehaviour:
     EquipClips:
     - {fileID: 8300000, guid: 567b5904ed043bf45ae81eae7e3ae5bc, type: 3}
     - {fileID: 8300000, guid: 8075e6f1c4f56404d9387a09e5df3462, type: 3}
-    FireVolume: 0.92
+    FireVolume: 0.82
     FireTailVolume: 0
     EnemyFireVolumeScale: 0.82
     ReloadVolume: 0.86
@@ -828,9 +883,9 @@ MonoBehaviour:
     EmitShellCasingEcho: 1
   - WeaponCode: KR76
     FireClips:
-    - {fileID: 8300000, guid: 2729bae8053824d4a9b1290aedcc0a52, type: 3}
-    - {fileID: 8300000, guid: ac3d39da3ce87294fb08ccd33e18f4b2, type: 3}
-    - {fileID: 8300000, guid: 7b628945bdf9cd349a4fef8d6fa69be2, type: 3}
+    - {fileID: 8300000, guid: 2ab6e972a8f8465daff0706a2eca5687, type: 3}
+    - {fileID: 8300000, guid: 7dbb91c45b734c54b007b44f10b2a601, type: 3}
+    - {fileID: 8300000, guid: 6fbbf004079e421dafb89063c3bb05ea, type: 3}
     FireTailClips:
     - {fileID: 8300000, guid: 6a8d217621b9d0948a40666d23ec46ca, type: 3}
     ReloadMagOutClips:
@@ -841,7 +896,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 3b0b1f55db66dd849b5e4c6d604f72a9, type: 3}
     EquipClips:
     - {fileID: 8300000, guid: 94cd71b08e1003047b5ed74c76bf625f, type: 3}
-    FireVolume: 1.02
+    FireVolume: 0.84
     FireTailVolume: 0.52
     EnemyFireVolumeScale: 0.88
     ReloadVolume: 0.9
@@ -860,9 +915,9 @@ MonoBehaviour:
     EmitShellCasingEcho: 1
   - WeaponCode: MG55
     FireClips:
-    - {fileID: 8300000, guid: aba8aa59f45a71f4dacf20e3f852bb38, type: 3}
-    - {fileID: 8300000, guid: cfdb8f75a1bc7254197f345d999d186e, type: 3}
-    - {fileID: 8300000, guid: 3ff7e3603d219ef499571ff48649f951, type: 3}
+    - {fileID: 8300000, guid: ac8e3faebd2845ccbf5abb36e8caf4c6, type: 3}
+    - {fileID: 8300000, guid: b2515c59339b4ccb82a98928ce3d6069, type: 3}
+    - {fileID: 8300000, guid: 742a48bdceed48e1aa5c0b2a45f5d714, type: 3}
     FireTailClips:
     - {fileID: 8300000, guid: fcbed1dcaa9255e4cb2ab5942737b27e, type: 3}
     ReloadMagOutClips:
@@ -873,7 +928,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 72835460b53ad38498ac597c31db7071, type: 3}
     EquipClips:
     - {fileID: 8300000, guid: eeb980e615e042d4296f9ab5e9cb20f5, type: 3}
-    FireVolume: 1.04
+    FireVolume: 0.82
     FireTailVolume: 0.5
     EnemyFireVolumeScale: 0.9
     ReloadVolume: 0.92
@@ -892,9 +947,9 @@ MonoBehaviour:
     EmitShellCasingEcho: 1
   - WeaponCode: SR7
     FireClips:
-    - {fileID: 8300000, guid: 4ad1f405d37877041ad20d988387e468, type: 3}
-    - {fileID: 8300000, guid: f4e327842d36b544e971887680b56f3f, type: 3}
-    - {fileID: 8300000, guid: 40b020b86726828458617183f2a87434, type: 3}
+    - {fileID: 8300000, guid: 8e8ff1ac20644d0390de0fd32df8b2bf, type: 3}
+    - {fileID: 8300000, guid: 6d33d3c86dcf4cf8a3e5d80cd2052691, type: 3}
+    - {fileID: 8300000, guid: 1b635f81b88d48d88eb99e88588f3102, type: 3}
     FireTailClips:
     - {fileID: 8300000, guid: dc9725eed996ffc4680489d695a3681b, type: 3}
     ReloadMagOutClips:
@@ -905,7 +960,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: ca58ae4b45a015245b61b3421692b060, type: 3}
     EquipClips:
     - {fileID: 8300000, guid: 019d3d2ebcc585342826716b036160ec, type: 3}
-    FireVolume: 1.1
+    FireVolume: 0.88
     FireTailVolume: 0.74
     EnemyFireVolumeScale: 0.94
     ReloadVolume: 0.9
@@ -924,9 +979,9 @@ MonoBehaviour:
     EmitShellCasingEcho: 1
   - WeaponCode: HC50
     FireClips:
-    - {fileID: 8300000, guid: d64e5c158ea3ba34fad9208884bd15a1, type: 3}
-    - {fileID: 8300000, guid: 7bfa7ad8028d68246b7982ae94005bce, type: 3}
-    - {fileID: 8300000, guid: b3675125f41a39142960070bc57c44ee, type: 3}
+    - {fileID: 8300000, guid: f556fd97c9824b2cbc263b7f0d96f434, type: 3}
+    - {fileID: 8300000, guid: 7e5245c80e4c4c2fa6de9a05ac876448, type: 3}
+    - {fileID: 8300000, guid: 90757154c0124388bf25b33c42b3eee5, type: 3}
     FireTailClips:
     - {fileID: 8300000, guid: 0809581fb4fd0a240aeb7eba50b445ff, type: 3}
     ReloadMagOutClips:
@@ -937,7 +992,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: b2199268afa59234eb8ca52371606f83, type: 3}
     EquipClips:
     - {fileID: 8300000, guid: 4d1239f4a9c3bcd41908f731397cbb14, type: 3}
-    FireVolume: 1.08
+    FireVolume: 0.86
     FireTailVolume: 0.68
     EnemyFireVolumeScale: 0.92
     ReloadVolume: 0.92
@@ -961,7 +1016,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 07a94de057e9f2749b6aad2684a7d029, type: 3}
     - {fileID: 8300000, guid: 70b353446c8405d418fbe07943f2b0a4, type: 3}
     Bus: 1
-    Volume: 0.94
+    Volume: 0.76
     PitchMin: 0.98
     PitchMax: 1.02
     SpatialBlend: 0
@@ -976,7 +1031,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 648606c7fd1c3fd4a82718280489eabe, type: 3}
     - {fileID: 8300000, guid: 02f9e268fae02094aa7d21f4c1f050a2, type: 3}
     Bus: 1
-    Volume: 0.96
+    Volume: 0.78
     PitchMin: 0.98
     PitchMax: 1.02
     SpatialBlend: 0
@@ -991,7 +1046,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 8e0e86fdc2cc45443822749499747731, type: 3}
     - {fileID: 8300000, guid: e85ac8b8111cdb04396d296f08f086eb, type: 3}
     Bus: 1
-    Volume: 1.04
+    Volume: 0.8
     PitchMin: 0.98
     PitchMax: 1.02
     SpatialBlend: 0
@@ -1006,7 +1061,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 02636ef68a46ff14b9b08c6a1aa8f8a8, type: 3}
     - {fileID: 8300000, guid: a9a1873eb0408714aac42ccb66ac21f3, type: 3}
     Bus: 1
-    Volume: 1.05
+    Volume: 0.82
     PitchMin: 0.97
     PitchMax: 1.03
     SpatialBlend: 0
@@ -1021,7 +1076,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: a5f73148df90cda45b85feb28da550cc, type: 3}
     - {fileID: 8300000, guid: 150338388d256eb468827dcd93a2820e, type: 3}
     Bus: 1
-    Volume: 1.02
+    Volume: 0.8
     PitchMin: 0.99
     PitchMax: 1.01
     SpatialBlend: 0
@@ -1036,7 +1091,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 009360c79729225499d219875eb99a63, type: 3}
     - {fileID: 8300000, guid: b2c7239fced62ec468178908b1f8dc0b, type: 3}
     Bus: 1
-    Volume: 1.08
+    Volume: 0.82
     PitchMin: 0.99
     PitchMax: 1.01
     SpatialBlend: 0
@@ -1050,7 +1105,7 @@ MonoBehaviour:
     Clips:
     - {fileID: 8300000, guid: d334ca6ea580502459fd3b8a4baf7d2c, type: 3}
     Bus: 1
-    Volume: 0.78
+    Volume: 0.68
     PitchMin: 1
     PitchMax: 1
     SpatialBlend: 0
@@ -1065,9 +1120,9 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 78dee473f68413d40a4ddc16999721d3, type: 3}
     - {fileID: 8300000, guid: 80bba7841967673409bc2414d714a370, type: 3}
     Bus: 1
-    Volume: 0.64
-    PitchMin: 0.98
-    PitchMax: 1.02
+    Volume: 0.56
+    PitchMin: 0.96
+    PitchMax: 1
     SpatialBlend: 0
     MinDistance: 1
     MaxDistance: 20
@@ -1080,7 +1135,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 9b0d739e87b94c24ca0b0d412d485693, type: 3}
     - {fileID: 8300000, guid: 885d9117bf4e51b4eadd2e22f1b1ef75, type: 3}
     Bus: 0
-    Volume: 0.88
+    Volume: 0.78
     PitchMin: 0.96
     PitchMax: 1.04
     SpatialBlend: 0.22
@@ -1096,7 +1151,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: bb276a70072ce824487a813bcf14797b, type: 3}
     - {fileID: 8300000, guid: 947df81b33b830246bb1cd8c2316ee64, type: 3}
     Bus: 0
-    Volume: 0.86
+    Volume: 0.78
     PitchMin: 0.96
     PitchMax: 1.04
     SpatialBlend: 0.25
@@ -1110,9 +1165,9 @@ MonoBehaviour:
     Clips:
     - {fileID: 8300000, guid: 75458055944c7d44f916f1ebad036a21, type: 3}
     Bus: 0
-    Volume: 0.56
-    PitchMin: 0.97
-    PitchMax: 1.03
+    Volume: 0.48
+    PitchMin: 0.94
+    PitchMax: 1
     SpatialBlend: 0.14
     MinDistance: 1
     MaxDistance: 12
@@ -1125,7 +1180,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: bed1efc349080e34e8985bebf07f3d3e, type: 3}
     - {fileID: 8300000, guid: f33e64b67f754a8479a81010bb852b0d, type: 3}
     Bus: 1
-    Volume: 1.02
+    Volume: 0.76
     PitchMin: 0.96
     PitchMax: 1.04
     SpatialBlend: 0
@@ -1140,7 +1195,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 043187e0535ce3343a0433cea60f7fdf, type: 3}
     - {fileID: 8300000, guid: d9e7b20580778d648924dc8c748fd411, type: 3}
     Bus: 1
-    Volume: 0.96
+    Volume: 0.74
     PitchMin: 0.95
     PitchMax: 1.05
     SpatialBlend: 0
@@ -1155,7 +1210,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 215cc79ff53eea64099367700572d51a, type: 3}
     - {fileID: 8300000, guid: 27dbd3a55112c114e83108921a11515b, type: 3}
     Bus: 0
-    Volume: 0.72
+    Volume: 0.66
     PitchMin: 0.94
     PitchMax: 1.06
     SpatialBlend: 0.92
@@ -1170,7 +1225,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: bda48a5bcd1ccc94580fa50ffe6d2e98, type: 3}
     - {fileID: 8300000, guid: 7a8f1c6cd86ce484b8fdc9bf1b5b421d, type: 3}
     Bus: 0
-    Volume: 0.86
+    Volume: 0.76
     PitchMin: 0.93
     PitchMax: 1.05
     SpatialBlend: 0.92
@@ -1185,7 +1240,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 42d41cdc7fed0ef459697875b6798dfb, type: 3}
     - {fileID: 8300000, guid: 8d9a509a0d0a35e42bce5215e7a7d813, type: 3}
     Bus: 0
-    Volume: 0.58
+    Volume: 0.52
     PitchMin: 0.95
     PitchMax: 1.05
     SpatialBlend: 0.24
@@ -1194,3 +1249,54 @@ MonoBehaviour:
     Priority: 14
     DuckStrength: 0
     DuckDuration: 0.14
+  MenuMusicLoop: {fileID: 8300000, guid: 7a9e4102b8c34d6f9a1204c8e5173b01, type: 3}
+  MenuMusicBaseVolume: 0.66
+  VictoryStingerClip: {fileID: 8300000, guid: 7a9e4102b8c34d6f9a1204c8e5173b02, type: 3}
+  DefeatStingerClip: {fileID: 8300000, guid: 7a9e4102b8c34d6f9a1204c8e5173b03, type: 3}
+  DrawStingerClip: {fileID: 8300000, guid: 7a9e4102b8c34d6f9a1204c8e5173b04, type: 3}
+  MusicStingerBaseVolume: 0.78
+  SuppressedShot:
+    EventId: 53
+    Clips:
+    - {fileID: 8300000, guid: 53507e5289a142ffb0c2d4932915b4b9, type: 3}
+    - {fileID: 8300000, guid: 0fc44551852742f180466c0812d21eaa, type: 3}
+    - {fileID: 8300000, guid: 71ad6874e09c45a999ed4dcc4effee7f, type: 3}
+    - {fileID: 8300000, guid: 4624699d0b944748a76ee46ab6688348, type: 3}
+    Bus: 0
+    Volume: 0.78
+    PitchMin: 0.97
+    PitchMax: 1.03
+    SpatialBlend: 0.14
+    MinDistance: 1.6
+    MaxDistance: 42
+    Priority: 8
+    DuckStrength: 0.18
+    DuckDuration: 0.14
+  HostagePenalty:
+    EventId: 54
+    Clips:
+    - {fileID: 8300000, guid: 7a9e4102b8c34d6f9a1204c8e5173b05, type: 3}
+    Bus: 1
+    Volume: 0.78
+    PitchMin: 0.99
+    PitchMax: 1.01
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 20
+    Priority: 2
+    DuckStrength: 0.28
+    DuckDuration: 0.3
+  SplitCheckpoint:
+    EventId: 55
+    Clips:
+    - {fileID: 8300000, guid: 7a9e4102b8c34d6f9a1204c8e5173b06, type: 3}
+    Bus: 1
+    Volume: 0.76
+    PitchMin: 0.99
+    PitchMax: 1.01
+    SpatialBlend: 0
+    MinDistance: 1
+    MaxDistance: 20
+    Priority: 4
+    DuckStrength: 0.12
+    DuckDuration: 0.18

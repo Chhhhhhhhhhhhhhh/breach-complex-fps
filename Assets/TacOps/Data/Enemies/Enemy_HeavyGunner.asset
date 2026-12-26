@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f126a1996ebdd347853d083152e2c21, type: 3}
+  m_Name: Enemy_HeavyGunner
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Contracts.EnemyArchetypeSO
+  Role: 2
+  DisplayName: HEAVY GUNNER
+  Prefab: {fileID: 6108170877713804190, guid: d1dbf160d9030f643a4f129f1fae6d72, type: 3}
+  MaxHealth: 145
+  HeadDamageMultiplier: 2
+  VisorDamageMultiplier: 2.35
+  LimbDamageMultiplier: 0.7
+  StaggerDamageThreshold: 45
+  StaggerDuration: 0.26
+  WalkSpeed: 2.35
+  SprintSpeed: 3.4
+  AngularSpeed: 290
+  Acceleration: 8.5
+  SightRange: 48
+  SightFovDegrees: 120
+  PreferredEngageDistance: 15
+  MinEngageDistance: 6.5
+  MaxAttackRange: 44
+  WeaponId: 8
+  FireSound: 6
+  BurstMinShots: 8
+  BurstMaxShots: 12
+  TimeBetweenBurstShots: 0.098
+  BurstCooldownMin: 1.45
+  BurstCooldownMax: 2.3
+  MagazineCapacity: 75
+  ReloadSeconds: 3.55
+  ShotDamage: 7.2
+  AimSpreadDegrees: 4.6
+  TelegraphSeconds: 0.52
+  CoverPreference: 0.4
+  FlankWeight: 0.05
+  GrenadeEvadeRadius: 7
+  SuppressionTolerance: 0.78
+  KillScore: 250
+  HeadshotBonusScore: 100
+  VisorAccentColor: {r: 0.8980392, g: 0.22352941, b: 0.20784314, a: 1}
