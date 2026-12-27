@@ -166,6 +166,7 @@ namespace TacOps.Destruction
 
         private void OnCollisionEnter(Collision collision)
         {
+            if (LanRoom.InRound && !LanRoom.Current.Host) return;
             if (_isBroken || _isHeld || collision == null) return;
             if (Time.time <= _thrownUntilTime && collision.relativeVelocity.magnitude >= shatterImpactSpeed)
             {
@@ -181,6 +182,7 @@ namespace TacOps.Destruction
                 return;
             }
 
+            if (LanRoom.Playing) LanRoom.Current.Prop(this, impulseDir, baseImpulse);
             _isBroken = true;
             _isHeld = false;
             _currentHealth = 0f;

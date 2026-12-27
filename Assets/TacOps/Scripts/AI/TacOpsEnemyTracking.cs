@@ -44,11 +44,13 @@ namespace TacOps.AI
         {
             if (!_targetingPlayer || (_playerHealth != null && _playerHealth.IsInvulnerable))
             {
+                ResetObservation();
                 ClearSightHistory();
                 return;
             }
             if (!visible)
             {
+                LostPlayer(now);
                 _sampleCount = 0;
                 _canFollowThrough = false;
                 if (now - _lastVisualTime > 1.15f) ClearSightHistory();
@@ -68,6 +70,7 @@ namespace TacOps.AI
                 ClearSightHistory();
             if (_sampleCount == 0)
             {
+                SightPlayer(chest, now);
                 _trackStart = now;
                 if (!_hadVisual) _barrelDir = transform.forward;
             }
@@ -88,6 +91,8 @@ namespace TacOps.AI
             Vector3 velocity = (observed - SampleAt(observedTime - baseline)) / baseline;
             velocity.y = 0f;
             Vector3 lead = Vector3.ClampMagnitude(velocity * (lag * anticipation), 1.08f);
+            if (observedTime >= _trackStart)
+                lead = ReadFootwork(observed, velocity, observedTime, dt, lag, lead);
             Vector3 eye = GetOwnEyePosition();
             Vector3 target = observed + lead - eye;
             float distance = Mathf.Max(.5f, target.magnitude);

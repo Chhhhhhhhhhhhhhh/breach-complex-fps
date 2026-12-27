@@ -18,23 +18,31 @@ foreach ($guide in 'README.txt','新版说明.txt') {
     if ($header -notmatch ('ENCORE\s+'+[regex]::Escape($version)+'(?![\d.])')){throw "Version mismatch in $guide"}
 }
 $runtime=Join-Path $data 'Managed\TacOps.Runtime.dll'
+foreach($library in 'Unity.Netcode.Runtime.dll','Unity.Networking.Transport.dll'){
+    if(!(Test-Path -LiteralPath (Join-Path $data "Managed\$library"))){throw "Missing LAN dependency $library"}
+}
 $stream=[IO.File]::OpenRead($runtime)
 $required=@{
     EncoreAtmosphere='Apply'
     EncoreYard='SetWet'
     EncoreCircuit='Begin','UpdateGhost','RefreshPath'
-    TacOpsShellController='TickPhotos','BuildEncoreHome','TickEncore','BuildPauseMenu','BuildClock','BuildResults'
+    TacOpsShellController='TickPhotos','BuildEncoreHome','TickEncore','BuildPauseMenu','BuildClock','BuildResults','OpenLan','TickLan','TrackAllies'
+    LanRoom='Open','Begin','Approve','Receive','ApplySpawn','ResolveAttack','SendFrames','ReadFrames','ApplyEvent','TickRound','IndexScene','Leave'
+    TacOpsTacticalLaser='ComputeIsSuppressed','UpdateDualLayerLaserGeometry'
     TacOpsHudController='MountScore'
     TacOpsPlayerMotor='CarveSlide','TryWallPush','TryVaultPush','IntegrateLocomotion','BeginLandingSlide','CheckCounterStep','TrySideStep','DriveSideStep','ResolveLanding'
     TacOpsWeaponController='RefreshShotSpread','InterruptReload','TickMagazineTransition','TickWeaponSwap'
-    TacOpsEnemyAI='PrepareArena','TickTactics','AnnounceBurst','TryBound','ResolveRevenge','UpdateTracking','ResolveAimTarget','BeginCorner','ReadReturn','TickHarborDuel','LastHarborExit','TrackMovement','LoseBalance','StepBalance','DeathVelocity'
+    TacOpsEnemyAI='PrepareArena','TickTactics','AnnounceBurst','TryBound','ResolveRevenge','UpdateTracking','ResolveAimTarget','BeginCorner','ReadReturn','TickHarborDuel','LastHarborExit','TrackMovement','LoseBalance','StepBalance','DeathVelocity',
+        'TryFollowUp','ReadFootwork','ExpectingReturn','SightPlayer','PickMove','TryDuelMove','TryTravel','TickDuelMove',
+        'SetDuelStance','ConsiderCounterMove','SlideContact','TickExchange','ChooseExchange','UpdateEvasion','BeginDuelStep','AdjustDuelCapsule',
+        'StudyDuel','ObserveDischarge','KeepExample','TickImitation','CopyTravel','MatchBurst'
     HarborCrossfire='ReadExit'
-    TacOpsEnemyAnimator='ShowRivalWraps','UpdateVisorGlintVisual','TriggerHitReaction','BreakWeight','BendLeg'
+    TacOpsEnemyAnimator='ShowRivalWraps','UpdateVisorGlintVisual','TriggerHitReaction','BreakWeight','BendLeg','ApplyDuelPose','PlantFoot','SlideLeg','JumpLeg','ApplyEvasionPose','BraceFoot'
     TacOpsEnemyRagdoll='IsLeg','ActivateRagdoll','ApplyFatalImpulse','BodyLanded'
     TacOpsWeaponPickup='OnCollisionEnter'
     TacOpsBodyContact='OnCollisionEnter'
     TacOpsVfxManager='ScatterArmorChips'
-    TacOpsAudioManager='OnElimination','PlayElimination','PlayArmorBreakV10','GetMultiKillPitch'
+    TacOpsAudioManager='OnElimination','PlayElimination','PlayArmorBreakV10','GetMultiKillPitch','PlayBotSlide'
 }
 $found=@()
 try {

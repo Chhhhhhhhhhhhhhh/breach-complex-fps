@@ -2259,6 +2259,26 @@ namespace TacOps.Audio
             PlayEntryOn2DPool(library.LowAmmoTickV10, _lowAmmoTickSources, ref _lowAmmoTickCursor, volScale, 0f, pitchScale);
         }
 
+        // A bot's scrape has a world position and must never steal or stop the player's slide.
+        internal void PlayBotSlide(Vector3 position, float duration)
+        {
+            if (!_initialized || !library) return;
+            SoundEventEntry entry = library.SlideBoostV10;
+            if ((entry == null || !entry.HasClips) && !library.TryGetEvent(SoundEventId.Slide, out entry)) return;
+            if (entry == null || !entry.HasClips) return;
+            bool blocked = EvaluateWallOcclusion(position, out float distance, out float gain);
+            if (distance > 22f) return;
+            AudioClip clip = entry.PickClip(out float pitch);
+            if (!clip) return;
+            pitch *= Mathf.Clamp(clip.length / (duration + .08f), .94f, 1.21f);
+            float cutoff = 22000f;
+#if !UNITY_WEBGL
+            cutoff = blocked ? ComputeOcclusionCutoffHz(distance) : normalLowPassHz;
+#endif
+            PlayClipOnSpatialPoolOccluded(clip, AudioBusGroup.SFX, position, entry.Volume * .74f,
+                pitch, 1f, 3.4f, 23f, 76, gain, cutoff);
+        }
+
         /// <summary>
         /// Plays the extended (~0.95s) tactical concrete/gravel knee-pad slide scrape + cloth whoosh +
         /// boot heel drag on a dedicated player movement voice. Cleanly retriggers on chained slides

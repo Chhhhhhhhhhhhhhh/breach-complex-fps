@@ -393,13 +393,14 @@ namespace TacOps.Combat
             DetonateNow(attacker, isPlayerSource);
         }
 
-        private void DetonateNow(GameObject attacker, bool isPlayerSource)
+        internal void DetonateNow(GameObject attacker, bool isPlayerSource)
         {
             if (_isDetonated)
             {
                 return;
             }
 
+            if (LanRoom.Playing) LanRoom.Current.Prop(this, Vector3.zero);
             _isDetonated = true;
             _isBurning = false;
             _detonationScheduled = false;
@@ -422,6 +423,7 @@ namespace TacOps.Combat
             TacOpsSquadCoordinator.NotifyGrenadeDanger(blastCenter, blastRadius * 1.25f);
 
             // Apply LOS-checked radial damage to enemies, player, and nearby barrels + physics blast impulse.
+            if (LanRoom.InRound && !LanRoom.Current.Host) return;
             _damagedTargetsScratch.Clear();
             _pushedBodiesScratch.Clear();
 

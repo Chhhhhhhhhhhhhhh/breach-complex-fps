@@ -900,9 +900,7 @@ namespace TacOps.Combat
             {
                 return 0;
             }
-            _botSlots[killerIdx].History = default;
-            _botSlots[killerIdx].ActiveUnit?.ResolveRevenge();
-            if (killerIdx + 1 == _rivalSlot) _rivalSlot = 0;
+            SettleRival(killerIdx + 1, 0);
 
             int scorePoints = isHeadshot ? 350 : (isExplosive ? 300 : 250);
             int creditGain = isHeadshot ? 225 : (isExplosive ? 200 : 180);
@@ -1011,6 +1009,16 @@ namespace TacOps.Combat
             return -1;
         }
 
+        internal void SettleRival(int slot, int victim)
+        {
+            if (!_slotsInitialized || slot < 1 || slot > _botSlots.Length) return;
+            ref var bot = ref _botSlots[slot - 1];
+            if (bot.History.Opponent != victim) return;
+            bot.History = default;
+            bot.ActiveUnit?.ResolveRevenge();
+            if (slot == _rivalSlot) _rivalSlot = 0;
+        }
+
         private void HandleEnemyKilled(TacOpsEnemyAI killedUnit, KillFeedEntry entry)
         {
             _aliveEnemies.Remove(killedUnit);
@@ -1025,10 +1033,14 @@ namespace TacOps.Combat
             {
                 int idx = slotId - 1;
                 _botSlots[idx].IsAlive = false;
-                if (entry.ScoreAwarded > 0 && killedUnit != null)
+                if (killedUnit != null) _botSlots[idx].History.Patterns = killedUnit.LearnedPatterns;
+                ref var memory = ref _botSlots[idx].History;
+                int player = killedUnit ? killedUnit.DefeatedBy : -1;
+                bool reserved = _rivalSlot == slotId && Time.time < _rivalUntil;
+                if (player >= 0 && (!reserved || player == memory.Opponent))
                 {
-                    ref var memory = ref _botSlots[idx].History;
-                    memory.Remember(killedUnit.transform.position, killedUnit.FatalSource, Time.time, slotId);
+                    memory.Remember(killedUnit.transform.position, killedUnit.FatalSource, Time.time, slotId, player);
+                    killedUnit.KeepExample(ref memory, Time.time);
                     memory.Exit = killedUnit.LastHarborExit();
                     if (memory.Losses >= 2 && (_rivalSlot == 0 || _rivalSlot == slotId || Time.time >= _rivalUntil))
                     {

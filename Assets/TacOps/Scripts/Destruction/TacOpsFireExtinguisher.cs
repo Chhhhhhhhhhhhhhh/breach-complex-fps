@@ -226,13 +226,14 @@ namespace TacOps.Destruction
             }
         }
 
-        private void TriggerPressurizedRelease(Vector3 shotDirection)
+        internal void TriggerPressurizedRelease(Vector3 shotDirection)
         {
             if (_isTriggered)
             {
                 return;
             }
 
+            if (LanRoom.Playing) LanRoom.Current.Prop(this, shotDirection);
             _isTriggered = true;
             _currentHealth = 0f;
             _sprayElapsed = 0f;

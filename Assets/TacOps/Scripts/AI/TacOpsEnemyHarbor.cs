@@ -75,10 +75,10 @@ namespace TacOps.AI
             _watchPoint = _lastVisibleChest;
             _expectedExit = _shownExit;
             _holdStarted = now;
-            _holdUntil = now + 1.48f;
+            _holdUntil = now + Mathf.Lerp(1.05f, 1.62f, DuelSkill);
             _cornerCooldown = now + 1.83f;
             _switchAt = float.PositiveInfinity;
-            bool recognized = IsRival && _memory.Exit == -_shownExit;
+            bool recognized = RivalTarget && _memory.Exit == -_shownExit;
             bool habit = _learnedExit == -_shownExit && now < _predictionUntil;
             bool split = Paired && BotSlotId > _partner.BotSlotId && _partner._targetingPlayer &&
                          now - _partner._lastVisualTime < .5f && _partner._hadVisual &&
@@ -89,7 +89,7 @@ namespace TacOps.AI
                 !Physics.Linecast(eye, _otherExit, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore) &&
                 !TacOpsSmokeVolumeRegistry.IsSightBlockedBySmoke(eye, _otherExit))
             {
-                _switchAt = now + (split ? .09f : recognized ? .21f : .36f);
+                _switchAt = now + (split ? .09f : recognized ? .21f : .36f) * Mathf.Lerp(1.35f, .75f, DuelSkill);
                 _holdUntil = now + 1.72f;
             }
 
@@ -126,7 +126,7 @@ namespace TacOps.AI
             }
             bool ready = sameCover && reappeared == _expectedExit &&
                 Vector3.Angle(_barrelDir, seen - GetOwnEyePosition()) < 9f;
-            _readDelay = ready ? -.075f : .14f;
+            _readDelay = ready ? Mathf.Lerp(-.025f, -.086f, DuelSkill) : Mathf.Lerp(.18f, .105f, DuelSkill);
             _readUntil = now + .52f;
             LeaveCorner();
             if (!ready) _nextBurstAllowedTime = Mathf.Max(_nextBurstAllowedTime, now + .115f);
@@ -135,7 +135,7 @@ namespace TacOps.AI
         private bool TickHarborDuel(Vector3 chest, bool visible)
         {
             if (!_harbor) return false;
-            if (!_targetingPlayer || IsActiveTargetInvulnerable() || _pendingGrenadeThrow ||
+            if (InDuelMove || !_targetingPlayer || IsActiveTargetInvulnerable() || _pendingGrenadeThrow ||
                 _state == EnemyState.HitStagger || _state == EnemyState.EvadeGrenade ||
                 _isReloading || (_holdingCorner && _state != EnemyState.InCover))
             {
@@ -192,11 +192,15 @@ namespace TacOps.AI
                 (_coordinator == null || _coordinator.RequestFireToken(this, true)))
             {
                 _ownsCornerToken = true;
-                FireSingleShot(_watchPoint);
-                if (_state != EnemyState.InCover || !IsAlive) { LeaveCorner(); return true; }
+                if (!FireSingleShot(_watchPoint) || _state != EnemyState.InCover || !IsAlive)
+                {
+                    LeaveCorner();
+                    return true;
+                }
                 --_ammoInMag;
                 --_suppressLeft;
                 _cornerShotAt = now + Mathf.Max(.055f, ActiveWeaponProfile.FireIntervalSeconds);
+                _nextBurstShotTime = _cornerShotAt;
                 _nextBurstAllowedTime = _cornerShotAt + .09f;
                 if (_ammoInMag == 0) { LeaveCorner(); StartReload(); return true; }
             }

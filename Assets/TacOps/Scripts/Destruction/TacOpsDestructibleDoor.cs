@@ -166,6 +166,7 @@ namespace TacOps.Destruction
             }
             dir.Normalize();
 
+            if (LanRoom.Playing) LanRoom.Current.Prop(this, dir, 12);
             _isBreached = true;
             _currentHealth = 0f;
             DisableNavObstacleAndSlab();
@@ -229,13 +230,14 @@ namespace TacOps.Destruction
             }
         }
 
-        private void BreachSplinter(Vector3 shotDir, Vector3 hitPoint, float baseImpulse, GameObject attacker, bool isPlayerSource)
+        internal void BreachSplinter(Vector3 shotDir, Vector3 hitPoint, float baseImpulse, GameObject attacker, bool isPlayerSource)
         {
             if (_isBreached)
             {
                 return;
             }
 
+            if (LanRoom.Playing) LanRoom.Current.Prop(this, shotDir, baseImpulse);
             _isBreached = true;
             _currentHealth = 0f;
             DisableNavObstacleAndSlab();
@@ -261,7 +263,7 @@ namespace TacOps.Destruction
                 TacOpsDebrisPool.SpawnDebrisShard(_slabMeshFilter, _slabMeshRenderer, dir * baseImpulse + Vector3.up * 2.0f, hitPoint, 6.5f);
             }
 
-            if (baseImpulse >= 12f)
+            if ((!LanRoom.Playing || LanRoom.Current.Host) && baseImpulse >= 12f)
             {
                 SmashEnemiesBehindDoor(center, dir, attacker, isPlayerSource);
             }

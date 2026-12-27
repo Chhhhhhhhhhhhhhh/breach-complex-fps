@@ -90,6 +90,7 @@ namespace TacOps.UI
             deck=Center(home,"Front end");
             var top=Rect(deck,"Navigation",0,16,1920,88);
             Icon(top,"crest",92,16,73,60,Gold);
+            LanNav(top);
             var brand=Caption(top,"ENCORE",193,17,212,55,25,Frost);
             brand.characterSpacing=12;
             string[] symbols={"case","gear","world","exit"};
@@ -207,7 +208,7 @@ namespace TacOps.UI
 
         void Deploy()
         {
-            if (pending || HasModal || _currentState!=GameState.Title) return;
+            if (choosing || LanRoom.Current || pending || HasModal || _currentState!=GameState.Title) return;
             pending=true;
             RestoreWorld();
             Match.Remember();
@@ -223,6 +224,7 @@ namespace TacOps.UI
         {
             if(!home) return;
             int mode=(int)Match.GameMode;
+            if(lanLink) lanLink.text=L("局域网联机","LAN play");
             navText[0].text=L("配装","Loadout");
             navText[1].text=L("系统设置","Settings");
             navText[2].text=L("ENGLISH","简体中文");

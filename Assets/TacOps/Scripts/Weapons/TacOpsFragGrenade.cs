@@ -43,6 +43,7 @@ namespace TacOps.Weapons
         private bool _isPlayerOwned = true;
         private float _fuseRemaining = 4.0f;
         private bool _armed;
+        int _lanGrenade;
         private bool _detonated;
         private float _lastBounceAudioTime = -10f;
 
@@ -135,6 +136,18 @@ namespace TacOps.Weapons
             Vector3 initialVelocity,
             Vector3 angularVelocity)
         {
+            if (LanRoom.Playing)
+            {
+                if (LanRoom.Current.Host)
+                    _lanGrenade=LanRoom.Current.Launch(owner,transform.position,initialVelocity,remainingFuseSeconds);
+                else if (isPlayerOwned)
+                {
+                    LanRoom.Current.Launch(owner,transform.position,initialVelocity,remainingFuseSeconds);
+                    _detonated=true;
+                    Destroy(gameObject);
+                    return;
+                }
+            }
             _owner = owner;
             _isPlayerOwned = isPlayerOwned;
             _fuseRemaining = Mathf.Max(0.05f, remainingFuseSeconds);
@@ -206,6 +219,7 @@ namespace TacOps.Weapons
             _detonated = true;
             ActiveGrenadeList.Remove(this);
             Vector3 blastOrigin = transform.position;
+            if (LanRoom.Playing && LanRoom.Current.Host) LanRoom.Current.Blast(_lanGrenade,blastOrigin);
             Vector3 rayOrigin = blastOrigin + Vector3.up * 0.22f;
 
             // Visual, audio, audible AI threat & camera trauma burst
@@ -214,6 +228,7 @@ namespace TacOps.Weapons
             TacOpsServices.Audio?.TriggerDuck(1.0f, 0.45f);
             TacOpsEvents.RaiseCameraImpulseRequested(cameraTraumaStrength, blastOrigin);
             TacOpsEvents.RaiseAudibleThreatEmitted(blastOrigin, blastRadius * 4.5f, _isPlayerOwned);
+            if (LanRoom.InRound && !LanRoom.Current.Host) { Destroy(gameObject); return; }
 
             int hitCount = Physics.OverlapSphereNonAlloc(
                 blastOrigin,

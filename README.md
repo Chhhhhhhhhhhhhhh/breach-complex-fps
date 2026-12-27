@@ -1,10 +1,22 @@
-# Iron Killhouse Encore · v2.1.1
+# Iron Killhouse Encore · v2.2.0
 
-**[下载 Windows 64 位游戏](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.1.1/IronKillhouse_Encore_2.1.1_Win64.zip)**　·　[版本说明与校验值](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/tag/v2.1.1)　·　[中文操作指南](docs/Encore.zh-CN.txt)　·　[English guide](docs/RELEASE_README.md)
+**[下载 Windows 64 位游戏](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.2.0/IronKillhouse_Encore_2.2.0_Win64.zip)**　·　[版本说明与校验值](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/tag/v2.2.0)　·　[中文操作指南](docs/Encore.zh-CN.txt)　·　[English guide](docs/RELEASE_README.md)
 
-解压整个 `IronKillhouse_Encore_2.1.1_Win64.zip`，打开文件夹，双击 `IronKillhouse.exe`。请让它与 `IronKillhouse_Data` 和 `MonoBleedingEdge` 留在同一目录。Encore 1.1.0 的玩家可继续使用原有设置和纪录。
+完整解压 `IronKillhouse_Encore_2.2.0_Win64.zip`，打开文件夹，双击 `IronKillhouse.exe`。请让它与 `IronKillhouse_Data` 和 `MonoBleedingEdge` 留在同一目录。
 
 ![夕照下的 7 号港务货场，南门外的集装箱、钢梯和仓库](Assets/Resources/Encore/Scene10.jpg)
+
+## 和朋友一起开局
+
+2 至 4 位玩家使用同一份 v2.2.0，在可信的局域网内打开「局域网联机」。房主选好地图和天气，创建房间后将邀请发给朋友。其他人在「加入房间」中按 Ctrl + V 粘贴邀请，或输入房主地址和四位房间码。
+
+可以只让真人对战，也可以加入最多 12 名人机，选择混战或组队合作。房主开局后无法中途加入，房主离开时房间解散。连接和防火墙设置见[中文操作指南](docs/Encore.zh-CN.txt)。
+
+## 留意戴红袖标的对手
+
+在自由乱斗中，75 秒内两次击杀同一名对手，他就有机会成为你的宿敌。试着用右滑铲接反向跳，再蹲下点射。下一次近身交火时，你可能会看到他用同样的动作和节奏还击。
+
+宿敌只能模仿自己看见的招式。新兵最多学一个动作，大师能串起四个。你可以故意重复一次侧跳，下一次把准星放在他落地的位置。宿敌完成复仇、75 秒内没有再次被你击杀，或本局结束时，这段记忆会清除。
 
 ## 从 7 号港务货场开始
 

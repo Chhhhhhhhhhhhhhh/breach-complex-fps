@@ -1,5 +1,5 @@
 ================================================================================
-                        IRON KILLHOUSE  /  ENCORE  2.1.1
+                        IRON KILLHOUSE  /  ENCORE  2.2.0
                        by IronKillhouse Studio
 ================================================================================
 
@@ -11,6 +11,19 @@ Unity 6 (URP). Extract `IronKillhouse.exe` alongside `IronKillhouse_Data/`,
 --------------------------------------------------------------------------------
 1. GAME MODES
 --------------------------------------------------------------------------------
+  * LAN PLAY (局域网联机)   2–4 players
+    Use the same 2.2.0 build on a trusted IPv4 network. The host picks the
+    map, weather and FFA limits, then selects LAN play and creates a room.
+    Pick the correct local adapter if multiple addresses are available.
+    Friends join with the host IP and four-digit code or paste the invitation
+    with Ctrl+V. The host starts when everyone has joined. No mid-round joins.
+    Players only, mixed free-for-all and co-op against AI are available.
+    Mixed and co-op allow 1–12 host-run bots. All weapons are available.
+    Co-op counts team kills and blocks friendly fire. With both limits off
+    the first player or team to 25 wins. Esc opens a menu without pausing.
+    Carrying loose objects is disabled online. Grenades and breaching work.
+    The room closes when the host leaves. The host uses UDP port 27941.
+
   * CIRCUIT (信标竞速)
     Pick a map and weather, then follow the blue line through eight gates.
     Movement starts the clock. Pause stops it. Race against your fastest
@@ -29,6 +42,22 @@ Unity 6 (URP). Extract `IronKillhouse.exe` alongside `IronKillhouse_Data/`,
     Armory Mode (Economy with kill credits or Full Arsenal). Includes live
     [Tab] scoreboard, tie-aware Match Draw & Victory/Defeat After-Action Report,
     and per-map Personal Best records.
+
+  * FIGHTING BOTS
+    Bots follow up on stationary targets. Higher difficulties learn repeated
+    peeks and regular strafe reversals from visible movement. Change your
+    timing or switch exits to break their prediction. Watch for shoulder
+    feints, wide swings and jumping peeks at the edge of cover. Listen for the
+    scrape of a sliding bot cutting diagonally toward you in a close fight.
+    At close and medium range, Veterans sometimes duck or sidestep while
+    firing. Elites can reverse into a second jump. Masters mix three or
+    four hops with sharp cuts, head movement and jumps out of a slide.
+    Eliminate the same opponent twice within 75 seconds and look for red
+    armbands. Your rival can copy a sequence of moves it saw you use,
+    including slide direction, a reverse jump, a crouch or a lean.
+    Recruits copy one move and Masters can chain four. Listen for your
+    burst rhythm too. You can bait a predictable move and punish it.
+    All LAN players need this build to see the new poses in sync.
 
   * KILLHOUSE TACTICAL CLEAR (战术清剿计时)
     Precision timed room-clearing course across 4 sectors per map. Eliminate

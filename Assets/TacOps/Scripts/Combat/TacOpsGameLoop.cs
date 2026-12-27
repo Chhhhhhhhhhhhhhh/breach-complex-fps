@@ -125,7 +125,7 @@ namespace TacOps.Combat
 #if UNITY_STANDALONE && !UNITY_EDITOR
         private void OnApplicationFocus(bool focused)
         {
-            if (!focused && _currentState == GameState.Playing && !_isReloadingScene && !IsArmoryPaused)
+            if (!LanRoom.InRound && !focused && _currentState == GameState.Playing && !_isReloadingScene && !IsArmoryPaused)
                 PauseGame();
         }
 #endif
@@ -354,10 +354,11 @@ namespace TacOps.Combat
                     if (Circuit) _currentStats.ElapsedSeconds = Circuit.Elapsed;
                     return;
                 }
-                _currentStats.ElapsedSeconds += Time.deltaTime;
+            if (LanRoom.Playing) _currentStats.ElapsedSeconds = LanRoom.Current.Elapsed;
+            else _currentStats.ElapsedSeconds += Time.deltaTime;
                 UpdateDynamicCombatMusicState();
 
-                if (!TacOpsMatchSettings.IsKillhouseClearMode)
+                if (!LanRoom.InRound && !TacOpsMatchSettings.IsKillhouseClearMode)
                 {
                     int timeLimitSec = TacOpsMatchSettings.FfaTimeLimitSeconds;
                     if (!_hasCompletedFfaMatch && timeLimitSec > 0 && _currentStats.ElapsedSeconds >= timeLimitSec)
@@ -372,7 +373,7 @@ namespace TacOps.Combat
                     // Use unscaledDeltaTime while Playing so death slow-mo never delays the 3.0s respawn clock or floor-thud audio sync,
                     // while pausing (_currentState == GameState.Paused) cleanly freezes the countdown.
                     _playerRespawnRemaining = Mathf.Max(0f, _playerRespawnRemaining - Time.unscaledDeltaTime);
-                    if (_playerRespawnRemaining <= 0.001f)
+                    if (!LanRoom.Playing && _playerRespawnRemaining <= 0.001f)
                     {
                         CompletePlayerRespawn();
                     }
@@ -523,23 +524,27 @@ namespace TacOps.Combat
                 : WeaponId.M1911;
             bool playerAlive = !_isPlayerRespawning && (_playerMotor == null || _playerMotor.IsAlive);
 
-            output.Add(new FfaStandingEntry
+            if (LanRoom.InRound) LanRoom.Current.AppendStandings(output);
+            else
             {
-                SlotId = 0,
-                Callsign = "OPERATOR",
-                IsPlayer = true,
-                IsAlive = playerAlive,
-                Role = EnemyRole.Commander,
-                CurrentWeaponId = playerWeapon,
-                Kills = _ffaKills,
-                Deaths = _ffaDeaths,
-                Score = _currentStats.Score,
-                Rank = 1
-            });
+                output.Add(new FfaStandingEntry
+                {
+                    SlotId = 0,
+                    Callsign = "OPERATOR",
+                    IsPlayer = true,
+                    IsAlive = playerAlive,
+                    Role = EnemyRole.Commander,
+                    CurrentWeaponId = playerWeapon,
+                    Kills = _ffaKills,
+                    Deaths = _ffaDeaths,
+                    Score = _currentStats.Score,
+                    Rank = 1
+                });
 
-            if (waveDirector != null)
-            {
-                waveDirector.CopyBotStandings(output);
+                if (waveDirector != null)
+                {
+                    waveDirector.CopyBotStandings(output);
+                }
             }
 
             // Deterministic zero-GC insertion sort
@@ -593,6 +598,7 @@ namespace TacOps.Combat
             if (a.Kills != b.Kills) return b.Kills.CompareTo(a.Kills);
             if (a.Score != b.Score) return b.Score.CompareTo(a.Score);
             if (a.Deaths != b.Deaths) return a.Deaths.CompareTo(b.Deaths);
+            if (LanRoom.InRound) return string.CompareOrdinal(a.Callsign,b.Callsign);
             if (a.IsPlayer != b.IsPlayer) return a.IsPlayer ? -1 : 1;
             return a.SlotId.CompareTo(b.SlotId);
         }
@@ -763,6 +769,7 @@ namespace TacOps.Combat
                 Quaternion spawnRot = playerSpawnPoint != null ? playerSpawnPoint.rotation : _playerMotor.transform.rotation;
                 if (TacOpsMatchSettings.IsCircuit)
                     spawnRot = EncoreCircuit.InitialHeading(CurrentMapSceneName,spawnPos,spawnRot);
+                if (LanRoom.Playing) { spawnPos=LanRoom.Current.LocalSpawn; spawnRot=LanRoom.Current.LocalFacing; }
                 _playerMotor.ResetForMatch(spawnPos, spawnRot);
             }
             else if (_playerHealth != null)
@@ -816,7 +823,7 @@ namespace TacOps.Combat
             }
             else if (waveDirector != null)
             {
-                waveDirector.StartCampaign();
+                if (!LanRoom.Playing || (LanRoom.Current.Host && LanRoom.Current.Bots>0)) waveDirector.StartCampaign();
             }
         }
 
@@ -831,6 +838,7 @@ namespace TacOps.Combat
 
         public void PauseGame()
         {
+            if (LanRoom.Playing) { LanRoom.Current.ToggleMenu(); return; }
             if (Application.isFocused && ModalConsumesEscape()) return;
             if (_currentState != GameState.Playing || Time.frameCount == _lastPauseToggleFrame)
             {
@@ -874,6 +882,7 @@ namespace TacOps.Combat
 
         public void Redeploy()
         {
+            if (LanRoom.InRound) { LanRoom.Current.Leave(); return; }
             if (_isReloadingScene)
             {
                 return;
@@ -897,6 +906,7 @@ namespace TacOps.Combat
 
         public void ReturnToTitle()
         {
+            if (LanRoom.InRound) { LanRoom.Current.Leave(); return; }
             if (_isReloadingScene)
             {
                 return;
@@ -1116,7 +1126,7 @@ namespace TacOps.Combat
                 return;
             }
 
-            int killerBotKills = waveDirector != null
+            int killerBotKills = !LanRoom.Playing && waveDirector != null
                 ? waveDirector.RecordBotKilledPlayer(
                     resolvedDeath.KillerSlotId,
                     resolvedDeath.KillerName,
@@ -1163,6 +1173,23 @@ namespace TacOps.Combat
             }
         }
 
+        internal void LanRespawn() => CompletePlayerRespawn();
+        internal void LanFinish(FfaMatchEndReason reason) => CompleteFfaMatch(reason);
+        internal void LanScore(int kills, int deaths, bool headshot)
+        {
+            if (kills > _ffaKills)
+            {
+                _currentStats.CurrentStreak++;
+                _currentStats.BestStreak = Mathf.Max(_currentStats.BestStreak, _currentStats.CurrentStreak);
+                if (headshot) _currentStats.Headshots++;
+            }
+            _ffaKills = _currentStats.Kills = kills;
+            _ffaDeaths = _currentStats.Deaths = deaths;
+            _currentStats.Score = kills * 250;
+            TacOpsEvents.RaiseMatchStatsUpdated(in _currentStats);
+            BroadcastFfaHudNow();
+        }
+
         private void CompletePlayerRespawn()
         {
             _isPlayerRespawning = false;
@@ -1187,6 +1214,7 @@ namespace TacOps.Combat
             }
 
             // Restore camera upright cleanly and start smooth 0.30s URP post-processing recovery
+            if (LanRoom.Playing) { safePos=LanRoom.Current.LocalSpawn; safeRot=LanRoom.Current.LocalFacing; }
             _cameraRig?.ResetFromDeath();
 
             if (_playerMotor != null)
@@ -1301,6 +1329,15 @@ namespace TacOps.Combat
                 && _leaderboardScratch[0].Score == _leaderboardScratch[1].Score;
             bool isDraw = zeroKillsAtTop || (reason == FfaMatchEndReason.TimeLimitExpired && tiedAtTop);
             bool playerWon = !isDraw && playerRank == 1 && winner.IsPlayer && winner.Kills > 0;
+            if (LanRoom.Teams)
+            {
+                var room = LanRoom.Current;
+                playerWon = room.PlayersScore > room.BotsScore;
+                isDraw = room.PlayersScore == room.BotsScore;
+                winner.Callsign = playerWon ? "P1–P" + room.Count : "AI";
+                winner.Kills = Mathf.Max(room.PlayersScore, room.BotsScore);
+                winner.Score = winner.Kills * 250;
+            }
 
             _currentStats.Mode = GameModeType.FreeForAll;
             _currentStats.Deaths = _ffaDeaths;
@@ -1314,7 +1351,7 @@ namespace TacOps.Combat
                 ? "D"
                 : ComputeFfaRatingGrade(in _currentStats, playerRank, total, playerWon);
 
-            bool isNewBest = TryRecordAtomicFfaPersonalBest(playerWon, playerRank, total, grade);
+            bool isNewBest = !LanRoom.InRound && TryRecordAtomicFfaPersonalBest(playerWon, playerRank, total, grade);
 
             _lastFfaMatchResult = new FfaMatchCompletedEvent
             {
@@ -1809,6 +1846,7 @@ namespace TacOps.Combat
 
         private void HandleEnemyKilled(KillFeedEntry entry)
         {
+            if (LanRoom.InRound) return;
             if (_currentState != GameState.Playing || _hasCompletedFfaMatch || _hasCompletedClearRun)
             {
                 return;

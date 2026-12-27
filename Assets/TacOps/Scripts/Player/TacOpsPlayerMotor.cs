@@ -382,7 +382,7 @@ namespace TacOps.Player
             UpdateCapsuleHeight(dt);
             UpdateLeanAndCameraFeedback(dt);
             UpdateInteractQuery();
-            UpdateHealthRegen(dt);
+            if (!LanRoom.Playing) UpdateHealthRegen(dt);
             PublishHudState();
         }
 
@@ -569,8 +569,18 @@ namespace TacOps.Player
             PublishHudState();
         }
 
+        internal void LanHealth(float hp)
+        {
+            if (!_isAlive || hp<=0 || Mathf.Abs(_currentHealth-hp)<.01f) return;
+            _currentHealth=hp;
+            UpdateLowHealthAudioFactor();
+            PublishHudState();
+        }
+
         public HitResult ApplyDamage(in DamageInfo info)
         {
+            if (LanRoom.Playing && !LanRoom.Current.Applying)
+                return LanRoom.Current.Hurt(LanRoom.Current.Local, info);
             if (!_isAlive || _currentGameState != GameState.Playing || info.Amount <= 0f)
             {
                 return new HitResult { Accepted = false };
@@ -582,7 +592,7 @@ namespace TacOps.Player
             float armorDamageAbsorbed = 0f;
             float hpIncoming = info.Amount;
 
-            if (playerHealth != null)
+            if (!LanRoom.Playing && playerHealth != null)
             {
                 hpIncoming = playerHealth.ProcessIncomingDamage(
                     in info,
@@ -685,8 +695,15 @@ namespace TacOps.Player
                 _slideJumpMomentumActive = false;
                 StopSlideAudioEarly(0.10f);
                 TacOpsServices.Audio?.SetLowHealthFactor(0f);
+                if (LanRoom.Playing)
+                {
+                    TacOps.Combat.TacOpsGameLoop.Instance.NotifyPlayerDied(new PlayerDeathEvent {
+                        KillerName=info.AttackerCallsign, KillerSlotId=info.AttackerSlotId,
+                        KillerWorldPosition=info.SourcePosition, HasKillerPosition=true, LethalHitDirection=info.Direction,
+                        KilledByHeadshot=info.HitZone==HitZone.Head,KilledByExplosion=info.IsExplosive,KillerWeaponId=info.WeaponId });
+                }
                 TacOpsEvents.RaisePlayerDied();
-                TacOpsServices.GameLoop?.NotifyPlayerDied();
+                if (!LanRoom.Playing) TacOpsServices.GameLoop?.NotifyPlayerDied();
             }
 
             PublishHudState();

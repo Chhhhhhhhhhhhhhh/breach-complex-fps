@@ -1016,7 +1016,7 @@ namespace TacOps.Player
             }
 
             // Dramatic micro-slow-mo accent (0.42x for 0.24s unscaled -> smooth lerp back to 1.0 over 0.20s)
-            if (_currentGameState == GameState.Playing)
+            if (!LanRoom.Playing && _currentGameState == GameState.Playing)
             {
                 _deathSlowMoActive = true;
                 Time.timeScale = DeathSlowMoScale;
@@ -1599,7 +1599,7 @@ namespace TacOps.Player
                 _fovPunchCurrent = Mathf.Clamp(_fovPunchCurrent + fovPunchDegrees, -6f, 6f);
             }
 
-            if (durationSeconds <= 0.001f)
+            if (LanRoom.Playing || durationSeconds <= 0.001f)
             {
                 return;
             }

@@ -46,6 +46,12 @@ namespace TacOps.UI
             positionLabel.text=solo?L("练习","SOLO"):$"#{rank}<size=68%><color=#CBD4D9> / {participants}</color></size>";
             positionLabel.color=rank==1 && !solo ? Gold : Frost;
             counter.text=goal>0 && !solo ? $"{kills} <size=77%><color=#CBD4D9>/ {goal}</color></size>" : L("击杀  ","KILLS  ")+kills;
+            if(LanRoom.Teams)
+            {
+                positionLabel.text=L("我方  ","TEAM  ")+LanRoom.Current.PlayersScore;
+                positionLabel.color=Gold;
+                counter.text="AI  "+LanRoom.Current.BotsScore;
+            }
             timer.text=seconds>=0 ? FormatMatchClock(seconds) : L("不限时","OPEN");
             timer.color=seconds>=0 && seconds<=30 ? RGB(0xFF9568) : Frost;
             creditLabel.text="$"+credits;

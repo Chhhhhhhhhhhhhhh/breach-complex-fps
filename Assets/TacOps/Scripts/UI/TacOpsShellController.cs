@@ -2340,6 +2340,7 @@ namespace TacOps.UI
         private void Update()
         {
             Keyboard kb = Keyboard.current;
+            if (TickLan(kb)) return;
             if (kb != null)
             {
                 if (HasModal && kb.escapeKey.wasPressedThisFrame) _modalEscapeFrame = Time.frameCount;
@@ -3069,6 +3070,9 @@ namespace TacOps.UI
             }
 
             int hsPct = stats.Kills > 0 ? Mathf.RoundToInt((stats.Headshots * 100f) / stats.Kills) : 0;
+            if (_aarRedeployButton) _aarRedeployButton.gameObject.SetActive(!LanRoom.InRound);
+            if (LanRoom.Teams && _aarSubtitleText)
+                _aarSubtitleText.text = EncoreUI.L("我方   ","TEAM   ") + LanRoom.Current.PlayersScore + "     /     AI   " + LanRoom.Current.BotsScore;
             if (_aarKillsValueText != null) { _aarKillsValueText.text = stats.Kills.ToString(); _aarKillsValueText.color = TacOpsPalette.HudTextPrimary; }
             if (_aarHeadshotsValueText != null) { _aarHeadshotsValueText.text = $"{stats.Headshots} ({hsPct}%)"; _aarHeadshotsValueText.color = TacOpsPalette.HudTextPrimary; }
             if (_aarAccuracyValueText != null) { _aarAccuracyValueText.text = $"{stats.AccuracyPercent:0.0}%"; _aarAccuracyValueText.color = TacOpsPalette.HudTextPrimary; }

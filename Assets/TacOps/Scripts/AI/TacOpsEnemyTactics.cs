@@ -16,11 +16,19 @@ namespace TacOps.AI
             public int Side;
             public int Exit;
             public float At;
+            public OpponentPatterns Patterns;
+            public int Opponent;
+            public DuelImprint Imitation;
             public Vector3 Fallen, Threat;
 
-            public void Remember(Vector3 fallen, Vector3 source, float now, int slot)
+            public void Remember(Vector3 fallen, Vector3 source, float now, int slot, int player)
             {
-                if (now - At > 75f) Losses = 0;
+                if (now - At > 75f || player != Opponent)
+                {
+                    Losses = 0;
+                    Imitation = default;
+                }
+                Opponent = player;
                 Losses++;
                 Side = Losses == 1 ? ((slot & 1) == 0 ? 1 : -1) : -Side;
                 Fallen = fallen;
@@ -74,6 +82,8 @@ namespace TacOps.AI
             _memory = default;
             _revengeUntil = 0f;
             _tryDetour = false;
+            _copyIndex = 0;
+            _study = default;
             enemyAnimator?.ShowRivalWraps(false);
         }
 
@@ -81,6 +91,12 @@ namespace TacOps.AI
         {
             _maneuver = _evaluating = Maneuver.None;
             SetHarborDeployment();
+            _reads = _arenaParticipant ? _memory.Patterns : default;
+            ResetObservation();
+            ResetDuelMoves();
+            _copyAllowed = 0f;
+            _study = default;
+            DefeatedBy = -1;
             _contactUntil = _seenPlayerUntil = _coveringUntil = -1f;
             _nextOrder = Time.time + .06f + (BotSlotId % 6) * .025f;
             _nextPerch = _nextPush = _nextSearch = _changeover = _linkCheck = _nextRally = 0f;
@@ -318,7 +334,7 @@ namespace TacOps.AI
             float dist = Vector3.Distance(transform.position, chest);
             if (visible && dist < 5f) return false;
             if (_state == EnemyState.PeekFire)
-                return !_isBreachBurstActive && _burstShotIndex == 0 && TryBound();
+                return !InDuelMove && !_isBreachBurstActive && _burstShotIndex == 0 && TryBound();
 
             if (_displacedUntil > now)
             {
@@ -355,6 +371,15 @@ namespace TacOps.AI
                     return true;
                 }
             }
+            bool runIn = HasMomentum && TrickReady && now >= _nextOpenMove && !_isKillhouseClearDefender &&
+                now - _trackStart < .46f && dist < Mathf.Lerp(10f, 21f, DuelSkill);
+            if (visible && _targetingPlayer && now >= _nextBurstAllowedTime && _ammoInMag > 0 &&
+                (runIn || HoldingStill || Readiness > .12f) && dist < ActiveWeaponProfile.MaxAttackRange &&
+                (_coordinator == null || _coordinator.RequestFireToken(this, true)))
+            {
+                EnterState(EnemyState.PeekFire);
+                return true;
+            }
             if (!_arenaParticipant) return false;
             if (IsMarksman && now >= _nextPerch && (_firstLook || transform.position.y < 1.65f))
             {
@@ -362,7 +387,7 @@ namespace TacOps.AI
                 _nextPerch = now + 7f;
                 if (StartManeuver(Maneuver.Perch, visible ? eye : _lastKnownTargetPos)) return true;
             }
-            if ((Hunting || IsRival) && !visible && now < _contactUntil && now > _nextSearch &&
+            if ((Hunting || RivalTarget) && !visible && now < _contactUntil && now > _nextSearch &&
                 (_contact - transform.position).sqrMagnitude > 6f * 6f)
             {
                 _nextSearch = now + 2.1f;

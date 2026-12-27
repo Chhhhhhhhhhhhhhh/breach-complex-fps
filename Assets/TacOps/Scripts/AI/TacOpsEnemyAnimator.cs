@@ -13,7 +13,7 @@ namespace TacOps.AI
     /// Retains an upgraded full-body procedural fallback when no AnimatorController is bound.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class TacOpsEnemyAnimator : MonoBehaviour
+    public sealed partial class TacOpsEnemyAnimator : MonoBehaviour
     {
         private static Texture2D s_SharedGlintTexture;
         private static Texture2D s_SharedLaserBeamTexture;
@@ -570,10 +570,6 @@ namespace TacOps.AI
                 return;
             }
 
-            // The manual pose is applied after animation. Remove it if no new pose was sampled.
-            if (_shiftedHip && _hips && _hips.localPosition == _afterHipShift)
-                _hips.localPosition = _beforeHipShift;
-            _shiftedHip = false;
             _breakTime = Mathf.Max(0f, _breakTime - dt);
             _supportHandTime = Mathf.Max(0f, _supportHandTime - dt);
             EnsureAnimatorBindingsCurrent();
@@ -602,7 +598,7 @@ namespace TacOps.AI
                 }
             }
 
-            Vector3 rawFlatVel = _locomotionSuppressed
+            Vector3 rawFlatVel = _locomotionSuppressed || _travelDirection.sqrMagnitude > .1f
                 ? Vector3.zero
                 : ((dispVel.sqrMagnitude > agentVel.sqrMagnitude + 0.04f) ? dispVel : agentVel);
 
@@ -731,9 +727,17 @@ namespace TacOps.AI
                 return;
             }
 
+            // Keep the last rendered pose intact until all Update-time sight and hit tests finish.
+            // The manual pose is applied after animation. Remove it if no new pose was sampled.
+            if (_shiftedHip && _hips && _hips.localPosition == _afterHipShift)
+                _hips.localPosition = _beforeHipShift;
+            _shiftedHip = false;
+
             if (IsAnimatorDriven)
             {
                 ApplyLowerBodyStrafeOrientation();
+                ApplyDuelPose();
+                ApplyEvasionPose();
                 ApplyPostAnimatorUpperBodyTracking(dt, resetUnanimatedWeaponMount: true);
                 ApplyLeftHandTwoBoneIK();
             }
@@ -750,7 +754,7 @@ namespace TacOps.AI
                 float bend = Mathf.Sin(Mathf.PI * Mathf.Sqrt(1f - _kneeTime / .29f)) * (1f - .5f * _crouchWeight);
                 if (_hips)
                 {
-                    _beforeHipShift = _hips.localPosition;
+                    if (!_shiftedHip) _beforeHipShift = _hips.localPosition;
                     float shift = -.036f * _kneeSide * bend + .028f * _breakSide * brace;
                     _hips.position += transform.right * shift - transform.up * (.045f * bend + .062f * brace);
                     _afterHipShift = _hips.localPosition;
@@ -1400,6 +1404,8 @@ namespace TacOps.AI
             }
 
             // 5. Layer the same world-space additive aim tracking, turn-bank lean, and flinch spring on top!
+            ApplyDuelPose();
+            ApplyEvasionPose();
             ApplyPostAnimatorUpperBodyTracking(dt, resetUnanimatedWeaponMount: false);
         }
 
@@ -1565,12 +1571,8 @@ namespace TacOps.AI
             bool showLaser = enableTelegraphLaser
                 && _hasWeaponLaser
                 && !_isDead
-                && !_isReloading
-                && _reloadWeight < 0.05f
-                && !_isSprinting
                 && !_isGrenadeWindup
-                && _isAiming
-                && _aimWeight > 0.70f
+                && (RemotePlayer || (!_isReloading && _reloadWeight < 0.05f && !_isSprinting && _isAiming && _aimWeight > 0.70f))
                 && gamePlaying
                 && _telegraphLaser != null;
 
@@ -1580,7 +1582,7 @@ namespace TacOps.AI
                 return;
             }
 
-            float aimFade = Mathf.InverseLerp(0.70f, 0.95f, _aimWeight);
+            float aimFade = RemotePlayer ? 1f : Mathf.InverseLerp(0.70f, 0.95f, _aimWeight);
             if (aimFade <= 0.005f)
             {
                 HideWeaponLaserVisuals();
@@ -1889,6 +1891,8 @@ namespace TacOps.AI
             _thighR = FindDeepChild(transform, "Thigh_R");
             _shinR = FindDeepChild(transform, "Shin_R");
             _footR = FindDeepChild(transform, "Foot_R");
+            if (_footL) _bootBindL = Quaternion.Inverse(transform.rotation) * _footL.rotation;
+            if (_footR) _bootBindR = Quaternion.Inverse(transform.rotation) * _footR.rotation;
 
             if (_hips != null)
             {

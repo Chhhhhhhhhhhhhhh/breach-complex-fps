@@ -2618,7 +2618,9 @@ namespace TacOps.Weapons
                     ? ApplyBuckshotPelletDirection(eye.forward, _currentSpreadDegrees, p, pellets)
                     : ApplySpreadToDirection(eye.forward, _currentSpreadDegrees);
                 lastDir = shotDir;
-                ExecuteBallisticRay(eye.position, muzzlePos, shotDir, data, ref audibleSurfaces);
+                if (LanRoom.Playing && !LanRoom.Current.Host)
+                    LanRoom.Current.Shoot(eye.position, shotDir, data.WeaponId, p);
+                else ExecuteBallisticRay(eye.position, muzzlePos, shotDir, data, ref audibleSurfaces, null, p);
             }
 
             // Weapon bloom & separated Camera + Viewmodel recoil + per-shot Micro-FOV punch & micro-shake
@@ -2693,19 +2695,29 @@ namespace TacOps.Weapons
             }
         }
 
-        private void ExecuteBallisticRay(Vector3 rayOrigin, Vector3 tracerStart, Vector3 shotDir, WeaponDataSO data, ref int audibleSurfaces)
+        internal void ExecuteBallisticRay(Vector3 rayOrigin, Vector3 tracerStart, Vector3 shotDir, WeaponDataSO data, ref int audibleSurfaces,
+            TacOpsEnemyAI remote, int pellet)
         {
-            WeaponAttachmentModifiers mods = GetActiveAttachmentModifiers();
+            // The previous frame's LateUpdate may have moved the head between physics steps.
+            // Sync once per shot, including host-side resolution of remote fire.
+            if (pellet == 0)
+            {
+                Physics.SyncTransforms();
+                TacOpsEnemyAI.ObserveDischarge(remote ? remote.LanId : 0, rayOrigin);
+            }
+            WeaponAttachmentModifiers mods = remote ? WeaponAttachmentModifiers.Evaluate(default) : GetActiveAttachmentModifiers();
             float effectiveRange = Mathf.Max(10f, data.EffectiveRange * mods.DamageRangeMultiplier);
             float falloffRangeScale = Mathf.Max(0.5f, mods.DamageRangeMultiplier);
             Vector3 tracerEnd = rayOrigin + shotDir * Mathf.Min(effectiveRange, 115f);
+            int lanSurface = 0;
+            Vector3 lanNormal = Vector3.zero;
 
             int rawHitCount = Physics.RaycastNonAlloc(
                 rayOrigin,
                 shotDir,
                 _ballisticHitBuffer,
                 effectiveRange,
-                TacOpsLayers.PlayerBulletHitMask,
+                TacOpsLayers.PlayerBulletHitMask | (remote ? TacOpsLayers.PlayerMask : 0),
                 QueryTriggerInteraction.Ignore);
 
             if (rawHitCount > 0)
@@ -2736,10 +2748,10 @@ namespace TacOps.Weapons
                         continue;
                     }
 
-                    tracerEnd = hit.point;
-
                     TacOpsHitbox hitbox = hit.collider.GetComponent<TacOpsHitbox>();
                     TacOpsEnemyAI enemyAi = hitbox != null ? hitbox.Owner : hit.collider.GetComponentInParent<TacOpsEnemyAI>();
+                    if (remote && enemyAi == remote) continue;
+                    tracerEnd = hit.point;
 
                     // Prevent a single bullet ray from striking multiple hitboxes on the same enemy
                     if (enemyAi != null && !_rayStruckEnemiesScratch.Add(enemyAi.EntityKey))
@@ -2768,6 +2780,12 @@ namespace TacOps.Weapons
                         // weapon-specific headshot multipliers (HC-50 2.2x, SR-7 2.5x) and armor penetration!
                         float falloffBaseDamage = data.EvaluateDamage(hit.distance / falloffRangeScale, HitZone.Torso) * remainingDamageScale;
                         HitZone struckZone = hitbox != null ? hitbox.HitZone : HitZone.Torso;
+                        bool struckHost = remote && damageable is TacOpsPlayerMotor;
+                        if (struckHost && hit.point.y > hit.collider.bounds.max.y-.32f)
+                        {
+                            struckZone=HitZone.Head;
+                            falloffBaseDamage*=data.HeadshotMultiplier;
+                        }
 
                         if (enemyAi != null)
                         {
@@ -2780,7 +2798,7 @@ namespace TacOps.Weapons
                                 falloffBaseDamage *= 1f + (data.ArmorPenetration - 0.5f) * 0.48f;
                             }
                         }
-                        else
+                        else if (!struckHost)
                         {
                             falloffBaseDamage *= Mathf.Max(0.25f, data.DestructibleDamageMultiplier);
                         }
@@ -2799,8 +2817,9 @@ namespace TacOps.Weapons
                             HitZone = struckZone,
                             WeaponId = data.WeaponId,
                             SourcePosition = rayOrigin,
-                            Attacker = gameObject,
-                            IsPlayerSource = true,
+                            Attacker = remote ? remote.gameObject : gameObject,
+                            AttackerSlotId = remote ? remote.BotSlotId : 0,
+                            IsPlayerSource = !remote,
                             IsExplosive = false,
                             IsMelee = false
                         };
@@ -2814,9 +2833,9 @@ namespace TacOps.Weapons
                         if (result.Accepted)
                         {
                             surface = result.SurfaceType;
-                            bool isEnemyHit = enemyAi != null;
+                            bool isEnemyHit = enemyAi != null || struckHost;
                             bool isHeadshot = result.IsHeadshot || result.HitZone == HitZone.Head || result.HitZone == HitZone.ArmorVisor;
-                            bool hasFreshEnemyArmor = isEnemyHit && enemyAi.LastHitFrame == Time.frameCount;
+                            bool hasFreshEnemyArmor = enemyAi != null && enemyAi.LastHitFrame == Time.frameCount;
                             bool isArmorBreak = hasFreshEnemyArmor && enemyAi.LastHitBrokeArmor;
                             bool isHelmetBreak = hasFreshEnemyArmor && enemyAi.LastHitBrokeHelmet;
                             bool isArmorHit = hasFreshEnemyArmor
@@ -2826,25 +2845,32 @@ namespace TacOps.Weapons
                                     || (enemyAi != null && enemyAi.HasHeavyArmor && result.HitZone == HitZone.Torso)
                                     || (!isEnemyHit && (surface == SurfaceType.Metal || surface == SurfaceType.Explosive)));
 
-                            spawnedDedicatedEnemyHitVfx = TriggerHitConfirmationFeedback(
-                                in result,
-                                hit.point,
-                                hit.normal,
-                                isEnemyHit,
-                                isHeadshot,
-                                isArmorHit,
-                                isArmorBreak,
-                                isHelmetBreak,
-                                isEnemyHit ? enemyAi.Callsign : result.TargetName);
+                            if (remote)
+                            {
+                                if (isEnemyHit) LanRoom.Current.Confirm(remote.LanId, result, hit.normal, isArmorHit, isArmorBreak, isHelmetBreak);
+                            }
+                            else
+                            {
+                                spawnedDedicatedEnemyHitVfx = TriggerHitConfirmationFeedback(
+                                    in result,
+                                    hit.point,
+                                    hit.normal,
+                                    isEnemyHit,
+                                    isHeadshot,
+                                    isArmorHit,
+                                    isArmorBreak,
+                                    isHelmetBreak,
+                                    isEnemyHit ? enemyAi.Callsign : result.TargetName);
+                            }
 
                             // M870 close-range heavy buckshot flinch/knockback push on surviving enemies (once per shot)
-                            if ((data.WeaponId == WeaponId.M870 || data.WeaponId == WeaponId.Chigurh) && isEnemyHit && enemyAi.IsAlive && hit.distance <= 8.5f && _lastShotgunStaggerFrame != Time.frameCount)
+                            if ((data.WeaponId == WeaponId.M870 || data.WeaponId == WeaponId.Chigurh) && enemyAi && enemyAi.LanId < 0 && !remote && enemyAi.IsAlive && hit.distance <= 8.5f && _lastShotgunStaggerFrame != Time.frameCount)
                             {
                                 _lastShotgunStaggerFrame = Time.frameCount;
                                 enemyAi.ApplyKineticKnockback(shotDir, 0f, 8.2f, 2.0f, 0.55f, gameObject, true, data.WeaponId, isMelee: false);
                             }
 
-                            if (isEnemyHit)
+                            if (isEnemyHit && !remote)
                             {
                                 TacOpsEvents.RaiseHitConfirmed(result);
                             }
@@ -2878,6 +2904,12 @@ namespace TacOps.Weapons
                     }
 
                     // Soft-wall / wood door / tempered glass bullet penetration!
+                    if (LanRoom.Playing && pellet==0)
+                    {
+                        lanSurface = enemyAi || damageable is TacOpsPlayerMotor || shatteredDestructibleCell ? 0 : 1+(int)surface;
+                        lanNormal = hit.normal;
+                    }
+
                     if (enemyAi == null
                         && penetrable != null
                         && penetrationsUsed < maxPenetrations
@@ -2905,6 +2937,11 @@ namespace TacOps.Weapons
                 }
             }
 
+            if (LanRoom.Playing)
+            {
+                if (pellet==0) LanRoom.Current.GunShot(remote ? remote.LanId : 0, data.WeaponId, tracerStart, tracerEnd, lanSurface, lanNormal);
+                if (remote) return;
+            }
             if (TacOpsServices.Vfx is TacOpsVfxManager tracerVfxMgr)
             {
                 // The model has a different field of view. Transfer just the visible
@@ -2927,6 +2964,12 @@ namespace TacOps.Weapons
             {
                 TacOpsServices.Vfx?.SpawnTracer(tracerStart, tracerEnd, true);
             }
+        }
+
+        internal void LanConfirm(HitResult result, Vector3 normal, bool armor, bool broke, bool helmet)
+        {
+            TriggerHitConfirmationFeedback(in result,result.HitPoint,normal,true,result.IsHeadshot,armor,broke,helmet,result.TargetName);
+            TacOpsEvents.RaiseHitConfirmed(result);
         }
 
         private bool TriggerHitConfirmationFeedback(
@@ -3721,7 +3764,13 @@ namespace TacOps.Weapons
 
         private void EvaluateMeleeImpact()
         {
+            Physics.SyncTransforms();
             Transform eye = aimOrigin != null ? aimOrigin : transform;
+            if (LanRoom.Playing)
+            {
+                LanRoom.Current.Shoot(eye.position, eye.forward, WeaponId.Melee, 0);
+                return;
+            }
             RaycastHit hit = default;
             bool hasHit = false;
 

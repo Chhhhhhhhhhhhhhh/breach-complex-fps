@@ -127,6 +127,7 @@ namespace TacOps.Destruction
                 return;
             }
 
+            if (LanRoom.Playing) LanRoom.Current.Prop(this, impulseDir, baseImpulse);
             _isShattered = true;
             _currentHealth = 0f;
 
@@ -172,6 +173,7 @@ namespace TacOps.Destruction
 
         private void OnCollisionEnter(Collision collision)
         {
+            if (LanRoom.InRound && !LanRoom.Current.Host) return;
             if (_isShattered || collision == null) return;
             if (collision.relativeVelocity.magnitude >= minPropImpactSpeedToShatter)
             {

@@ -197,6 +197,7 @@ namespace TacOps.Destruction
                 return;
             }
 
+            if (LanRoom.Playing && LanRoom.Current.Host) LanRoom.Current.Wall(WorldCenter, impulseDir, impulseMagnitude);
             _isBroken = true;
             _currentHealth = 0f;
 

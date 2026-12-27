@@ -86,7 +86,7 @@ namespace TacOps.Player
 
         public InputActionAsset InputActionsAsset => inputActions;
         public GameState CurrentGameState => _currentGameState;
-        public bool IsGameplayInputAllowed => _currentGameState == GameState.Playing;
+        public bool IsGameplayInputAllowed => !LanRoom.Menu && _currentGameState == GameState.Playing;
         public bool UsingGamepadLook => _usingGamepadLook;
         public bool IsToggleAdsEnabled => _toggleAds;
         public bool IsToggleCrouchEnabled => _toggleCrouch;

@@ -36,8 +36,19 @@ foreach ($file in $files) {
 if(!$VerifyOnly){
     $bundle=[IO.Compression.ZipFile]::Open($archive,[IO.Compression.ZipArchiveMode]::Create,[Text.Encoding]::UTF8)
     try {
+        # Keep workstation file dates and filesystem attributes out of public downloads.
+        $releaseStamp=[DateTimeOffset]::new(2000,1,1,0,0,0,[TimeSpan]::Zero)
         foreach ($relative in ($index.Keys | Sort-Object)){
-            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($bundle,$index[$relative].FullName,($label+'/'+$relative),[IO.Compression.CompressionLevel]::Optimal)
+            # Set metadata before opening the entry. Create mode locks it on first write.
+            $item=$bundle.CreateEntry(($label+'/'+$relative),[IO.Compression.CompressionLevel]::Optimal)
+            $item.LastWriteTime=$releaseStamp
+            $item.ExternalAttributes=0
+            $sourceStream=$index[$relative].OpenRead()
+            try {
+                $targetStream=$item.Open()
+                try { $sourceStream.CopyTo($targetStream) }
+                finally { $targetStream.Dispose() }
+            } finally { $sourceStream.Dispose() }
         }
     } finally { $bundle.Dispose() }
 }

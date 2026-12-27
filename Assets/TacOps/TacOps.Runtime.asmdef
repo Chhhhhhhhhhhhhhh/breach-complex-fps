@@ -3,6 +3,9 @@
     "rootNamespace": "TacOps",
     "references": [
         "Unity.InputSystem",
+        "Unity.Netcode.Runtime",
+        "Unity.Collections",
+        "Unity.Networking.Transport",
         "Unity.TextMeshPro",
         "Unity.AI.Navigation",
         "Unity.Cinemachine",

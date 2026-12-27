@@ -674,12 +674,10 @@ namespace TacOps.Weapons
                 return true;
             }
 
-            // Suppress tactical rail laser cleanly during reload, inspect, sprint/vault, melee, grenade,
-            // weapon swap, or SR-7 scope overlay so the beam never sweeps skyward or pierces the wrist mid-reload.
+            // A mounted emitter moves with the barrel during sprint and reload.
             if (weaponController != null)
             {
-                if (weaponController.IsReloading
-                    || weaponController.IsSwapping
+                if (weaponController.IsSwapping
                     || weaponController.IsMeleeActive
                     || weaponController.IsGrenadeActive
                     || weaponController.IsScopeOverlayActive)
@@ -690,15 +688,12 @@ namespace TacOps.Weapons
 
             if (weaponRig != null && (!weaponRig.IsViewmodelVisible
                 || weaponRig.IsScopeOverlayHidden
-                || weaponRig.IsReloading
                 || weaponRig.IsInspecting))
             {
                 return true;
             }
 
-            if (playerMotor != null && (playerMotor.IsSprinting
-                || playerMotor.IsTacticalSprinting
-                || playerMotor.IsVaulting))
+            if (playerMotor != null && playerMotor.IsVaulting)
             {
                 return true;
             }

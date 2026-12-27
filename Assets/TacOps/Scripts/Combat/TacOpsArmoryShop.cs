@@ -179,6 +179,7 @@ namespace TacOps.Combat
 
         public void OpenShop()
         {
+            if (LanRoom.Playing) return;
             if (TacOpsMatchSettings.IsCircuit) return;
             if (_isShopOpen || Time.frameCount <= _closedFrame + 1)
             {

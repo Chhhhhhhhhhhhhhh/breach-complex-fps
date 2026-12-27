@@ -272,7 +272,7 @@ namespace TacOps.Player
 
             // 3. Query contextual Grabbable or Kickable target under crosshair.
             // While actively ADSing or leaning/jiggle-peeking, never let a nearby prop hijack [E] LeanRight!
-            bool allowPropGrab = (playerMotor == null || (!playerMotor.IsAiming && Mathf.Abs(playerMotor.LeanNormalized) <= 0.12f))
+            bool allowPropGrab = !LanRoom.Playing && (playerMotor == null || (!playerMotor.IsAiming && Mathf.Abs(playerMotor.LeanNormalized) <= 0.12f))
                 && !playerInput.LeanLeftHeld;
 
             ITacOpsGrabbable hoveredGrabbable = null;
@@ -560,6 +560,11 @@ namespace TacOps.Player
             cameraRig?.AddTrauma(0.24f);
             TacOpsBreachAudio.Play(TacOpsBreachAudio.PlayerKick, eye.position + flatForward * 0.6f, 0.95f);
 
+            if (LanRoom.Playing)
+            {
+                LanRoom.Current.Shoot(eye.position, kickDir, WeaponId.Melee, 0, true);
+                return;
+            }
             _kickedTargetsScratch.Clear();
             bool connected = false;
 
@@ -682,7 +687,8 @@ namespace TacOps.Player
                 TacOpsBreakableGlass glass = col.GetComponent<TacOpsBreakableGlass>() ?? col.GetComponentInParent<TacOpsBreakableGlass>();
                 if (glass != null && glass.IsAlive)
                 {
-                    glass.Shatter(transform.forward, probeCenter, 10.5f);
+                    if (LanRoom.Playing && !LanRoom.Current.Host) LanRoom.Current.SlideGlass(glass, transform.forward);
+                    else glass.Shatter(transform.forward, probeCenter, 10.5f);
                 }
             }
         }

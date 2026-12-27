@@ -42,34 +42,22 @@ namespace TacOps.AI
         {
             public readonly float ReactionSeconds;
             public readonly float AimSpreadDegrees;
-            public readonly int BurstMinShots;
-            public readonly int BurstMaxShots;
             public readonly float BurstCooldownMult;
             public readonly float FlankWeightMult;
             public readonly float HeadshotChanceVsPlayer;
-            public readonly bool AllowCombatStrafe;
-            public readonly float StrafeSpeedMult;
 
             public DifficultyTuning(
                 float reactionSeconds,
                 float aimSpreadDegrees,
-                int burstMinShots,
-                int burstMaxShots,
                 float burstCooldownMult,
                 float flankWeightMult,
-                float headshotChanceVsPlayer,
-                bool allowCombatStrafe,
-                float strafeSpeedMult)
+                float headshotChanceVsPlayer)
             {
                 ReactionSeconds = reactionSeconds;
                 AimSpreadDegrees = aimSpreadDegrees;
-                BurstMinShots = burstMinShots;
-                BurstMaxShots = burstMaxShots;
                 BurstCooldownMult = burstCooldownMult;
                 FlankWeightMult = flankWeightMult;
                 HeadshotChanceVsPlayer = headshotChanceVsPlayer;
-                AllowCombatStrafe = allowCombatStrafe;
-                StrafeSpeedMult = strafeSpeedMult;
             }
         }
 
@@ -102,8 +90,6 @@ namespace TacOps.AI
         private TacOpsEnemyAI _targetBot;
         private float _nextTargetScanTime;
         private GameObject _lastAttackerObject;
-        private float _strafeSign = 1f;
-        private float _nextStrafeFlipTime;
         private int _botSerialNumber = 1;
         private int _botSlotId = -1;
         private WeaponId _assignedWeaponId = WeaponId.None;
@@ -268,7 +254,7 @@ namespace TacOps.AI
         public float GrenadeEvadeRadius => archetype != null ? archetype.GrenadeEvadeRadius : 7.5f;
         public bool IsInvulnerable => _invulnRemaining > 0.001f;
         public float InvulnRemaining => _invulnRemaining;
-        public string Callsign => _arenaParticipant
+        public string Callsign => LanRoom.InRound ? LanRoom.Current.Label(LanId>=0 ? LanId : LanRoom.Humans+BotSlotId-1) : _arenaParticipant
             ? ArenaName(Role, BotSlotId, IsRival, EquippedWeaponId)
             : FormatBotCallsign(Role, _botSerialNumber);
 
@@ -282,7 +268,7 @@ namespace TacOps.AI
         public Vector3 WorldPosition => transform.position;
         public Vector3 WorldForward => transform.forward;
         public bool IsActiveOnRadar => IsAlive && gameObject.activeInHierarchy;
-        public bool IsHostile => true;
+        public bool IsHostile => !(LanRoom.Teams && LanId>=0 && LanId<LanRoom.Humans);
         public bool IsFiringRecently => Time.time - _lastShotTime <= 2.2f;
         public bool IsObjective => false;
 
@@ -362,6 +348,8 @@ namespace TacOps.AI
 
         private void OnDisable()
         {
+            EndDuelMove();
+            ResetExchange(true);
             TacOpsEvents.OnAudibleThreatEmitted -= HandleAudibleThreatEmitted;
             TacOpsEvents.OnWeaponFired -= HandleWeaponFiredNearMiss;
             TacOpsServices.UnregisterRadarTrackable(this);
@@ -468,8 +456,7 @@ namespace TacOps.AI
             _hasWeaponProfile = true;
             _hasWeaponLaser = TacOpsWeaponPresets.GetDefaultHasLaserAttachment(EquippedWeaponId);
 
-            _strafeSign = UnityEngine.Random.value > 0.5f ? 1f : -1f;
-            _nextStrafeFlipTime = Time.time + UnityEngine.Random.Range(0.75f, 1.45f);
+            _nextBurstShotTime = 0f;
             ClearSightHistory();
             _targetingPlayer = true;
             _targetBot = null;
@@ -567,6 +554,12 @@ namespace TacOps.AI
             TacOpsServices.RegisterRadarTrackable(this);
 
             _initialized = true;
+            if (LanId >= 0)
+            {
+                if (_agent) _agent.enabled = false;
+                _state = EnemyState.InCover;
+                return;
+            }
 
             // Choose opening tactical maneuver based on role.
             if (Role == EnemyRole.Rusher && _coordinator != null && _coordinator.RequestFlankSlot(this))
@@ -664,6 +657,7 @@ namespace TacOps.AI
 
             if (isNearMiss)
             {
+                _underFireUntil = now + .74f;
                 Vector3 toThreat = origin - transform.position;
                 toThreat.y = 0f;
                 if (toThreat.sqrMagnitude > 0.04f)
@@ -676,12 +670,12 @@ namespace TacOps.AI
 
         private void HandleAudibleThreatEmitted(Vector3 worldOrigin, float audibleRadius, bool isPlayerSource)
         {
-            NotifyAudibleThreat(worldOrigin, audibleRadius, isPlayerSource, isNearMiss: false);
+            if (LanId < 0) NotifyAudibleThreat(worldOrigin, audibleRadius, isPlayerSource, isNearMiss: false);
         }
 
         private void HandleWeaponFiredNearMiss(WeaponId weapon, Vector3 muzzlePos, Vector3 direction)
         {
-            if (!IsAlive || !gameObject.activeInHierarchy || weapon == WeaponId.Melee || weapon == WeaponId.FragM67)
+            if (LanId >= 0 || !IsAlive || !gameObject.activeInHierarchy || weapon == WeaponId.Melee || weapon == WeaponId.FragM67)
             {
                 return;
             }
@@ -755,6 +749,9 @@ namespace TacOps.AI
         /// </summary>
         public HitResult ReceiveHitboxDamage(in DamageInfo info, Transform struckBone)
         {
+            if (LanId >= 0) return LanRoom.Playing ? LanRoom.Current.Hurt(LanId, info) : default;
+            if (LanRoom.Teams && info.Attacker && info.Attacker.TryGetComponent<TacOpsEnemyAI>(out var ally) && ally.LanId < 0)
+                return default;
             if (!IsAlive)
             {
                 return new HitResult
@@ -1204,6 +1201,7 @@ namespace TacOps.AI
 
         private void Update()
         {
+            if (LanId >= 0) return;
             if (!IsAlive)
             {
                 return;
@@ -1260,7 +1258,16 @@ namespace TacOps.AI
                 _nextTargetScanTime = Time.time;
             }
 
-            if (Time.time >= _nextTargetScanTime || !HasValidActiveTarget())
+            // Keep momentum through a target change. Finish the physical move without shooting
+            // a defeated opponent, then scan again once boots are on the ground.
+            if (CarryingMove && !HasValidActiveTarget())
+            {
+                _study.Visible = false;
+                TickDuelMove();
+                _nextTargetScanTime = Time.time;
+                return;
+            }
+            if (!CarryingMove && (Time.time >= _nextTargetScanTime || !HasValidActiveTarget()))
             {
                 SelectBestFfaTarget();
                 _nextTargetScanTime = Time.time + UnityEngine.Random.Range(0.24f, 0.38f);
@@ -1269,6 +1276,10 @@ namespace TacOps.AI
             if (!HasValidActiveTarget())
             {
                 if (_harbor) { LeaveCorner(); _wasExposed = _seesPlayer = false; }
+                _study.Visible = false;
+                EndDuelMove();
+                ResetExchange(true);
+                ResetObservation();
                 ClearSightHistory();
                 enemyAnimator?.ClearAimTarget();
                 return;
@@ -1307,8 +1318,10 @@ namespace TacOps.AI
 
             UpdateTargetCampTracking(targetChestPos, hasLos);
             UpdateTracking(hasLos && !targetInvuln, targetChestPos, Time.time, Time.deltaTime);
+            StudyDuel(hasLos && !targetInvuln);
             if (_targetingPlayer && hasLos && !targetInvuln) RememberContact(targetChestPos, true);
             UpdatePeekLeanDamping(Time.deltaTime);
+            UpdateEvasion(hasLos && !targetInvuln, targetEyePos);
 
             if (_pendingGrenadeThrow)
             {
@@ -1352,6 +1365,7 @@ namespace TacOps.AI
 
         private void UpdateBotFootsteps(float dt)
         {
+            if (_duelMove == DuelMove.Jump || _duelMove == DuelMove.Slide) return;
             if (_agent == null || !_agent.enabled || !_agent.isOnNavMesh || _knockbackRemaining > 0.05f)
             {
                 return;
@@ -1397,6 +1411,8 @@ namespace TacOps.AI
 
         private void EnterState(EnemyState nextState)
         {
+            EndDuelMove();
+            ResetExchange(false);
             // Exit cleanup for previous state
             if (_state == EnemyState.PeekFire)
             {
@@ -1632,7 +1648,7 @@ namespace TacOps.AI
                 StartReload();
             }
 
-            _nextDecisionTime = Time.time + UnityEngine.Random.Range(0.45f, 1.05f);
+            _nextDecisionTime = Time.time + UnityEngine.Random.Range(.36f, .82f) * Mathf.Lerp(1.2f, .54f, DuelSkill);
         }
 
         private void TickInCover(Vector3 playerEyePos, Vector3 playerChestPos, bool hasLos)
@@ -1663,7 +1679,7 @@ namespace TacOps.AI
             {
                 return;
             }
-            _nextDecisionTime = Time.time + UnityEngine.Random.Range(0.32f, 0.65f);
+            _nextDecisionTime = Time.time + UnityEngine.Random.Range(.26f, .52f) * Mathf.Lerp(1.15f, .57f, DuelSkill);
 
             // Wait out reload safely behind cover.
             if (_isReloading)
@@ -1733,9 +1749,9 @@ namespace TacOps.AI
             // Ready to pop out and engage!
             if (Time.time >= _nextBurstAllowedTime)
             {
-                bool canPeek = _currentCover == null
-                    ? hasLos
-                    : _currentCover.TryGetBestPeekPosition(playerEyePos, out _peekPosition, out _);
+                bool canPeek = hasLos || (_currentCover &&
+                    (_currentCover.TryGetBestPeekPosition(PeekThreat(playerEyePos), out _peekPosition, out _) ||
+                    (NearCover && Time.time - _stateEnterTime < 2f && RecentContact)));
 
                 if (canPeek)
                 {
@@ -1760,6 +1776,7 @@ namespace TacOps.AI
             _lostLosInPeekTime = -1f;
             _activePeekLeanTarget = 0f;
             _burstShotIndex = 0;
+            _followups = 0;
 
             BotWeaponCombatProfile profile = ActiveWeaponProfile;
             if (_isBreachBurstActive)
@@ -1789,10 +1806,19 @@ namespace TacOps.AI
                         ? Mathf.Clamp(profile.BurstMaxShots, 1, 2)
                         : Mathf.Max(minShots, Mathf.RoundToInt(profile.BurstMaxShots * diffBurstMult)));
 
+                if (HoldingStill && profile.BurstMaxShots > 1)
+                    minShots = Mathf.Max(minShots, Mathf.Min(maxShots, 2 + (int)TacOpsMatchSettings.Difficulty));
                 _shotsRemainingInBurst = Mathf.Max(1, Mathf.Min(_ammoInMag, UnityEngine.Random.Range(minShots, maxShots + 1)));
+                MatchBurst(profile, false);
 
-                Vector3 targetEye = GetActiveTargetEyePosition();
-                if (_currentCover != null && _currentCover.TryGetBestPeekPosition(targetEye, out Vector3 peekPos, out CoverPeekSide side))
+                Vector3 targetEye = PeekThreat(GetActiveTargetEyePosition());
+                bool covered = NearCover;
+                if (TryDuelMove(targetEye, covered))
+                {
+                    // Movement and aiming overlap. TickPeekFire owns the shot window.
+                    _peekPosition = _moveStart + _travel;
+                }
+                else if (covered && !HoldingStill && _currentCover.TryGetBestPeekPosition(targetEye, out Vector3 peekPos, out CoverPeekSide side))
                 {
                     _peekPosition = peekPos;
                     _activePeekLeanTarget = side == CoverPeekSide.Left ? -1f : (side == CoverPeekSide.Right ? 1f : 0f);
@@ -1823,10 +1849,17 @@ namespace TacOps.AI
         {
             DifficultyTuning diff = GetDifficultyTuning();
             BotWeaponCombatProfile profile = ActiveWeaponProfile;
+            if (TickDuelMove()) return;
+            float range = Vector3.Distance(transform.position, playerEyePos);
+            if (!TickImitation(playerEyePos, range, hasLos))
+            {
+                if (UsesCloseFootwork(range)) TickExchange(playerEyePos, range, hasLos);
+                else ConsiderCounterMove(playerEyePos, hasLos);
+            }
             Vector3 targetWorldPos = ResolveAimTarget(playerChestPos, hasLos);
             Vector3 lookTarget = _targetingPlayer || _isBreachBurstActive || !hasLos ? targetWorldPos : playerEyePos;
 
-            RotateToward(lookTarget, diff.AllowCombatStrafe ? 11.0f : 8.5f);
+            RotateToward(lookTarget, Mathf.Lerp(8.5f, 13.5f, DuelSkill));
 
             if (enemyAnimator != null)
             {
@@ -1836,7 +1869,7 @@ namespace TacOps.AI
             }
 
             // Wait briefly if sidestepping out of standing cover to reach the peek corner.
-            bool stillSteppingOut = !_isBreachBurstActive && _agent != null && _agent.enabled && _agent.isOnNavMesh &&
+            bool stillSteppingOut = !InDuelMove && !_isBreachBurstActive && _agent != null && _agent.enabled && _agent.isOnNavMesh &&
                                     !_agent.isStopped && !HasArrivedAtDestination(0.32f) &&
                                     Time.time - _stateEnterTime < 0.85f;
             if (stillSteppingOut)
@@ -1844,6 +1877,7 @@ namespace TacOps.AI
                 return;
             }
 
+            if (InDuelMove && !hasLos) return;
             StopAgentMovement();
 
             if (!_isBreachBurstActive)
@@ -1852,6 +1886,8 @@ namespace TacOps.AI
                     || PressesTarget || Paired;
                 if (!hasLos)
                 {
+                    // Hold the remembered opening without spending ammo into a wall.
+                    if (ExpectingReturn(Time.time)) return;
                     if (_lostLosInPeekTime < 0f)
                     {
                         _lostLosInPeekTime = Time.time;
@@ -1881,31 +1917,15 @@ namespace TacOps.AI
                 targetWorldPos = ResolveAimTarget(playerChestPos, true);
             }
 
-            // Role-distinct movement during open duels:
-            // - Sniper / Commander kites backward if rushed within 9.5m
-            // - Elite / Master / Rusher performs lateral combat strafing
-            float distNow = Vector3.Distance(transform.position, playerEyePos);
-            if (!_isBreachBurstActive && hasLos && _agent != null && _agent.enabled && _agent.isOnNavMesh)
-            {
-                if ((profile.WeaponId == WeaponId.SR7 || Role == EnemyRole.Commander) && distNow < 9.5f)
-                {
-                    Vector3 away = transform.position - playerEyePos;
-                    away.y = 0f;
-                    if (away.sqrMagnitude > 0.01f)
-                    {
-                        _agent.Move(away.normalized * (archetype.WalkSpeed * 0.65f * Time.deltaTime));
-                    }
-                }
-                else if (Mathf.Abs(_activePeekLeanTarget) < 0.1f && (diff.AllowCombatStrafe || Role == EnemyRole.Rusher))
-                {
-                    ApplyTacticalCombatStrafe(playerEyePos, Role == EnemyRole.Rusher ? Mathf.Max(0.85f, diff.StrafeSpeedMult) : diff.StrafeSpeedMult);
-                }
-            }
+            // Movement is a committed choice, never a periodic side flip tied to a shot.
+            float distNow = range;
 
             // Phase 1: Difficulty + weapon-scaled reaction & telegraph window (SR7 sniper holds a clearer glint!)
             if (!_telegraphCompleted)
             {
                 float telegraphDuration = Mathf.Max(0.10f, diff.ReactionSeconds * profile.TelegraphMultiplier * (_isBreachBurstActive ? 0.65f : 1.0f));
+                if (_targetingPlayer && hasLos && !_isBreachBurstActive)
+                    telegraphDuration *= 1f - .31f * Readiness - (HoldingStill ? .13f * DuelSkill : 0f);
                 if (_harbor && _targetingPlayer && !_isBreachBurstActive && _stateEnterTime <= _readUntil)
                     telegraphDuration = Mathf.Max(.1f, telegraphDuration + _readDelay);
                 if (IsMarksman)
@@ -1922,7 +1942,7 @@ namespace TacOps.AI
                 if (_telegraphElapsed >= telegraphDuration)
                 {
                     _telegraphCompleted = true;
-                    _nextBurstShotTime = Time.time;
+                    _nextBurstShotTime = Mathf.Max(_nextBurstShotTime, Time.time);
                     if (enemyAnimator != null)
                     {
                         enemyAnimator.SetTelegraph(0f, targetWorldPos, archetype.VisorAccentColor);
@@ -1934,11 +1954,16 @@ namespace TacOps.AI
             // Phase 2: Fire weapon-differentiated tactical burst (or deliberate soft-wall breach burst).
             if (_shotsRemainingInBurst > 0 && _ammoInMag > 0)
             {
-                if (_targetingPlayer && !_isBreachBurstActive && hasLos && !_canFollowThrough)
-                    return; // Reacquire before firing. Do not spend a round while turning.
+                if (MustSettle || (_targetingPlayer && !_isBreachBurstActive && hasLos && !_canFollowThrough))
+                    return;
                 if (Time.time >= _nextBurstShotTime)
                 {
-                    FireSingleShot(targetWorldPos, _isBreachBurstActive);
+                    if (_targetingPlayer && _coordinator != null && !_coordinator.RequestFireToken(this, true))
+                    {
+                        if (!CarryingMove) FinishPeekAndReturnToCover();
+                        return;
+                    }
+                    if (!FireSingleShot(targetWorldPos, _isBreachBurstActive)) return;
                     _shotsRemainingInBurst--;
                     _ammoInMag--;
                     _nextBurstShotTime = Time.time + Mathf.Max(0.055f, profile.FireIntervalSeconds);
@@ -1946,7 +1971,8 @@ namespace TacOps.AI
                 return;
             }
 
-            // Burst finished -> reload if empty, schedule weapon-specific burst cooldown, and pull back into cover or flank.
+            if (hasLos && (!InDuelMove || Chaining) && TryFollowUp(profile, distNow)) return;
+            if (InDuelMove || (Copying && hasLos && _ammoInMag > 0)) return;
             if (_ammoInMag <= 0)
             {
                 StartReload();
@@ -1971,9 +1997,21 @@ namespace TacOps.AI
             float cdMin = profile.BurstCooldownMin * diff.BurstCooldownMult;
             float cdMax = profile.BurstCooldownMax * diff.BurstCooldownMult;
             _nextBurstAllowedTime = Time.time + UnityEngine.Random.Range(cdMin, cdMax);
+            if (HoldingStill && !UnderPressure && !_isReloading && _burstShotIndex > 0 && !IsMarksman)
+            {
+                _nextBurstAllowedTime = Time.time + Mathf.Lerp(.73f, .32f, DuelSkill);
+                if (_currentCover && !NearCover)
+                {
+                    _coordinator?.ReleaseCoverPoint(this);
+                    _currentCover = null;
+                }
+                EnterState(EnemyState.InCover);
+                _nextDecisionTime = _nextBurstAllowedTime;
+                return;
+            }
             if (AfterBurst()) return;
 
-            if ((Role == EnemyRole.Rusher || diff.AllowCombatStrafe) && _coordinator != null && _coordinator.IsFlanker(this))
+            if ((Role == EnemyRole.Rusher || DuelSkill >= .6f) && _coordinator != null && _coordinator.IsFlanker(this))
             {
                 EnterState(EnemyState.Flank);
                 return;
@@ -2197,7 +2235,7 @@ namespace TacOps.AI
             }
         }
 
-        private void FireSingleShot(Vector3 targetChestPos, bool isBreachBurst = false)
+        private bool FireSingleShot(Vector3 targetChestPos, bool isBreachBurst = false)
         {
             DifficultyTuning diff = GetDifficultyTuning();
             BotWeaponCombatProfile profile = ActiveWeaponProfile;
@@ -2232,10 +2270,11 @@ namespace TacOps.AI
                     bool isCloseSolidWall = muzzleBlock.distance < 1.25f && muzzleBlock.collider.gameObject.layer != TacOpsLayers.Destructible;
                     if (isHazardAhead || isCloseSolidWall)
                     {
-                        _shotsRemainingInBurst = 0;
+                        if (CarryingMove) return false;
+                    _shotsRemainingInBurst = 0;
                         _nextBurstAllowedTime = Time.time + 0.45f;
                         EnterState(EnemyState.AdvanceCover);
-                        return;
+                        return false;
                     }
                 }
             }
@@ -2243,6 +2282,12 @@ namespace TacOps.AI
             // Difficulty + weapon-profile aim spread with distance normalization (fair CQB, credible mid-range)
             if (!isBreachBurst) AnnounceBurst();
             float spreadDeg = diff.AimSpreadDegrees * profile.SpreadMultiplier;
+            if (!isBreachBurst)
+            {
+                if (HoldingStill) spreadDeg *= Mathf.Lerp(.94f, .70f, DuelSkill);
+                spreadDeg *= 1f - .14f * Readiness;
+                if (InDuelMove) spreadDeg *= _duelMove == DuelMove.Jump ? 1.65f : _duelMove == DuelMove.Cut ? 1.16f : 1.28f;
+            }
             if (isBreachBurst)
             {
                 spreadDeg *= 0.42f;
@@ -2336,7 +2381,7 @@ namespace TacOps.AI
                         if (otherBot != null)
                         {
                             // Killhouse Tactical Clear defenders never friendly-fire one another
-                            if (otherBot == _partner) break;
+                            if (otherBot == _partner || (LanRoom.Teams && otherBot.LanId < 0)) break;
                             if (_isKillhouseClearDefender)
                             {
                                 continue;
@@ -2345,7 +2390,7 @@ namespace TacOps.AI
                             // True FFA Bot-vs-Bot combat!
                             if (otherBot.IsAlive)
                             {
-                                float botVsBotDamage = profile.DamagePerPellet * distanceDamageScale * profile.BotVsBotDamageScale;
+                                float botVsBotDamage = profile.DamagePerPellet * distanceDamageScale * (otherBot.LanId >= 0 ? 1f : profile.BotVsBotDamageScale);
                                 if (hitEnemyBox != null)
                                 {
                                     DamageInfo botDmg = new DamageInfo
@@ -2487,16 +2532,20 @@ namespace TacOps.AI
 
             _lastShotTime = Time.time;
             TacOpsEvents.RaiseHostileShotFired(muzzlePos);
+            if (LanRoom.Playing) LanRoom.Current.BotShot(this, muzzlePos, targetChestPos);
 
             if (enemyAnimator != null)
             {
                 enemyAnimator.TriggerShotRecoil(profile.RecoilAnimStrength);
             }
+            return true;
         }
 
         private void HandleDeath(in DamageInfo fatalInfo, Transform struckBone, bool isHeadshot, int baseScore, int hsBonus)
         {
             Vector3 inheritedVelocity = DeathVelocity();
+            EndDuelMove();
+            ResetExchange(true);
             _state = EnemyState.Dead;
             _currentHealth = 0f;
             _invulnRemaining = 0f;
@@ -2539,7 +2588,12 @@ namespace TacOps.AI
                 Destroy(gameObject, 3f);
             }
 
-            FatalSource = fatalInfo.IsPlayerSource ? fatalInfo.SourcePosition : Vector3.zero;
+            DefeatedBy = fatalInfo.IsPlayerSource ? 0 : -1;
+            if (LanRoom.Playing && fatalInfo.Attacker &&
+                fatalInfo.Attacker.TryGetComponent<TacOpsEnemyAI>(out var attacker) &&
+                attacker.LanId >= 0 && attacker.LanId < LanRoom.Humans)
+                DefeatedBy = attacker.LanId;
+            FatalSource = DefeatedBy >= 0 ? fatalInfo.SourcePosition : Vector3.zero;
             string victimLabel = Callsign;
             string weaponLabel = FormatWeaponLabel(fatalInfo);
             string killerLabel = ResolveKillerName(in fatalInfo);
@@ -2563,6 +2617,12 @@ namespace TacOps.AI
             };
 
             // Credit score right before OnEnemyKilled so kill-target victory captures exact final score!
+            if (LanRoom.Playing)
+            {
+                LanRoom.Current.BotKilled(this, fatalInfo);
+                _onKilledCallback?.Invoke(this, entry);
+                return;
+            }
             if (fatalInfo.IsPlayerSource && awardedCredits > 0)
             {
                 TacOpsEvents.RaiseScoreAwarded(baseScore, $"{victimLabel} ELIMINATION");
@@ -3080,7 +3140,7 @@ namespace TacOps.AI
             float now = Time.time;
             float dt = Mathf.Clamp(now - _lastCampUpdateTime, 0f, 0.25f);
             _lastCampUpdateTime = now;
-            if (_harbor && _targetingPlayer && !hasLos)
+            if (_targetingPlayer && !hasLos)
             {
                 _targetCampDuration = 0f;
                 return;
@@ -3683,7 +3743,7 @@ namespace TacOps.AI
 
             if (_targetBot != null && _targetBot.IsAlive)
             {
-                return _targetBot.transform.position + Vector3.up * 1.24f;
+                return _targetBot.GetOwnEyePosition() - Vector3.up * .37f;
             }
 
             return transform.position + transform.forward * 10f + Vector3.up * 1.24f;
@@ -3740,7 +3800,7 @@ namespace TacOps.AI
                 }
 
                 if (_holdingCorner && !invuln && now < _holdUntil) score += 44f;
-                if (!invuln && los && (IsRival || Hunting)) score += Hunting ? 62f : 27f;
+                if (!invuln && los && ((IsRival && _memory.Opponent == 0) || Hunting)) score += Hunting ? 62f : 27f;
                 if (los && Paired && _partner._targetingPlayer && _partner._seenPlayerUntil >= now) score += 32f;
                 if (score > bestScore)
                 {
@@ -3757,7 +3817,7 @@ namespace TacOps.AI
                 for (int i = 0; i < units.Count; i++)
                 {
                     TacOpsEnemyAI candidate = units[i];
-                    if (candidate == null || candidate == this || candidate == _partner || !candidate.IsAlive)
+                    if (candidate == null || candidate == this || candidate == _partner || (LanRoom.Teams && candidate.LanId < 0) || !candidate.IsAlive)
                     {
                         continue;
                     }
@@ -3769,6 +3829,7 @@ namespace TacOps.AI
                     float score = 100f - dist * 1.45f;
                     if (los) score += 70f;
                     if (invuln) score -= 165f;
+                    if (los && !invuln && IsRival && candidate.LanId == _memory.Opponent) score += 27f;
                     if (!_targetingPlayer && _targetBot == candidate) score += 16f;
                     if (hasDuelCommit && !_duelCommitIsPlayer && _duelCommitBot == candidate && !invuln && dist <= 14.0f)
                     {
@@ -3792,13 +3853,17 @@ namespace TacOps.AI
             if (_targetingPlayer != bestIsPlayer || _targetBot != bestBot)
             {
                 // No transferring a charged shot or a remembered corner onto an unrelated target.
+                EndDuelMove();
+                ResetExchange(true);
+                ResetObservation();
+                ClearSightHistory();
+                _followups = 0;
+                _activePeekLeanTarget = _targetCampDuration = 0f;
                 if (_harbor)
                 {
                     LeaveCorner();
                     _seesPlayer = _wasExposed = false;
                     _readUntil = -1f;
-                    _targetCampDuration = 0f;
-                    ClearSightHistory();
                 }
                 _lastSawTargetTime = -99f;
                 _telegraphElapsed = 0f;
@@ -3808,59 +3873,48 @@ namespace TacOps.AI
             _targetBot = bestBot;
         }
 
-        private void ApplyTacticalCombatStrafe(Vector3 targetPos, float strafeSpeedMult)
+        private bool RecentContact => Time.time - _lastSawTargetTime < 3.6f || Time.time < _alertedByAudioUntil;
+
+        private Vector3 PeekThreat(Vector3 observedEye)
         {
-            if (Time.time >= _nextStrafeFlipTime)
+            if (!_targetingPlayer || _sampleCount > 0 || _harbor) return observedEye;
+            return _lastKnownTargetPos + Vector3.up * .34f;
+        }
+
+        private bool TryFollowUp(BotWeaponCombatProfile profile, float distance)
+        {
+            bool press = DuelSkill > .55f && !BracedRole && UsesCloseFootwork(distance) &&
+                (FightingHuman || Chaining);
+            int limit = press && Chaining && DuelSkill > .9f ? 3 : DuelSkill >= .6f ? 2 : 1;
+            if ((!HoldingStill && !press) || (_targetingPlayer && !_canFollowThrough) ||
+                _isBreachBurstActive || _ammoInMag <= 0 || _isReloading || _burstShotIndex == 0 ||
+                distance > profile.MaxAttackRange || _followups >= limit ||
+                (!press && UnderPressure && _followups > 0) || Time.time < _microStaggerEndTime) return false;
+            // A short regroup between strings, respecting the weapon cycle (including bolt actions).
+            _followups++;
+            _burstShotIndex = 0;
+            _shotsRemainingInBurst = Mathf.Min(_ammoInMag,
+                Mathf.Clamp(2 + (int)TacOpsMatchSettings.Difficulty, profile.BurstMinShots, profile.BurstMaxShots));
+            _nextBurstShotTime = Mathf.Max(_nextBurstShotTime, Time.time +
+                UnityEngine.Random.Range(.41f, .58f) * Mathf.Lerp(1f, .31f, DuelSkill));
+            MatchBurst(profile, true);
+            if (IsMarksman)
             {
-                _strafeSign = -_strafeSign;
-                _nextStrafeFlipTime = Time.time + UnityEngine.Random.Range(0.55f, 1.25f);
+                _telegraphCompleted = false;
+                _telegraphElapsed = 0f;
             }
-
-            Vector3 toTarget = targetPos - transform.position;
-            toTarget.y = 0f;
-            if (toTarget.sqrMagnitude < 0.25f)
-            {
-                return;
-            }
-
-            Vector3 right = Vector3.Cross(Vector3.up, toTarget.normalized);
-            Vector3 strafeDir = right * _strafeSign;
-            float speed = Mathf.Max(1.2f, archetype.WalkSpeed * strafeSpeedMult);
-            Vector3 step = strafeDir * (speed * Time.deltaTime);
-
-            // Guard against strafing straight into a wall — smoothly bounce to opposite direction if clear
-            Vector3 probeOrigin = transform.position + Vector3.up * 0.9f;
-            if (Physics.Raycast(probeOrigin, strafeDir, 0.85f, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore))
-            {
-                _strafeSign = -_strafeSign;
-                _nextStrafeFlipTime = Time.time + UnityEngine.Random.Range(0.55f, 1.25f);
-                strafeDir = right * _strafeSign;
-                if (Physics.Raycast(probeOrigin, strafeDir, 0.85f, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore))
-                {
-                    return;
-                }
-                step = strafeDir * (speed * Time.deltaTime);
-            }
-
-            _agent.Move(step);
+            return true;
         }
 
         private static DifficultyTuning GetDifficultyTuning()
         {
-            // Smooth 4-tier human-like progression: Master is tactically sharp (flanking, disciplined bursts, strafing)
-            // without unfair 0.13s / 36% headshot instant aimbot crossfire.
-            switch (TacOpsMatchSettings.Difficulty)
+            return TacOpsMatchSettings.Difficulty switch
             {
-                case BotDifficulty.Recruit:
-                    return new DifficultyTuning(0.78f, 4.80f, 2, 3, 1.42f, 0.50f, 0.04f, false, 0f);
-                case BotDifficulty.Elite:
-                    return new DifficultyTuning(0.36f, 2.30f, 3, 5, 0.90f, 1.45f, 0.14f, true, 0.52f);
-                case BotDifficulty.Master:
-                    return new DifficultyTuning(0.27f, 1.75f, 4, 6, 0.76f, 1.90f, 0.19f, true, 0.76f);
-                case BotDifficulty.Veteran:
-                default:
-                    return new DifficultyTuning(0.50f, 3.30f, 3, 4, 1.10f, 0.95f, 0.09f, false, 0f);
-            }
+                BotDifficulty.Recruit => new DifficultyTuning(.62f, 4.4f, 1.18f, .50f, .04f),
+                BotDifficulty.Elite => new DifficultyTuning(.30f, 2.18f, .80f, 1.45f, .14f),
+                BotDifficulty.Master => new DifficultyTuning(.226f, 1.72f, .69f, 1.90f, .19f),
+                _ => new DifficultyTuning(.43f, 3.05f, .96f, .95f, .09f)
+            };
         }
 
         private void CacheRimVisualRenderersIfNeeded()

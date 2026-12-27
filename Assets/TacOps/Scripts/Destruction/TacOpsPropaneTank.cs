@@ -286,6 +286,7 @@ namespace TacOps.Destruction
 
         private void OnCollisionEnter(Collision collision)
         {
+            if (LanRoom.InRound && !LanRoom.Current.Host) return;
             if (_state == TankState.Detonated || collision == null)
             {
                 return;
@@ -376,13 +377,14 @@ namespace TacOps.Destruction
             TacOpsBreachAudio.Play(TacOpsBreachAudio.PropaneHiss, transform.position, 1.0f);
         }
 
-        private void DetonateNow(GameObject attacker, bool isPlayerSource)
+        internal void DetonateNow(GameObject attacker, bool isPlayerSource)
         {
             if (_state == TankState.Detonated)
             {
                 return;
             }
 
+            if (LanRoom.Playing) LanRoom.Current.Prop(this, Vector3.zero);
             _state = TankState.Detonated;
             _isHeld = false;
             Vector3 blastCenter = transform.position + Vector3.up * 0.35f;
@@ -398,6 +400,7 @@ namespace TacOps.Destruction
             TacOpsEvents.RaiseAudibleThreatEmitted(blastCenter, blastRadius * 4.5f, isPlayerSource);
             TacOpsSquadCoordinator.NotifyGrenadeDanger(blastCenter, blastRadius * 1.35f);
 
+            if (LanRoom.InRound && !LanRoom.Current.Host) return;
             ApplyShockwaveDamageAndImpulse(blastCenter, attacker, isPlayerSource);
         }
 
