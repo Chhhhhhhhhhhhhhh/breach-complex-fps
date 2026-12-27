@@ -1,0 +1,294 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Threading;
+using FileEntry=TacOps.Updates.EncoreRelease.Entry;
+
+namespace TacOps.Updates
+{
+    internal sealed class Installation
+    {
+        internal readonly string Root, Work, Game;
+        internal readonly List<FileEntry> Changed=new List<FileEntry>();
+        internal readonly EncoreRelease Release;
+        internal long Total;
+        internal bool UsePatch {get; private set;}
+        readonly byte[] envelope;
+        readonly string cache, journal, completed;
+        readonly FileEntry[] managed;
+
+        internal Installation(string folder, byte[] signed)
+        {
+            Root=Path.GetFullPath(folder);
+            Game=Transfer.Safe(Root,EncoreRelease.Player);
+            Work=Transfer.Safe(Root,EncoreRelease.Work);
+            Directory.CreateDirectory(Work);
+            journal=Transfer.Safe(Work,"pending.json");
+            completed=Transfer.Safe(Work,"installed.json");
+            envelope=signed;
+            Release=EncoreRelease.Read(signed);
+            if(Release.hash==null || Release.hash.Length!=64 || Release.hash.Any(x=>!Uri.IsHexDigit(x)) ||
+                (Release.patchBytes>0 && (Release.patchBytes>2147483648L || Release.patchHash==null ||
+                 Release.patchHash.Length!=64 || Release.patchHash.Any(x=>!Uri.IsHexDigit(x)))))
+                throw new InvalidDataException();
+            cache=Transfer.Safe(Work,Release.hash);
+            var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            managed=Release.files.Concat(Release.retired).ToArray();
+            foreach(var e in managed)
+            {
+                if(e==null || e.name==null || !names.Add(e.name) ||
+                   e.name.StartsWith(".",StringComparison.Ordinal) ||
+                   e.hash==null || e.hash.Length!=64 ||
+                   e.hash.Any(x=>!Uri.IsHexDigit(x)))throw new InvalidDataException();
+                Transfer.Safe(Root,e.name);
+            }
+            foreach(var e in Release.files)
+                if(e.bytes<0 || e.bytes>4294967296L || e.packed<0 || e.packed>Release.bytes ||
+                   e.offset<30 || e.offset>Release.bytes-e.packed ||
+                   (e.method!=0 && e.method!=8) || (e.method==0 && e.bytes!=e.packed))
+                    throw new InvalidDataException();
+            foreach(string name in new[]{EncoreRelease.Tool,EncoreRelease.Player,"UnityPlayer.dll",
+                "IronKillhouse_Data/Managed/TacOps.Runtime.dll"})
+                if(!Release.files.Any(x=>x.name==name))throw new InvalidDataException();
+        }
+
+        internal static string VersionAt(string game)
+        {
+            var v=FileVersionInfo.GetVersionInfo(game);
+            Version parsed;
+            if(v.ProductName!="Iron Killhouse Encore" || !Version.TryParse(v.ProductVersion,out parsed))
+                throw new InvalidDataException();
+            return v.ProductVersion;
+        }
+
+        internal static bool Running(string game)
+        {
+            foreach(var p in Process.GetProcessesByName("IronKillhouse"))
+            using(p)
+            {
+                try
+                {
+                    if(String.Equals(p.MainModule.FileName,game,StringComparison.OrdinalIgnoreCase))return true;
+                }
+                catch(InvalidOperationException) {}
+                catch(System.ComponentModel.Win32Exception) { return true; }
+            }
+            return false;
+        }
+
+        string Temp(FileEntry e, string suffix)
+        {
+            return Transfer.Safe(cache,Array.IndexOf(managed,e).ToString("D4")+suffix);
+        }
+
+        internal void Plan(CancellationToken cancel)
+        {
+            Changed.Clear(); Total=0;
+            UsePatch=Release.patchBytes>0 && Release.previous==VersionAt(Game);
+            foreach(var entry in Release.files)
+            {
+                cancel.ThrowIfCancellationRequested();
+                string path=Transfer.Safe(Root,entry.name);
+                string hash=File.Exists(path)?Transfer.Hash(path):null;
+                if(hash==entry.hash)continue;
+                if(String.IsNullOrEmpty(entry.basis) || (entry.basis!="-" && entry.basis!=hash))UsePatch=false;
+                Changed.Add(entry);
+                Total+=entry.packed;
+            }
+            UsePatch=UsePatch && Release.patchBytes<Total;
+            if(UsePatch)Total=Release.patchBytes;
+        }
+
+        void PreparePatch(Transfer download, CancellationToken cancel)
+        {
+            string path=Transfer.Safe(cache,Release.patchHash+".patch");
+            download.DownloadPatch(path);
+            using(var zip=new DeflateStream(File.OpenRead(path),CompressionMode.Decompress))
+            using(var patch=new BinaryReader(zip))
+            foreach(var e in Release.files)
+            {
+                if(String.IsNullOrEmpty(e.basis))continue;
+                bool needed=Changed.Contains(e);
+                string staged=Temp(e,".new");
+                using(var input=needed && e.basis!="-"?File.OpenRead(Transfer.Safe(Root,e.name)):Stream.Null)
+                using(var output=needed?File.Create(staged):Stream.Null)
+                {
+                    byte[] buffer=new byte[8192];
+                    for(long cursor=0;cursor<e.bytes;cursor+=buffer.Length)
+                    {
+                        cancel.ThrowIfCancellationRequested();
+                        int size=(int)Math.Min(buffer.Length,e.bytes-cursor);
+                        int tag=patch.ReadByte();
+                        if(tag>1)throw new InvalidDataException();
+                        if(tag==0 && !needed)continue;
+                        if(tag==0)input.Position=cursor;
+                        var source=tag==0?input:zip;
+                        int received=0;
+                        while(received<size)
+                        {
+                            int n=source.Read(buffer,received,size-received);
+                            if(n==0)throw new InvalidDataException();
+                            received+=n;
+                        }
+                        if(needed)output.Write(buffer,0,size);
+                    }
+                }
+                if(needed && !Transfer.Valid(staged,e))throw new InvalidDataException();
+            }
+        }
+
+        internal void Prepare(CancellationToken cancel, Action<long,long,bool> report)
+        {
+            Directory.CreateDirectory(cache);
+            long prior=0, total=Total;
+            bool full=false;
+            var transfer=new Transfer(Release,cache,cancel,n=>report(prior+n,total,full));
+            if(UsePatch)
+            {
+                PreparePatch(transfer,cancel);
+                report(total,total,false);
+                return;
+            }
+            foreach(var entry in Changed)
+            {
+                transfer.Stage(entry,Temp(entry,".new"),delegate {
+                    prior=0; total=Release.bytes; full=true; report(0,total,true);
+                });
+                if(full)prior=total;
+                else prior+=entry.packed;
+                report(prior,total,full);
+            }
+        }
+
+        void WriteJournal()
+        {
+            string writing=Transfer.Safe(Work,"writing.json");
+            using(var s=new FileStream(writing,FileMode.Create,FileAccess.Write,FileShare.None))
+            { s.Write(envelope,0,envelope.Length);s.Flush(true); }
+            File.Move(writing,journal);
+        }
+
+        internal void Install(Func<bool> trial)
+        {
+            if(Running(Game) || File.Exists(journal) || File.Exists(completed))throw new IOException();
+            foreach(var e in Changed)
+                if(!Transfer.Valid(Temp(e,".new"),e))throw new InvalidDataException();
+            WriteJournal();
+            try
+            {
+                foreach(var e in Changed)
+                {
+                    string path=Transfer.Safe(Root,e.name);
+                    Directory.CreateDirectory(Path.GetDirectoryName(path));
+                    if(File.Exists(path))File.Move(path,Temp(e,".old"));
+                    else File.WriteAllText(Temp(e,".added"),"");
+                    File.Move(Temp(e,".new"),path);
+                }
+                // Retire only previously published content that still matches its old digest.
+                foreach(var e in Release.retired)
+                {
+                    string path=Transfer.Safe(Root,e.name);
+                    if(File.Exists(path) && Transfer.Hash(path)==e.hash)File.Move(path,Temp(e,".old"));
+                }
+                if(VersionAt(Game)!=Release.version || !trial())throw new InvalidDataException();
+                File.Move(journal,completed);
+            }
+            catch
+            {
+                if(!Running(Game))Rollback();
+                throw;
+            }
+            Clean();
+        }
+
+        void Rollback()
+        {
+            foreach(var e in managed.Reverse())
+            {
+                string path=Transfer.Safe(Root,e.name);
+                string old=Temp(e,".old"), added=Temp(e,".added");
+                if(!File.Exists(old) && !File.Exists(added))continue;
+                if(File.Exists(path))
+                {
+                    if(!Transfer.Valid(path,e))throw new IOException();
+                    File.Delete(path);
+                }
+                if(File.Exists(old))File.Move(old,path);
+                Transfer.Remove(added);
+            }
+            File.Delete(journal);
+            Clean();
+        }
+
+        internal static void Recover(string folder)
+        {
+            string parent=Transfer.Safe(folder,EncoreRelease.Work);
+            foreach(string name in new[]{"installed.json","pending.json"})
+            {
+                string path=Transfer.Safe(parent,name);
+                if(!File.Exists(path))continue;
+                if(new FileInfo(path).Length>EncoreRelease.Limit)throw new InvalidDataException();
+                var instance=new Installation(folder,File.ReadAllBytes(path));
+                if(name=="installed.json")instance.Clean();
+                else
+                {
+                    if(Running(instance.Game))throw new IOException();
+                    instance.Rollback();
+                }
+            }
+        }
+
+        void Clean()
+        {
+            foreach(var e in managed)
+            {
+                Transfer.Remove(Temp(e,".old"));
+                Transfer.Remove(Temp(e,".added"));
+                Transfer.Remove(Temp(e,".new"));
+                Transfer.Remove(Transfer.Safe(cache,e.hash+".part"));
+            }
+            Transfer.Remove(Transfer.Safe(cache,Release.hash+".zip.part"));
+            if(Release.patchBytes>0)Transfer.Remove(Transfer.Safe(cache,Release.patchHash+".patch"));
+            if(Directory.Exists(cache) && !Directory.EnumerateFileSystemEntries(cache).Any())Directory.Delete(cache);
+            Transfer.Remove(completed);
+        }
+
+        internal bool LaunchAndCheck()
+        {
+            string id=Guid.NewGuid().ToString("N");
+            string flag=Transfer.Safe(Work,id+".ready");
+            using(var player=Process.Start(new ProcessStartInfo(Game,"-encoreTrial "+id) {
+                WorkingDirectory=Root, UseShellExecute=false
+            }))
+            {
+                if(player==null)return false;
+                var clock=Stopwatch.StartNew();
+                while(!player.WaitForExit(250))
+                {
+                    if(File.Exists(flag))
+                    {
+                        try
+                        {
+                            if(File.ReadAllText(flag)==Release.version)
+                            {
+                                Transfer.Remove(flag);
+                                return !player.WaitForExit(1200);
+                            }
+                        }
+                        catch(IOException) {}
+                    }
+                    if(clock.Elapsed.TotalSeconds>120)
+                    {
+                        // A responsive game may be on a very slow disk. Never terminate
+                        // somebody's game. Pending installs are recoverable on the next run.
+                        return false;
+                    }
+                }
+                return false;
+            }
+        }
+    }
+}

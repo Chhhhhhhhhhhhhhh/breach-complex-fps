@@ -15,6 +15,7 @@ $guideName=([string][char]0x65B0)+[char]0x7248+[char]0x8BF4+[char]0x660E+'.txt'
 $guide=Join-Path $output $guideName
 $source=Join-Path $project 'docs\Encore.zh-CN.txt'
 $required=@('UnityPlayer.dll','MonoBleedingEdge\EmbedRuntime\mono-2.0-bdwgc.dll','IronKillhouse_Data\boot.config','IronKillhouse_Data\Managed\TacOps.Runtime.dll','IronKillhouse_Data\resources.assets','IronKillhouse_Data\level0','IronKillhouse_Data\level1','IronKillhouse_Data\level2','LICENSE.txt','LICENSE-CODE.txt','LICENSE-ASSETS.txt','THIRD_PARTY_ASSETS.md','README.txt')
+$required+='EncoreUpdate.exe'
 foreach($item in $required){
     if(!(Test-Path -LiteralPath (Join-Path $output $item) -PathType Leaf)){throw "Missing file $item"}
 }
@@ -28,6 +29,7 @@ $files=@(Get-ChildItem -LiteralPath $output -Recurse -File -Force)
 $index=@{}
 [long]$total=0
 foreach ($file in $files) {
+    if($file.FullName.StartsWith((Join-Path $output '.encore-update\'),[StringComparison]::OrdinalIgnoreCase)){throw 'Finish the pending update before packaging.'}
     if ($file.FullName -match '(?i)(?:DoNotShip|_BurstDebugInformation|\.pdb$|\.log$)'){throw "Unexpected development file $($file.Name)"}
     $relative=$file.FullName.Substring($output.Length+1).Replace('\','/')
     $index[$relative]=$file

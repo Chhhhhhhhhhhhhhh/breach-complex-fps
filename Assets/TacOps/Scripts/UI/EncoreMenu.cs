@@ -66,7 +66,7 @@ namespace TacOps.UI
             covered=false;
         }
 
-        public bool HasModal => _isControlsGuideOpen || _isSettingsOpen;
+        public bool HasModal => _isControlsGuideOpen || _isSettingsOpen || updatePanel;
         string Zone(int i) => i==0 ? L("破坏工坊","Breach House") : i==1 ? L("7号港务货场","Harbor Depot") : L("钢铁杀戮屋","Iron Killhouse");
 
         TMP_Text Caption(Transform p,string s,float x,float y,float w,float h,float size,Color color,TextAlignmentOptions align=TextAlignmentOptions.MidlineLeft)
@@ -91,6 +91,7 @@ namespace TacOps.UI
             var top=Rect(deck,"Navigation",0,16,1920,88);
             Icon(top,"crest",92,16,73,60,Gold);
             LanNav(top);
+            UpdateNav(top);
             var brand=Caption(top,"ENCORE",193,17,212,55,25,Frost);
             brand.characterSpacing=12;
             string[] symbols={"case","gear","world","exit"};
@@ -223,6 +224,7 @@ namespace TacOps.UI
         void RefreshEncore()
         {
             if(!home) return;
+            RefreshUpdateLink();
             int mode=(int)Match.GameMode;
             if(lanLink) lanLink.text=L("局域网联机","LAN play");
             navText[0].text=L("配装","Loadout");

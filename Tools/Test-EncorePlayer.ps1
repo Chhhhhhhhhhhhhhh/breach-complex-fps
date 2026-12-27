@@ -12,6 +12,8 @@ $settings=Get-Content -LiteralPath (Join-Path $root 'ProjectSettings\ProjectSett
 if ($settings -notmatch '(?m)^\s*bundleVersion:\s*(\d+\.\d+\.\d+)\s*$'){throw 'Missing Unity bundle version'}
 $version=$Matches[1]
 $player=Get-Item -LiteralPath (Join-Path $bin 'IronKillhouse.exe')
+$updater=Get-Item -LiteralPath (Join-Path $bin 'EncoreUpdate.exe')
+if($updater.VersionInfo.ProductName -ne 'Iron Killhouse Encore'){throw 'Missing Windows updater'}
 if ($player.VersionInfo.ProductVersion -ne $version){throw "Expected Windows player version $version"}
 foreach ($guide in 'README.txt','新版说明.txt') {
     $header=(Get-Content -LiteralPath (Join-Path $bin $guide) -TotalCount 3) -join ' '
@@ -45,6 +47,9 @@ $required=@{
     TacOpsAudioManager='OnElimination','PlayElimination','PlayArmorBreakV10','GetMultiKillPitch','PlayBotSlide'
 }
 $found=@()
+$required.TacOpsShellController+=@('UpdateNav','OpenUpdates','CheckRelease','UpdateNow','AcknowledgeBoot')
+$required.LanRoom+=@('Handshake','CheckGuest')
+$required.EncoreRelease=@('Read','NewerThan')
 try {
     $pe=[System.Reflection.PortableExecutable.PEReader]::new($stream)
     try {

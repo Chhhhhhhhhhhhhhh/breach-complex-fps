@@ -2340,6 +2340,7 @@ namespace TacOps.UI
         private void Update()
         {
             Keyboard kb = Keyboard.current;
+            if (TickUpdatePanel(kb)) return;
             if (TickLan(kb)) return;
             if (kb != null)
             {

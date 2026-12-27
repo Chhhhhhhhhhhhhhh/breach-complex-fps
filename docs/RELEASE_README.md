@@ -1,5 +1,5 @@
 ================================================================================
-                        IRON KILLHOUSE  /  ENCORE  2.2.0
+                        IRON KILLHOUSE  /  ENCORE  2.3.0
                        by IronKillhouse Studio
 ================================================================================
 
@@ -8,11 +8,16 @@ Unity 6 (URP). Extract `IronKillhouse.exe` alongside `IronKillhouse_Data/`,
 `MonoBleedingEdge/`, `UnityPlayer.dll`, and `dstorage.dll`, then double-click
 `IronKillhouse.exe` to play.
 
+Check for updates in the main menu. Keep EncoreUpdate.exe next to the game.
+Choose Update and restart to close the game, download changed files, verify
+the installation and relaunch. If interrupted, close the game and run
+EncoreUpdate.exe again. Offline play does not require an update check.
+
 --------------------------------------------------------------------------------
 1. GAME MODES
 --------------------------------------------------------------------------------
   * LAN PLAY (局域网联机)   2–4 players
-    Use the same 2.2.0 build on a trusted IPv4 network. The host picks the
+    Use the same game version on a trusted IPv4 network. The host picks the
     map, weather and FFA limits, then selects LAN play and creates a room.
     Pick the correct local adapter if multiple addresses are available.
     Friends join with the host IP and four-digit code or paste the invitation

@@ -24,7 +24,9 @@ The last value came from a NetworkVariable<int> on a spawned NetworkObject. For 
 
 ## Session model
 
-Version 2.2.0 uses protocol 2118. Two one-byte fields per actor carry lateral lean and vertical ducking. Each aligned frame occupies 64 bytes. The host records visible gestures and burst timing for each rival. Clients receive the resulting poses and the red armband flag. No input recordings are exchanged.
+Version 2.3.0 retains transport protocol 2118. Invites append the build version after an @ sign. The approval payload carries the four-byte room code followed by the UTF-8 game version. Hosts reject missing or mismatched versions before allocating a slot. The previous build sent only the room code, so all participants should update together.
+
+Two one-byte fields per actor carry lateral lean and vertical ducking. Each aligned frame occupies 64 bytes. The host records visible gestures and burst timing for each rival. Clients receive the resulting poses and the red armband flag. No input recordings are exchanged.
 
 In a local Editor check, 120 snapshots with four humans and twelve bots each used 1,029 of the 1,152 available bytes. The receiver read both fields through the last actor. The replica applied the pose and returned the same quantized values on capture. Its capsule varied from 1.55 m to 1.86 m in the ducking test. This checks serialization and pose application in one process. Network latency and interpolation still need a multi-machine playtest.
 

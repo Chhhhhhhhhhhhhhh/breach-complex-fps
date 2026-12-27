@@ -28,7 +28,7 @@ namespace TacOps.Editor
 
         public const string ReleaseProductName = "Iron Killhouse Encore";
         public const string ReleaseCompanyName = "IronKillhouse Studio";
-        public const string ReleaseBundleVersion = "2.2.0";
+        public const string ReleaseBundleVersion = "2.3.0";
         public const string ReleaseAppIdentifier = "com.ironkillhousestudio.ironkillhouse.encore";
 
         private const string ReleaseReadmeSourcePath = "docs/RELEASE_README.md";
@@ -344,6 +344,8 @@ namespace TacOps.Editor
             //     (Unity's precompiled WindowsPlayer stub ships with blank ProductName/CompanyName/FileDescription).
             string builtExePath = Path.Combine(outDir, OutputExeName);
             bool versionStamped = StampExecutableVersionInfo(builtExePath);
+            if (!versionStamped) throw new BuildFailedException("The updater requires a versioned Windows player.");
+            BuildUpdater(projectRoot, outDir);
 
             // C. Bundle clean shipping documentation alongside IronKillhouse.exe
             int docsCopied = 0;
@@ -518,6 +520,24 @@ namespace TacOps.Editor
             }
 
             return -1;
+        }
+
+        private static void BuildUpdater(string root, string destination)
+        {
+            string compiler = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
+            string output = Path.Combine(destination, TacOps.Updates.EncoreRelease.Tool);
+            var start = new System.Diagnostics.ProcessStartInfo(compiler,
+                "/out:\"" + output + "\" @Tools\\Updater\\compile.rsp") {
+                WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardOutput = true
+            };
+            using (var job = System.Diagnostics.Process.Start(start))
+            {
+                string report = job.StandardOutput.ReadToEnd();
+                job.WaitForExit();
+                if (job.ExitCode != 0 || !File.Exists(output)) throw new BuildFailedException(report);
+            }
         }
 
         private static bool CopyShippingDoc(string srcPath, string dstPath, bool normalizeCrlf)

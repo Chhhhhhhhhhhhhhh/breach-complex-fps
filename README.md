@@ -1,14 +1,18 @@
-# Iron Killhouse Encore · v2.2.0
+# Iron Killhouse Encore · v2.3.0
 
-**[下载 Windows 64 位游戏](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.2.0/IronKillhouse_Encore_2.2.0_Win64.zip)**　·　[版本说明与校验值](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/tag/v2.2.0)　·　[中文操作指南](docs/Encore.zh-CN.txt)　·　[English guide](docs/RELEASE_README.md)
+**[下载 Windows 64 位游戏](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.0/IronKillhouse_Encore_2.3.0_Win64.zip)**　·　[旧版更新器](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.0/EncoreUpdate.exe)　·　[版本说明与校验值](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/tag/v2.3.0)　·　[中文操作指南](docs/Encore.zh-CN.txt)　·　[English guide](docs/RELEASE_README.md)
 
-完整解压 `IronKillhouse_Encore_2.2.0_Win64.zip`，打开文件夹，双击 `IronKillhouse.exe`。请让它与 `IronKillhouse_Data` 和 `MonoBleedingEdge` 留在同一目录。
+**首次游玩**　将完整 ZIP 解压到可写的独立文件夹，双击 `IronKillhouse.exe`。请保留同目录的 `EncoreUpdate.exe` 和所有游戏文件。
+
+**已有 v2.2.0**　关闭游戏，把[小更新器](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.0/EncoreUpdate.exe)放在原有 `IronKillhouse.exe` 旁边，双击更新器。原版文件完整时只需下载约 1.05 MiB 的补丁。更新器会自动校验、安装并启动游戏。
+
+**后续更新**　主菜单会在后台检查新版本。点击顶部的「检查更新」也能手动检查。选择「更新并重启」后，游戏退出，更新器接手安装。中断后可再次运行更新器。暂时无法连接 GitHub 时仍可离线游玩。
 
 ![夕照下的 7 号港务货场，南门外的集装箱、钢梯和仓库](Assets/Resources/Encore/Scene10.jpg)
 
 ## 和朋友一起开局
 
-2 至 4 位玩家使用同一份 v2.2.0，在可信的局域网内打开「局域网联机」。房主选好地图和天气，创建房间后将邀请发给朋友。其他人在「加入房间」中按 Ctrl + V 粘贴邀请，或输入房主地址和四位房间码。
+2 至 4 位玩家使用相同游戏版本，在可信的局域网内打开「局域网联机」。房主选好地图和天气，创建房间后将邀请发给朋友。其他人在「加入房间」中按 Ctrl + V 粘贴邀请，或输入房主地址和四位房间码。版本不同请先在主菜单检查更新，再创建房间。
 
 可以只让真人对战，也可以加入最多 12 名人机，选择混战或组队合作。房主开局后无法中途加入，房主离开时房间解散。连接和防火墙设置见[中文操作指南](docs/Encore.zh-CN.txt)。
 
@@ -50,6 +54,8 @@
 2. 完整音频使用 `Assets/Resources/FieldActions` 和 `Assets/Resources/FieldShots` 下的动作及射击音效。资源名和触发时机见 [TacOpsAudioManager.cs](Assets/TacOps/Scripts/Audio/TacOpsAudioManager.cs)。
 3. 选择 `TacOps → Build → Build Windows x64 Player Only`。该操作会先清空输出目录 `Build_TacOps`，请将个人文件保存在其他位置。
 4. 构建后在项目根目录用 PowerShell 7 运行 `./Tools/Test-EncorePlayer.ps1`。完整配装版可加 `-FullArsenal` 检查武器与音效，再运行 `./Tools/Pack-Encore.ps1` 打包并校验压缩文件。
+
+增量包、签名清单和升级测试见[更新发布指南](docs/UPDATES.md)。
 
 ## 项目与许可
 

@@ -158,7 +158,7 @@ namespace TacOps.UI
                 RefreshEntry();
                 TextLine(L("Tab   切换输入框       Ctrl + V   粘贴邀请","Tab   Switch fields        Ctrl + V   Paste invite"),410,Soft);
             }
-            string note=joining?L("请使用相同的联机版游戏","Use the same LAN build"):
+            string note=joining?"v"+Application.version+L("    请使用相同的游戏版本","    Use the same game version"):
                 L("2–4 人    /    沿用主菜单地图和规则","2–4 players    /    Main menu map and limits");
             Fit(Caption(lanPanel,LanRoom.Notice??note,52,508,560,62,21,LanRoom.Notice==null?Soft:RGB(0xFF986E)),21,15);
             Action(joining?L("连接","Connect"):L("创建","Create"),635,501,333,82,LanAction,true);
@@ -178,7 +178,18 @@ namespace TacOps.UI
             else if(k.ctrlKey.isPressed && k.vKey.wasPressedThisFrame)
             {
                 string raw=GUIUtility.systemCopyBuffer.Trim();
-                if(raw.Length>24)return;
+                if(raw.Length>64)return;
+                int at=raw.IndexOf('@');
+                if(at>0)
+                {
+                    if(raw.Substring(at+1)!=Application.version)
+                    {
+                        LanRoom.Notice=L("邀请版本不同，请双方在主菜单检查更新","Different versions. Check for updates on both PCs.");
+                        return;
+                    }
+                    raw=raw.Substring(0,at);
+                }
+                LanRoom.Notice=null;
                 var parts=raw.Split(':');
                 if(parts.Length==2 || lanFocus==0)
                 {

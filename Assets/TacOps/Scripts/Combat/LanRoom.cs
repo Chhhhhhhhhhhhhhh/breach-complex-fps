@@ -42,7 +42,23 @@ namespace TacOps
         internal bool Here(int i)=> i>=0 && i<Humans && (mask & (1<<i))!=0;
         internal bool menu;
         internal string Label(int i) => i<Humans ? "P"+(i+1) : "AI-"+(i-Humans+1).ToString("00");
-        internal string JoinText => Address+":"+Code.ToString("D4");
+        internal string JoinText => Address+":"+Code.ToString("D4")+"@"+Application.version;
+
+        // Keep the NGO transport compatible so approval can explain a build mismatch.
+        internal static byte[] Handshake(int code, string version)
+        {
+            byte[] tag=System.Text.Encoding.UTF8.GetBytes(version);
+            var packet=new byte[4+tag.Length];
+            BitConverter.GetBytes(code).CopyTo(packet,0);
+            tag.CopyTo(packet,4);
+            return packet;
+        }
+        internal static string CheckGuest(byte[] data, int code, string version)
+        {
+            if(data==null || data.Length<=4 || data.Length>48 ||
+               System.Text.Encoding.UTF8.GetString(data,4,data.Length-4)!=version)return "version";
+            return BitConverter.ToInt32(data,0)==code?null:"wrong-pin";
+        }
         internal float Elapsed;
         internal Vector3 LocalSpawn => units[Local].frame.pos;
         internal Quaternion LocalFacing => Quaternion.Euler(0,units[Local].frame.yaw,0);
@@ -147,7 +163,7 @@ namespace TacOps
             transport.DisconnectTimeoutMS=12000;
             net.NetworkConfig=new NetworkConfig {
                 ProtocolVersion=Protocol,NetworkTransport=transport,TickRate=Rate,EnableSceneManagement=false,
-                ConnectionApproval=true,ConnectionData=BitConverter.GetBytes(Code),ForceSamePrefabs=false
+                ConnectionApproval=true,ConnectionData=Handshake(Code,Application.version),ForceSamePrefabs=false
             };
             if(Host)net.ConnectionApprovalCallback=Approve;
             net.OnClientConnectedCallback+=Connected;
@@ -167,8 +183,8 @@ namespace TacOps
             res.CreatePlayerObject=false;
             if(req.ClientNetworkId==NetworkManager.ServerClientId){res.Approved=true;return;}
             if(Phase!=LanPhase.Lobby){res.Reason="started";return;}
-            if(req.Payload==null || req.Payload.Length!=4 || BitConverter.ToInt32(req.Payload,0)!=Code)
-            {res.Reason="code";return;}
+            string refusal=CheckGuest(req.Payload,Code,Application.version);
+            if(refusal!=null){res.Reason=refusal;return;}
             for(int i=1;i<Humans;i++)
             {
                 if(owners[i]!=ulong.MaxValue)continue;
@@ -194,7 +210,8 @@ namespace TacOps
             {
                 stop=net.DisconnectReason switch {
                     "started"=>L("对局已开始","Round already started"),
-                    "code"=>L("房间码不正确","Incorrect room code"),
+                    "wrong-pin"=>L("房间码不正确","Incorrect room code"),
+                    "version" or "code"=>L("版本不同，请双方在主菜单检查更新","Different versions. Check for updates on both PCs."),
                     "full"=>L("房间已满","Room full"),
                     _=>Phase==LanPhase.Connecting?L("连接失败，请检查房主地址和房间码","Check address and code"):
                        L("与房主的连接已断开","Host disconnected")};
