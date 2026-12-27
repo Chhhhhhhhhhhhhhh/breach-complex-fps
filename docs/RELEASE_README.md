@@ -1,5 +1,5 @@
 ================================================================================
-                        IRON KILLHOUSE  /  ENCORE  2.3.0
+                        IRON KILLHOUSE  /  ENCORE  2.3.1
                        by IronKillhouse Studio
 ================================================================================
 
@@ -9,9 +9,11 @@ Unity 6 (URP). Extract `IronKillhouse.exe` alongside `IronKillhouse_Data/`,
 `IronKillhouse.exe` to play.
 
 Check for updates in the main menu. Keep EncoreUpdate.exe next to the game.
-Choose Update and restart to close the game, download changed files, verify
-the installation and relaunch. If interrupted, close the game and run
-EncoreUpdate.exe again. Offline play does not require an update check.
+Settings lets you turn automatic checks off. Manual checks remain available.
+Choose Download update to see progress in the game. Pause, resume or play
+while the download continues. Once the files are verified, choose Restart
+and update to install silently and relaunch, or choose Restart later.
+If installation is interrupted, close the game and run EncoreUpdate.exe.
 
 --------------------------------------------------------------------------------
 1. GAME MODES

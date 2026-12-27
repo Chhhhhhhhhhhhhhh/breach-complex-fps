@@ -24,7 +24,7 @@ The last value came from a NetworkVariable<int> on a spawned NetworkObject. For 
 
 ## Session model
 
-Version 2.3.0 retains transport protocol 2118. Invites append the build version after an @ sign. The approval payload carries the four-byte room code followed by the UTF-8 game version. Hosts reject missing or mismatched versions before allocating a slot. The previous build sent only the room code, so all participants should update together.
+Version 2.3.1 retains transport protocol 2118. Invites append the build version after an @ sign. The approval payload carries the four-byte room code followed by the UTF-8 game version. Hosts reject missing or mismatched versions before allocating a slot. Players on 2.3.0 and 2.3.1 must update to the same release before joining.
 
 Two one-byte fields per actor carry lateral lean and vertical ducking. Each aligned frame occupies 64 bytes. The host records visible gestures and burst timing for each rival. Clients receive the resulting poses and the red armband flag. No input recordings are exchanged.
 

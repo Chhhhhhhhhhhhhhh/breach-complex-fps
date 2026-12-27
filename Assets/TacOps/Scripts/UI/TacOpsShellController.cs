@@ -2791,6 +2791,7 @@ namespace TacOps.UI
 
         private void RefreshSettingsControls()
         {
+            RefreshAutoSwitch();
             _suppressUiCallbacks = true;
             if (_autoReloadToggle != null) _autoReloadToggle.SetIsOnWithoutNotify(_settings.AutoReload);
             if (_sensSlider != null) _sensSlider.SetValueWithoutNotify(_settings.MouseSensitivity);

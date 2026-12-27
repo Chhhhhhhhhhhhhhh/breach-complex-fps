@@ -8,6 +8,7 @@
 /reference:System.dll,System.Core.dll,System.Windows.Forms.dll,System.Drawing.dll,System.Web.Extensions.dll,System.IO.Compression.dll
 /win32manifest:Tools\Updater\app.manifest
 Assets\TacOps\Scripts\Core\EncoreRelease.cs
-Tools\Updater\Transfer.cs
-Tools\Updater\Installation.cs
+Assets\TacOps\Scripts\Core\EncoreTransfer.cs
+Assets\TacOps\Scripts\Core\EncoreInstallation.cs
+Tools\Updater\SilentInstall.cs
 Tools\Updater\Program.cs

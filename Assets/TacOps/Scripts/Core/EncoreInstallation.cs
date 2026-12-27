@@ -55,6 +55,7 @@ namespace TacOps.Updates
                 if(!Release.files.Any(x=>x.name==name))throw new InvalidDataException();
         }
 
+#if ENCORE_UPDATER
         internal static string VersionAt(string game)
         {
             var v=FileVersionInfo.GetVersionInfo(game);
@@ -79,15 +80,21 @@ namespace TacOps.Updates
             return false;
         }
 
+        internal void Plan(CancellationToken cancel)
+        {
+            Plan(cancel,VersionAt(Game));
+        }
+#endif
+
         string Temp(FileEntry e, string suffix)
         {
             return Transfer.Safe(cache,Array.IndexOf(managed,e).ToString("D4")+suffix);
         }
 
-        internal void Plan(CancellationToken cancel)
+        internal void Plan(CancellationToken cancel, string installed)
         {
             Changed.Clear(); Total=0;
-            UsePatch=Release.patchBytes>0 && Release.previous==VersionAt(Game);
+            UsePatch=Release.patchBytes>0 && Release.previous==installed;
             foreach(var entry in Release.files)
             {
                 cancel.ThrowIfCancellationRequested();
@@ -113,7 +120,8 @@ namespace TacOps.Updates
                 if(String.IsNullOrEmpty(e.basis))continue;
                 bool needed=Changed.Contains(e);
                 string staged=Temp(e,".new");
-                using(var input=needed && e.basis!="-"?File.OpenRead(Transfer.Safe(Root,e.name)):Stream.Null)
+                using(var input=needed && e.basis!="-"?new FileStream(Transfer.Safe(Root,e.name),
+                    FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete):Stream.Null)
                 using(var output=needed?File.Create(staged):Stream.Null)
                 {
                     byte[] buffer=new byte[8192];
@@ -163,6 +171,24 @@ namespace TacOps.Updates
             }
         }
 
+        internal void CheckStaged(CancellationToken token)
+        {
+            foreach(var e in Changed)
+            {
+                token.ThrowIfCancellationRequested();
+                if(!Transfer.Valid(Temp(e,".new"),e))throw new InvalidDataException();
+            }
+        }
+
+        internal FileStream Lock()
+        {
+            return new FileStream(Transfer.Safe(Work,"active.lock"),FileMode.OpenOrCreate,
+                FileAccess.ReadWrite,FileShare.None,1,FileOptions.DeleteOnClose);
+        }
+
+        internal bool UnfinishedInstall {get {return File.Exists(journal) || File.Exists(completed);}}
+
+#if ENCORE_UPDATER
         void WriteJournal()
         {
             string writing=Transfer.Safe(Work,"writing.json");
@@ -174,8 +200,7 @@ namespace TacOps.Updates
         internal void Install(Func<bool> trial)
         {
             if(Running(Game) || File.Exists(journal) || File.Exists(completed))throw new IOException();
-            foreach(var e in Changed)
-                if(!Transfer.Valid(Temp(e,".new"),e))throw new InvalidDataException();
+            CheckStaged(CancellationToken.None);
             WriteJournal();
             try
             {
@@ -290,5 +315,6 @@ namespace TacOps.Updates
                 return false;
             }
         }
+#endif
     }
 }

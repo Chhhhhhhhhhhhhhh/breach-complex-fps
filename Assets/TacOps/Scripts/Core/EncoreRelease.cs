@@ -21,9 +21,7 @@ namespace TacOps.Updates
         [Serializable] public sealed class Entry
         {
             public string name, hash;
-#if ENCORE_UPDATER
             public string basis;
-#endif
             public long bytes, offset, packed;
             public int method;
         }
@@ -35,10 +33,8 @@ namespace TacOps.Updates
 
         public string product, version, previous, hash, zh, en;
         public long bytes, estimate;
-#if ENCORE_UPDATER
         public long patchBytes;
         public string patchHash;
-#endif
         public Entry[] files, retired;
 
         public string ArchiveUrl()

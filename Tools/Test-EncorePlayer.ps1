@@ -47,7 +47,10 @@ $required=@{
     TacOpsAudioManager='OnElimination','PlayElimination','PlayArmorBreakV10','GetMultiKillPitch','PlayBotSlide'
 }
 $found=@()
-$required.TacOpsShellController+=@('UpdateNav','OpenUpdates','CheckRelease','UpdateNow','AcknowledgeBoot')
+$required.TacOpsShellController+=@('UpdateNav','OpenUpdates','CheckRelease','UpdateNow','AcknowledgeBoot','ToggleAutomaticUpdates','RefreshAutoSwitch','ShowProgress','RestartWithUpdate')
+$required.EncoreDownload=@('Start','Pause','Run','Report')
+$required.Installation=@('Plan','Prepare','CheckStaged')
+$required.Transfer=@('Stage','Download','DownloadPatch')
 $required.LanRoom+=@('Handshake','CheckGuest')
 $required.EncoreRelease=@('Read','NewerThan')
 try {

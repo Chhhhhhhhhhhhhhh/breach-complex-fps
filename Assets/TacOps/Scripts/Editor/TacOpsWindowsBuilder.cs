@@ -28,7 +28,7 @@ namespace TacOps.Editor
 
         public const string ReleaseProductName = "Iron Killhouse Encore";
         public const string ReleaseCompanyName = "IronKillhouse Studio";
-        public const string ReleaseBundleVersion = "2.3.0";
+        public const string ReleaseBundleVersion = "2.3.1";
         public const string ReleaseAppIdentifier = "com.ironkillhousestudio.ironkillhouse.encore";
 
         private const string ReleaseReadmeSourcePath = "docs/RELEASE_README.md";

@@ -1,12 +1,14 @@
-# Iron Killhouse Encore · v2.3.0
+# Iron Killhouse Encore · v2.3.1
 
-**[下载 Windows 64 位游戏](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.0/IronKillhouse_Encore_2.3.0_Win64.zip)**　·　[旧版更新器](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.0/EncoreUpdate.exe)　·　[版本说明与校验值](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/tag/v2.3.0)　·　[中文操作指南](docs/Encore.zh-CN.txt)　·　[English guide](docs/RELEASE_README.md)
+**[下载 Windows 64 位游戏](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.1/IronKillhouse_Encore_2.3.1_Win64.zip)**　·　[旧版更新器](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.1/EncoreUpdate.exe)　·　[版本说明与校验值](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/tag/v2.3.1)　·　[中文操作指南](docs/Encore.zh-CN.txt)　·　[English guide](docs/RELEASE_README.md)
 
 **首次游玩**　将完整 ZIP 解压到可写的独立文件夹，双击 `IronKillhouse.exe`。请保留同目录的 `EncoreUpdate.exe` 和所有游戏文件。
 
-**已有 v2.2.0**　关闭游戏，把[小更新器](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.0/EncoreUpdate.exe)放在原有 `IronKillhouse.exe` 旁边，双击更新器。原版文件完整时只需下载约 1.05 MiB 的补丁。更新器会自动校验、安装并启动游戏。
+**已有 v2.3.0**　在主菜单检查更新，按旧版提示完成这一次升级。升级到 v2.3.1 后，后续版本会直接在游戏内下载。更早的 Encore 版本可以把[小更新器](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.1/EncoreUpdate.exe)放在游戏程序旁边，关闭游戏后双击运行。
 
-**后续更新**　主菜单会在后台检查新版本。点击顶部的「检查更新」也能手动检查。选择「更新并重启」后，游戏退出，更新器接手安装。中断后可再次运行更新器。暂时无法连接 GitHub 时仍可离线游玩。
+**游戏内更新**　启动时会自动检查新版本。在提示中选择「下载更新」，即可查看进度、暂停、续传或回到游戏。校验通过后点「重启并更新」才会退出游戏，安装在后台完成。也可以先选「稍后重启」，准备好后从主菜单顶部继续。
+
+**只想手动检查**　在「系统设置」顶部关闭「自动检查更新」。选择会自动保存，主菜单顶部的「检查更新」始终可用。网络不可用时仍可离线游玩。
 
 ![夕照下的 7 号港务货场，南门外的集装箱、钢梯和仓库](Assets/Resources/Encore/Scene10.jpg)
 

@@ -35,6 +35,7 @@ namespace TacOps.Updates
             return req;
         }
 
+#if ENCORE_UPDATER
         internal static byte[] ReadFeed(CancellationToken cancel)
         {
             var request=Request(EncoreRelease.Feed);
@@ -56,9 +57,10 @@ namespace TacOps.Updates
             }
         }
 
+#endif
         internal static string Hash(string path)
         {
-            using(var s=File.OpenRead(path))
+            using(var s=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
             using(var algo=SHA256.Create())
                 return BitConverter.ToString(algo.ComputeHash(s)).Replace("-","").ToLowerInvariant();
         }
@@ -103,6 +105,7 @@ namespace TacOps.Updates
                 long done=File.Exists(target)?new FileInfo(target).Length:0;
                 if(done==count)return true;
                 if(done>count){ Remove(target); done=0; }
+                if(done>0)progress(done);
                 var req=Request(url);
                 if(!entire || done>0)req.AddRange(offset+done,offset+count-1);
                 try
@@ -145,15 +148,17 @@ namespace TacOps.Updates
                     var web=e as WebException;
                     if(web!=null && web.Response!=null)web.Response.Dispose();
                     if(attempt>=2 || (!(e is WebException) && !(e is IOException)))throw;
-                    url=release.ArchiveUrl();
+                    url=target.EndsWith(".patch",StringComparison.Ordinal)?PatchUrl():release.ArchiveUrl();
                     cancel.WaitHandle.WaitOne(750*(attempt+1));
                 }
             }
         }
 
+        string PatchUrl(){return EncoreRelease.Repository+"/releases/download/v"+release.version+"/Encore-Delta.bin";}
+
         internal void DownloadPatch(string path)
         {
-            url=EncoreRelease.Repository+"/releases/download/v"+release.version+"/Encore-Delta.bin";
+            url=PatchUrl();
             Download(path,0,release.patchBytes,true);
             if(Hash(path)!=release.patchHash){Remove(path);throw new InvalidDataException();}
         }

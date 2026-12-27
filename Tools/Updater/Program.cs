@@ -41,6 +41,12 @@ namespace TacOps.Updates
         [STAThread]
         static void Main(string[] args)
         {
+            if(args.Length>0 && args[0]=="--apply")
+            {
+                // No window, network or new version selection after the game hands off.
+                Environment.ExitCode=SilentInstall.Run(args);
+                return;
+            }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
