@@ -1,0 +1,1723 @@
+{
+  "source": "Poly Haven",
+  "license": "https://polyhaven.com/license",
+  "sources": [
+    {
+      "id": "asphalt_02",
+      "title": "Asphalt 02",
+      "page": "https://polyhaven.com/a/asphalt_02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensions_mm": [
+        3000,
+        3000
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "asphalt_02_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 3075676,
+          "md5": "336af399fd98a39ab986d8b3bf73b4ff",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "28f5ba8690553f192c0e5e1a5ff40f34765b4b93f4cc7059b1a3e9c795b6c28c"
+        },
+        {
+          "file": "asphalt_02_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 4943950,
+          "md5": "77ebd1cc0b020ccaa1c6b58f103d1f75",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "ffe49db71a0fd34c1e259625df66a302a237597d6ef655307987ec4e45bc6f21"
+        },
+        {
+          "file": "asphalt_02_Rough.jpg",
+          "use": "Rough",
+          "size": 2230457,
+          "md5": "6fe669ab38640ef2009d6a28d1ad5ee9",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "b9a516b61b7040a9245ac206642d5f767ad9589a0169c4a1668221429e8a998c"
+        },
+        {
+          "file": "asphalt_02_Displacement.jpg",
+          "use": "Displacement",
+          "size": 1131595,
+          "md5": "d5f850f6c2d283be7482db3b0458a2af",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "943f254ed5e1504131547b35afe3798771cdda33842b7fdc6c0288b8312a44b0"
+        },
+        {
+          "file": "asphalt_02_AO.jpg",
+          "use": "AO",
+          "size": 2039487,
+          "md5": "2bf61d77e68da004eea168b88c4c31b5",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_02/asphalt_02_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "5fe1737cbbcd55f2fec3632d6170762e5733f24bbc7a7816afb22a23c710b11f"
+        }
+      ]
+    },
+    {
+      "id": "concrete_wall_006",
+      "title": "Concrete Wall 006",
+      "page": "https://polyhaven.com/a/concrete_wall_006",
+      "authors": {
+        "Dario Barresi": "Processing",
+        "Charlotte Baglioni": "Photography"
+      },
+      "dimensions_mm": [
+        2000,
+        2000
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "concrete_wall_006_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 3109558,
+          "md5": "604ffd4e767e1949d714ee9ee35215ca",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_006/concrete_wall_006_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "daee26f5b5dae37e3fb2947c64f4045fd4e6d3b89884eb0d878ba6414746e8e8"
+        },
+        {
+          "file": "concrete_wall_006_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 4939794,
+          "md5": "856f47ebd894a492b33398f22cc8b923",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_006/concrete_wall_006_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "22bd9c17a6dfe3441f671cba1b40e2329767c79b6472004d1633aeac368d5210"
+        },
+        {
+          "file": "concrete_wall_006_Rough.jpg",
+          "use": "Rough",
+          "size": 1102752,
+          "md5": "787cbb1279ff3a1d06627931fef98a48",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_006/concrete_wall_006_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "4c463e871c50def9252c38a81e06624ff2fcd8c9ffcdd54534524efacba286ed"
+        },
+        {
+          "file": "concrete_wall_006_Displacement.jpg",
+          "use": "Displacement",
+          "size": 1178618,
+          "md5": "17e1dc8c36c19708f68652e04a313889",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_006/concrete_wall_006_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "a448cfcc06f4046bb9d6c89f58a9296f72056481f1e723e128917c33494ecc89"
+        },
+        {
+          "file": "concrete_wall_006_AO.jpg",
+          "use": "AO",
+          "size": 4089647,
+          "md5": "b5d4c002010b7594f18081a4ce3d7a67",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_wall_006/concrete_wall_006_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "cb4313e90c5f6a59b6d49d26b4355693774d96d53e70825f73d7907703f0dc7a"
+        }
+      ]
+    },
+    {
+      "id": "green_metal_rust",
+      "title": "Green Metal Rust",
+      "page": "https://polyhaven.com/a/green_metal_rust",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensions_mm": [
+        1000,
+        1000
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "green_metal_rust_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 787402,
+          "md5": "fed1afb0e3b6f5a5710cee229fd54897",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "727515554ffb6410be82d3625a2837fe46612cb186ec391f77c50bd52c4d7ab2"
+        },
+        {
+          "file": "green_metal_rust_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 357436,
+          "md5": "379dfb43f495a44569674717e974b920",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "45ec5d256c91ccf4a87dd4c4a90f6c58b460f3862287f014bfde432055ece239"
+        },
+        {
+          "file": "green_metal_rust_Rough.jpg",
+          "use": "Rough",
+          "size": 690649,
+          "md5": "eb6e02797c6edc1d99683ccc145e3521",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "0a691b35df773ab86dbbc86b787f8efaa81497780820abec0832b1e7aac309a6"
+        },
+        {
+          "file": "green_metal_rust_Displacement.jpg",
+          "use": "Displacement",
+          "size": 1013126,
+          "md5": "5f4f70b5034c82d4c1ff8b7b2adbb654",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "5bc582398111393bcf470e870c666db1439118825978dc5b1b075a478066dfca"
+        },
+        {
+          "file": "green_metal_rust_AO.jpg",
+          "use": "AO",
+          "size": 1488796,
+          "md5": "f3f14a7a739220d6e1185bcdcd82b773",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/green_metal_rust/green_metal_rust_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "3d33ff3a82c9b52080b0ee8667b019f388f2f14d7ecc3d06f4826d1a62103378"
+        }
+      ]
+    },
+    {
+      "id": "metal_plate_02",
+      "title": "Metal Plate 02",
+      "page": "https://polyhaven.com/a/metal_plate_02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensions_mm": [
+        2000,
+        2000
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "metal_plate_02_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 2604239,
+          "md5": "519b43cf88b4b6ea74bd259e976f2170",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_plate_02/metal_plate_02_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "2bf77bbcf18c862bf1e1501d1953ce9d511e80df6305b46e2f38b788bd37b581"
+        },
+        {
+          "file": "metal_plate_02_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 565185,
+          "md5": "59a2c571e7dd601276f0efbd9c75bb3a",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_plate_02/metal_plate_02_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "1da6ddb0f455d53636754b3b629942e6aec2f77fafaf6a53cee102ec107854c1"
+        },
+        {
+          "file": "metal_plate_02_Rough.jpg",
+          "use": "Rough",
+          "size": 3818263,
+          "md5": "4d719f94800aaf6a77cf8b22ce503116",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_plate_02/metal_plate_02_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "7abccc92dfebe4c6fd21b57b4de659a3b8be7747434af39306fcff2059927734"
+        },
+        {
+          "file": "metal_plate_02_Displacement.jpg",
+          "use": "Displacement",
+          "size": 690194,
+          "md5": "65132e995d42d7019c634a40afa18805",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_plate_02/metal_plate_02_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "c821cbddb7c8d030f34a25202610b860cce00fae40ab96e4d56c7b27da52f160"
+        },
+        {
+          "file": "metal_plate_02_AO.jpg",
+          "use": "AO",
+          "size": 704783,
+          "md5": "14cf76c5f8c1f5eaca303a5fe2a37bab",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_plate_02/metal_plate_02_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "b7e47e7110c97c6d4bb31a4088321bed512686825c3fc7cc0d5753b50bc7deea"
+        }
+      ]
+    },
+    {
+      "id": "weathered_brown_planks",
+      "title": "Weathered Brown Planks",
+      "page": "https://polyhaven.com/a/weathered_brown_planks",
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "dimensions_mm": [
+        1800,
+        1800
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "weathered_brown_planks_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 911358,
+          "md5": "31317a56abbee4fbf7018d9f41180827",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_brown_planks/weathered_brown_planks_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "070ebc4c56a6729ca73a791f7cd3bab7670eb03bfa9ac0218864a554228bcc30"
+        },
+        {
+          "file": "weathered_brown_planks_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 1029733,
+          "md5": "d6720855901b27dbdd209942f327b795",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_brown_planks/weathered_brown_planks_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "1c4882afd62de8da66b6e0730894e1a08db1e0cdd2370bd8bce77a6935d8812b"
+        },
+        {
+          "file": "weathered_brown_planks_Rough.jpg",
+          "use": "Rough",
+          "size": 944154,
+          "md5": "4dd58553f1d0f76bf883b71aa9fc89ea",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_brown_planks/weathered_brown_planks_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "6897855d0e2758b612fd8cf478aed01b4992d856987a8b4951e5758a48003df2"
+        },
+        {
+          "file": "weathered_brown_planks_Displacement.jpg",
+          "use": "Displacement",
+          "size": 374197,
+          "md5": "18c5f810bb461bf82ed1f54b135a91c1",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_brown_planks/weathered_brown_planks_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "4c6777538f4c84a60ad5f6ff80c32f50844d214820fffbeedf5931ba0ce739b4"
+        },
+        {
+          "file": "weathered_brown_planks_AO.jpg",
+          "use": "AO",
+          "size": 600648,
+          "md5": "afbfe9f3308edd0d532badf095ce7ca9",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/weathered_brown_planks/weathered_brown_planks_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "69d2aa676f199365dd63253b36db7e1ac78eafbb835055528856c9c3d16d3e5f"
+        }
+      ]
+    },
+    {
+      "id": "rock_face_03",
+      "title": "Rock Face 03",
+      "page": "https://polyhaven.com/a/rock_face_03",
+      "authors": {
+        "Dario Barresi": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "dimensions_mm": [
+        2700,
+        2700
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "rock_face_03_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 3814362,
+          "md5": "657add9e8a8dffaeed19bdfc58078b59",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_03/rock_face_03_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "644ee79df7ffbf5f6afc330b64dd3f33794bab8820915fe61ffe0c88ecfd7ece"
+        },
+        {
+          "file": "rock_face_03_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 4473242,
+          "md5": "279b33e71ae6275cafa24e6597024c98",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_03/rock_face_03_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "a498cef4ba6191f6959b6d03fb835263c77271948264a289af24497ab7111dec"
+        },
+        {
+          "file": "rock_face_03_Rough.jpg",
+          "use": "Rough",
+          "size": 2601552,
+          "md5": "8895a8b199487fd6cfeed2fed1fb39b4",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_03/rock_face_03_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "9ca3e9e196685f702328f24d66f039b72f5330fc35cf2a2c265cfa50a7916301"
+        },
+        {
+          "file": "rock_face_03_Displacement.jpg",
+          "use": "Displacement",
+          "size": 798149,
+          "md5": "e7629af66fe9420fe3e73b937f3eba40",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_03/rock_face_03_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "5d24ec5a7f4f7333bcf9c158f63d0059d9a3ba234eeff7570a5f6cf2f4522cd5"
+        },
+        {
+          "file": "rock_face_03_AO.jpg",
+          "use": "AO",
+          "size": 2645424,
+          "md5": "810c436dedec3e19b9a30e5d1db721f7",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face_03/rock_face_03_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "c4fbf883896aed4c787cdca51ebcac40673b1b87d8b7aa35b7714075e0521a94"
+        }
+      ]
+    },
+    {
+      "id": "snow_02",
+      "title": "Snow 02",
+      "page": "https://polyhaven.com/a/snow_02",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensions_mm": [
+        2000,
+        2000
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "snow_02_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 1314409,
+          "md5": "5541e5601951b071691238ddc70632c0",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_02/snow_02_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "d185c2853c7e674161789db4eed1c5708d85e4f6e3dcb5698209568adf02aa98"
+        },
+        {
+          "file": "snow_02_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 4761595,
+          "md5": "ef128fbdf1b31932c792eb6472c84574",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_02/snow_02_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "288539ee33387e91035be4dc8d10da574bf6a95c8374d33b6b1dc465c6949e8f"
+        },
+        {
+          "file": "snow_02_Rough.jpg",
+          "use": "Rough",
+          "size": 628467,
+          "md5": "8b9787b4c7b1d7390a4b4a1ae67728b1",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_02/snow_02_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "9cfa994318ef190d4540875a166c7c745184c1a166e82271bca7c0a628f8820f"
+        },
+        {
+          "file": "snow_02_Displacement.jpg",
+          "use": "Displacement",
+          "size": 432399,
+          "md5": "c7c8e7848b76819012cbac660a90a61c",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_02/snow_02_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "c3fe9fe26907138e23e685c53c43152858f27042b802931e0f71bc0c62286fdd"
+        },
+        {
+          "file": "snow_02_AO.jpg",
+          "use": "AO",
+          "size": 1356103,
+          "md5": "7d41f091dd46e66d6023804d030e682c",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_02/snow_02_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "3bb1a13af0ce8d5b8a0cc80e1d5b4f36a36b0d612b65b3dc16ebc4b7ea36f4cb"
+        }
+      ]
+    },
+    {
+      "id": "snow_03",
+      "title": "Snow 03",
+      "page": "https://polyhaven.com/a/snow_03",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensions_mm": [
+        2000,
+        2000
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "snow_03_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 2013889,
+          "md5": "ca00d0c9f972fb13531964ac1a9c1186",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_03/snow_03_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "5ea976f2bcfaebff4b725e4ca1fc02d4ffd9f5c2f972cb7ff10473991bf390f7"
+        },
+        {
+          "file": "snow_03_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 5736026,
+          "md5": "63cb1530caa4d9a36dff658e3e270a0f",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_03/snow_03_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "b4db0799b1130a7b44eb9f8d24ce1768f144de953c1394ea30fcb3b69da1c9dc"
+        },
+        {
+          "file": "snow_03_Rough.jpg",
+          "use": "Rough",
+          "size": 795902,
+          "md5": "834603bb91f1c4c9c223f39e6b79a78f",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_03/snow_03_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "1c41e7844032c863c2661261328e9147d7dc36a4fd7b88a43f920fce01144c38"
+        },
+        {
+          "file": "snow_03_Displacement.jpg",
+          "use": "Displacement",
+          "size": 752311,
+          "md5": "40f5ac2c9ffe3c100e937c49fd5a3a39",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_03/snow_03_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "c03e2885e8631dd5d553eed1d4bf15ed604e8e6a1a2047237cea3ef90c1a42e0"
+        },
+        {
+          "file": "snow_03_AO.jpg",
+          "use": "AO",
+          "size": 2451512,
+          "md5": "9643131735aa6f22a580c2c618ca420c",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_03/snow_03_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "55ef337531873d56c37d8ed02dafc7fcbacbddd9358f18cfd5bbe8498cc35595"
+        }
+      ]
+    },
+    {
+      "id": "asphalt_snow",
+      "title": "Asphalt Snow",
+      "page": "https://polyhaven.com/a/asphalt_snow",
+      "authors": {
+        "eye-candy.xyz": "All"
+      },
+      "dimensions_mm": [
+        2000,
+        2000
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "asphalt_snow_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 5348934,
+          "md5": "52429896df12af9545b12bea8cac35ff",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_snow/asphalt_snow_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "d4e72f34370a068ce54e2748032516cb2915f3cb1d756edbb165243274a776ae"
+        },
+        {
+          "file": "asphalt_snow_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 5798307,
+          "md5": "325042f93b37ebe31357dab198aeb5ba",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_snow/asphalt_snow_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "091e5635d9904a2b0002f2ce44b0744c4813cc36fd7ef9757a4c5462475e819f"
+        },
+        {
+          "file": "asphalt_snow_Rough.jpg",
+          "use": "Rough",
+          "size": 2760461,
+          "md5": "f157efd2b007775325782b24e495ebf6",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_snow/asphalt_snow_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "99490c2d0f502015e3dc706a5476d219d5174bdc6dd14d0153c7a9c0c2f3992a"
+        },
+        {
+          "file": "asphalt_snow_Displacement.jpg",
+          "use": "Displacement",
+          "size": 2287409,
+          "md5": "47c3ea77f0f1a4452263b4ccacb923d5",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_snow/asphalt_snow_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "70603bf05846458bd4607274c12b0ccffc5ad75f4b3b286b6c9e44d3037b61a6"
+        },
+        {
+          "file": "asphalt_snow_AO.jpg",
+          "use": "AO",
+          "size": 2989039,
+          "md5": "77fcd17d15d10968bd1f2c2366666f79",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/asphalt_snow/asphalt_snow_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "295b92b8e607440c9de8b7b64b70d22ed6997da6c18d8b0784bd35737bdd8767"
+        }
+      ]
+    },
+    {
+      "id": "metal_plate",
+      "title": "Metal Plate",
+      "page": "https://polyhaven.com/a/metal_plate",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensions_mm": [
+        500,
+        500
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "metal_plate_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 2670774,
+          "md5": "91b841e7e619e55588f0183a703fb644",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_plate/metal_plate_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "864c9a653acd1f5034c9bbe7f955b18cc9687a81bbdfa805e7a2319939676910"
+        },
+        {
+          "file": "metal_plate_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 2516654,
+          "md5": "797c3f3de91da0c03f44f493576e158e",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_plate/metal_plate_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "146f8c00874a584bcc4a184643e72f160da2a7568d469198e02b26c9ff93cf43"
+        },
+        {
+          "file": "metal_plate_Rough.jpg",
+          "use": "Rough",
+          "size": 3045988,
+          "md5": "b2c2bfc0a5e46c1a8bdfddd236daa200",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_plate/metal_plate_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "3cdc139df4ec5b304dd986278c1fb026c67c42e6623f0ee5caa7f373d51c7bef"
+        },
+        {
+          "file": "metal_plate_Displacement.jpg",
+          "use": "Displacement",
+          "size": 1067841,
+          "md5": "272c182e76937fa352c55f92e7e565b0",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_plate/metal_plate_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "c4ba1bc602d25bdd4725d856bbe5713373fa08456543d4d0168d9ff4e37c5f52"
+        },
+        {
+          "file": "metal_plate_AO.jpg",
+          "use": "AO",
+          "size": 2392031,
+          "md5": "00a18906f3bebaa10813d3d0e2356047",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/metal_plate/metal_plate_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "31e586f0bde9f28331077b30495f0f324aa9f91a9d656205d03242d1d3e2e439"
+        }
+      ]
+    },
+    {
+      "id": "slate_floor",
+      "title": "Slate Floor",
+      "page": "https://polyhaven.com/a/slate_floor",
+      "authors": {
+        "Dimitrios Savva": "All"
+      },
+      "dimensions_mm": [
+        2290,
+        2290
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "slate_floor_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 3009643,
+          "md5": "0ef9a6e817feafbca2d419d3ab8c15db",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/slate_floor/slate_floor_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "a50c8f5aa3a78195cc001997dfc7b2ff0aef8fca0d30b0fdab115c03ad949e71"
+        },
+        {
+          "file": "slate_floor_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 3408456,
+          "md5": "543b7ed22cbfdddf9acd5966de82630b",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/slate_floor/slate_floor_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "cfa50bd8c911030d5aed7e611f7a07eef51829ccabf1c0a424c2e0fc605a5515"
+        },
+        {
+          "file": "slate_floor_Rough.jpg",
+          "use": "Rough",
+          "size": 3444520,
+          "md5": "3b8284313d476cb7b2c2e9a6bb8c08bc",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/slate_floor/slate_floor_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "35b7f070aa4101522e1bf71fe221887d14c548fde1b06e9dc07b63b97c5423ac"
+        },
+        {
+          "file": "slate_floor_Displacement.jpg",
+          "use": "Displacement",
+          "size": 1355474,
+          "md5": "61e625dd8943e16f18dfdfe75f3fea11",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/slate_floor/slate_floor_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "b94df36545c0384829c1fee3a538e488c0ef1633b19fb383877f4168ac91d6fc"
+        },
+        {
+          "file": "slate_floor_AO.jpg",
+          "use": "AO",
+          "size": 3668195,
+          "md5": "ef8676f93a15042df31ffe59663f0e37",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/slate_floor/slate_floor_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "a96136aa83507b7c080594b26fcd1a93ec222b56a620c2b1d241eedc7d10af25"
+        }
+      ]
+    },
+    {
+      "id": "brown_leather",
+      "title": "Brown Leather",
+      "page": "https://polyhaven.com/a/brown_leather",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensions_mm": [
+        400,
+        400
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "brown_leather_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 2137518,
+          "md5": "1bd381c43817743a2affdd1ce2d193c7",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_albedo_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "b0de2403a31efa31e501b0028c0bd8e504d5bd6318f4a5ce90c550c3067f96d8"
+        },
+        {
+          "file": "brown_leather_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 3030702,
+          "md5": "6e86bbaf5e995c4154b76a1e4b0f4f1c",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "3386277290af50b4d464dc9a9f195bbf8dd6f137b9ae0274552397d2f0135c98"
+        },
+        {
+          "file": "brown_leather_Rough.jpg",
+          "use": "Rough",
+          "size": 2801956,
+          "md5": "95b48a5c95b02d87dadee46c26f1cfb5",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "8a47afca2630310849034fe40ca9497db0956c67c0d933e6efd49d3cd2befe83"
+        },
+        {
+          "file": "brown_leather_Displacement.jpg",
+          "use": "Displacement",
+          "size": 1027529,
+          "md5": "b385c7ec27f2cc9e9b1df077e41dbb01",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "37ff21737b1ca5ea8cfe88d9a8fe1e2ace0ef190d9ee2d23369307f63c7c3eab"
+        },
+        {
+          "file": "brown_leather_AO.jpg",
+          "use": "AO",
+          "size": 1541878,
+          "md5": "4ff0006acb807b9ddccd387a093d89b8",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/brown_leather/brown_leather_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "0f1f8753775779d4e25512f4d08aec1e7dbb73b1d0dc98df66af2071fe8bfa77"
+        }
+      ]
+    },
+    {
+      "id": "oak_veneer_02",
+      "title": "Oak Veneer 02",
+      "page": "https://polyhaven.com/a/oak_veneer_02",
+      "authors": {
+        "Jenelle van Heerden": "All"
+      },
+      "dimensions_mm": [
+        1000,
+        1000
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "oak_veneer_02_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 2526115,
+          "md5": "c046feadfb4ec99fe749f1840d8afd64",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_veneer_02/oak_veneer_02_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "c56ed85b190cdeb6c3656aaacf3b9a33ac76e08e3f47fa7aacc6b923b975455a"
+        },
+        {
+          "file": "oak_veneer_02_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 1537839,
+          "md5": "d40ec0ce7c8eb0a9d64bbbe13def80f5",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_veneer_02/oak_veneer_02_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "4baa7cd0ad25c78fd171d0aad1e19833e4feaf650b0330e4fdc92654796e5e68"
+        },
+        {
+          "file": "oak_veneer_02_Rough.jpg",
+          "use": "Rough",
+          "size": 3167619,
+          "md5": "b95f4e3abe3407ae0f83a536182e2c0f",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_veneer_02/oak_veneer_02_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "31dce770142513800781464754bcd248d6f8ac79984dff26c81593195f3f9e6f"
+        },
+        {
+          "file": "oak_veneer_02_Displacement.jpg",
+          "use": "Displacement",
+          "size": 373713,
+          "md5": "97c4b1ff2597c3a7a197b8b9aa79c841",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_veneer_02/oak_veneer_02_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "558e13aff394ba74c7c0ca69be321fb3ebf05d6fd27a0320abcbbba40dce9a6d"
+        },
+        {
+          "file": "oak_veneer_02_AO.jpg",
+          "use": "AO",
+          "size": 2252912,
+          "md5": "23fce6d4be378e40cebf8cb85e85be86",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/oak_veneer_02/oak_veneer_02_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "da9d2156ed039e7fc438d249fc1ad1fed8610e481f416471e92056b4fe95438d"
+        }
+      ]
+    },
+    {
+      "id": "rustic_stone_wall_02",
+      "title": "Rustic Stone Wall 02",
+      "page": "https://polyhaven.com/a/rustic_stone_wall_02",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "dimensions_mm": [
+        1500,
+        1500
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "rustic_stone_wall_02_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 2946775,
+          "md5": "b2459f26bf75da47d7b828044049d3cd",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall_02/rustic_stone_wall_02_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "53def6dfefca9f0d8c1fbc004f83302f670e3a12bf9967bd855ac9b972c359cd"
+        },
+        {
+          "file": "rustic_stone_wall_02_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 4582694,
+          "md5": "96aa0239100b00082b64f952d53819dd",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall_02/rustic_stone_wall_02_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "1b3b92ab6f07df7cc31148460a0360e11cecd1329c8c84ef20782a9ff1581ca2"
+        },
+        {
+          "file": "rustic_stone_wall_02_Rough.jpg",
+          "use": "Rough",
+          "size": 1839689,
+          "md5": "b65abfd84aa29032a27fa4d7c5fa95c8",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall_02/rustic_stone_wall_02_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "690647073a9eb1636a81a307785b6c22ee64813ecc1a528ff9fafb8a92b8f73e"
+        },
+        {
+          "file": "rustic_stone_wall_02_Displacement.jpg",
+          "use": "Displacement",
+          "size": 1042295,
+          "md5": "6e63ece5c6e79012355da1e4e5232085",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall_02/rustic_stone_wall_02_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "19548d0865ed84a3bfc0c1f33f4ddcb74257e1e815ee6a3e8af37c80c1c03ae2"
+        },
+        {
+          "file": "rustic_stone_wall_02_AO.jpg",
+          "use": "AO",
+          "size": 2387333,
+          "md5": "be42a1a1120547f46d94e015aac70b10",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rustic_stone_wall_02/rustic_stone_wall_02_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "fc664aa3d13a417fa11bf86806bbcc6a157ecbfeb9a8c105426caa2b34315dc6"
+        }
+      ]
+    },
+    {
+      "id": "worn_asphalt",
+      "title": "Worn Asphalt",
+      "page": "https://polyhaven.com/a/worn_asphalt",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "dimensions_mm": [
+        2000,
+        2000
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "worn_asphalt_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 3573942,
+          "md5": "7bd15211eea2137bfcc6af510e17cd3d",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_asphalt/worn_asphalt_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "8313d3f8d25515d6ef0be59d461cdeb0feb484694eae385711ecf688c0afa4de"
+        },
+        {
+          "file": "worn_asphalt_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 5863366,
+          "md5": "e5e67ff8533fba07858b7efaa0bf29f0",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_asphalt/worn_asphalt_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "114db3391e7d74c03758b06c8af2901a2c9392cf4cb37e7a8a3254a3235ce63e"
+        },
+        {
+          "file": "worn_asphalt_Rough.jpg",
+          "use": "Rough",
+          "size": 1823718,
+          "md5": "38ef204748fd27be2a256e61d265f2ca",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_asphalt/worn_asphalt_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "71572c4d7f3b4f33bd45f2b25368b853101e58c85c826a7109bab851eb847a6a"
+        },
+        {
+          "file": "worn_asphalt_Displacement.jpg",
+          "use": "Displacement",
+          "size": 2438807,
+          "md5": "fb41e0fccb06f21ccc61793f2ddeafe0",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_asphalt/worn_asphalt_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "6051d3ca6a2ed587074651536b0b50fac9974c16aa89b273f2656a19426a38e1"
+        },
+        {
+          "file": "worn_asphalt_AO.jpg",
+          "use": "AO",
+          "size": 4367024,
+          "md5": "9adb2bf9ee3df188bfe786c864b94f69",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_asphalt/worn_asphalt_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "9ffc3abc0ce840ab6bfc9e19aad40d5011a02f7c2f4095742dd048ca8afa34d1"
+        }
+      ]
+    },
+    {
+      "id": "concrete_floor_worn_001",
+      "title": "Concrete Floor Worn 001",
+      "page": "https://polyhaven.com/a/concrete_floor_worn_001",
+      "authors": {
+        "Dimitrios Savva": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "dimensions_mm": [
+        3000,
+        3000
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "concrete_floor_worn_001_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 482906,
+          "md5": "6a3645f19f2ac4b7f60f43419c5d09ec",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_worn_001/concrete_floor_worn_001_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "e29b45cdcd6d02fae3c087c456196ffa750779a9b62e7071aa3831dc322a0cc4"
+        },
+        {
+          "file": "concrete_floor_worn_001_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 870609,
+          "md5": "210fbc9fe40492177e79fdb4afda268e",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "3b782137e34d63fd59b2e92b4e27b2ee4d082caf9dd23f00dc7ab4da5513daef"
+        },
+        {
+          "file": "concrete_floor_worn_001_Rough.jpg",
+          "use": "Rough",
+          "size": 735249,
+          "md5": "169cac76d6499d7d70d1dbb237fcc976",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_worn_001/concrete_floor_worn_001_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "b904992f0d75da2c41edf832bbb838622cca076f48f7913065a152c3b640690e"
+        },
+        {
+          "file": "concrete_floor_worn_001_Displacement.jpg",
+          "use": "Displacement",
+          "size": 666150,
+          "md5": "6e46161e741bf9a18e8f96d1def46f03",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_worn_001/concrete_floor_worn_001_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "793a833047c28b17344ca7543c32de39fb5d86d17e33ab380cf8639040d3a637"
+        },
+        {
+          "file": "concrete_floor_worn_001_AO.jpg",
+          "use": "AO",
+          "size": 689586,
+          "md5": "2515023779ca2c7a1e55721001859ecf",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_worn_001/concrete_floor_worn_001_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "94ac734a35df1d1ca15bbb4970f4bf56f9f827930b5532d8a5b971de63ec58b5"
+        }
+      ]
+    },
+    {
+      "id": "pine_bark",
+      "title": "Pine Bark",
+      "page": "https://polyhaven.com/a/pine_bark",
+      "authors": {
+        "Dimitrios Savva": "All"
+      },
+      "dimensions_mm": [
+        2000,
+        2000
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "pine_bark_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 3167561,
+          "md5": "d10980446d36a65a73081cf61bc84992",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/pine_bark/pine_bark_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "741f333ab9f8a0996d8a53905b5ac792fab77d7ccb8cac5fbaed8c99b9f6abd5"
+        },
+        {
+          "file": "pine_bark_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 4637035,
+          "md5": "ee1de039967165665060653a0e12e571",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/pine_bark/pine_bark_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "e91d024441a698523472ef2001be2eade2f73005d798466c7acd3ec5d585667f"
+        },
+        {
+          "file": "pine_bark_Rough.jpg",
+          "use": "Rough",
+          "size": 2085022,
+          "md5": "9ea974ea3e298b30ee3b7a21ec05b566",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/pine_bark/pine_bark_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "a86618f6358a97410b15d226d0b3d52bb203aed8d9a29cfa355769b95df94d03"
+        },
+        {
+          "file": "pine_bark_Displacement.jpg",
+          "use": "Displacement",
+          "size": 1259109,
+          "md5": "4f46a23fd05aed2f2c5ab948abb1e589",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/pine_bark/pine_bark_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "066b021e6192eb49019bde474bf55323d7f0f13706f32c308d96ac1dbcba7c3c"
+        },
+        {
+          "file": "pine_bark_AO.jpg",
+          "use": "AO",
+          "size": 2874296,
+          "md5": "604da5925849b0270b7ec46c211d909d",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/pine_bark/pine_bark_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "c76f03e24de9f5bb826676b0c34bfa49e5d1ca240166a2811d2d3874d47d21bd"
+        }
+      ]
+    },
+    {
+      "id": "chipped_concrete",
+      "title": "Chipped Concrete",
+      "page": "https://polyhaven.com/a/chipped_concrete",
+      "authors": {
+        "Amal Kumar": "All"
+      },
+      "dimensions_mm": [
+        2002,
+        2002
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "chipped_concrete_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 2857897,
+          "md5": "1a3286f53819758efcb4b84dd0734048",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/chipped_concrete/chipped_concrete_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "3f50e5fcf08d6b42b728c7c43266d3941e071cf5ca275dc8c00de065b2c86be8"
+        },
+        {
+          "file": "chipped_concrete_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 3682843,
+          "md5": "6c3db49026151dc07e45d96189f0bd59",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/chipped_concrete/chipped_concrete_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "76e877a935e31957bdc26d5e4982c61c07a0db220db766a5874bb18bc850ec4c"
+        },
+        {
+          "file": "chipped_concrete_Rough.jpg",
+          "use": "Rough",
+          "size": 1260950,
+          "md5": "50f9a9d5338db0a3ad8f5fecf2d3ac4c",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/chipped_concrete/chipped_concrete_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "e12f96355e071acf59a1f00cd0e9b78e365873d4820e866af58b7d3326063e2c"
+        },
+        {
+          "file": "chipped_concrete_Displacement.jpg",
+          "use": "Displacement",
+          "size": 1572398,
+          "md5": "95a6e4704bd4779fd796eb24f68950be",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/chipped_concrete/chipped_concrete_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "2c275220a1f262be9dc5fbcaffc146d70831bb7d322b1f5e937eb6f5ea64facf"
+        },
+        {
+          "file": "chipped_concrete_AO.jpg",
+          "use": "AO",
+          "size": 2477566,
+          "md5": "95a783d54ea2fe76ca0a9fa60e29d67c",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/chipped_concrete/chipped_concrete_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "6ed42e30319c98ef9c048386ba71be443fa8cf3d380b8e14025b85c571eb8824"
+        }
+      ]
+    },
+    {
+      "id": "poly_wool_herringbone",
+      "title": "Poly Wool Herringbone",
+      "page": "https://polyhaven.com/a/poly_wool_herringbone",
+      "authors": {
+        "colormass": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "dimensions_mm": [
+        270,
+        276
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "poly_wool_herringbone_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 3650614,
+          "md5": "ab20cb6c120dfa5d38f4e4d3fd9b980d",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/poly_wool_herringbone/poly_wool_herringbone_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2091
+          ],
+          "sha256": "ca21de8e2e7f43178f8290361bfb2271eb264af0d2887c7c93e76a113ff3cc64"
+        },
+        {
+          "file": "poly_wool_herringbone_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 4048573,
+          "md5": "954185c16339c6bb3d1825071e4cfe90",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/poly_wool_herringbone/poly_wool_herringbone_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2091
+          ],
+          "sha256": "bd68cd14cafdb033dccb80ff8aff2600317e66ef11eb37ef7f224e420075f1fd"
+        },
+        {
+          "file": "poly_wool_herringbone_Rough.jpg",
+          "use": "Rough",
+          "size": 3674893,
+          "md5": "009bf33f8d8a5fda0ba245e5a4dd646d",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/poly_wool_herringbone/poly_wool_herringbone_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2091
+          ],
+          "sha256": "8678dfb7f474440c12a5f317fe01802dd1aabbb205a6c947bb044ade72294fa7"
+        },
+        {
+          "file": "poly_wool_herringbone_Displacement.jpg",
+          "use": "Displacement",
+          "size": 2870580,
+          "md5": "8a937325bf9de9c603d1b26c649db72d",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/poly_wool_herringbone/poly_wool_herringbone_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2091
+          ],
+          "sha256": "2d4eab1072b770717e78ce01906f9f6d547df0543f9996aa4da7139cc5cca095"
+        },
+        {
+          "file": "poly_wool_herringbone_AO.jpg",
+          "use": "AO",
+          "size": 3289574,
+          "md5": "b31b91c44b702dc130503ffea2bb1af3",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/poly_wool_herringbone/poly_wool_herringbone_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2091
+          ],
+          "sha256": "4ae5af1f17824cf708f391772afd5d2f0dc7733f810fd93c82aebd252030aee9"
+        }
+      ]
+    },
+    {
+      "id": "wool_boucle",
+      "title": "Wool Boucle",
+      "page": "https://polyhaven.com/a/wool_boucle",
+      "authors": {
+        "colormass": "Photography",
+        "Rico Cilliers": "Processing"
+      },
+      "dimensions_mm": [
+        315,
+        390
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "wool_boucle_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 4608820,
+          "md5": "f9eeefa58c822396d246e97eb58a837b",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wool_boucle/wool_boucle_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2538
+          ],
+          "sha256": "4776e044f74963c2e93d5ca85a53307cb3946c290c6dd397711b119536e4046a"
+        },
+        {
+          "file": "wool_boucle_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 4679310,
+          "md5": "9ac0c769e699e0336d43be2e47ef97a7",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wool_boucle/wool_boucle_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2538
+          ],
+          "sha256": "ec411e071e64cc84f83f51e12a74922c4a3429d07f4cad7387141a05fcc4a9e7"
+        },
+        {
+          "file": "wool_boucle_Rough.jpg",
+          "use": "Rough",
+          "size": 5122703,
+          "md5": "7f35c3bc31e073373a56b2a18982e9ae",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wool_boucle/wool_boucle_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2538
+          ],
+          "sha256": "3b7e40007d85d78b3ad572708388bd7cbd9e7b07f5f91bdac85654614d4aa7ee"
+        },
+        {
+          "file": "wool_boucle_Displacement.jpg",
+          "use": "Displacement",
+          "size": 2369362,
+          "md5": "95d2367436052626bdbc28b6aa4230b2",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wool_boucle/wool_boucle_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2538
+          ],
+          "sha256": "e5aba25b5ef669277b9c1a77b5ef0f3b0090a3d43786587fca4ccc2e0df92298"
+        },
+        {
+          "file": "wool_boucle_AO.jpg",
+          "use": "AO",
+          "size": 3148917,
+          "md5": "290069812bc19dc74a41876f4c6ab4ce",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/wool_boucle/wool_boucle_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2538
+          ],
+          "sha256": "69a9c42b8bc15c9feb816c1128747cfbc0a04e88ec27a409ad3e690e585a85b0"
+        }
+      ]
+    },
+    {
+      "id": "rough_wood",
+      "title": "Rough Wood",
+      "page": "https://polyhaven.com/a/rough_wood",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensions_mm": [
+        500,
+        500
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "rough_wood_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 2223327,
+          "md5": "f5f9c55696f047ceaa49dc97c5aa5526",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_wood/rough_wood_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "0bd2b3195db9b54d55aa0f842801220ec5e1d389f5fc1e670b378bdaca3f8e7b"
+        },
+        {
+          "file": "rough_wood_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 2520021,
+          "md5": "62594f2d00eb246581b9d4fde30209f1",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_wood/rough_wood_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "b75cb1e989407e442c3255f3e05ea8c40162c0e5dc2efc9ef2515fce61319194"
+        },
+        {
+          "file": "rough_wood_Rough.jpg",
+          "use": "Rough",
+          "size": 810338,
+          "md5": "832d6d549a8e76c16b9af2586f429d6c",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_wood/rough_wood_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "38343cb062e7fadcda513ded0b17271c9d7f1da56765d03508dc84c8ff1bd475"
+        },
+        {
+          "file": "rough_wood_Displacement.jpg",
+          "use": "Displacement",
+          "size": 418227,
+          "md5": "4e04c41245146e21ca500ff72eac74d9",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_wood/rough_wood_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "f41a9053cd5404e439edc6b2f901b322e9d6e43c1d775abfc7ae70439a96f522"
+        },
+        {
+          "file": "rough_wood_AO.jpg",
+          "use": "AO",
+          "size": 1542203,
+          "md5": "e75813ed06185a5f1cecd4b6e2c082f0",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rough_wood/rough_wood_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "3bf2da279765a3e183686b0c27f9a5322361092980a259a0f634a75189a742e2"
+        }
+      ]
+    },
+    {
+      "id": "snow_05",
+      "title": "Snow 05",
+      "page": "https://polyhaven.com/a/snow_05",
+      "authors": {
+        "Rob Tuytel": "All"
+      },
+      "dimensions_mm": [
+        3000,
+        3000
+      ],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "snow_05_Diffuse.jpg",
+          "use": "Diffuse",
+          "size": 2264231,
+          "md5": "f08715caec1797ffc446ea1e30ceac67",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_05/snow_05_diff_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "5b80f62c993c1983447ad2bde50a1bd82f7bf83ee3b3ceb5f33752deee24614d"
+        },
+        {
+          "file": "snow_05_nor_gl.jpg",
+          "use": "nor_gl",
+          "size": 5633003,
+          "md5": "3dd5e8a904afb161ea3c5135b20119f2",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_05/snow_05_nor_gl_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "30337ef47a78833e67b7f7dfd150af7528773575493c30ea983136f2aad6601f"
+        },
+        {
+          "file": "snow_05_Rough.jpg",
+          "use": "Rough",
+          "size": 166326,
+          "md5": "3b75a70342d4214472c043e258ccf1c6",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_05/snow_05_rough_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "46fa8abeed5137e758070a6f857865c22263888b6715b2561dd7a5635426a146"
+        },
+        {
+          "file": "snow_05_Displacement.jpg",
+          "use": "Displacement",
+          "size": 610690,
+          "md5": "00be6a529d190356798e57c9252b376b",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_05/snow_05_disp_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "0f080d6e0c46b3baecc5b9ad99da67658332470caf7352962085013e3905eb79"
+        },
+        {
+          "file": "snow_05_AO.jpg",
+          "use": "AO",
+          "size": 2302939,
+          "md5": "b6bd0596b37ab0f7b872df125318f2fd",
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/snow_05/snow_05_ao_2k.jpg",
+          "pixels": [
+            2048,
+            2048
+          ],
+          "sha256": "b5fd07e3afc07552c3be5954854e13899ffc48dea7f152cd9311df383f9bb25a"
+        }
+      ]
+    },
+    {
+      "id": "lago_disola",
+      "title": "Lago d'Isola",
+      "page": "https://polyhaven.com/a/lago_disola",
+      "authors": {
+        "Andreas Mischok": "All"
+      },
+      "dimensions_mm": [],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "lago_disola_hdri.hdr",
+          "use": "hdri",
+          "size": 26197094,
+          "md5": "a796e3245175b409e675e692beea65f8",
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/lago_disola_4k.hdr",
+          "sha256": "49b02525462f1e518bc39907277300d38bc611bbbc4703979d7881a9193c882c"
+        }
+      ]
+    },
+    {
+      "id": "festival_island_dusk",
+      "title": "Festival Island Dusk",
+      "page": "https://polyhaven.com/a/festival_island_dusk",
+      "authors": {
+        "Dario Barresi": "photography",
+        "Greg Zaal": "processing"
+      },
+      "dimensions_mm": [],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "festival_island_dusk_hdri.hdr",
+          "use": "hdri",
+          "size": 25440242,
+          "md5": "c1e6453b9b73da1f6d3a739eb2bff9ba",
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/festival_island_dusk_4k.hdr",
+          "sha256": "658ebc6519be322ea5f1e3b42ffdcf56233fd631e9845390aa8bd9899416322e"
+        }
+      ]
+    },
+    {
+      "id": "shanghai_bund",
+      "title": "Shanghai Bund",
+      "page": "https://polyhaven.com/a/shanghai_bund",
+      "authors": {
+        "Greg Zaal": "All"
+      },
+      "dimensions_mm": [],
+      "license": "CC0-1.0",
+      "maps": [
+        {
+          "file": "shanghai_bund_hdri.hdr",
+          "use": "hdri",
+          "size": 25500375,
+          "md5": "8ea5ea7bbd5f862aa6010334bab8a822",
+          "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/shanghai_bund_4k.hdr",
+          "sha256": "2e72825fd2502ae649f59035ecc9887c7d217dfe1a32e7915146d587fa2816e3"
+        }
+      ]
+    }
+  ]
+}

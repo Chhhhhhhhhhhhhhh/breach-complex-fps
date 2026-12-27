@@ -39,9 +39,12 @@ namespace TacOps.Weapons
         public float InspectDuration => Mathf.Clamp((inspection ?? inspect).hands.length * 0.86f, 2.4f, 7.2f);
         public float CommitPoint => id switch
         {
-            WeaponId.MG55 => 0.71f,
+            // Authored at 30 Hz. Count rounds at the Mk14 magazine latch or
+            // after the MX68 belt has been fed and the top cover clicks shut.
+            WeaponId.SR7 => reload == reloads[1] ? 72f / 175f : 72f / 124f,
+            WeaponId.MG55 => reload == reloads[2] ? 210f / 265f : 184f / 239f,
             WeaponId.HC50 => 0.74f,
-            WeaponId.SR7 or WeaponId.Oryx => 0.61f,
+            WeaponId.Oryx => 0.61f,
             _ => reload == reloads[0] ? 0.63f : 0.54f
         };
 
@@ -193,7 +196,7 @@ namespace TacOps.Weapons
             bool firing = motion == fire || motion == lastShot;
             bool fromReload = changed && (previous == reload || Array.IndexOf(reloads, previous) >= 0);
             bool blendToIdle = motion == idle && previous != fire && previous != lastShot;
-            bool blendToAction = (motion == reload && t > .12f) ||
+            bool blendToAction = (motion == reload && t > (id == WeaponId.SR7 ? .06f : .12f)) ||
                 ((firing || motion == holster) && (fromReload || previous == inspection));
             if (changed && (blendToIdle || blendToAction))
             {
@@ -221,12 +224,26 @@ namespace TacOps.Weapons
             float t = Mathf.Clamp(normalizedTime, 0f, 0.99995f);
             var arms = motion.hands ? motion.hands : idle.hands;
             var gun = motion.mechanism ? motion.mechanism : idle.mechanism;
-            if (motion.hands || previous != motion || returnTime > 0f) arms.SampleAnimation(operatorRoot, t * arms.length);
-            gun.SampleAnimation(weaponRoot, t * gun.length);
+            // These FBXs share source frames, but the weapon and camera clips
+            // omit trailing holds. Normalizing them separately makes the Mk14
+            // magazine trail the hand by up to 14 frames during insertion.
+            bool sharedFrames = (id == WeaponId.SR7 || id == WeaponId.MG55) &&
+                reloads != null && Array.IndexOf(reloads, motion) >= 0;
+            float handTime = t * arms.length;
+            if (motion.hands || previous != motion || returnTime > 0f) arms.SampleAnimation(operatorRoot, handTime);
+            float gunTime = t * gun.length;
+            if (sharedFrames)
+            {
+                // Reload_02 alone has one extra leading key on the belt rig.
+                float lead = id == WeaponId.MG55 && motion == reloads[1] ? 1f / 30f : 0f;
+                gunTime = Mathf.Min(handTime + lead, gun.length);
+            }
+            gun.SampleAnimation(weaponRoot, gunTime);
             HasCameraMotion = motion.camera != null;
             if (HasCameraMotion)
             {
-                motion.camera.SampleAnimation(cameraTrack.parent.gameObject, t * motion.camera.length);
+                float cameraTime = sharedFrames ? Mathf.Min(handTime, motion.camera.length) : t * motion.camera.length;
+                motion.camera.SampleAnimation(cameraTrack.parent.gameObject, cameraTime);
                 cameraTrack.localRotation *= Quaternion.Inverse(motion.cameraRest);
             }
             else cameraTrack.localRotation = Quaternion.identity;

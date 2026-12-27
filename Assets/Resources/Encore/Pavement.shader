@@ -1,5 +1,5 @@
 Shader "Encore/Pavement" {
- Properties { _Wet("Rain",Float)=0 _Roof("Covered",Vector)=(15,12,0,0) }
+ Properties { _Wet("Rain",Float)=0 _Rainfall("Drops",Float)=0 _Roof("Covered",Vector)=(15,12,0,0) }
  SubShader {
   Tags {"Queue"="Transparent-100" "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline"}
   Pass {
@@ -9,7 +9,7 @@ Shader "Encore/Pavement" {
    #pragma fragment frag
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    struct V {float4 p:SV_POSITION;float3 w:TEXCOORD0;};
-   float4 _Roof;float _Wet;
+   float4 _Roof;float _Wet, _Rainfall;
    V vert(float4 p:POSITION) {
      V o; o.w=TransformObjectToWorld(p.xyz);o.p=TransformWorldToHClip(o.w);return o;
    }
@@ -38,7 +38,7 @@ Shader "Encore/Pavement" {
          float age=frac(_Time.y*1.45+hash(floor(s)));
          float ring=length(frac(s)-.5)-age*.48;
          float ripple=(1-smoothstep(.0,.046,abs(ring)))*(1-age)*saturate(1-len/14);
-         col+=pool*(unity_FogColor.rgb*(.045+fresnel*.41)+ripple*.086);
+         col+=pool*(unity_FogColor.rgb*(.045+fresnel*.41)+ripple*.086*_Rainfall);
          shade=lerp(shade,.34+pool*.21,wet);
       }
       return half4(col,saturate(shade)*(1-smoothstep(34,80,len)));

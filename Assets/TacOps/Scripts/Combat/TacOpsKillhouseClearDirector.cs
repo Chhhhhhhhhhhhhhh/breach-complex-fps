@@ -464,7 +464,19 @@ namespace TacOps.Combat
         public static void GetMapParTimes(string sceneName, out float parS, out float parA, out float parB, out float parC)
         {
             string key = NormalizeSceneKey(sceneName);
-            if (TacOpsMapCatalog.IsHarborDepot(key))
+            if (key == TacOpsMapCatalog.SummitLineSceneName)
+            {
+                parS = 66f; parA = 89f; parB = 119f; parC = 155f;
+            }
+            else if (key == TacOpsMapCatalog.LastFerrySceneName)
+            {
+                parS = 76f; parA = 102f; parB = 138f; parC = 175f;
+            }
+            else if (key == TacOpsMapCatalog.BlackoutSceneName)
+            {
+                parS = 54f; parA = 73f; parB = 100f; parC = 132f;
+            }
+            else if (TacOpsMapCatalog.IsHarborDepot(key))
             {
                 parS = 68f; parA = 92f; parB = 122f; parC = 160f;
             }
@@ -1071,9 +1083,8 @@ namespace TacOps.Combat
 
         private static string NormalizeSceneKey(string sceneName)
         {
-            if (TacOpsMapCatalog.IsHarborDepot(sceneName)) return TacOpsMapCatalog.HarborDepotSceneName;
-            if (TacOpsMapCatalog.IsKillhouse(sceneName)) return TacOpsMapCatalog.KillhouseSceneName;
-            if (TacOpsMapCatalog.IsBreachHouse(sceneName)) return TacOpsMapCatalog.BreachHouseSceneName;
+            int index = TacOpsMapCatalog.IndexOf(sceneName);
+            if (index >= 0) return TacOpsMapCatalog.AllMaps[index].SceneName;
             return string.IsNullOrEmpty(sceneName) ? TacOpsMapCatalog.BreachHouseSceneName : sceneName.Trim();
         }
 
@@ -1087,6 +1098,9 @@ namespace TacOps.Combat
             {
                 return BuildKillhouseMainCourse();
             }
+            if (sceneName == TacOpsMapCatalog.SummitLineSceneName) return BuildSummitLineCourse();
+            if (sceneName == TacOpsMapCatalog.LastFerrySceneName) return BuildLastFerryCourse();
+            if (sceneName == TacOpsMapCatalog.BlackoutSceneName) return BuildBlackoutCourse();
             return BuildBreachHouseCourse();
         }
 
@@ -1298,6 +1312,197 @@ namespace TacOps.Combat
                             new HostileSlotSpec(new Vector3(+15.0f, 0f,     -1.0f), -90f, EnemyRole.Rifleman,  WeaponId.M4A1)
                         },
                         Hostages = Array.Empty<HostageSlotSpec>()
+                    }
+                }
+            };
+        }
+
+#if UNITY_EDITOR
+        public static IEnumerable<(string sector,Vector3 point,bool hostage)> WalkCourse(string scene)
+        {
+            foreach(var sector in BuildCourseForScene(scene).Sectors)
+            {
+                foreach(var s in sector.Hostiles) yield return (sector.NameEn,s.Position,false);
+                foreach(var s in sector.Hostages) yield return (sector.NameEn,s.Position,true);
+            }
+        }
+#endif
+
+        private static MapCourseSpec BuildSummitLineCourse()
+        {
+            GetMapParTimes(TacOpsMapCatalog.SummitLineSceneName,out float s,out float a,out float b,out float c);
+            return new MapCourseSpec
+            {
+                ParS=s,ParA=a,ParB=b,ParC=c,
+                Sectors = new[]
+                {
+                    new SectorSpec
+                    {
+                        NameZh="1号扇区 · 救援前场",
+                        NameEn="SECTOR 01 · RESCUE YARD",
+                        Hostiles=new[]
+                        {
+                            new HostileSlotSpec(new Vector3(-20.329f,0f,-17.56f),132f,EnemyRole.Rifleman,WeaponId.M4A1),
+                            new HostileSlotSpec(new Vector3(6.025f,0f,-12.27f),219f,EnemyRole.Rusher,WeaponId.MP7),
+                            new HostileSlotSpec(new Vector3(11.29f,0.08f,-24.06f),278f,EnemyRole.Rifleman,WeaponId.M870)
+                        },
+                        Hostages=new[] { new HostageSlotSpec(new Vector3(7.113f,0f,-17.344f),-146f) }
+                    },
+                    new SectorSpec
+                    {
+                        NameZh="2号扇区 · 检修车库",
+                        NameEn="SECTOR 02 · SERVICE BAYS",
+                        Hostiles=new[]
+                        {
+                            new HostileSlotSpec(new Vector3(12.11f,0.081f,2.66f),196f,EnemyRole.Rifleman,WeaponId.KR76),
+                            new HostileSlotSpec(new Vector3(2.991f,0.081f,-3.67f),193f,EnemyRole.Rusher,WeaponId.MP7),
+                            new HostileSlotSpec(new Vector3(-0.117f,0.081f,8.76f),177f,EnemyRole.Rifleman,WeaponId.M4A1)
+                        },
+                        Hostages=new[] { new HostageSlotSpec(new Vector3(10.74f,0.081f,9.05f),180f) }
+                    },
+                    new SectorSpec
+                    {
+                        NameZh="3号扇区 · 缆车候车厅",
+                        NameEn="SECTOR 03 · PLATFORM",
+                        Hostiles=new[]
+                        {
+                            new HostileSlotSpec(new Vector3(1.578f,4.05f,7.18f),167f,EnemyRole.Rifleman,WeaponId.M4A1),
+                            new HostileSlotSpec(new Vector3(-19.72f,4.05f,3.29f),121f,EnemyRole.Rifleman,WeaponId.KR76),
+                            new HostileSlotSpec(new Vector3(-10.46f,4.05f,0.377f),96f,EnemyRole.Rusher,WeaponId.MP7)
+                        },
+                        Hostages=new[] { new HostageSlotSpec(new Vector3(-6.42f,4.05f,8.93f),179f) }
+                    },
+                    new SectorSpec
+                    {
+                        NameZh="4号扇区 · 北侧救援站",
+                        NameEn="SECTOR 04 · NORTH PATROL",
+                        Hostiles=new[]
+                        {
+                            new HostileSlotSpec(new Vector3(-0.689f,0.103f,28.946f),175f,EnemyRole.Rifleman,WeaponId.M870),
+                            new HostileSlotSpec(new Vector3(15.36f,3.568f,29.28f),186f,EnemyRole.Rifleman,WeaponId.M4A1),
+                            new HostileSlotSpec(new Vector3(0.586f,3.568f,24.386f),167f,EnemyRole.Commander,WeaponId.KR76)
+                        },
+                        Hostages=Array.Empty<HostageSlotSpec>()
+                    }
+                }
+            };
+        }
+
+        private static MapCourseSpec BuildLastFerryCourse()
+        {
+            GetMapParTimes(TacOpsMapCatalog.LastFerrySceneName,out float s,out float a,out float b,out float c);
+            return new MapCourseSpec
+            {
+                ParS=s,ParA=a,ParB=b,ParC=c,
+                Sectors = new[]
+                {
+                    new SectorSpec
+                    {
+                        NameZh="1号扇区 · 候渡区",
+                        NameEn="SECTOR 01 · CHECK-IN",
+                        Hostiles=new[]
+                        {
+                            new HostileSlotSpec(new Vector3(-9.83f,0f,-50.27f),93f,EnemyRole.Rifleman,WeaponId.M4A1),
+                            new HostileSlotSpec(new Vector3(23.33f,0f,-44.98f),-109f,EnemyRole.Rusher,WeaponId.MP7),
+                            new HostileSlotSpec(new Vector3(-2.763f,0f,-29.812f),152f,EnemyRole.Rifleman,WeaponId.M870)
+                        },
+                        Hostages=new[] { new HostageSlotSpec(new Vector3(7.54f,0f,-35.931f),172f) }
+                    },
+                    new SectorSpec
+                    {
+                        NameZh="2号扇区 · 艉部坡道",
+                        NameEn="SECTOR 02 · STERN RAMP",
+                        Hostiles=new[]
+                        {
+                            new HostileSlotSpec(new Vector3(9.12f,1.8f,-1f),193f,EnemyRole.Rifleman,WeaponId.M4A1),
+                            new HostileSlotSpec(new Vector3(-8.15f,1.8f,4.1f),157f,EnemyRole.Rusher,WeaponId.MP7),
+                            new HostileSlotSpec(new Vector3(-1.37f,1.8f,8.71f),179f,EnemyRole.Rifleman,WeaponId.KR76),
+                            new HostileSlotSpec(new Vector3(9.31f,1.8f,17.45f),187f,EnemyRole.Rifleman,WeaponId.M870)
+                        },
+                        Hostages=new[] { new HostageSlotSpec(new Vector3(2.042f,1.8f,-5.364f),167f) }
+                    },
+                    new SectorSpec
+                    {
+                        NameZh="3号扇区 · 双侧连桥",
+                        NameEn="SECTOR 03 · GANGWAYS",
+                        Hostiles=new[]
+                        {
+                            new HostileSlotSpec(new Vector3(-12.5f,5.3f,12.63f),162f,EnemyRole.Rifleman,WeaponId.M4A1),
+                            new HostileSlotSpec(new Vector3(-12.35f,5.3f,27.32f),164f,EnemyRole.Rifleman,WeaponId.KR76),
+                            new HostileSlotSpec(new Vector3(17.46f,5.3f,18.7f),212f,EnemyRole.Rifleman,WeaponId.M4A1)
+                        },
+                        Hostages=new[] { new HostageSlotSpec(new Vector3(17.89f,5.3f,29.67f),191f) }
+                    },
+                    new SectorSpec
+                    {
+                        NameZh="4号扇区 · 船艏车舱",
+                        NameEn="SECTOR 04 · BOW DECK",
+                        Hostiles=new[]
+                        {
+                            new HostileSlotSpec(new Vector3(3.14f,1.8f,26.63f),175f,EnemyRole.Rusher,WeaponId.MP7),
+                            new HostileSlotSpec(new Vector3(14.55f,1.8f,37.15f),197f,EnemyRole.Rifleman,WeaponId.M4A1),
+                            new HostileSlotSpec(new Vector3(-10.1f,1.8f,43.9f),147f,EnemyRole.Commander,WeaponId.KR76),
+                            new HostileSlotSpec(new Vector3(1.25f,1.8f,50.17f),174f,EnemyRole.Rifleman,WeaponId.M4A1)
+                        },
+                        Hostages=new[] { new HostageSlotSpec(new Vector3(-5.487f,1.8f,30.842f),180f) }
+                    }
+                }
+            };
+        }
+
+        private static MapCourseSpec BuildBlackoutCourse()
+        {
+            GetMapParTimes(TacOpsMapCatalog.BlackoutSceneName,out float s,out float a,out float b,out float c);
+            return new MapCourseSpec
+            {
+                ParS=s,ParA=a,ParB=b,ParC=c,
+                Sectors = new[]
+                {
+                    new SectorSpec
+                    {
+                        NameZh="1号扇区 · 公交路口",
+                        NameEn="SECTOR 01 · BUS JUNCTION",
+                        Hostiles=new[]
+                        {
+                            new HostileSlotSpec(new Vector3(-6.778f,0.36f,-2.18f),213f,EnemyRole.Rifleman,WeaponId.M4A1),
+                            new HostileSlotSpec(new Vector3(-0.515f,0.01f,-2.36f),176f,EnemyRole.Rusher,WeaponId.MP7)
+                        },
+                        Hostages=new[] { new HostageSlotSpec(new Vector3(-14.42f,0f,-5.39f),132f) }
+                    },
+                    new SectorSpec
+                    {
+                        NameZh="2号扇区 · 街角商店",
+                        NameEn="SECTOR 02 · CORNER STORE",
+                        Hostiles=new[]
+                        {
+                            new HostileSlotSpec(new Vector3(11.024f,0.202f,-1.757f),234f,EnemyRole.Rifleman,WeaponId.M870),
+                            new HostileSlotSpec(new Vector3(15.26f,0.202f,2.76f),186f,EnemyRole.Rusher,WeaponId.MP7),
+                            new HostileSlotSpec(new Vector3(12.66f,4.31f,-6.21f),103f,EnemyRole.Rifleman,WeaponId.KR76)
+                        },
+                        Hostages=Array.Empty<HostageSlotSpec>()
+                    },
+                    new SectorSpec
+                    {
+                        NameZh="3号扇区 · 桥下车道",
+                        NameEn="SECTOR 03 · UNDERPASS",
+                        Hostiles=new[]
+                        {
+                            new HostileSlotSpec(new Vector3(24.085f,0f,6.96f),241f,EnemyRole.Rusher,WeaponId.MP7),
+                            new HostileSlotSpec(new Vector3(2.21f,0f,9.856f),134f,EnemyRole.Rifleman,WeaponId.M4A1)
+                        },
+                        Hostages=new[] { new HostageSlotSpec(new Vector3(13.33f,0f,8.05f),175f) }
+                    },
+                    new SectorSpec
+                    {
+                        NameZh="4号扇区 · 高架断面",
+                        NameEn="SECTOR 04 · BROKEN SPAN",
+                        Hostiles=new[]
+                        {
+                            new HostileSlotSpec(new Vector3(14.53f,6.4f,16.59f),94f,EnemyRole.Rifleman,WeaponId.M4A1),
+                            new HostileSlotSpec(new Vector3(0.83f,6.4f,18.57f),121f,EnemyRole.Commander,WeaponId.KR76),
+                            new HostileSlotSpec(new Vector3(-17.54f,6.4f,17.45f),99f,EnemyRole.Rifleman,WeaponId.M4A1)
+                        },
+                        Hostages=Array.Empty<HostageSlotSpec>()
                     }
                 }
             };

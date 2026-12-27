@@ -312,7 +312,9 @@ namespace TacOps.Contracts
         Glass = 4,
         Flesh = 5,
         Explosive = 6,
-        Drywall = 7
+        Drywall = 7,
+        Snow = 8,
+        WetRoad = 9
     }
 
     public enum HitZone

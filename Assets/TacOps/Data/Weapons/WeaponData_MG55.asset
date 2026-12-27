@@ -39,8 +39,8 @@ MonoBehaviour:
   MagazineSize: 75
   StartingReserveAmmo: 150
   MaxReserveAmmo: 225
-  TacticalReloadSeconds: 2.6
-  EmptyReloadSeconds: 3.2
+  TacticalReloadSeconds: 4.8
+  EmptyReloadSeconds: 5.8
   EquipSeconds: 0.36
   SprintToFireSeconds: 0.095
   SupportsIncrementalShellReload: 0

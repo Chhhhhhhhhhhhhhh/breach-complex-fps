@@ -18,7 +18,11 @@ namespace TacOps.Core
         readonly Color beacon = new Color(1,.032f,.004f,1);
         Material yard, ground, wires;
         Mesh props, pavement, cables;
-        public void SetWet(bool wet) => ground.SetFloat("_Wet",wet ? 1 : 0);
+        public void SetWet(float amount,float rain)
+        {
+            ground.SetFloat("_Wet",amount);
+            ground.SetFloat("_Rainfall",rain);
+        }
 
         void Awake()
         {

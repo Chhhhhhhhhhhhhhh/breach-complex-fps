@@ -4,6 +4,7 @@ using Unity.Netcode;
 using UnityEngine;
 using TacOps.AI;
 using TacOps.Contracts;
+using TacOps.Core;
 using Match = TacOps.Contracts.TacOpsMatchSettings;
 
 namespace TacOps
@@ -25,6 +26,7 @@ namespace TacOps
         {
             public Frame frame;
             public TacOpsEnemyAI proxy, source;
+            public EncoreDistrict.Trail trail;
             public int kills, deaths, pellet, grenades;
             public float hurtAt, returnAt, shield, nextShot, received, nextFrag;
         }
@@ -73,8 +75,37 @@ namespace TacOps
             u.grenades=3;
             u.received=Time.unscaledTime;
             u.returnAt=0;
+            u.trail?.Reset();
             if(Phase!=LanPhase.Live)return;
             if(p.actor==Local)loop.LanRespawn();
+            else Show(p.actor,true);
+        }
+
+        // A return can exceed the normal movement allowance. Send it reliably
+        // and advance the snapshot generation so pre-return input cannot undo it.
+        void RecoverGuests()
+        {
+            for(int i=1;i<Humans;i++)
+            {
+                var u=units[i];
+                if(!Here(i) || u.frame.hp<=0)continue;
+                u.trail??=new EncoreDistrict.Trail();
+                if(!district.TryReturn(u.trail,u.frame.pos,u.frame.tuck==0,out var point,out var facing))continue;
+                var p=new Packet{kind=Kind.Recover,actor=(byte)i,a=u.frame.life+1,point=point,value=facing.eulerAngles.y};
+                ApplyRecovery(p);
+                Broadcast(p);
+            }
+        }
+        void ApplyRecovery(Packet p)
+        {
+            var u=units[p.actor];
+            if(u.frame.hp<=0 || p.a!=u.frame.life+1 || !Finite(p.point))return;
+            u.frame.life=p.a;
+            u.frame.pos=p.point;
+            u.frame.yaw=p.value;
+            u.frame.slide=u.frame.tuck=0;
+            u.received=Time.unscaledTime;
+            if(p.actor==Local)motor.ReturnToPlay(p.point,Quaternion.Euler(0,p.value,0));
             else Show(p.actor,true);
         }
 
@@ -131,6 +162,7 @@ namespace TacOps
             }
             if(Host)
             {
+                if(district && district.origin)RecoverGuests();
                 foreach(var bot in director.AliveEnemies)
                 {
                     if(!bot || !bot.IsAlive || bot.LanId>=0)continue;

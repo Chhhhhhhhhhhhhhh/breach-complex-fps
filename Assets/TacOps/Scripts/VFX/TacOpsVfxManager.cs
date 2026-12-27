@@ -1364,6 +1364,20 @@ namespace TacOps.VFX
                     ArmImpactFlash(item, 0.18f, 0.030f, new Color(3.2f, 4.0f, 4.6f, 0.95f));
                     break;
 
+                case SurfaceType.Snow:
+                    EmitAlphaDroplets(item.DropletsPs, origin, safeNormal, 16,
+                        new Color(.94f,.98f,1f,.92f), new Color(.69f,.82f,.96f,.45f),
+                        1.9f, 5.8f, .034f, .36f);
+                    if (spawnDecal) SpawnDecal(point, safeNormal, false, SurfaceType.Dirt, .13f, isPlayerShot);
+                    break;
+
+                case SurfaceType.WetRoad:
+                    EmitAlphaDroplets(item.DropletsPs, origin, safeNormal, 12,
+                        new Color(.74f,.85f,.98f,.71f), new Color(.35f,.47f,.63f,.38f),
+                        2.8f, 6.6f, .018f, .22f);
+                    if (spawnDecal) SpawnDecal(point, safeNormal, false, SurfaceType.Concrete, .11f, isPlayerShot);
+                    break;
+
                 case SurfaceType.Dirt:
                     // Sandbags / earth cover: crisp solid dark soil/grit chips + subtle warm flint sparks (ZERO misty smoke plumes!)
                     EmitAlphaDroplets(

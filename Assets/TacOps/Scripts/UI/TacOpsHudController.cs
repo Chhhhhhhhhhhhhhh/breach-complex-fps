@@ -184,6 +184,9 @@ namespace TacOps.UI
         [Header("V13 Minimap Architectural Floorplan")]
         [SerializeField] private Sprite _radarFloorplanSprite;
         [SerializeField] private Vector4 _radarFloorplanWorldBounds = Vector4.zero; // (minX, minZ, sizeX, sizeZ)
+        [SerializeField] private Sprite _radarUpper;
+        [SerializeField] private TacOps.Player.TacOpsPlayerMotor _radarRunner;
+        private bool _viewingUpper;
         [SerializeField] private Sprite _radarFloorplanBreachHouse;
         [SerializeField] private Vector4 _radarBoundsBreachHouse = new Vector4(-24f, -24f, 48f, 48f);
         [SerializeField] private Sprite _radarFloorplanKillhouse;
@@ -6837,7 +6840,7 @@ namespace TacOps.UI
             bool held = input != null
                 ? input.ScoreboardHeld
                 : (Keyboard.current != null && Keyboard.current.tabKey.isPressed);
-            bool wantOpen = _currentGameState == GameState.Playing
+            bool wantOpen = !TacOpsMatchSettings.InRange && _currentGameState == GameState.Playing
                 && !_isArmoryOpen
                 && held;
 
@@ -7345,6 +7348,15 @@ namespace TacOps.UI
                 return;
             }
 
+            // Switch only on a landing or a ramp. Hysteresis avoids a floor
+            // flash when the player jumps, takes a step or rides a camera bob.
+            if (_radarUpper && _radarRunner && _radarRunner.IsGrounded)
+            {
+                float feet = _radarRunner.transform.position.y;
+                _viewingUpper = feet > (_viewingUpper ? 2.48f : 2.96f);
+                var plan = _viewingUpper ? _radarUpper : _activeFloorplanSprite;
+                if (_radarFloorplanImage.sprite != plan) _radarFloorplanImage.sprite = plan;
+            }
             float sizeX = _activeFloorplanBounds.z;
             float sizeZ = _activeFloorplanBounds.w;
             if (sizeX <= 1f || sizeZ <= 1f)

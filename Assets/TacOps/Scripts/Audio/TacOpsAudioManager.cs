@@ -1968,6 +1968,10 @@ namespace TacOps.Audio
                 return;
             }
 
+            bool powder = surface == SurfaceType.Snow;
+            bool wet = surface == SurfaceType.WetRoad;
+            if (powder) surface = SurfaceType.Dirt;
+            if (wet) surface = SurfaceType.Concrete;
             if (!library.TryGetSurfaceImpact(surface, out SurfaceImpactEntry entry))
             {
                 return;
@@ -1983,8 +1987,8 @@ namespace TacOps.Audio
                 clip,
                 AudioBusGroup.SFX,
                 worldPosition,
-                entry.Volume * volumeScale,
-                pitch,
+                entry.Volume * volumeScale * (powder ? .67f : wet ? .82f : 1f),
+                pitch * (powder ? .83f : wet ? 1.08f : 1f),
                 spatialBlend: 1f,
                 minDist: entry.MinDistance,
                 maxDist: entry.MaxDistance,

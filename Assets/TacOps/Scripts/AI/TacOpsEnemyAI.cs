@@ -2488,7 +2488,7 @@ namespace TacOps.AI
                             break;
                         }
 
-                        SurfaceType surface = InferWorldSurface(hit.collider);
+                        SurfaceType surface = TacOps.Core.EncoreGround.TryRead(in hit, out var terrain) ? terrain : InferWorldSurface(hit.collider);
                         TacOpsServices.Vfx?.SpawnImpact(hit.point, hit.normal, surface);
                         break;
                     }

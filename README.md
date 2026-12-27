@@ -1,20 +1,55 @@
-# Iron Killhouse Encore · v2.3.1
+# Iron Killhouse Encore · v2.3.2
 
-**[下载 Windows 64 位游戏](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.1/IronKillhouse_Encore_2.3.1_Win64.zip)**　·　[旧版更新器](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.1/EncoreUpdate.exe)　·　[版本说明与校验值](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/tag/v2.3.1)　·　[中文操作指南](docs/Encore.zh-CN.txt)　·　[English guide](docs/RELEASE_README.md)
+[下载 Windows 64 位完整版](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.2/IronKillhouse_Encore_2.3.2_Win64.zip)　·　[版本说明](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/tag/v2.3.2)
 
-**首次游玩**　将完整 ZIP 解压到可写的独立文件夹，双击 `IronKillhouse.exe`。请保留同目录的 `EncoreUpdate.exe` 和所有游戏文件。
+首次游玩时，请完整解压压缩包，双击 `IronKillhouse.exe`，保留同目录下的更新器和其他文件。v2.3.1 玩家可直接在主菜单点击「检查更新」。局域网联机需要所有玩家使用相同版本。
 
-**已有 v2.3.0**　在主菜单检查更新，按旧版提示完成这一次升级。升级到 v2.3.1 后，后续版本会直接在游戏内下载。更早的 Encore 版本可以把[小更新器](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.1/EncoreUpdate.exe)放在游戏程序旁边，关闭游戏后双击运行。
+本版新增雪岭索道、末班渡轮和雨夜断桥，将钢铁杀戮屋改为单人靶场，移除破坏工坊。三张新图优化了极致画质下的材质、阴影与环境光遮蔽，保留原生渲染分辨率、动态云层和倒影。
 
-**游戏内更新**　启动时会自动检查新版本。在提示中选择「下载更新」，即可查看进度、暂停、续传或回到游戏。校验通过后点「重启并更新」才会退出游戏，安装在后台完成。也可以先选「稍后重启」，准备好后从主菜单顶部继续。
+[中文操作指南](docs/Encore.zh-CN.txt)　·　[English guide](docs/RELEASE_README.md)
 
-**只想手动检查**　在「系统设置」顶部关闭「自动检查更新」。选择会自动保存，主菜单顶部的「检查更新」始终可用。网络不可用时仍可离线游玩。
+## 选图与练枪
 
-![夕照下的 7 号港务货场，南门外的集装箱、钢梯和仓库](Assets/Resources/Encore/Scene10.jpg)
+主菜单上排有两张地图，下排有三张。按数字键或方向键选择，按住空格预览，按 Enter 进入。
+
+| 按键 | 地图 | 推荐路线或练习 |
+| --- | --- | --- |
+| 1 | 7 号港务货场 | 从南门蓝箱两侧探身，沿东侧天桥抢占高位。 |
+| 2 | 靶场 | 单人自由练枪，试试翻倒靶、横移靶和压枪板。 |
+| 3 | 雪岭索道 | 从临崖栈道绕进双层车站，再穿过缆车。 |
+| 4 | 末班渡轮 | 从船尾坡道进车舱，沿两侧登船桥登上高层。 |
+| 5 | 雨夜断桥 | 从下沉河岸绕开车流，登上便利店屋顶或高架。 |
+
+**靶场**　按 Tab 打开或关闭军械库，免费更换武器。备弹无限，弹匣打空仍要换弹。用翻倒靶练转火、横移靶练跟枪，再到压枪板前比较弹着点。留意命中率和实际命中距离，按退格键清零统计并清除板上弹孔。
+
+**四张对战地图**　主菜单按 Tab 切换自由乱斗、计时清剿或信标竞速，也可开局域网房间。雪岭索道、末班渡轮和雨夜断桥的小地图会随楼层切换。越界时跟随箭头在 5 秒内返回，落水或超时会被送回安全地点。
+
+## 系统设置
+
+主菜单和暂停菜单都可以打开设置。点击左侧分类，或按 Tab / Shift + Tab 前后切换。按 Esc 保存并返回。
+
+- 「画面」可调显示模式、分辨率、视野、画质和帧率。
+- 「操控」可调鼠标灵敏度及开镜、下蹲和探头方式。「键位绑定」可逐项改键或单独恢复键位。
+- 「准星与界面」可预览准星和调整战斗提示。「音频」可分别调整主音量、音效、环境音和音乐。
+- 「天气设置」可选择随机或固定天气。「系统」可切换语言、管理自动检查更新或恢复游戏设置。恢复游戏设置会重置天气，保留键位和自动检查更新偏好。
+
+## 天气
+
+五张地图的云层都会随风移动、聚散。晴天和晨曦可以观察到云遮住太阳时直射光变弱，影子随日照方向缓慢移动。固定天气只锁定天气类型。云层精度跟随「画面 → 画质预设」，暂停单人游戏时天空也会暂停。
+
+「系统设置 → 天气设置」默认启用随机天气。每局开始时选定初始天气，之后逐渐变化。天空会先转阴，停雨后路面才慢慢变干。也可以点选任一预设固定天气。关闭开关时为晴天，再次开启会恢复之前的选择。联机时全员跟随房主，个人偏好保留。
+
+## 游戏内更新
+
+启动时会自动检查公开更新。在提示中选择「下载更新」，即可查看进度、暂停、续传或回到游戏。校验通过后点「重启并更新」才会退出游戏，安装在后台完成。也可以先选「稍后重启」，准备好后从主菜单顶部继续。
+
+**只想手动检查**　在「系统设置 → 系统」关闭「自动检查更新」。选择会自动保存，主菜单顶部的「检查更新」始终可用。网络不可用时仍可离线游玩。
+
+![夕照下的 7 号港务货场，南门外的集装箱、钢梯和仓库](Assets/Resources/Encore/Scene00.jpg)
 
 ## 和朋友一起开局
 
-2 至 4 位玩家使用相同游戏版本，在可信的局域网内打开「局域网联机」。房主选好地图和天气，创建房间后将邀请发给朋友。其他人在「加入房间」中按 Ctrl + V 粘贴邀请，或输入房主地址和四位房间码。版本不同请先在主菜单检查更新，再创建房间。
+2 至 4 位玩家使用相同的五图版，在可信的局域网内打开「局域网联机」。房主选好对战地图，创建房间后将邀请发给朋友。其他人在「加入房间」中按 Ctrl + V 粘贴邀请，或输入房主地址和四位房间码。
 
 可以只让真人对战，也可以加入最多 12 名人机，选择混战或组队合作。房主开局后无法中途加入，房主离开时房间解散。连接和防火墙设置见[中文操作指南](docs/Encore.zh-CN.txt)。
 
@@ -26,7 +61,7 @@
 
 ## 从 7 号港务货场开始
 
-想试身法，可以选「信标竞速」，跟随蓝线穿过八道光环。第二次跑时，橙色轨迹会标出你的个人最佳路线。想试枪，可以选「自由乱斗」和「全部开放」，在配装页挑好武器后直接进场。「计时清剿」则要求按顺序清理四个区域。
+想试身法，可以选「信标竞速」，跟随蓝线穿过八道光环。第二次跑时，橙色轨迹会标出你的个人最佳路线。想实战试枪，可以选「自由乱斗」和「全部开放」，在配装页挑好武器后直接进场。「计时清剿」则要求按顺序清理四个区域。
 
 - **争夺出口**　从南门蓝箱一侧探身，缩回来，再换另一侧开火。敌人会记住你露头的位置，精英搭档还能分头封锁出口。高连杀会招来猎手。
 - **在移动中射击**　向前冲刺后滑铲，贴墙起跳时可以蹬墙反跳。翻上矮箱时按住方向键再次起跳，就能从侧面跳出。急停、换枪和换弹都有相应的开火时机。
@@ -44,13 +79,16 @@
 | 战术据枪、开关镭射 | 装好镭射后按 N 或 H、L |
 | 切回上一把枪、检视武器 | X、I |
 | 交互、丢枪 | F、T |
-| 按键帮助、战绩、截图 | F1、Tab、F12 |
+| 靶场军械库、清除统计和弹孔 | Tab、退格键 |
+| 按键帮助、对战战绩、截图 | F1、Tab、F12 |
 
 ## 从源码构建
 
-使用 Unity **6000.6.6f1** 和 Windows Build Support 打开仓库根目录。工程包含破坏工坊、7 号港务货场和钢铁杀戮屋三个已保存的场景。
+克隆源码前请安装 Git LFS。已有克隆可在仓库根目录执行 `git lfs pull`，以取得两份完整地表纹理数组。
 
-公开仓库提供游戏代码、原创资源和武器适配工具。Windows 成品使用 KINEMATION Tactical FPS Animations 4.1.1。该素材包、由它生成的模型和预览图、配套音频需单独准备。只想体验完整游戏的玩家请使用上方的 Windows 下载包。
+使用 Unity **6000.6.6f1** 和 Windows Build Support 打开仓库根目录。构建包含五个场景，首场景为 `HarborDepot`，靶场沿用 `Killhouse_Main`。运行编辑器方法 `TacOps.Editor.EncoreSurvey.VerifyDistricts` 可检查新增三图的路线、雷达、清剿点位和弹道。
+
+Windows 成品使用 KINEMATION Tactical FPS Animations 4.1.1。从公开源码构建时，该素材包、由它生成的模型和预览图、配套音频需单独准备。
 
 1. 持有素材授权的开发者可将适配过的模型、材质、预制体和动画放在 `Assets/KINEMATION/TacticalShooterPack/`。运行 `TacOps → Weapons → Rebuild Tactical FPS viewmodels` 和 `Render arsenal portraits` 生成持枪模型与配装图。适配代码见 [TacticalViewmodelBuilder.cs](Assets/TacOps/Scripts/Editor/TacticalViewmodelBuilder.cs)。
 2. 完整音频使用 `Assets/Resources/FieldActions` 和 `Assets/Resources/FieldShots` 下的动作及射击音效。资源名和触发时机见 [TacOpsAudioManager.cs](Assets/TacOps/Scripts/Audio/TacOpsAudioManager.cs)。
@@ -63,4 +101,4 @@
 
 本作延续 [Breach Complex v2.1.0](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/tree/v2.1.0) 的开发。旧版操作说明、截图和构建记录见[原版文档](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/blob/v2.1.0/README.md)。
 
-源码采用 [PolyForm Noncommercial 1.0.0](LICENSE-CODE.txt)，原创游戏资源采用 [CC BY-NC-SA 4.0](LICENSE-ASSETS.txt)。第三方素材保留各自的授权条款。详见[项目许可](LICENSE)和[第三方素材清单](THIRD_PARTY_ASSETS.md)。
+自 v2.3.2 起，项目代码及原创资源采用 [MIT 许可证](LICENSE)。第三方引擎、插件、字体和素材保留各自的授权条款，包括 Windows 版所用的 KINEMATION 资源。详情见[第三方素材清单](THIRD_PARTY_ASSETS.md)。

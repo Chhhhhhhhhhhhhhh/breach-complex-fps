@@ -1,0 +1,27 @@
+[
+  {
+    "path": "Assets/Resources/Encore/Sky03.iktile",
+    "bytes": 11184865,
+    "sha256": "76579EF18706F2ACE720DDF6AAB686A8A6C4F8F8B8E90FF90483324C2B7EF573"
+  },
+  {
+    "path": "Assets/Resources/Encore/Sky07.iktile",
+    "bytes": 11184865,
+    "sha256": "93A7AF1A805EE9D5ACEEF833836973EE635D1B2C6BAA9D15F93F1940566EE57B"
+  },
+  {
+    "path": "Assets/Resources/Encore/Sky09.iktile",
+    "bytes": 11184865,
+    "sha256": "AD14D76A073761529EAC84BABBCB1177E5EB4137B85D4E56F77AA838DEE9D23D"
+  },
+  {
+    "path": "Assets/TacOps/Maps/SurfaceColour.iktile",
+    "bytes": 123033521,
+    "sha256": "EE9D58B27867BFF8575BA6278BF693C43BF77EB97461A33D6662EC60B18362D8"
+  },
+  {
+    "path": "Assets/TacOps/Maps/SurfaceRelief.iktile",
+    "bytes": 123033521,
+    "sha256": "A999DA218EC3A16FE55235D6B3682FA37920636D656F50AF1DEFC8C9784A9B59"
+  }
+]

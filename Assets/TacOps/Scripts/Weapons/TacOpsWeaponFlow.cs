@@ -20,7 +20,11 @@ namespace TacOps.Weapons
 
         private float MagazineOut => _activeSlot.WeaponId switch
         {
-            WeaponId.MG55 or WeaponId.HC50 => .32f,
+            // Follow the first frame in which the old magazine or belt box
+            // leaves its mount. Empty variants have different opening actions.
+            WeaponId.SR7 => _isEmptyReload ? 15f / 175f : 15f / 124f,
+            WeaponId.MG55 => _isEmptyReload ? 93f / 265f : 65f / 239f,
+            WeaponId.HC50 => .32f,
             _ => _isEmptyReload ? .22f : .25f
         };
 

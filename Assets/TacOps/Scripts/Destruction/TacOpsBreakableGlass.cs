@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 using TacOps.Contracts;
 
 namespace TacOps.Destruction
@@ -28,6 +29,7 @@ namespace TacOps.Destruction
         private float _currentHealth;
         private bool _isShattered;
         private Collider _paneCollider;
+        private NavMeshObstacle _paneObstacle;
         private MeshRenderer _paneRenderer;
         private MeshFilter _paneMeshFilter;
 
@@ -61,6 +63,25 @@ namespace TacOps.Destruction
         private void Awake()
         {
             DiscoverHierarchy();
+            // Low transoms at the station and store can be vaulted after a
+            // breach. Steer bots and the circuit guide through open doors
+            // while the panel is intact, without blocking routes upstairs.
+            if (TacOpsMapCatalog.IsDistrict(gameObject.scene.name) && _paneCollider is BoxCollider pane)
+            {
+                var bounds = pane.bounds;
+                var foot = bounds.center - Vector3.up * bounds.extents.y;
+                if (NavMesh.SamplePosition(foot, out var at, .58f, NavMesh.AllAreas)
+                    && Mathf.Abs(at.position.y-foot.y) < .53f)
+                {
+                    _paneObstacle = pane.gameObject.GetComponent<NavMeshObstacle>();
+                    if (!_paneObstacle) _paneObstacle = pane.gameObject.AddComponent<NavMeshObstacle>();
+                    _paneObstacle.shape = NavMeshObstacleShape.Box;
+                    _paneObstacle.size = new Vector3(pane.size.x,pane.size.y,.115f);
+                    _paneObstacle.center = pane.center;
+                    _paneObstacle.carving = true;
+                    _paneObstacle.carveOnlyStationary = false;
+                }
+            }
             _currentHealth = maxHealth;
             _isShattered = false;
         }
@@ -135,6 +156,7 @@ namespace TacOps.Destruction
             Vector3 center = impactPoint != Vector3.zero ? impactPoint : GetPaneWorldCenter();
 
             if (_paneCollider != null) _paneCollider.enabled = false;
+            if (_paneObstacle) _paneObstacle.enabled = false;
             if (_paneRenderer != null) _paneRenderer.enabled = false;
             if (glassPane != null) glassPane.gameObject.SetActive(false);
 
@@ -168,6 +190,7 @@ namespace TacOps.Destruction
             if (glassPane != null) glassPane.gameObject.SetActive(true);
             if (_paneRenderer != null) _paneRenderer.enabled = true;
             if (_paneCollider != null) _paneCollider.enabled = true;
+            if (_paneObstacle) _paneObstacle.enabled = true;
             HideShardTemplates();
         }
 

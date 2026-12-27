@@ -12,6 +12,13 @@ namespace TacOps.UI
         int _modalEscapeFrame=-1;
         public bool BlocksPause => HasModal || _modalEscapeFrame==Time.frameCount;
         RectTransform runHud, runPause, finishCard, compassPointer;
+        internal RectTransform CircuitHud => runHud;
+        internal void ShowCircuitBearing(bool show)
+        {
+            if(!compassPointer)return;
+            var bearing=compassPointer.parent.gameObject;
+            if(bearing.activeSelf!=show)bearing.SetActive(show);
+        }
         TMP_Text runClock, runHint, gateTag, speedText, distanceText, deltaText, previousText;
         readonly Image[] sectors=new Image[EncoreCircuit.Count];
         Camera runCamera;

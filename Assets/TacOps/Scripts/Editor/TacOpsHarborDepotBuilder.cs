@@ -1434,12 +1434,7 @@ namespace TacOps.Editor
         /// </summary>
         public static void RegisterAllBuildSettingsScenes(string guaranteedScenePath)
         {
-            string[] canonicalOrder =
-            {
-                TacOpsBreachHouseBuilder.ScenePath,
-                TacOpsHarborDepotBuilder.ScenePath,
-                TacOpsSceneBuilder.ScenePath
-            };
+            string[] canonicalOrder = TacOpsWindowsBuilder.CanonicalSceneOrder;
 
             var list = new List<EditorBuildSettingsScene>(canonicalOrder.Length);
             for (int i = 0; i < canonicalOrder.Length; i++)

@@ -832,12 +832,9 @@ namespace TacOps.Player
 
         public void CancelActiveRebind()
         {
-            if (_activeRebindOp != null)
-            {
-                _activeRebindOp.Cancel();
-                _activeRebindOp.Dispose();
-                _activeRebindOp = null;
-            }
+            // Cancel invokes OnCancel synchronously. That callback disposes
+            // the operation and clears this field before notifying the UI.
+            _activeRebindOp?.Cancel();
         }
 
         private bool TryResolveRebindTarget(string actionKey, out InputAction action, out int bindingIndex)

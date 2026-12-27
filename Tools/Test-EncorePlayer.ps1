@@ -1,10 +1,10 @@
 #requires -Version 7.0
 # Check the output the player actually loads. Metadata only. Does not start a game.
 [CmdletBinding()]
-param([switch]$FullArsenal)
+param([switch]$FullArsenal, [switch]$Staged)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-$bin=Join-Path $root 'Build_TacOps'
+$bin=Join-Path $root $(if ($Staged) { 'Build_EncoreStaging' } else { 'Build_TacOps' })
 $data=Join-Path $bin 'IronKillhouse_Data'
 $info=Get-Content -LiteralPath (Join-Path $data 'app.info')
 if ($info[1] -ne 'Iron Killhouse Encore'){throw 'Unexpected product. The current build would use the wrong local profile.'}
@@ -25,7 +25,16 @@ foreach($library in 'Unity.Netcode.Runtime.dll','Unity.Networking.Transport.dll'
 }
 $stream=[IO.File]::OpenRead($runtime)
 $required=@{
-    EncoreAtmosphere='Apply'
+    EncoreAtmosphere='Apply','BeginMatch','TickWeather','UpdateParticles','Present','AdvanceSky'
+    EncoreClouds='Render','Configure','Dispatch','Dispose'
+    EncoreWeather='NewPlan','Name','get_Preview'
+    WeatherForecast='Start','At'
+    WeatherFrame='Blend'
+    EncoreDistrict='Outside','TryReturn'
+    EncoreDistrictLighting='Sample'
+    EncoreReflections='Setup'
+    TacOpsMapCatalog='IndexOf','IsDistrict','IsRange'
+    FiringRange='Begin'
     EncoreYard='SetWet'
     EncoreCircuit='Begin','UpdateGhost','RefreshPath'
     TacOpsShellController='TickPhotos','BuildEncoreHome','TickEncore','BuildPauseMenu','BuildClock','BuildResults','OpenLan','TickLan','TrackAllies'
@@ -51,7 +60,9 @@ $required.TacOpsShellController+=@('UpdateNav','OpenUpdates','CheckRelease','Upd
 $required.EncoreDownload=@('Start','Pause','Run','Report')
 $required.Installation=@('Plan','Prepare','CheckStaged')
 $required.Transfer=@('Stage','Download','DownloadPatch')
-$required.LanRoom+=@('Handshake','CheckGuest')
+$required.LanRoom+=@('Handshake','CheckGuest','get_WeatherPlan','get_WeatherSeconds')
+$required.TacOpsShellController+=@('BuildWeatherSettings','ToggleWeather','PickWeather','SetWeatherMode')
+$required.TacOpsShellController+=@('BuildSettingsPages','SwitchSettingsTab','SyncSettingsSwitches','ShowReset','RefreshSettingsPages')
 $required.EncoreRelease=@('Read','NewerThan')
 try {
     $pe=[System.Reflection.PortableExecutable.PEReader]::new($stream)
@@ -91,35 +102,84 @@ if ($FullArsenal) {
         }
     }
 }
-$scenes='BreachHouse','HarborDepot','Killhouse_Main'
+$scenes='HarborDepot','Killhouse_Main','SummitLine','LastFerry','Blackout'
+$lastEntry=-1
 foreach($scene in $scenes){
-    if(!$manifest.Contains("/$scene.unity")){throw "Missing scene entry $scene"}
+    $entry=$manifest.IndexOf("/$scene.unity",[StringComparison]::Ordinal)
+    if($entry -lt 0){throw "Missing scene entry $scene"}
+    if($entry -le $lastEntry){throw "Unexpected scene order at $scene"}
+    $lastEntry=$entry
 }
-$harbor=[Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $data 'level1')))
+if(Test-Path -LiteralPath (Join-Path $data 'level5')){throw 'Unexpected extra level in five-map build'}
+$harbor=[Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $data 'level0')))
 $routes='South_BlueSpine','South_Transfer','South_Receiver','East_DropStack','Col_Linkspan','North_Customs','CP_Freight_WindowIn','CP_Freight_EastRoof'
 foreach($route in $routes){
     if(!$harbor.Contains($route)){throw "Missing harbor route $route"}
 }
-foreach ($level in 0..2) {
-    $mapText = if ($level -eq 1) { $harbor } else { [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $data "level$level"))) }
-    $stairs = @(4,6,2)[$level]
-    $slopes = @(2,4,0)[$level]
-    $towerPieces = @(0,8,0)[$level]
+foreach ($level in 0..1) {
+    $mapText = if ($level -eq 0) { $harbor } else { [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $data "level$level"))) }
+    $stairs = @(6,2)[$level]
+    $slopes = @(4,0)[$level]
+    $towerPieces = @(8,0)[$level]
     if ([regex]::Matches($mapText,'Stair_Grating').Count -ne $stairs -or
         [regex]::Matches($mapText,'Stair_SteelFrame').Count -ne $stairs -or
         [regex]::Matches($mapText,'Stair_WalkSlope').Count -ne $slopes -or
         [regex]::Matches($mapText,'Tower_Steel').Count -ne $towerPieces) { throw "Unexpected stair geometry in level $level" }
-    if ($level -eq 2) { continue }
-    $count = if ($level -eq 1) { 7 } else { 2 }
-    $drums = if ($level -eq 1) { 10 } else { 8 }
+    if ($level -eq 1) { continue }
+    $count = 7
+    $drums = 10
     foreach ($part in 'Col_Chassis','Col_Tine_L','Col_Tine_R','Col_CabRoof') {
         if ([regex]::Matches($mapText,$part).Count -ne $count) { throw "Unexpected forklift geometry $part in level $level" }
     }
     if ($mapText.Contains('Col_Forks') -or $mapText.Contains('Col_PalletReel') -or
         [regex]::Matches($mapText,'Col_SpoolLipFront').Count -ne $drums) { throw "Stale prop collision in level $level" }
 }
-$names='Coast','District','Signal','Pavement','Yard','Yard0','Yard1','Yard2'
-foreach($map in 0..2){foreach($sky in 0..2){$names+="Scene$map$sky"}}
+$mapReport = @()
+$newRoutes='Surfaces','Play space','Interactions','Reinforcements','Beyond the crossing','Ramp','Rail support','Armory'
+# Unity may store a shared texture or material alongside the startup scene.
+$commonArt=[Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $data 'sharedassets0.assets')))
+foreach ($index in 0..2) {
+    $level = $index + 2
+    $mapText = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $data "level$level")))
+    $id = @('09','07','03')[$index]
+    $landmark = @('Steel caterpillar','Steel deck','Steel seats')[$index]
+    foreach($part in ($newRoutes+@('Encore District','Cover 001','Tactical_Navigation','Glass_Pane_Intact',$landmark))){
+        if(!$mapText.Contains($part)){throw "Missing $part in map $id"}
+    }
+    foreach($legacy in 'South_BlueSpine','North_Customs','Architecture_Static_L10','Environment_Killhouse','Harbor_FreightRoutes','Stair_WalkSlope'){
+        if($mapText.Contains($legacy)){throw "Stale level object $legacy in $id"}
+    }
+    $counts = [ordered]@{
+        '(?:Flank|Spawn) [0-9]{2}(?![0-9])' = @(47,40,39)[$index]
+        'Cover [0-9]{3}(?![0-9])' = @(205,202,73)[$index]
+        'Beyond the crossing' = @(3,1,6)[$index]
+        'Rail support' = @(54,115,55)[$index]
+        'Glass_Pane_Intact' = @(97,79,33)[$index]
+        'PF_ResupplyStation' = @(9,8,7)[$index]
+    }
+    foreach($item in $counts.GetEnumerator()){
+        $actual = [regex]::Matches($mapText,$item.Key).Count
+        if($actual -ne $item.Value){throw "In map $id found $actual matches of $($item.Key), expected $($item.Value)"}
+    }
+    $art = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $data "sharedassets$level.assets")))
+    $markers = @("Lamp field $id","Transport $id","Finish $id.-1")
+    $materials = @('SurfaceColour','SurfaceRelief','Safety glass','Practical glows')
+    if($index -eq 0){ $materials += 'Imprints'; $markers += 'Rime' }
+    if($index -eq 2){ $markers += 'Stressed pane' }
+    foreach($key in $markers) {
+        if(!$art.Contains($key)){throw "Missing packaged map art $key for $id"}
+    }
+    foreach($key in $materials) {
+        if(!$art.Contains($key) -and !$commonArt.Contains($key)){throw "Missing packaged material $key for $id"}
+    }
+    $fittings=[regex]::Matches($art,'Fitting [0-9]+').Count
+    if($fittings -ne @(86,68,56)[$index]){throw "Unexpected interactive mesh count in map $id. Found $fittings"}
+    $art=$null
+    $mapReport+=[PSCustomObject]@{Code=$id;Scene=$scenes[$level];Landmark=$landmark;Checks=$counts;Fittings=$fittings}
+}
+$commonArt=$null
+$names='CloudVolume','CloudLight','Coast','District','Signal','Pavement','Yard','Yard0','Yard1','Yard2','DistrictSky','World','Glare','Updraft','Site09','Site07','Site03','Sky09','Sky07','Sky03'
+foreach($map in 0..4){foreach($sky in 0..2){$names+="Scene$map$sky"}}
 $resources=[Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $data 'resources.assets')))
 foreach($name in $names){
     $asset="Encore/$name"
@@ -127,6 +187,6 @@ foreach($name in $names){
     throw "Resource $asset not found in build"
 }
 [PSCustomObject]@{
-    Product=$info[1]; Version=$version; Scenes=$scenes; ResourceNames=$names; Methods=$found; HarborRoutes=$routes
+    Product=$info[1]; Version=$version; Scenes=$scenes; ResourceNames=$names; Methods=$found; HarborRoutes=$routes; Districts=$mapReport
     RuntimeSHA256=(Get-FileHash -LiteralPath $runtime).Hash
 }

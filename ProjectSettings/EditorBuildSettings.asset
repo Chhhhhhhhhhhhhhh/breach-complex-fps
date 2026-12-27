@@ -6,13 +6,19 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/TacOps/Scenes/BreachHouse.unity
-    guid: 37fd35129d3624445b74c1959fc4aa0e
-  - enabled: 1
     path: Assets/TacOps/Scenes/HarborDepot.unity
     guid: 2795cdf8f39ab1a4d90b41c29d54a016
   - enabled: 1
     path: Assets/TacOps/Scenes/Killhouse_Main.unity
     guid: b71a300a3621a6649931cd8c2c1c7d16
+  - enabled: 1
+    path: Assets/TacOps/Scenes/SummitLine.unity
+    guid: aa70d28366f84aa4863a0733c1cbd6ec
+  - enabled: 1
+    path: Assets/TacOps/Scenes/LastFerry.unity
+    guid: 69cd919195f741c58c6a48d62993077a
+  - enabled: 1
+    path: Assets/TacOps/Scenes/Blackout.unity
+    guid: a5b6332df933415d823a9ef361bc3e9a
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 01736921deb3579439cfc6ad00334280, type: 3}

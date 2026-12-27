@@ -491,6 +491,7 @@ namespace TacOps.Player
 
         private void TeleportAndResetVitalsInternal(Vector3 spawnPosition, Quaternion spawnRotation, bool isRespawn)
         {
+            SpawnSerial++;
             if (controller != null)
             {
                 controller.enabled = false;
@@ -1604,6 +1605,14 @@ namespace TacOps.Player
                 case SurfaceType.Metal:
                     clipId = SoundEventId.FootstepMetal;
                     break;
+                case SurfaceType.Snow:
+                    clipId = SoundEventId.FootstepDirt;
+                    pitchBias = 1.13f;
+                    break;
+                case SurfaceType.WetRoad:
+                    clipId = SoundEventId.FootstepConcrete;
+                    pitchBias = .93f;
+                    break;
                 case SurfaceType.Dirt:
                     clipId = SoundEventId.FootstepDirt;
                     break;
@@ -1628,7 +1637,7 @@ namespace TacOps.Player
             TacOpsServices.Audio?.PlayOneShot(
                 clipId,
                 transform.position,
-                volume,
+                surface==SurfaceType.Snow ? volume*.77f : volume,
                 Random.Range(0.93f, 1.07f) * pitchBias);
         }
 
@@ -1643,6 +1652,7 @@ namespace TacOps.Player
                 TacOpsLayers.WorldGeometryMask,
                 QueryTriggerInteraction.Ignore))
             {
+                if (TacOps.Core.EncoreGround.TryRead(in hit,out var terrain)) return terrain;
                 string parentName = hit.collider.transform.parent != null ? hit.collider.transform.parent.name : string.Empty;
                 string surfaceName = string.IsNullOrEmpty(parentName)
                     ? hit.collider.name

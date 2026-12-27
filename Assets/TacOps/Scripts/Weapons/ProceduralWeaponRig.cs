@@ -288,6 +288,7 @@ namespace TacOps.Weapons
         private readonly List<PipLensBinding> _pipLensBindings = new List<PipLensBinding>(2);
         private MaterialPropertyBlock _reticleMpb;
         private MaterialPropertyBlock _pipLensMpb;
+        private MaterialPropertyBlock _finishMpb;
         private ReticleColorOption _currentReticleColor = ReticleColorOption.Crimson;
         private Vector2 _pipEyeOffset;
         private Vector2 _pipEyeOffsetVel;
@@ -1025,6 +1026,33 @@ namespace TacOps.Weapons
             PushAdsBlendToVfxAndHud(_adsEasedBlend);
         }
 
+        // Bind once per equip, before sights are mounted. Read the authored
+        // values on every bind so swapping weapons cannot compound the tint.
+        private void SetReceiverFinish(Transform receiver)
+        {
+            _finishMpb ??= new MaterialPropertyBlock();
+            foreach (var skin in receiver.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (skin.name.IndexOf("Sight", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                var materials = skin.sharedMaterials;
+                for (int i = 0; i < materials.Length; ++i)
+                {
+                    var material = materials[i];
+                    if (!material || !material.HasProperty("_RoughnessRemapping") ||
+                        !material.HasProperty("_TintColor") || !material.HasProperty("_BC")) continue;
+                    var tint = material.GetColor("_TintColor");
+                    if (tint.r != 1f || tint.g != 1f || tint.b != 1f) continue;
+                    skin.GetPropertyBlock(_finishMpb, i);
+                    _finishMpb.SetColor("_TintColor", new Color(.945f, .945f, .945f, tint.a));
+                    // This graph interpolates between x and y using 1 - roughness.
+                    var range = material.GetVector("_RoughnessRemapping");
+                    range.y = Mathf.Min(range.y, .82f);
+                    _finishMpb.SetVector("_RoughnessRemapping", range);
+                    skin.SetPropertyBlock(_finishMpb, i);
+                }
+            }
+        }
+
         /// <summary>
         /// Binds a weapon viewmodel instance and discovers its Blender socket hierarchy &amp; optional
         /// unified skinned Animator (VM_Rig_&lt;Weapon&gt;). Computes exact mathematical ADS alignment
@@ -1163,6 +1191,7 @@ namespace TacOps.Weapons
 
                 _weaponRootTransform = FindSocketRecursive(root, "Weapon_Root") ?? FindSocketRecursive(root, "Root");
                 _receiverTransform = FindSocketRecursive(root, "Receiver") ?? _weaponRootTransform ?? root;
+                if (_tactical) SetReceiverFinish(_receiverTransform);
                 _muzzleSocket = FindSocketRecursive(root, muzzleName);
                 _ejectSocket = FindSocketRecursive(root, ejectName);
                 _opticSightAnchor = FindSocketRecursive(root, opticName);

@@ -236,6 +236,12 @@ namespace TacOps.AI
             out Vector3 bestPeekWorldPos,
             out CoverPeekSide chosenSide)
         {
+            return TryGetBestPeekPosition(threatEyeWorldPos, out bestPeekWorldPos, out chosenSide, needFallback: true);
+        }
+
+        private bool TryGetBestPeekPosition(
+            Vector3 threatEyeWorldPos, out Vector3 bestPeekWorldPos, out CoverPeekSide chosenSide, bool needFallback)
+        {
             // Prioritize Top peek for Crouch barriers (classic tactical pop-up over jersey/sandbag),
             // otherwise evaluate Left/Right depending on which side opens better toward the threat.
             Vector3 toThreat = threatEyeWorldPos - transform.position;
@@ -268,7 +274,7 @@ namespace TacOps.AI
 
             // Fallback: return top or center position even if threat is currently behind deep cover.
             chosenSide = AllowPeekTop ? CoverPeekSide.Top : firstLateral;
-            bestPeekWorldPos = GetPeekWorldPosition(chosenSide);
+            bestPeekWorldPos = needFallback ? GetPeekWorldPosition(chosenSide) : default;
             return false;
         }
 
@@ -305,6 +311,16 @@ namespace TacOps.AI
             float hazardRadius = 0f,
             bool preferElevated = false)
         {
+            return RankForSelection(unitPosition, threatEyeWorldPos, preferredEngageDistance, minEngageDistance,
+                maxAttackRange, preferFlank, hazardPosition, hazardRadius, preferElevated, 0f, false, float.NegativeInfinity);
+        }
+
+        // Includes assignment and retention bonuses. Losing nodes may short-circuit.
+        internal float RankForSelection(
+            Vector3 unitPosition, Vector3 threatEyeWorldPos, float preferredEngageDistance, float minEngageDistance,
+            float maxAttackRange, bool preferFlank, Vector3? hazardPosition, float hazardRadius, bool preferElevated,
+            float duty, bool isCurrent, float bestScore)
+        {
             Vector3 pos = transform.position;
 
             // Strongly reject cover inside an active grenade/barrel blast zone.
@@ -313,7 +329,10 @@ namespace TacOps.AI
                 float hazardDist = Vector3.Distance(pos, hazardPosition.Value);
                 if (hazardDist < hazardRadius * 1.15f)
                 {
-                    return -1000f + hazardDist;
+                    float avoidScore = -1000f + hazardDist;
+                    avoidScore += duty;
+                    if (isCurrent) avoidScore += 6f;
+                    return avoidScore;
                 }
             }
 
@@ -335,49 +354,55 @@ namespace TacOps.AI
                 score -= (distToThreat - maxAttackRange) * 3f;
             }
 
-            // Protection from direct threat fire when crouched/hiding.
-            bool shielded = ProvidesProtectionFrom(threatEyeWorldPos);
-            score += shielded ? 36f : -28f;
-
-            // Ability to peek and actually engage the threat.
-            bool canPeek = TryGetBestPeekPosition(threatEyeWorldPos, out _, out _);
-            score += canPeek ? 22f : -12f;
-
-            // Travel cost penalty so bots don't cross the entire map unnecessarily.
-            score -= distFromUnit * 0.85f;
-
-            // Flank node bonus for Rushers and assigned flankers.
+            // Keep the original order of the floating-point additions. Only the
+            // two visibility terms are unknown, with maxima of +36 and +22.
+            const float shieldBonus = 36f;
+            const float peekBonus = 22f;
+            float travelCost = distFromUnit * 0.85f;
+            float flankBonus = 0f;
             if (preferFlank)
             {
-                if (isFlankNode)
-                {
-                    score += 24f;
-                }
-
-                // Prefer angular offset from the straight unit->threat line.
-                Vector3 unitToThreat = (threatEyeWorldPos - unitPosition);
+                Vector3 unitToThreat = threatEyeWorldPos - unitPosition;
                 unitToThreat.y = 0f;
-                Vector3 coverToThreat = (threatEyeWorldPos - pos);
+                Vector3 coverToThreat = threatEyeWorldPos - pos;
                 coverToThreat.y = 0f;
                 if (unitToThreat.sqrMagnitude > 1f && coverToThreat.sqrMagnitude > 1f)
                 {
                     float flankAngleFactor = 1f - Mathf.Abs(Vector3.Dot(unitToThreat.normalized, coverToThreat.normalized));
-                    score += flankAngleFactor * 18f;
+                    flankBonus = flankAngleFactor * 18f;
                 }
             }
-            else if (isFlankNode && !(preferElevated && pos.y > 1.8f))
+
+            float Complete(float value)
             {
-                // Slight preference to keep ground flank lanes open for dedicated Rushers unless elevated sniper perch.
-                score -= 5f;
+                value -= travelCost;
+                if (preferFlank)
+                {
+                    if (isFlankNode) value += 24f;
+                    value += flankBonus;
+                }
+                else
+                {
+                    if (isFlankNode && !(preferElevated && pos.y > 1.8f)) value -= 5f;
+                    if (pos.y > 1.8f) value += preferElevated ? 18f : 8f;
+                }
+
+                value += duty;
+                if (isCurrent) value += 6f;
+                return value;
             }
 
-            // Bonus for elevated positions (e.g. 2F catwalk / guard towers) — strong magnet for snipers/commanders.
-            if (!preferFlank && pos.y > 1.8f)
-            {
-                score += preferElevated ? 18f : 8f;
-            }
-
-            return score;
+            // The coordinator only replaces the current winner on strict improvement.
+            // Recheck surviving candidates against live geometry, including breakables.
+            if (Complete(score + shieldBonus + peekBonus) <= bestScore)
+                return float.NegativeInfinity;
+            bool shielded = ProvidesProtectionFrom(threatEyeWorldPos);
+            score += shielded ? shieldBonus : -28f;
+            if (!shielded && Complete(score + peekBonus) <= bestScore)
+                return float.NegativeInfinity;
+            bool canPeek = TryGetBestPeekPosition(threatEyeWorldPos, out _, out _, needFallback: false);
+            score += canPeek ? peekBonus : -12f;
+            return Complete(score);
         }
 
 #if UNITY_EDITOR

@@ -587,10 +587,10 @@ namespace TacOps.UI
         private static readonly Dictionary<LocKey, Entry> Table = new Dictionary<LocKey, Entry>(128)
         {
             // --- Title Screen ---
-            { LocKey.TitleSectorTag,        new Entry("04号战区 // 日间实战演习", "SECTOR 04 // DAYLIGHT KILLHOUSE SIM") },
+            { LocKey.TitleSectorTag,        new Entry("单人训练", "SOLO PRACTICE") },
             { LocKey.TitleOperationEyebrow, new Entry("行动代号：", "OPERATION:") },
-            { LocKey.TitleMain,             new Entry("钢铁杀戮屋", "IRON KILLHOUSE") },
-            { LocKey.TitleSubtitle,         new Entry("现代战术射击模拟", "MODERN TACTICAL COMBAT SIM") },
+            { LocKey.TitleMain,             new Entry("靶场", "FIRING RANGE") },
+            { LocKey.TitleSubtitle,         new Entry("固定靶 · 横移靶", "STATIC AND MOVING TARGETS") },
             { LocKey.BtnDeploy,             new Entry("开始部署", "DEPLOY") },
             { LocKey.BtnLoadout,            new Entry("武器配装", "LOADOUT") },
             { LocKey.BtnSettings,           new Entry("系统设置", "SETTINGS") },
@@ -640,13 +640,13 @@ namespace TacOps.UI
             { LocKey.BtnMainMenu,           new Entry("返回主菜单", "MAIN MENU") },
 
             // --- Settings Panel ---
-            { LocKey.SettingsTitle,              new Entry("系统设置", "TACTICAL SETTINGS") },
-            { LocKey.SettingsSubtitle,           new Entry("更改即时生效", "Changes take effect immediately") },
+            { LocKey.SettingsTitle,              new Entry("系统设置", "SETTINGS") },
+            { LocKey.SettingsSubtitle,           new Entry("Tab   切换设置页", "Tab   Switch tabs") },
             { LocKey.SettingLanguage,            new Entry("界面语言", "LANGUAGE") },
             { LocKey.SettingLanguageButtonLabel, new Entry("简体中文 / English", "简体中文 / English") },
             { LocKey.LanguageZhCnName,           new Entry("简体中文", "简体中文") },
             { LocKey.LanguageEnUsName,           new Entry("English", "English") },
-            { LocKey.SettingAutoReload,          new Entry("0弹自动换弹", "AUTO-RELOAD AT 0") },
+            { LocKey.SettingAutoReload,          new Entry("弹匣空时自动换弹", "AUTO-RELOAD AT 0") },
             { LocKey.SettingMouseSens,           new Entry("鼠标灵敏度", "MOUSE SENSITIVITY") },
             { LocKey.SettingAdsMult,             new Entry("开镜灵敏度倍率", "ADS MULTIPLIER") },
             { LocKey.SettingFov,                 new Entry("视野角度 (FOV)", "FIELD OF VIEW (FOV)") },
@@ -754,14 +754,15 @@ namespace TacOps.UI
             { LocKey.ResupplyCompletedBanner,       new Entry("已补充弹药、手雷与护甲刺激剂", "RESUPPLIED // FULL AMMO, FRAGS & +35 HP STIM") },
 
             // --- Phase 9B: Map Selector & Physics Destruction Sandbox ---
-            { LocKey.TitleSectorTagBreach,   new Entry("09号工坊 // 自由混战破坏沙盒", "SECTOR 09 // FFA BREACH ARENA") },
-            { LocKey.TitleMainBreach,        new Entry("破坏工坊", "BREACH HOUSE") },
-            { LocKey.TitleSubtitleBreach,    new Entry("全员大乱斗 · 物理破坏 · 军械补给", "FFA BRAWL · PHYSICS BREACH · ARMORY") },
+            // Older scenes still serialize these binding IDs. Keep their enum positions stable.
+            { LocKey.TitleSectorTagBreach,   new Entry("07号港务", "SECTOR 07") },
+            { LocKey.TitleMainBreach,        new Entry("7号港务货场", "HARBOR DEPOT") },
+            { LocKey.TitleSubtitleBreach,    new Entry("三线货场", "THREE LANES") },
             { LocKey.MapSelectorHeader,      new Entry("作战地图选择", "OPERATION MAP") },
-            { LocKey.MapBreachHouseName,     new Entry("破坏工坊 [双层破墙]", "BREACH HOUSE [2F BREACH]") },
-            { LocKey.MapBreachHouseTag,      new Entry("全员混战 · 可拆软墙 · 补给站购枪", "FFA BRAWL · SOFT WALLS · ARMORY SHOP") },
-            { LocKey.MapKillhouseName,       new Entry("钢铁杀戮屋 [经典靶场]", "IRON KILLHOUSE [CLASSIC]") },
-            { LocKey.MapKillhouseTag,        new Entry("经典日间靶场 · 自由乱斗演习", "CLASSIC DAYLIGHT RANGE · FFA SIM") },
+            { LocKey.MapBreachHouseName,     new Entry("", "") },
+            { LocKey.MapBreachHouseTag,      new Entry("", "") },
+            { LocKey.MapKillhouseName,       new Entry("靶场", "Firing Range") },
+            { LocKey.MapKillhouseTag,        new Entry("单人不限时练枪", "SOLO PRACTICE · NO TIME LIMIT") },
             { LocKey.BtnSwitchMap,           new Entry("切换地图", "SWITCH MAP") },
             { LocKey.PropNamePropane,        new Entry("高压气瓶", "PROPANE TANK") },
             { LocKey.PropNameExtinguisher,   new Entry("灭火器", "EXTINGUISHER") },
@@ -933,7 +934,7 @@ namespace TacOps.UI
             { LocKey.SettingsSecAudio,           new Entry("音频混音", "AUDIO MIX") },
             { LocKey.SettingToggleAds,           new Entry("开镜方式", "AIM DOWN SIGHTS") },
             { LocKey.SettingToggleCrouch,        new Entry("下蹲方式", "CROUCH MODE") },
-            { LocKey.SettingToggleLean,          new Entry("探头方式 [Q/E]", "LEAN MODE [Q/E]") },
+            { LocKey.SettingToggleLean,          new Entry("探头方式", "LEAN MODE") },
             { LocKey.InputModeHold,              new Entry("按住", "HOLD") },
             { LocKey.InputModeToggle,            new Entry("切换", "TOGGLE") },
             { LocKey.SettingCrosshairStyle,      new Entry("准星样式", "CROSSHAIR STYLE") },
@@ -942,8 +943,8 @@ namespace TacOps.UI
             { LocKey.CrosshairStyleCompact,      new Entry("紧凑", "COMPACT") },
             { LocKey.SettingCrosshairThickness,  new Entry("准星粗细", "CROSSHAIR THICKNESS") },
             { LocKey.SettingCrosshairOpacity,    new Entry("准星透明度", "CROSSHAIR OPACITY") },
-            { LocKey.SettingShowDamageNumbers,   new Entry("伤害数字显示", "DAMAGE NUMBERS") },
-            { LocKey.SettingShowRadialReload,    new Entry("近准星环形换弹", "RADIAL RELOAD ARC") },
+            { LocKey.SettingShowDamageNumbers,   new Entry("显示伤害数字", "DAMAGE NUMBERS") },
+            { LocKey.SettingShowRadialReload,    new Entry("准星换弹进度环", "RADIAL RELOAD ARC") },
             { LocKey.SettingsSecGraphics,        new Entry("画面与性能", "GRAPHICS & PERFORMANCE") },
             { LocKey.SettingGraphicsQuality,     new Entry("画质预设", "QUALITY PRESET") },
             { LocKey.QualityPresetLow,           new Entry("流畅", "LOW") },
@@ -1007,7 +1008,7 @@ namespace TacOps.UI
             { LocKey.SettingsTabGeneral,                new Entry("画面 / 操控 / 音频", "GENERAL & VIDEO") },
             { LocKey.SettingsTabKeybinds,               new Entry("键位绑定", "KEYBINDS") },
             { LocKey.KeybindResetAll,                   new Entry("恢复默认键位", "RESET KEYBINDS") },
-            { LocKey.KeybindPressAnyKey,                new Entry("按任意键绑定 (ESC取消)...", "PRESS ANY KEY (ESC CANCEL)...") },
+            { LocKey.KeybindPressAnyKey,                new Entry("按键绑定 / Esc 取消", "PRESS KEY / ESC CANCEL") },
             { LocKey.KeybindReload,                     new Entry("分段换弹", "RELOAD") },
             { LocKey.KeybindLeanLeft,                   new Entry("向左探头", "LEAN LEFT") },
             { LocKey.KeybindLeanRight,                  new Entry("向右探头", "LEAN RIGHT") },
@@ -1359,15 +1360,12 @@ namespace TacOps.UI
 
         public static string GetMapDisplayName(string sceneName)
         {
-            if (TacOpsMapCatalog.IsHarborDepot(sceneName))
+            if (TacOpsMapCatalog.IsDistrict(sceneName))
             {
-                return Get(LocKey.TitleMainHarbor);
+                var map=TacOpsMapCatalog.FindBySceneName(sceneName);
+                return IsChinese ? map.DisplayNameZh : map.DisplayNameEn;
             }
-            if (TacOpsMapCatalog.IsBreachHouse(sceneName))
-            {
-                return Get(LocKey.TitleMainBreach);
-            }
-            return Get(LocKey.TitleMain);
+            return Get(TacOpsMapCatalog.IsRange(sceneName) ? LocKey.MapKillhouseName : LocKey.TitleMainHarbor);
         }
 
         public static string GetCompassCardinal(int normDeg)

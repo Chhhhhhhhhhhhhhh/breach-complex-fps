@@ -28,21 +28,15 @@ namespace TacOps.Editor
 
         public const string ReleaseProductName = "Iron Killhouse Encore";
         public const string ReleaseCompanyName = "IronKillhouse Studio";
-        public const string ReleaseBundleVersion = "2.3.1";
+        public const string ReleaseBundleVersion = "2.3.2";
         public const string ReleaseAppIdentifier = "com.ironkillhousestudio.ironkillhouse.encore";
 
         private const string ReleaseReadmeSourcePath = "docs/RELEASE_README.md";
         private const string LicenseSourcePath = "LICENSE";
-        private const string LicenseCodeSourcePath = "LICENSE-CODE.txt";
-        private const string LicenseAssetsSourcePath = "LICENSE-ASSETS.txt";
         private const string ThirdPartySourcePath = "THIRD_PARTY_ASSETS.md";
 
-        private static readonly string[] CanonicalSceneOrder =
-        {
-            TacOpsBreachHouseBuilder.ScenePath,
-            TacOpsHarborDepotBuilder.ScenePath,
-            TacOpsSceneBuilder.ScenePath
-        };
+        internal static readonly string[] CanonicalSceneOrder = Array.ConvertAll(
+            TacOpsMapCatalog.AllMaps, map => "Assets/TacOps/Scenes/" + map.SceneName + ".unity");
 
         [MenuItem("TacOps/Build/Rebuild All 3 Scenes & Build Windows x64 Player")]
         public static void RebuildAllAndBuildWindows()
@@ -76,7 +70,7 @@ namespace TacOps.Editor
 
             Debug.Log("[TacOpsWindowsBuilder] === Step 9/10: Enforcing Shipping PlayerSettings, Icon & Scene Order ===");
             EnsureProductionPlayerSettings();
-            HarborDepotMaterialLibrary.RegisterAllBuildSettingsScenes(TacOpsBreachHouseBuilder.ScenePath);
+            HarborDepotMaterialLibrary.RegisterAllBuildSettingsScenes(TacOpsHarborDepotBuilder.ScenePath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
@@ -111,7 +105,7 @@ namespace TacOps.Editor
 
             Debug.Log("[TacOpsWindowsBuilder] === Fast Step 7/8: Enforcing Shipping PlayerSettings, Icon & Scene Order ===");
             EnsureProductionPlayerSettings();
-            HarborDepotMaterialLibrary.RegisterAllBuildSettingsScenes(TacOpsBreachHouseBuilder.ScenePath);
+            HarborDepotMaterialLibrary.RegisterAllBuildSettingsScenes(TacOpsHarborDepotBuilder.ScenePath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
@@ -204,11 +198,20 @@ namespace TacOps.Editor
         public static void BuildWindowsOnly()
         {
             string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-            string outDir = Path.Combine(projectRoot, OutputDirectory);
+            // A local validation build can be checked before replacing a playable installation.
+            string outDir = Array.IndexOf(Environment.GetCommandLineArgs(), "-stageEncore") >= 0
+                ? Path.Combine(projectRoot, "Build_EncoreStaging")
+                : Path.Combine(projectRoot, OutputDirectory);
+
+            foreach (string path in CanonicalSceneOrder)
+                if (!File.Exists(Path.Combine(projectRoot, path)))
+                    throw new BuildFailedException("Missing map " + path);
 
             EnsureProductionPlayerSettings();
-            HarborDepotMaterialLibrary.RegisterAllBuildSettingsScenes(TacOpsBreachHouseBuilder.ScenePath);
+            HarborDepotMaterialLibrary.RegisterAllBuildSettingsScenes(TacOpsHarborDepotBuilder.ScenePath);
             AssetDatabase.SaveAssets();
+
+            TacticalViewmodelBuilder.EnsureLinearWeaponMasks();
 
             // 1. Clean stale files/directories before building (prevents dirty in-place overwrites)
             CleanOutputDirectory(outDir);
@@ -352,8 +355,9 @@ namespace TacOps.Editor
             docsCopied += CopyShippingDoc(Path.Combine(projectRoot, ReleaseReadmeSourcePath), Path.Combine(outDir, "README.txt"), normalizeCrlf: true) ? 1 : 0;
             docsCopied += CopyShippingDoc(Path.Combine(projectRoot, "docs/Encore.zh-CN.txt"), Path.Combine(outDir, "新版说明.txt"), normalizeCrlf: true) ? 1 : 0;
             docsCopied += CopyShippingDoc(Path.Combine(projectRoot, LicenseSourcePath), Path.Combine(outDir, "LICENSE.txt"), normalizeCrlf: true) ? 1 : 0;
-            docsCopied += CopyShippingDoc(Path.Combine(projectRoot, LicenseCodeSourcePath), Path.Combine(outDir, "LICENSE-CODE.txt"), normalizeCrlf: true) ? 1 : 0;
-            docsCopied += CopyShippingDoc(Path.Combine(projectRoot, LicenseAssetsSourcePath), Path.Combine(outDir, "LICENSE-ASSETS.txt"), normalizeCrlf: true) ? 1 : 0;
+            // Keep both filenames so an in-place upgrade replaces the previous split licenses.
+            docsCopied += CopyShippingDoc(Path.Combine(projectRoot, LicenseSourcePath), Path.Combine(outDir, "LICENSE-CODE.txt"), normalizeCrlf: true) ? 1 : 0;
+            docsCopied += CopyShippingDoc(Path.Combine(projectRoot, LicenseSourcePath), Path.Combine(outDir, "LICENSE-ASSETS.txt"), normalizeCrlf: true) ? 1 : 0;
             docsCopied += CopyShippingDoc(Path.Combine(projectRoot, ThirdPartySourcePath), Path.Combine(outDir, "THIRD_PARTY_ASSETS.md"), normalizeCrlf: true) ? 1 : 0;
 
             // D. Compute final shipping footprint & sharedassets0.assets.resS audit

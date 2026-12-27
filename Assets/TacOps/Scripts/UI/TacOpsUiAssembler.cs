@@ -1210,7 +1210,7 @@ namespace TacOps.UI
             StretchFull(titleContent, left: 44f, bottom: 22f, right: 40f, top: 28f);
 
             TextMeshProUGUI sectorTag = CreateLocTmp(
-                titleContent, "SectorTag", assets, shellBindings, LocKey.TitleSectorTagBreach,
+                titleContent, "SectorTag", assets, shellBindings, LocKey.TitleSectorTagHarbor,
                 13.5f, TacOpsPalette.FriendlyCyan, TextAlignmentOptions.MidlineLeft,
                 zhCharSpacing: 2.0f, enCharSpacing: 3.6f, autoSize: true, minFontScale: 0.76f);
             SetAnchorPosSize(sectorTag.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(480f, 18f));
@@ -1222,13 +1222,13 @@ namespace TacOps.UI
             SetAnchorPosSize(opEyebrow.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -20f), new Vector2(480f, 22f));
 
             TextMeshProUGUI mainTitle = CreateLocTmp(
-                titleContent, "MainTitle", assets, shellBindings, LocKey.TitleMainBreach,
+                titleContent, "MainTitle", assets, shellBindings, LocKey.TitleMainHarbor,
                 42f, TacOpsPalette.HudTextPrimary, TextAlignmentOptions.MidlineLeft,
                 zhCharSpacing: 2.2f, enCharSpacing: 2.0f, autoSize: true, minFontScale: 0.54f);
             SetAnchorPosSize(mainTitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -40f), new Vector2(480f, 62f));
 
             TextMeshProUGUI subtitle = CreateLocTmp(
-                titleContent, "Subtitle", assets, shellBindings, LocKey.TitleSubtitleBreach,
+                titleContent, "Subtitle", assets, shellBindings, LocKey.TitleSubtitleHarbor,
                 15f, new Color(0.75f, 0.82f, 0.89f, 1.0f), TextAlignmentOptions.MidlineLeft,
                 zhCharSpacing: 2.2f, enCharSpacing: 3.8f, autoSize: true, minFontScale: 0.74f);
             SetAnchorPosSize(subtitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -101f), new Vector2(480f, 20f));
@@ -1236,7 +1236,7 @@ namespace TacOps.UI
             UnityEngine.UI.Image titleRule = CreateImage(titleContent, "TitleRule", assets.BarTac, TacOpsPalette.AccentAmber, sliced: true);
             SetAnchorPosSize(titleRule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -123f), new Vector2(132f, 3.5f));
 
-            // 3-Map Sector Selector (BreachHouse + HarborDepot [大型三线] featured row + Killhouse_Main classic row)
+            // Legacy bindings. EncoreMenu builds the playable map grid at runtime.
             RectTransform titleMapBlock = CreateRect(titleContent, "MapSelectorBlock");
             SetAnchorPosSize(titleMapBlock, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -130f), new Vector2(480f, 102f));
 
@@ -1246,14 +1246,10 @@ namespace TacOps.UI
                 zhCharSpacing: 2.0f, enCharSpacing: 4.0f, autoSize: true, minFontScale: 0.78f);
             SetAnchorPosSize(titleMapHdr.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(480f, 18f));
 
-            UnityEngine.UI.Button titleMapBreachBtn = BuildMapOptionButton(
-                titleMapBlock, "BtnMapBreachHouse", assets, shellBindings,
-                LocKey.MapBreachHouseName, new Vector2(0f, -21f), new Vector2(236f, 38f),
-                defaultHighlight: true, out TacOpsTactileButton titleMapBreachTac);
             UnityEngine.UI.Button titleMapHarborBtn = BuildMapOptionButton(
                 titleMapBlock, "BtnMapHarborDepot", assets, shellBindings,
-                LocKey.MapHarborDepotName, new Vector2(244f, -21f), new Vector2(236f, 38f),
-                defaultHighlight: false, out TacOpsTactileButton titleMapHarborTac);
+                LocKey.MapHarborDepotName, new Vector2(0f, -21f), new Vector2(480f, 38f),
+                defaultHighlight: true, out TacOpsTactileButton titleMapHarborTac);
             UnityEngine.UI.Button titleMapKillhouseBtn = BuildMapOptionButton(
                 titleMapBlock, "BtnMapKillhouse", assets, shellBindings,
                 LocKey.MapKillhouseName, new Vector2(0f, -65f), new Vector2(480f, 35f),
@@ -1599,7 +1595,7 @@ namespace TacOps.UI
                 15f, TacOpsPalette.FriendlyCyan, TextAlignmentOptions.Center, 1.5f, autoSize: true, minFontScale: 0.78f);
             SetAnchorPosSize(pauseTelemetry.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -66f), new Vector2(500f, 24f));
 
-            // 3-Map Quick Switch on Pause Menu (BreachHouse + HarborDepot top row, Killhouse classic bottom row)
+            // Legacy bindings. EncorePause builds the playable map grid at runtime.
             RectTransform pauseMapBlock = CreateRect(pauseCard.transform, "PauseMapSelector");
             SetAnchorPosSize(pauseMapBlock, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -98f), new Vector2(448f, 102f));
 
@@ -1609,14 +1605,10 @@ namespace TacOps.UI
                 zhCharSpacing: 2.0f, enCharSpacing: 4.0f, autoSize: true, minFontScale: 0.78f);
             SetAnchorPosSize(pauseMapHdr.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(448f, 18f));
 
-            UnityEngine.UI.Button pauseMapBreachBtn = BuildMapOptionButton(
-                pauseMapBlock, "BtnPauseMapBreachHouse", assets, shellBindings,
-                LocKey.MapBreachHouseName, new Vector2(0f, -21f), new Vector2(219f, 38f),
-                defaultHighlight: true, out TacOpsTactileButton pauseMapBreachTac);
             UnityEngine.UI.Button pauseMapHarborBtn = BuildMapOptionButton(
                 pauseMapBlock, "BtnPauseMapHarborDepot", assets, shellBindings,
-                LocKey.MapHarborDepotName, new Vector2(229f, -21f), new Vector2(219f, 38f),
-                defaultHighlight: false, out TacOpsTactileButton pauseMapHarborTac);
+                LocKey.MapHarborDepotName, new Vector2(0f, -21f), new Vector2(448f, 38f),
+                defaultHighlight: true, out TacOpsTactileButton pauseMapHarborTac);
             UnityEngine.UI.Button pauseMapKillhouseBtn = BuildMapOptionButton(
                 pauseMapBlock, "BtnPauseMapKillhouse", assets, shellBindings,
                 LocKey.MapKillhouseName, new Vector2(0f, -65f), new Vector2(448f, 35f),
@@ -1767,7 +1759,7 @@ namespace TacOps.UI
 
             TextMeshProUGUI aarTag = CreateTmp(
                 aarCard.transform, "AarTag", assets,
-                TacOpsLoc.Format(LocKey.AarTagFormat, TacOpsLoc.Get(LocKey.TitleMainBreach, GameLanguage.ZhCn)),
+                TacOpsLoc.Format(LocKey.AarTagFormat, TacOpsLoc.Get(LocKey.TitleMainHarbor, GameLanguage.ZhCn)),
                 14f, TacOpsPalette.HudTextMuted, TextAlignmentOptions.MidlineLeft, 2.2f, autoSize: true, minFontScale: 0.78f);
             SetAnchorPosSize(aarTag.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -22f), new Vector2(660f, 20f));
 
@@ -2053,10 +2045,10 @@ namespace TacOps.UI
 
             shell.WireMapSelector(
                 sectorTag, mainTitle, subtitle,
-                titleMapBreachBtn, titleMapKillhouseBtn,
-                titleMapBreachTac, titleMapKillhouseTac,
-                pauseMapBreachBtn, pauseMapKillhouseBtn,
-                pauseMapBreachTac, pauseMapKillhouseTac);
+                null, titleMapKillhouseBtn,
+                null, titleMapKillhouseTac,
+                null, pauseMapKillhouseBtn,
+                null, pauseMapKillhouseTac);
 
             shell.WirePhase10Shell(
                 botMinusBtn, botPlusBtn, botCountValText,
@@ -2369,7 +2361,7 @@ namespace TacOps.UI
 
             TextMeshProUGUI mapNameTxt = CreateTmp(
                 card.transform, "ScoreboardMapNameText", assets,
-                TacOpsLoc.Get(LocKey.TitleMainBreach, GameLanguage.ZhCn),
+                TacOpsLoc.Get(LocKey.TitleMainHarbor, GameLanguage.ZhCn),
                 18f, TacOpsPalette.FriendlyCyan, TextAlignmentOptions.MidlineLeft, 1.6f, autoSize: true, minFontScale: 0.74f);
             mapNameTxt.fontStyle = FontStyles.Bold;
             AddHudShadow(mapNameTxt, 1.0f, -1.0f, 0.86f);

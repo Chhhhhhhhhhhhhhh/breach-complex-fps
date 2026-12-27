@@ -1,0 +1,103 @@
+// The light field covers the upper hemisphere in a stereographic projection.
+// RGB stores integrated ambient, scattered sunlight and forward scattering.
+// Alpha is transmittance, so the solar disc itself stays at screen resolution.
+#pragma kernel CloudLight
+
+Texture3D<float4> _CloudVolume;
+SamplerState sampler_CloudVolume;
+RWTexture2D<float4> _LightField;
+float4 _Strip, _Origin, _Solar;
+
+float4 noise3(float3 p, float lod)
+{
+    return _CloudVolume.SampleLevel(sampler_CloudVolume,p,lod);
+}
+
+float density(float3 p, float lod, bool erode)
+{
+    float h = (p.y-.83)*1.666667;
+    if (h<=0 || h>=1) return 0;
+    float cover = _Solar.w;
+    float3 uv = p*float3(.211,.408,.211)+float3(.23,.127,.526);
+    // The crown shears downwind; fine turbulence rises relative to the base.
+    uv.y -= _Origin.z*.00072;
+    uv.xz += float2(.026,-.016)*h*h;
+    float4 twist = noise3(uv.zxy*2.94+float3(.14,.08,.05),lod);
+    uv+=.060*(twist.rgb-.49);
+    float4 shape = noise3(uv,lod);
+    float4 front = noise3(p*float3(.085,.024,.085)+float3(.13,.732,.432),1);
+    float regional = (front.r-.5)*.54 + (front.g-.47)*.165;
+    float billows = dot(shape.gba,float3(.625,.25,.125));
+    float field = .62*shape.r + .38*billows + regional + .112*(twist.r-.5);
+    float base = smoothstep(.0,.13,h);
+    float cap = smoothstep(.26+regional*.42,1,h);
+    float boundary = .27*(1-base)+.34*cap + .095*(1-h)*(shape.a-.45);
+    float distance = field - (.487-.253*cover) - boundary;
+    if (distance<=0) return 0;
+    if(erode && distance<.37)
+    {
+        float3 detail = uv.zxy*5.22;
+        detail.z -= _Origin.z*.002;
+        detail.x += .017*h + .0011*_Origin.z;
+        float4 curl = noise3(detail,lod);
+        float ridges=dot(curl.gba,float3(.58,.28,.14));
+        float wisps=lerp(1-ridges,ridges,saturate(1-h*3.6));
+        distance -= (.236-.065*cover)*wisps + (curl.r-.5)*.089;
+    }
+    else if(!erode) distance -= .089;
+    return saturate(distance*8.95)*base*(1-smoothstep(.79,1,h));
+}
+
+float towardsSun(float3 p, float lod)
+{
+    // Sample along the sunlight path with expanding spacing and coarser mips.
+    float3 v = _Solar.xyz;
+    float depth = .045*density(p+v*.029,lod,false);
+    depth += .10*density(p+v*.099,lod+.35,false);
+    depth += .18*density(p+v*.234,lod+.73,false);
+    if (_Origin.w>20) depth+=.31*density(p+v*.47,lod+1.2,false);
+    if (_Origin.w>32) depth+=.39*density(p+v*.82,lod+1.7,false);
+    return depth*19;
+}
+
+[numthreads(8,8,1)]
+void CloudLight(uint3 tid:SV_DispatchThreadID)
+{
+    if(tid.y>=(uint)_Strip.w || tid.x>=(uint)_Strip.x) return;
+    uint2 pixel=uint2(tid.x,tid.y+(uint)_Strip.z);
+    float2 q=(float2(pixel)+.5f)*(2.0f*_Strip.y)-1.0f;
+    float r=dot(q,q);
+    if(r>=1) { _LightField[pixel]=float4(0,0,0,1);return; }
+    float3 d=float3(2*q.x,1-r,2*q.y)/(1+r);
+    // Curvature keeps low-angle paths finite. Beyond the visible range
+    // aerial perspective progressively obscures the cloud base.
+    float slope=.5*(d.y+sqrt(d.y*d.y+.009));
+    float start=.83/slope;
+    float increment=.60/(slope*_Origin.w);
+    float3 delta=float3(d.x,slope,d.z);
+    float lod=clamp(log2(increment*12),0,1.9);
+    float jitter=frac(52.982*frac(dot(float2(pixel),float2(.06711056,.00583715))));
+    float3 p=delta*(start+(.345+.31*jitter)*increment);
+    p.xz+=_Origin.xy;
+    float transmittance=1;
+    float3 total=0;
+    [loop] for(int i=0;i<(int)_Origin.w;i++)
+    {
+        float rho=density(p,lod,true);
+        if(rho>.001)
+        {
+            float depth=towardsSun(p,lod);
+            float h=saturate((p.y-.83)*1.666667);
+            float attenuation=exp(-rho*increment*lerp(22,10,_Solar.w));
+            float energy=(1-attenuation)*transmittance;
+            float direct=.77*exp(-depth*1.23)+.23*exp(-depth*.176);
+            float powder=1-.53*exp(-5*rho);
+            float ambient=(.22+.78*h)*(.63+.37*exp(-rho*3)) + .27*exp(-depth*.22);
+            total+=energy*float3(ambient,direct*powder,exp(-depth*.67));
+            transmittance*=attenuation;
+            if(transmittance<.008)break;
+        }
+        p+=increment*delta;
+    }
+    _LightField[pixel]=float4(total,transmittance);
+}

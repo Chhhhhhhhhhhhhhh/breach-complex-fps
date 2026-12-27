@@ -2766,7 +2766,7 @@ namespace TacOps.Weapons
                     ITacOpsPenetrable penetrable = hit.collider.GetComponent<ITacOpsPenetrable>()
                         ?? hit.collider.GetComponentInParent<ITacOpsPenetrable>();
 
-                    SurfaceType surface = ResolveSurfaceType(hit.collider);
+                    SurfaceType surface = TacOps.Core.EncoreGround.TryRead(in hit, out var terrain) ? terrain : ResolveSurfaceType(hit.collider);
                     bool spawnedDedicatedEnemyHitVfx = false;
                     TacOpsDestructibleCell preHitCell = hit.collider != null
                         ? hit.collider.GetComponent<TacOpsDestructibleCell>()
@@ -2882,7 +2882,7 @@ namespace TacOps.Weapons
                         if (TacOpsServices.Vfx is TacOpsVfxManager impactVfxMgr)
                         {
                             impactVfxMgr.SpawnImpact(hit.point, hit.normal, surface, isPlayerShot: true,
-                                spawnDecal: !shatteredDestructibleCell, incoming: shotDir);
+                                spawnDecal: !shatteredDestructibleCell && !(damageable is TacOps.Combat.RangePlate), incoming: shotDir);
                         }
                         else if (!shatteredDestructibleCell)
                         {
@@ -2923,7 +2923,7 @@ namespace TacOps.Weapons
                         Vector3 exitPoint = hit.point + shotDir * Mathf.Clamp(penetrable.MaxPenetrationThickness, 0.08f, 0.22f);
                         if (TacOpsServices.Vfx is TacOpsVfxManager exitVfxMgr)
                         {
-                            exitVfxMgr.SpawnImpact(exitPoint, shotDir, surface, isPlayerShot: true, spawnDecal: !shatteredDestructibleCell);
+                            exitVfxMgr.SpawnImpact(exitPoint, shotDir, surface, isPlayerShot: true, spawnDecal: !shatteredDestructibleCell && !(damageable is TacOps.Combat.RangePlate));
                         }
                         else if (!shatteredDestructibleCell)
                         {
@@ -3490,7 +3490,7 @@ namespace TacOps.Weapons
             int needed = data.MagazineSize - _activeSlot.AmmoInMag;
             int loaded = Mathf.Min(needed, _activeSlot.ReserveAmmo);
             _activeSlot.AmmoInMag += loaded;
-            _activeSlot.ReserveAmmo -= loaded;
+            if (!TacOpsMatchSettings.InRange) _activeSlot.ReserveAmmo -= loaded;
             _reloadAmmoCommitted = true;
             UpdateSlideLockVisual();
         }
@@ -3511,6 +3511,12 @@ namespace TacOps.Weapons
             if (weaponRig && weaponRig.TacticalReloadCommit > 0f)
             {
                 magInFallback = weaponRig.TacticalReloadCommit;
+                if (data.WeaponId == WeaponId.SR7 || data.WeaponId == WeaponId.MG55)
+                {
+                    magOutFallback = MagazineOut;
+                    // Empty MX68 starts by cocking the gun, Mk14 cycles after seating.
+                    boltFallback = data.WeaponId == WeaponId.MG55 ? 35f / 265f : 117f / 175f;
+                }
             }
             if (t >= magInFallback && !_reloadAmmoCommitted) HandleReloadAmmoCommittedEvent();
 
@@ -3654,7 +3660,7 @@ namespace TacOps.Weapons
                     if (_activeSlot.AmmoInMag < data.MagazineSize && _activeSlot.ReserveAmmo > 0)
                     {
                         _activeSlot.AmmoInMag += 1;
-                        _activeSlot.ReserveAmmo -= 1;
+                        if (!TacOpsMatchSettings.InRange) _activeSlot.ReserveAmmo -= 1;
                         _shellReloadInsertedCount += 1;
                         if (!_hasReloadTrack) PlayShellInsertDeduplicated(0.90f);
                         UpdateSlideLockVisual();
@@ -3831,7 +3837,7 @@ namespace TacOps.Weapons
                 ? (IDamageable)hitbox
                 : (hit.collider.GetComponent<IDamageable>() ?? hit.collider.GetComponentInParent<IDamageable>());
 
-            SurfaceType surface = ResolveSurfaceType(hit.collider);
+            SurfaceType surface = TacOps.Core.EncoreGround.TryRead(in hit, out var terrain) ? terrain : ResolveSurfaceType(hit.collider);
             bool spawnedEnemyVfx = false;
             TacOpsDestructibleCell meleeCell = hit.collider.GetComponent<TacOpsDestructibleCell>()
                 ?? hit.collider.GetComponentInParent<TacOpsDestructibleCell>();

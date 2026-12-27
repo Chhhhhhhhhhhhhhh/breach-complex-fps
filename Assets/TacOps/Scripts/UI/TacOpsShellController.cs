@@ -271,7 +271,7 @@ namespace TacOps.UI
 
         // Runtime state
         private GameState _currentState = GameState.Title;
-        private string _selectedMapScene = TacOpsMapCatalog.BreachHouseSceneName;
+        private string _selectedMapScene = TacOpsMapCatalog.HarborDepotSceneName;
         private bool _isSettingsOpen;
         private bool _isArmoryOpen;
         private GameState _settingsReturnState = GameState.Title;
@@ -727,16 +727,7 @@ namespace TacOps.UI
             }
 
             string activeScene = SceneManager.GetActiveScene().name;
-            if (TacOpsMapCatalog.IsHarborDepot(activeScene))
-            {
-                _selectedMapScene = TacOpsMapCatalog.HarborDepotSceneName;
-            }
-            else if (TacOpsMapCatalog.IsBreachHouse(activeScene)
-                || (!s_UserSelectedMap && TacOpsMapCatalog.IsSceneLoadable(TacOpsMapCatalog.BreachHouseSceneName)))
-            {
-                _selectedMapScene = TacOpsMapCatalog.BreachHouseSceneName;
-            }
-            else if (!string.IsNullOrEmpty(activeScene))
+            if (TacOpsMapCatalog.IndexOf(activeScene)>=0)
             {
                 _selectedMapScene = activeScene;
             }
@@ -748,6 +739,7 @@ namespace TacOps.UI
             EnsureEightWeaponLoadoutUi();
             BuildEncoreHome();
             DressRooms();
+            BuildSettingsPages();
             ApplyLocalizedTexts();
             RefreshMapSelectorVisuals();
             RefreshMatchConfigVisuals();
@@ -772,7 +764,7 @@ namespace TacOps.UI
             if (_titleLoadoutButton != null) _titleLoadoutButton.onClick.AddListener(OnOpenLoadoutClicked);
             if (_titleSettingsButton != null) _titleSettingsButton.onClick.AddListener(OnOpenSettingsClicked);
             if (_titleQuitButton != null) _titleQuitButton.onClick.AddListener(OnQuitClicked);
-            if (_titleMapBreachButton != null) _titleMapBreachButton.onClick.AddListener(() => SelectMapFromTitle(TacOpsMapCatalog.BreachHouseSceneName));
+            if (_titleMapBreachButton != null) _titleMapBreachButton.gameObject.SetActive(false);
             if (_titleMapHarborButton != null) _titleMapHarborButton.onClick.AddListener(() => SelectMapFromTitle(TacOpsMapCatalog.HarborDepotSceneName));
             if (_titleMapKillhouseButton != null) _titleMapKillhouseButton.onClick.AddListener(() => SelectMapFromTitle(TacOpsMapCatalog.KillhouseSceneName));
 
@@ -789,7 +781,7 @@ namespace TacOps.UI
             if (_pauseSettingsButton != null) _pauseSettingsButton.onClick.AddListener(OnOpenSettingsClicked);
             if (_pauseRedeployButton != null) _pauseRedeployButton.onClick.AddListener(OnRedeployClicked);
             if (_pauseMainMenuButton != null) _pauseMainMenuButton.onClick.AddListener(OnReturnToTitleClicked);
-            if (_pauseMapBreachButton != null) _pauseMapBreachButton.onClick.AddListener(() => SelectMapFromPause(TacOpsMapCatalog.BreachHouseSceneName));
+            if (_pauseMapBreachButton != null) _pauseMapBreachButton.gameObject.SetActive(false);
             if (_pauseMapHarborButton != null) _pauseMapHarborButton.onClick.AddListener(() => SelectMapFromPause(TacOpsMapCatalog.HarborDepotSceneName));
             if (_pauseMapKillhouseButton != null) _pauseMapKillhouseButton.onClick.AddListener(() => SelectMapFromPause(TacOpsMapCatalog.KillhouseSceneName));
 
@@ -802,7 +794,7 @@ namespace TacOps.UI
             if (_masterVolSlider != null) _masterVolSlider.onValueChanged.AddListener(OnMasterVolChanged);
             if (_sfxVolSlider != null) _sfxVolSlider.onValueChanged.AddListener(OnSfxVolChanged);
             if (_musicVolSlider != null) _musicVolSlider.onValueChanged.AddListener(OnMusicVolChanged);
-            if (_settingsResetButton != null) _settingsResetButton.onClick.AddListener(OnResetSettingsClicked);
+            if (_settingsResetButton != null) _settingsResetButton.onClick.AddListener(() => ShowReset(false));
             if (_settingsApplyButton != null) _settingsApplyButton.onClick.AddListener(OnApplyAndCloseSettingsClicked);
 
             if (_aarRedeployButton != null) _aarRedeployButton.onClick.AddListener(OnRedeployClicked);
@@ -1152,7 +1144,7 @@ namespace TacOps.UI
             RefreshControlsGuideVisibility();
             _settingsReturnState = _currentState == GameState.Paused ? GameState.Paused : GameState.Title;
             _isSettingsOpen = true;
-            SwitchSettingsTab(0);
+            SwitchSettingsTab(_activeSettingsTab);
             RefreshSettingsControls();
             RefreshDisplayAndKeybindsLabels();
             SyncLoadoutPreviewStageVisibility();
@@ -1161,9 +1153,12 @@ namespace TacOps.UI
 
         public void CloseSettings()
         {
+            DismissReset();
             CancelActiveKeybindCapture();
             SavePersistedSettings();
             _isSettingsOpen = false;
+            if(_currentState == GameState.Title) RefreshEncore();
+            else if(_currentState == GameState.Paused) RefreshIntermission();
             SyncLoadoutPreviewStageVisibility();
             SyncCursorLock();
         }
@@ -1288,43 +1283,33 @@ namespace TacOps.UI
         private void RefreshMapSelectorVisuals()
         {
             bool harborSelected = TacOpsMapCatalog.IsHarborDepot(_selectedMapScene);
-            bool breachSelected = !harborSelected && TacOpsMapCatalog.IsBreachHouse(_selectedMapScene);
-            bool killhouseSelected = !harborSelected && !breachSelected;
+            bool killhouseSelected = TacOpsMapCatalog.IsKillhouse(_selectedMapScene);
 
             string activeScene = SceneManager.GetActiveScene().name;
             bool pauseHarborActive = TacOpsMapCatalog.IsHarborDepot(activeScene);
-            bool pauseBreachActive = !pauseHarborActive && TacOpsMapCatalog.IsBreachHouse(activeScene);
-            bool pauseKillhouseActive = !pauseHarborActive && !pauseBreachActive;
+            bool pauseKillhouseActive = TacOpsMapCatalog.IsKillhouse(activeScene);
 
-            if (_titleMapBreachTactile != null) _titleMapBreachTactile.SetActiveChoice(breachSelected);
             if (_titleMapHarborTactile != null) _titleMapHarborTactile.SetActiveChoice(harborSelected);
             if (_titleMapKillhouseTactile != null) _titleMapKillhouseTactile.SetActiveChoice(killhouseSelected);
 
-            if (_pauseMapBreachTactile != null) _pauseMapBreachTactile.SetActiveChoice(pauseBreachActive);
             if (_pauseMapHarborTactile != null) _pauseMapHarborTactile.SetActiveChoice(pauseHarborActive);
             if (_pauseMapKillhouseTactile != null) _pauseMapKillhouseTactile.SetActiveChoice(pauseKillhouseActive);
 
-            if (_titleSectorTagText != null)
+            if (TacOpsMapCatalog.IsDistrict(_selectedMapScene))
             {
-                LocKey key = harborSelected
-                    ? LocKey.TitleSectorTagHarbor
-                    : (breachSelected ? LocKey.TitleSectorTagBreach : LocKey.TitleSectorTag);
-                _titleSectorTagText.text = TacOpsLoc.Get(key);
+                var map = TacOpsMapCatalog.FindBySceneName(_selectedMapScene);
+                string sector = TacOpsMapCatalog.SectorCode(TacOpsMapCatalog.IndexOf(_selectedMapScene));
+                if (_titleSectorTagText != null) _titleSectorTagText.text = TacOpsLoc.IsChinese ? sector+"号战区" : "SECTOR "+sector;
+                if (_titleSubtitleText != null) _titleSubtitleText.text = TacOpsLoc.IsChinese ? map.SubtitleZh : map.SubtitleEn;
             }
-            if (_titleMainText != null)
+            else
             {
-                LocKey key = harborSelected
-                    ? LocKey.TitleMainHarbor
-                    : (breachSelected ? LocKey.TitleMainBreach : LocKey.TitleMain);
-                _titleMainText.text = TacOpsLoc.Get(key);
+                if (_titleSectorTagText != null) _titleSectorTagText.text = TacOpsLoc.Get(harborSelected
+                    ? LocKey.TitleSectorTagHarbor : LocKey.TitleSectorTag);
+                if (_titleSubtitleText != null) _titleSubtitleText.text = TacOpsLoc.Get(harborSelected
+                    ? LocKey.TitleSubtitleHarbor : LocKey.TitleSubtitle);
             }
-            if (_titleSubtitleText != null)
-            {
-                LocKey key = harborSelected
-                    ? LocKey.TitleSubtitleHarbor
-                    : (breachSelected ? LocKey.TitleSubtitleBreach : LocKey.TitleSubtitle);
-                _titleSubtitleText.text = TacOpsLoc.Get(key);
-            }
+            if (_titleMainText != null) _titleMainText.text = TacOpsLoc.GetMapDisplayName(_selectedMapScene);
 
             RefreshGameModeSelectorVisuals();
         }
@@ -1361,6 +1346,9 @@ namespace TacOps.UI
 
         private void OnResetSettingsClicked()
         {
+            EncoreWeather.Fixed = 1;
+            EncoreWeather.Randomize = true;
+            EncoreWeather.Enabled = true;
             _settings = UserSettingsData.Default;
             TacOpsGraphicsSettings.GetNativeDisplayResolution(out int nativeW, out int nativeH);
             _settings.DisplayMode = UserSettingsData.DisplayModeBorderless;
@@ -2342,8 +2330,24 @@ namespace TacOps.UI
             Keyboard kb = Keyboard.current;
             if (TickUpdatePanel(kb)) return;
             if (TickLan(kb)) return;
-            if (kb != null)
+            // A key consumed by a binding or a confirmation must not also close the panel.
+            if (_isSettingsOpen && rebindEndFrame == Time.frameCount)
             {
+                _modalEscapeFrame = Time.frameCount;
+            }
+            else if (_isSettingsOpen && confirmReset && confirmReset.gameObject.activeSelf)
+            {
+                if (kb != null && kb.escapeKey.wasPressedThisFrame)
+                {
+                    _modalEscapeFrame = Time.frameCount;
+                    DismissReset();
+                }
+            }
+            else if (kb != null)
+            {
+                if (_isSettingsOpen && !_isControlsGuideOpen && _activeRebindingAction == null &&
+                    (_currentState == GameState.Title || _currentState == GameState.Paused))
+                    TickSettingsKeys(kb);
                 if (HasModal && kb.escapeKey.wasPressedThisFrame) _modalEscapeFrame = Time.frameCount;
                 if (_isArmoryOpen && _currentState == GameState.Playing && !_isSettingsOpen)
                 {
@@ -2431,7 +2435,8 @@ namespace TacOps.UI
 
             bool showTitle = !_isSettingsOpen && _currentState == GameState.Title;
             bool showLoadout = !_isSettingsOpen && _currentState == GameState.Loadout;
-            bool showPause = !TacOpsMatchSettings.IsCircuit && !_isSettingsOpen && _currentState == GameState.Paused;
+            bool showPause = !_isSettingsOpen && _currentState == GameState.Paused
+                && (!TacOpsMatchSettings.IsCircuit || TacOpsMapCatalog.IsRange(SceneManager.GetActiveScene().name));
             bool showSettings = _isSettingsOpen;
             bool showAfterAction = !TacOpsMatchSettings.IsCircuit && !_isSettingsOpen && (_currentState == GameState.Victory || _currentState == GameState.Defeat);
             bool showArmory = !_isSettingsOpen && _isArmoryOpen && _currentState == GameState.Playing;
@@ -2439,6 +2444,7 @@ namespace TacOps.UI
             TickPanel(_titleScreen, showTitle, udt, rate);
             TickPanel(_loadoutScreen, showLoadout, udt, rate);
             TickPanel(_pauseScreen, showPause, udt, rate);
+            if (showSettings) FitSettingsCard();
             TickPanel(_settingsScreen, showSettings, udt, rate);
             TickPanel(_afterActionScreen, showAfterAction, udt, rate);
             TickPanel(_armoryScreen, showArmory, udt, rate);
@@ -2497,7 +2503,8 @@ namespace TacOps.UI
         {
             bool showTitle = !_isSettingsOpen && _currentState == GameState.Title;
             bool showLoadout = !_isSettingsOpen && _currentState == GameState.Loadout;
-            bool showPause = !TacOpsMatchSettings.IsCircuit && !_isSettingsOpen && _currentState == GameState.Paused;
+            bool showPause = !_isSettingsOpen && _currentState == GameState.Paused
+                && (!TacOpsMatchSettings.IsCircuit || TacOpsMapCatalog.IsRange(SceneManager.GetActiveScene().name));
             bool showSettings = _isSettingsOpen;
             bool showAfterAction = !TacOpsMatchSettings.IsCircuit && !_isSettingsOpen && (_currentState == GameState.Victory || _currentState == GameState.Defeat);
             bool showArmory = !_isSettingsOpen && _isArmoryOpen && _currentState == GameState.Playing;
@@ -2678,6 +2685,7 @@ namespace TacOps.UI
 
         private void RefreshTitlePersonalBest()
         {
+            if (RangeSelected) return;
             ResolveTitlePersonalBestCaptions();
             bool isClearMode = TacOpsMatchSettings.IsKillhouseClearMode;
 
@@ -2766,6 +2774,11 @@ namespace TacOps.UI
         {
             RefreshIntermission();
             if (_pauseTelemetryText == null) return;
+            if (TacOpsMapCatalog.IsRange(SceneManager.GetActiveScene().name))
+            {
+                _pauseTelemetryText.text = TacOpsLoc.Get(LocKey.MapKillhouseName);
+                return;
+            }
             if (TacOpsMatchSettings.IsKillhouseClearMode)
             {
                 string modeName = TacOpsLoc.Get(LocKey.GameModeKillhouseClear);
@@ -2883,6 +2896,7 @@ namespace TacOps.UI
             }
 
             UpdateSettingsCrosshairPreview(style, thick, opacity);
+            SyncSettingsSwitches();
         }
 
         private static void UpdateBooleanTogglePill(bool isOn, TMP_Text stateText, UnityEngine.UI.Image checkBg, Color offBg)
@@ -3435,14 +3449,7 @@ namespace TacOps.UI
         // =========================================================================
 
         private int _activeSettingsTab;
-        private GameObject _settingsGeneralTabBtnGo;
-        private GameObject _settingsKeybindsTabBtnGo;
-        private TMP_Text _settingsGeneralTabLabel;
-        private TMP_Text _settingsKeybindsTabLabel;
-        private UnityEngine.UI.Image _settingsGeneralTabBg;
-        private UnityEngine.UI.Image _settingsKeybindsTabBg;
         private GameObject _settingsKeybindsPanel;
-        private GameObject _settingsDisplayStrip;
         private TMP_Text _displayModeRowLabel;
         private TMP_Text _resolutionRowLabel;
         private TMP_Text _resolutionValueLabel;
@@ -3555,41 +3562,11 @@ namespace TacOps.UI
         {
             if (_settingsScreen == null || _settingsScreen.Root == null) return;
             Transform cardTf = _settingsScreen.Root.transform.Find("SettingsCard");
-            if (cardTf is not RectTransform cardRt) return;
-            if (cardTf.Find("SettingsTabBar") != null) return;
-
+            if (!cardTf || _settingsKeybindsPanel) return;
             TMP_FontAsset font = ResolveShellFont();
             Sprite barSprite = ResolveBarSprite();
+            BuildWeatherSettings(cardTf, font);
 
-            // Expand SettingsCard slightly (842 -> 906px) to cleanly host Display Mode + Resolution without crowding
-            if (cardRt.sizeDelta.y < 906f)
-            {
-                cardRt.sizeDelta = new Vector2(cardRt.sizeDelta.x, 906f);
-            }
-
-            // 1. Top-Right Tab Switcher on SettingsCard header
-            GameObject tabBar = new GameObject("SettingsTabBar", typeof(RectTransform));
-            tabBar.transform.SetParent(cardTf, false);
-            RectTransform tbRt = (RectTransform)tabBar.transform;
-            tbRt.anchorMin = new Vector2(1f, 1f);
-            tbRt.anchorMax = new Vector2(1f, 1f);
-            tbRt.pivot = new Vector2(1f, 1f);
-            tbRt.anchoredPosition = new Vector2(-38f, -24f);
-            tbRt.sizeDelta = new Vector2(396f, 40f);
-
-            UnityEngine.UI.Button tabGenBtn = BuildRuntimePillButton(
-                tbRt, "TabGeneral", barSprite, font, new Vector2(0f, 0f), new Vector2(218f, 38f),
-                out _settingsGeneralTabBg, out _settingsGeneralTabLabel);
-            _settingsGeneralTabBtnGo = tabGenBtn.gameObject;
-            tabGenBtn.onClick.AddListener(() => { TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.85f); SwitchSettingsTab(0); });
-
-            UnityEngine.UI.Button tabKbBtn = BuildRuntimePillButton(
-                tbRt, "TabKeybinds", barSprite, font, new Vector2(226f, 0f), new Vector2(170f, 38f),
-                out _settingsKeybindsTabBg, out _settingsKeybindsTabLabel);
-            _settingsKeybindsTabBtnGo = tabKbBtn.gameObject;
-            tabKbBtn.onClick.AddListener(() => { TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.85f); SwitchSettingsTab(1); });
-
-            // 2. Display Mode + Resolution Row right beneath GraphicsPerformanceStrip (y = -754)
             _availableResolutions = TacOpsGraphicsSettings.GetAvailableResolutions().ToArray();
             GameObject dispGo = new GameObject("DisplayResolutionStrip", typeof(RectTransform));
             dispGo.transform.SetParent(cardTf, false);
@@ -3599,7 +3576,6 @@ namespace TacOps.UI
             dispRt.pivot = new Vector2(0.5f, 1f);
             dispRt.anchoredPosition = new Vector2(0f, -756f);
             dispRt.sizeDelta = new Vector2(1144f, 48f);
-            _settingsDisplayStrip = dispGo;
 
             // Left half: Display Mode (Fullscreen / Borderless / Windowed)
             GameObject dmRow = CreateRuntimePanel(dispRt, "Row_DisplayMode", barSprite, new Color(0.08f, 0.115f, 0.165f, 0.90f),
@@ -3720,7 +3696,7 @@ namespace TacOps.UI
             UnityEngine.UI.Button resetKbBtn = BuildRuntimePillButton(kbRt, "BtnResetKeybinds", barSprite, font,
                 new Vector2(0f, -666f), new Vector2(268f, 42f), out UnityEngine.UI.Image rstBg, out _keybindResetLabel);
             rstBg.color = new Color(0.24f, 0.14f, 0.14f, 0.95f);
-            resetKbBtn.onClick.AddListener(OnResetAllKeybindsClicked);
+            resetKbBtn.onClick.AddListener(() => ShowReset(true));
 
             UnityEngine.UI.Button kbControlsGuideBtn = BuildRuntimePillButton(kbRt, "BtnKeybindControlsGuide", barSprite, font,
                 new Vector2(886f, -666f), new Vector2(258f, 42f), out UnityEngine.UI.Image guideBg, out _settingsControlsGuideLabel);
@@ -3728,15 +3704,14 @@ namespace TacOps.UI
             kbControlsGuideBtn.onClick.AddListener(() =>
             {
                 TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.88f);
+                CancelActiveKeybindCapture();
                 SetControlsGuideOpen(true);
             });
 
             kbPanel.SetActive(false);
-            TacOpsLayers.SetLayerRecursively(tabBar, TacOpsLayers.UI);
             TacOpsLayers.SetLayerRecursively(dispGo, TacOpsLayers.UI);
             TacOpsLayers.SetLayerRecursively(kbPanel, TacOpsLayers.UI);
 
-            SwitchSettingsTab(0);
             RefreshDisplayAndKeybindsLabels();
         }
 
@@ -3769,44 +3744,6 @@ namespace TacOps.UI
                     KeyPillBg = keyBg
                 });
             }
-        }
-
-        private void SwitchSettingsTab(int tabIndex)
-        {
-            _activeSettingsTab = tabIndex == 1 ? 1 : 0;
-            bool showGeneral = _activeSettingsTab == 0;
-            if (!showGeneral)
-            {
-                RefreshKeybindButtonLabels();
-            }
-            else
-            {
-                CancelActiveKeybindCapture();
-            }
-
-            if (_settingsScreen != null && _settingsScreen.Root != null)
-            {
-                Transform card = _settingsScreen.Root.transform.Find("SettingsCard");
-                if (card != null)
-                {
-                    string[] generalNames = { "SettingRows", "SettingRowsRight", "SettingsColumnDivider", "GraphicsPerformanceStrip" };
-                    for (int i = 0; i < generalNames.Length; i++)
-                    {
-                        Transform t = card.Find(generalNames[i]);
-                        if (t != null) t.gameObject.SetActive(showGeneral);
-                    }
-                }
-            }
-
-            if (_settingsDisplayStrip != null) _settingsDisplayStrip.SetActive(showGeneral);
-            if (_settingsKeybindsPanel != null) _settingsKeybindsPanel.SetActive(!showGeneral);
-
-            Color activeBg = EncoreUI.Gold;
-            Color idleBg = EncoreDesign.Slate;
-            if (_settingsGeneralTabBg != null) _settingsGeneralTabBg.color = showGeneral ? activeBg : idleBg;
-            if (_settingsKeybindsTabBg != null) _settingsKeybindsTabBg.color = !showGeneral ? activeBg : idleBg;
-            if (_settingsGeneralTabLabel != null) _settingsGeneralTabLabel.color = showGeneral ? TacOpsPalette.ShadowSlate : TacOpsPalette.HudTextPrimary;
-            if (_settingsKeybindsTabLabel != null) _settingsKeybindsTabLabel.color = !showGeneral ? TacOpsPalette.ShadowSlate : TacOpsPalette.HudTextPrimary;
         }
 
         private void SelectDisplayMode(int mode)
@@ -3874,11 +3811,13 @@ namespace TacOps.UI
             }
 
             TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.88f);
+            CancelActiveKeybindCapture();
             _activeRebindingAction = actionName;
             RefreshKeybindButtonLabels();
             input.StartInteractiveRebind(actionName, (applied, _) =>
             {
                 _activeRebindingAction = null;
+                rebindEndFrame = Time.frameCount;
                 TacOpsServices.Audio?.PlayUI(applied ? SoundEventId.ResupplyPickup : SoundEventId.UiClick, 0.72f);
                 RefreshKeybindButtonLabels();
             });
@@ -3898,8 +3837,7 @@ namespace TacOps.UI
 
         private void RefreshDisplayAndKeybindsLabels()
         {
-            if (_settingsGeneralTabLabel != null) _settingsGeneralTabLabel.text = TacOpsLoc.Get(LocKey.SettingsTabGeneral);
-            if (_settingsKeybindsTabLabel != null) _settingsKeybindsTabLabel.text = TacOpsLoc.Get(LocKey.SettingsTabKeybinds);
+            RefreshSettingsPages();
             if (_displayModeRowLabel != null) _displayModeRowLabel.text = TacOpsLoc.Get(LocKey.SettingDisplayMode);
             if (_resolutionRowLabel != null) _resolutionRowLabel.text = TacOpsLoc.Get(LocKey.SettingResolution);
             if (_keybindResetLabel != null) _keybindResetLabel.text = TacOpsLoc.Get(LocKey.KeybindResetAll);
@@ -3955,7 +3893,7 @@ namespace TacOps.UI
                 {
                     row.KeyPillBg.color = waiting
                         ? EncoreUI.Gold
-                        : EncoreDesign.Slate;
+                        : EncoreUI.RGB(0x344149);
                 }
             }
         }
@@ -5013,6 +4951,7 @@ namespace TacOps.UI
 
         private void SelectGameMode(GameModeType mode)
         {
+            if (RangeSelected) return;
             TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.90f);
             TacOpsMatchSettings.SetGameMode(mode);
             TacOpsServices.GameLoop?.SetGameMode(mode);
@@ -5108,20 +5047,7 @@ namespace TacOps.UI
         }
 
         private static void GetParPreviewSeconds(string sceneName, out float parS, out float parA, out float parB)
-        {
-            if (TacOpsMapCatalog.IsHarborDepot(sceneName))
-            {
-                parS = 68f; parA = 92f; parB = 122f;
-            }
-            else if (TacOpsMapCatalog.IsBreachHouse(sceneName))
-            {
-                parS = 52f; parA = 72f; parB = 98f;
-            }
-            else
-            {
-                parS = 42f; parA = 58f; parB = 78f;
-            }
-        }
+            => TacOpsKillhouseClearDirector.GetMapParTimes(sceneName,out parS,out parA,out parB,out _);
 
         private void EnsureArmoryPausedBadge(Sprite barSprite, TMP_FontAsset font)
         {

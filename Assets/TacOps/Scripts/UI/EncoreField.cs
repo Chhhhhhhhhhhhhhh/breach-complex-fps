@@ -232,7 +232,7 @@ namespace TacOps.UI
             if(_bottomRightHudGroup)_bottomRightHudGroup.alpha=_hudDimAlpha*(1-_scoreboardAlpha);
             if(scoreGroup)scoreGroup.alpha=focus*_hudDimAlpha;
             if(feedGroup)feedGroup.alpha=1-_scoreboardAlpha;
-            fieldMap.alpha=focus*_hudDimAlpha*Mathf.Lerp(1f,.54f,ResolveEffectiveAdsBlend());
+            fieldMap.alpha=TacOpsMatchSettings.InRange ? 0f : focus*_hudDimAlpha*Mathf.Lerp(1f,.54f,ResolveEffectiveAdsBlend());
             if(creditLabel)creditLabel.alpha=fieldMap.alpha;
             if(_ffaTopBarRoot&&creditLabel)
                 creditLabel.enabled=_ffaTopBarRoot.activeSelf;

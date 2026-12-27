@@ -2,23 +2,38 @@ using UnityEngine;
 
 namespace TacOps.AI
 {
-    // Fixed cover in HarborDepot. An exit number is local to one face of one obstruction.
-    // Positive and negative numbers are opposite ends, in world space, even after respawn.
+    // An exit number is local to one face of one obstruction. Opposite
+    // edges have opposite signs, including when the truck is rotated.
     public static class HarborCrossfire
     {
         public static readonly Vector3 SouthStack = new(-4.05f, 0, -26.1f);
         public static readonly Vector3 EastStack = new(40.7f, 0, -6);
         public static readonly Vector3 Customs = new(0, 0, 32.40f);
-
         private readonly struct Screen
         {
             public readonly Vector3 Center;
+            public readonly Quaternion Local, World;
             public readonly float X, Z;
-            public Screen(Vector3 center, float x, float z) { Center = center; X = x; Z = z; }
+            public Screen(Vector3 center, float x, float z)
+            {
+                Center = center; X = x; Z = z;
+                Local = World = Quaternion.identity;
+            }
+
+            public Screen(BoxCollider box, bool truck)
+            {
+                var tr=box.transform;
+                World=tr.rotation;
+                Local=Quaternion.Inverse(World);
+                var half=Vector3.Scale(box.size, tr.lossyScale)*.5f;
+                X=half.x;
+                Z=half.z;
+                Center=tr.TransformPoint(box.center)-Vector3.up*(half.y+(truck?.9f:.03f));
+            }
         }
 
         // Half extents, including the long sides of both old stacks along the warehouse.
-        private static readonly Screen[] Obstacles =
+        private static readonly Screen[] Depot =
         {
             new(SouthStack, 1.22f, 3.03f), new(EastStack, 1.22f, 3.03f),
             new(Customs, 3.4f, 1.43f),
@@ -31,20 +46,41 @@ namespace TacOps.AI
             new(new Vector3(0, 0, 27.5f), 3.1f, 1.40f)
         };
 
+        private static Screen[] Ferry = System.Array.Empty<Screen>();
+
+        // Survey the actual solid cargo and truck bodies once at load time.
+        // Open-ended containers have separate side walls and are excluded.
+        internal static void Survey(Transform surfaces)
+        {
+            var screens = new System.Collections.Generic.List<Screen>(24);
+            foreach (var box in surfaces.GetComponentsInChildren<BoxCollider>())
+            {
+                if (box.gameObject.layer!=TacOps.Contracts.TacOpsLayers.Environment || box.name!="Steel") continue;
+                var size=box.size;
+                if (size.x<2.24f || size.x>2.88f || size.z<5f || size.z>14f ||
+                    size.y<2.45f || size.y>3.31f || box.transform.up.y<.995f) continue;
+                float baseY=box.transform.position.y-size.y*.5f;
+                if (baseY>2.78f || baseY<-.12f) continue;
+                screens.Add(new Screen(box,baseY>.61f));
+            }
+            Ferry=screens.ToArray();
+        }
+
         // Only the observer and a previously visible point are inputs. Don't infer a side
         // from a player on top of a box, in an open window or crossing the middle of a lane.
-        public static int ReadExit(Vector3 observer, Vector3 seen, out Vector3 opposite)
+        public static int ReadExit(Vector3 observer, Vector3 seen, out Vector3 opposite, bool ferry = false)
         {
+            var obstacles = ferry ? Ferry : Depot;
             int exit = 0;
             float best = 4.84f;
             opposite = default;
-            if (seen.y > 2.35f) return 0;
-            for (int i = 0; i < Obstacles.Length; ++i)
+            for (int i = 0; i < obstacles.Length; ++i)
             {
-                var obstacle = Obstacles[i];
-                Vector3 p = seen - obstacle.Center;
+                var obstacle = obstacles[i];
+                Vector3 p = obstacle.Local * (seen - obstacle.Center);
+                if ((ferry && p.y < .22f) || p.y > 2.35f) continue;
                 if (Mathf.Abs(p.x) > obstacle.X + 2.2f || Mathf.Abs(p.z) > obstacle.Z + 2.2f) continue;
-                Vector3 d = observer - obstacle.Center;
+                Vector3 d = obstacle.Local * (observer - obstacle.Center);
                 bool alongZ = Mathf.Abs(d.z) >= Mathf.Abs(d.x);
                 float width = alongZ ? obstacle.X : obstacle.Z;
                 float depth = alongZ ? obstacle.Z : obstacle.X;
@@ -63,7 +99,7 @@ namespace TacOps.AI
                 float mirrored = -side * (width + .62f);
                 float near = Mathf.Clamp(longitudinal, -depth, depth);
                 near = Mathf.Lerp(near, edge, .40f);
-                opposite = obstacle.Center + (alongZ ? new Vector3(mirrored, 1.22f, near) :
+                opposite = obstacle.Center + obstacle.World * (alongZ ? new Vector3(mirrored, 1.22f, near) :
                     new Vector3(near, 1.22f, mirrored));
                 exit = (i * 2 + (alongZ ? 1 : 2)) * (int)side;
             }

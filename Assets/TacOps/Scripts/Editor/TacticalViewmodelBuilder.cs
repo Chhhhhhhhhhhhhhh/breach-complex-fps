@@ -86,6 +86,27 @@ namespace TacOps.Editor
         }
 
 
+        // The pack ships a mix of linear and sRGB masks. The graph consumes
+        // metallic directly and inverts roughness before remapping smoothness.
+        public static void EnsureLinearWeaponMasks()
+        {
+            const string folder = Pack + "Meshes/Weapons";
+            if (!AssetDatabase.IsValidFolder(folder)) return;
+            int corrected = 0;
+            foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { folder }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                string name = Path.GetFileNameWithoutExtension(path);
+                if (!name.EndsWith("_Roughness", StringComparison.OrdinalIgnoreCase) &&
+                    !name.EndsWith("_Metallic", StringComparison.OrdinalIgnoreCase)) continue;
+                if (AssetImporter.GetAtPath(path) is not TextureImporter importer || !importer.sRGBTexture) continue;
+                importer.sRGBTexture = false;
+                importer.SaveAndReimport();
+                corrected++;
+            }
+            if (corrected != 0) Debug.Log($"[TacticalFPS] Reimported {corrected} weapon masks as linear data.");
+        }
+
         [MenuItem("TacOps/Weapons/Rebuild Tactical FPS viewmodels")]
         public static void Build()
         {
@@ -93,6 +114,7 @@ namespace TacOps.Editor
             Directory.CreateDirectory(Out + "Sights");
             Directory.CreateDirectory(Display);
             AssetDatabase.Refresh();
+            EnsureLinearWeaponMasks();
             movement = BakeLocomotion();
             sleeves = null;
             foreach (string sight in new[] { "DMCO", "Holograph", "MicroRedDot", "MicroRedDot_Picatinny" })

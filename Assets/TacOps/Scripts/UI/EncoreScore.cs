@@ -38,9 +38,26 @@ namespace TacOps.UI
             a.anchoredPosition=new Vector2(42,-218);
         }
 
+        internal void PracticeScore(TacOps.Combat.FiringRange range)
+        {
+            if (!positionLabel || !range) return;
+            positionLabel.text = $"{range.Hits}<size=80%> / {range.Shots}</size>";
+            positionLabel.color = Gold;
+            timer.text = range.Shots == 0 ? "—" : (range.Hits * 100f / range.Shots).ToString("0.#") + "%";
+            timer.color = Frost;
+            counter.text = range.Distance > 0 ? range.Distance.ToString("0.0") + " m" : "— m";
+            creditLabel.gameObject.SetActive(false);
+        }
+
         void UpdateScore(int credits,int kills,int goal,int rank,int participants,int seconds)
         {
             if(!positionLabel) MountScore();
+            if (TacOpsMatchSettings.InRange)
+            {
+                var loop = TacOps.Combat.TacOpsGameLoop.Instance;
+                if (loop) PracticeScore(loop.GetComponent<TacOps.Combat.FiringRange>());
+                return;
+            }
             lastLeader=_ffaState.LeaderKills;
             bool solo=participants<=1;
             positionLabel.text=solo?L("练习","SOLO"):$"#{rank}<size=68%><color=#CBD4D9> / {participants}</color></size>";

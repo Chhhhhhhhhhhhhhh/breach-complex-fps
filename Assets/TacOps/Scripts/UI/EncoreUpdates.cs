@@ -52,7 +52,7 @@ namespace TacOps.UI
             var card=_settingsScreen.Root.transform.Find("SettingsCard");
             if(card)
             {
-                var setting=Box(card,"AutomaticUpdates",438,16,314,40,Color.clear);
+                var setting=Box(card,"AutomaticUpdates",327,19,314,40,Color.clear);
                 autoLabel=Fit(Caption(setting.transform,"",4,0,198,40,17,Frost,End),17,14);
                 autoValue=Caption(setting.transform,"",208,0,43,40,16,Gold,Middle);
                 switchTrack=Box(setting.transform,"Track",259,9,48,22,Gold);

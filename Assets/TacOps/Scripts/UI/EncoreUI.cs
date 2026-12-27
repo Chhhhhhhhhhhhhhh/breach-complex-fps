@@ -102,6 +102,7 @@ namespace TacOps.UI
     sealed class EncoreHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         Image line;
+        public bool Hovered => line && line.enabled;
         public void OnPointerEnter(PointerEventData e)
         {
             if (line==null)
@@ -112,8 +113,9 @@ namespace TacOps.UI
             line.enabled=true;
             TacOpsServices.Audio?.PlayUI(SoundEventId.UiHover,.37f);
         }
-        public void OnPointerExit(PointerEventData e) { if(line) line.enabled=false; }
-        void OnDisable(){if(line) line.enabled=false;}
+        internal void ClearFocus() { if(line) line.enabled=false; }
+        public void OnPointerExit(PointerEventData e) => ClearFocus();
+        void OnDisable() => ClearFocus();
     }
 
     [RequireComponent(typeof(CanvasRenderer))]

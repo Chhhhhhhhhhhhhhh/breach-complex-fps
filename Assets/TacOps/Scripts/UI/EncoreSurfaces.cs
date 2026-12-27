@@ -13,7 +13,7 @@ namespace TacOps.UI
         {
             DressCard(_loadoutScreen.Root.transform.Find("LoadoutCard"),1);
             DressCard(_armoryScreen.Root.transform.Find("ArmoryShopCard"),1.19f);
-            DressCard(_settingsScreen.Root.transform.Find("SettingsCard"),1.08f);
+            DressCard(_settingsScreen.Root.transform.Find("SettingsCard"),1);
             var results=_afterActionScreen.Root.transform.Find("AfterActionCard");
             DressCard(results,1.20f);
             if(results)

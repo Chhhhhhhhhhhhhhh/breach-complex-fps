@@ -36,6 +36,9 @@ namespace TacOps
         internal LanPhase Phase {get; private set;}
         internal LanMode Mode {get; private set;}
         internal int Map, Bots, Sky, Goal, Seconds, Code;
+        internal int WeatherPlan { get; private set; }
+        internal float WeatherSeconds => Phase>=LanPhase.Live && net && net.IsListening
+            ? Mathf.Max(0f,(float)(net.ServerTime.Time-weatherEpoch)) : 0f;
         internal BotDifficulty Difficulty;
         internal string Address;
         internal int Count { get {int n=0;for(int i=0;i<Humans;i++)if(Here(i))n++;return n;} }
@@ -64,7 +67,7 @@ namespace TacOps
         internal Quaternion LocalFacing => Quaternion.Euler(0,units[Local].frame.yaw,0);
 
         enum Kind : byte { Lobby, Load, Ready, Start, Frame, Input, Attack, Shot, Hurt, Elimination,
-            Spawn, Confirm, Frag, Blast, End, Wall, Prop, Glass, Departure }
+            Spawn, Confirm, Frag, Blast, End, Wall, Prop, Glass, Departure, MapCheck, Recover }
         struct Packet : INetworkSerializeByMemcpy
         {
             public Kind kind;
@@ -75,7 +78,11 @@ namespace TacOps
         }
         NetworkManager net;
         readonly ulong[] owners=new ulong[Humans];
-        int mask,ready;
+        readonly float[] mapDeadline=new float[Humans];
+        // Reuse Ready/Start fields so an older build can still share the lobby's fixed sky.
+        const byte WeatherSync=1;
+        int mask,ready,weatherReady;
+        float weatherEpoch;
         bool loading, sentReady, deploy, closing;
         float deadline, nextSend;
         string stop;
@@ -88,6 +95,7 @@ namespace TacOps
         TacOpsWaveDirector director;
         TacOpsPlayerMotor motor;
         TacOpsWeaponController weapon;
+        EncoreDistrict district;
 
         internal static bool IsLocalIP(string value)
         {
@@ -125,16 +133,26 @@ namespace TacOps
             return result;
         }
 
+        // Original packets used 0 for Breach House, 1 for Harbor, 2 for the
+        // old Killhouse and 3..5 for the districts. Never recycle retired IDs.
+        static int WireMap(int menu) => menu + 1;
+        static int MenuMap(int wire) => wire is 1 or 3 or 4 or 5 ? wire - 1 : -1;
+        static bool HasMap(int map) => map>=0 && map<TacOpsMapCatalog.AllMaps.Length &&
+            !TacOpsMapCatalog.IsRange(TacOpsMapCatalog.AllMaps[map].SceneName) &&
+            TacOpsMapCatalog.IsSceneLoadable(TacOpsMapCatalog.AllMaps[map].SceneName);
+        static string MapMissing => L("缺少房间地图，请确认双方已安装相同的地图","Missing map. Install the same maps on both PCs.");
+
         internal static bool Open(bool host,string ip,int pin,LanMode mode,int map,int sky,int bots)
         {
             if(Current || NetworkManager.Singleton) {Notice=L("正在关闭上一个房间，请稍候","Closing previous room");return false;}
             if(!IsLocalIP(ip) || pin<1000 || pin>9999)
             {Notice=L("请检查局域网地址和四位房间码","Check the LAN IP and 4-digit code");return false;}
+            if(host && !HasMap(map)){Notice=MapMissing;return false;}
             var room=new GameObject("LAN").AddComponent<LanRoom>();
             DontDestroyOnLoad(room.gameObject);
             Current=room;
             room.Host=host;room.Address=ip;room.Code=pin;room.Local=0;
-            room.Map=map;room.Sky=sky;room.Mode=mode;
+            room.Map=map;room.Sky=Mathf.Clamp(sky,0,2);room.Mode=mode;
             room.Bots=mode==LanMode.Duel?0:Mathf.Clamp(bots,1,MaxBots);
             room.Difficulty=Match.Difficulty;
             room.Goal=Match.FfaKillTarget; room.Seconds=Match.FfaTimeLimitSeconds;
@@ -200,6 +218,14 @@ namespace TacOps
             if(!Host || id==NetworkManager.ServerClientId || closing)return;
             int i=Array.IndexOf(owners,id);
             if(i<1 || Phase!=LanPhase.Lobby){net.DisconnectClient(id,"started");return;}
+            // A matching version alone cannot guarantee that a build contains every map.
+            // Check the selected district before counting a guest or sending lobby state.
+            if(TacOpsMapCatalog.IsDistrict(TacOpsMapCatalog.AllMaps[Map].SceneName))
+            {
+                mapDeadline[i]=Time.realtimeSinceStartup+4;
+                Send(id,new Packet{kind=Kind.MapCheck,a=WireMap(Map)});
+                return;
+            }
             mask|=1<<i;
             Lobby();
         }
@@ -220,6 +246,8 @@ namespace TacOps
             int i=Array.IndexOf(owners,id);
             if(i<1)return;
             owners[i]=ulong.MaxValue;
+            mapDeadline[i]=0;
+            if(!Here(i))return;
             mask&=~(1<<i);
             if(Phase==LanPhase.Lobby)Lobby();
             else
@@ -235,7 +263,7 @@ namespace TacOps
         {
             for(int i=1;i<Humans;i++)if(Here(i))
                 Send(owners[i],new Packet{kind=Kind.Lobby,actor=(byte)i,other=(byte)Mode,flags=(byte)mask,
-                    a=Map,b=Bots,c=Goal,value=Seconds,extra=Sky,point=new Vector3((int)Difficulty,0,0)});
+                    a=WireMap(Map),b=Bots,c=Goal,value=Seconds,extra=Sky,point=new Vector3((int)Difficulty,0,0)});
         }
 
         void Send(ulong id,Packet p)
@@ -255,10 +283,11 @@ namespace TacOps
         {
             if(closing || r.Length==0 || (!Host && sender!=0))return;
             int from=Host?Array.IndexOf(owners,sender):0;
-            if(Host && (from<1 || !Here(from)))return;
+            if(Host && from<1)return;
             try
             {
                 r.ReadValueSafe(out byte type);
+                if(Host && !Here(from) && type!=(byte)Kind.MapCheck)return;
                 if(type==(byte)Kind.Frame || type==(byte)Kind.Input)
                 {
                     if(Phase==LanPhase.Live && Host==(type==(byte)Kind.Input))ReadFrames(from,r);
@@ -268,16 +297,36 @@ namespace TacOps
                 if(type!=(byte)p.kind)return;
                 if(Host)
                 {
-                    if(p.kind==Kind.Ready && Phase==LanPhase.Loading) ready|=1<<from;
+                    if(!Here(from))
+                    {
+                        if(Phase==LanPhase.Lobby && mapDeadline[from]>0 && p.a==WireMap(Map))
+                        {
+                            mapDeadline[from]=0;
+                            mask|=1<<from;
+                            Lobby();
+                        }
+                        return;
+                    }
+                    if(p.kind==Kind.Ready && Phase==LanPhase.Loading)
+                    {
+                        ready|=1<<from;
+                        if((p.flags&WeatherSync)!=0)weatherReady|=1<<from;
+                    }
                     if(Phase==LanPhase.Live && p.kind==Kind.Attack) ResolveAttack(from,p);
                     if(Phase==LanPhase.Live && p.kind==Kind.Frag) ThrowFrag(from,p);
                     if(Phase==LanPhase.Live && p.kind==Kind.Glass) ValidateGlass(from,p);
                     return;
                 }
-                if(p.kind==Kind.Lobby && Phase<=LanPhase.Lobby)
+                if(p.kind==Kind.MapCheck && Phase==LanPhase.Connecting)
                 {
-                    if(p.actor<1||p.actor>=Humans||p.other>2||p.a<0||p.a>2||p.b<0||p.b>MaxBots)return;
-                    Local=p.actor;mask=p.flags;Mode=(LanMode)p.other;Map=p.a;Bots=p.b;
+                    if(!HasMap(MenuMap(p.a))){stop=MapMissing;return;}
+                    Send(0,new Packet{kind=Kind.MapCheck,a=p.a});
+                }
+                else if(p.kind==Kind.Lobby && Phase<=LanPhase.Lobby)
+                {
+                    if(p.actor<1||p.actor>=Humans||p.other>2||p.b<0||p.b>MaxBots)return;
+                    if(!HasMap(MenuMap(p.a))){stop=MapMissing;return;}
+                    Local=p.actor;mask=p.flags;Mode=(LanMode)p.other;Map=MenuMap(p.a);Bots=p.b;
                     Goal=p.c;Seconds=Mathf.Clamp((int)p.value,0,3600);Sky=Mathf.Clamp((int)p.extra,0,2);
                     Difficulty=(BotDifficulty)Mathf.Clamp((int)p.point.x,0,3);
                     Phase=LanPhase.Lobby;
@@ -285,8 +334,16 @@ namespace TacOps
                 else if(p.kind==Kind.Departure && p.actor<Humans)
                 {mask&=~(1<<p.actor);RemoveUnit(p.actor);}
                 else if(p.kind==Kind.Load && Phase==LanPhase.Lobby)BeginLoading();
-                else if(p.kind==Kind.Start && Phase==LanPhase.Loading)deploy=true;
+                else if(p.kind==Kind.Start && Phase==LanPhase.Loading)
+                {
+                    bool synced=(p.flags&WeatherSync)!=0 && ((uint)p.a<=7 || p.a>=1000)
+                        && p.value>=0f && !float.IsInfinity(p.value);
+                    WeatherPlan=synced?p.a:Sky;
+                    weatherEpoch=synced?p.value:0f;
+                    deploy=true;
+                }
                 else if(p.kind==Kind.Spawn && p.actor<Humans && (Phase==LanPhase.Loading || Phase==LanPhase.Live))ApplySpawn(p);
+                else if(p.kind==Kind.Recover && Phase==LanPhase.Live && district && Here(p.actor))ApplyRecovery(p);
                 else if(Phase==LanPhase.Live && p.actor<Limit && p.other<Limit)ApplyEvent(p);
             }
             catch(OverflowException) { if(Host)net.DisconnectClient(sender);else Failed(); }
@@ -321,19 +378,23 @@ namespace TacOps
                 motor=FindAnyObjectByType<TacOpsPlayerMotor>();
                 weapon=FindAnyObjectByType<TacOpsWeaponController>();
                 if(!director || !motor || !weapon || loop.CurrentState!=GameState.Title)return;
+                district=FindAnyObjectByType<EncoreDistrict>();
                 Match.GameMode=GameModeType.FreeForAll;
                 Match.WeaponMode=WeaponProgressionMode.FullArsenalUnlocked;
                 Match.FfaTimeLimitSeconds=Seconds;Match.FfaKillTarget=Goal;
                 Match.BotCount=Bots;Match.Difficulty=Difficulty;
-                var env=FindAnyObjectByType<EncoreAtmosphere>(); if(env)env.Apply(Sky);
                 IndexScene();
-                if(Host)ready|=1;else Send(0,new Packet{kind=Kind.Ready});
+                if(Host){ready|=1;weatherReady|=1;}
+                else Send(0,new Packet{kind=Kind.Ready,flags=WeatherSync});
                 sentReady=true;
             }
             if(Host && (ready&mask)==mask)
             {
                 for(int i=0;i<Humans;i++)if(Here(i))Spawn(i);
-                Broadcast(new Packet{kind=Kind.Start});deploy=true;
+                WeatherPlan=(weatherReady&mask)==mask?EncoreWeather.NewPlan():Sky;
+                weatherEpoch=(float)net.ServerTime.Time;
+                Broadcast(new Packet{kind=Kind.Start,flags=WeatherSync,a=WeatherPlan,value=weatherEpoch});
+                deploy=true;
             }
             if(!deploy)return;
             Phase=LanPhase.Live;
@@ -345,6 +406,13 @@ namespace TacOps
         {
             if(closing)return;
             if(stop!=null){Leave(stop);return;}
+            if(Host)
+                for(int i=1;i<Humans;i++)
+                    if(mapDeadline[i]>0 && (Phase!=LanPhase.Lobby || Time.realtimeSinceStartup>=mapDeadline[i]))
+                    {
+                        mapDeadline[i]=0;
+                        net.DisconnectClient(owners[i],Phase==LanPhase.Lobby?"version":"started");
+                    }
             if((Phase==LanPhase.Loading || Phase==LanPhase.Connecting) && Time.realtimeSinceStartup>deadline)
             {Leave(L("连接或地图加载超时","Connection timed out"));return;}
             if(Phase==LanPhase.Loading)Prepare();

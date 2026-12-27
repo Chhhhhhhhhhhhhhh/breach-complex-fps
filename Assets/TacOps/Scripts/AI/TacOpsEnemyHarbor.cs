@@ -6,7 +6,7 @@ namespace TacOps.AI
 {
     public sealed partial class TacOpsEnemyAI
     {
-        private bool _harbor, _seesPlayer, _wasExposed, _holdingCorner, _ownsCornerToken;
+        private bool _ferry, _harbor, _seesPlayer, _wasExposed, _holdingCorner, _ownsCornerToken;
         private float _holdStarted, _holdUntil, _switchAt, _cornerCooldown, _readUntil;
         private float _cornerShotAt, _predictionUntil, _readDelay;
         private int _shownExit, _expectedExit, _learnedExit, _suppressLeft;
@@ -16,7 +16,8 @@ namespace TacOps.AI
 
         private void SetHarborDeployment()
         {
-            _harbor = _arenaParticipant && TacOpsMapCatalog.IsHarborDepot(gameObject.scene.name);
+            _ferry = gameObject.scene.name == TacOpsMapCatalog.LastFerrySceneName;
+            _harbor = _arenaParticipant && (_ferry || TacOpsMapCatalog.IsHarborDepot(gameObject.scene.name));
             _wasExposed = _seesPlayer = _holdingCorner = _ownsCornerToken = false;
             _cornerCooldown = _readUntil = _predictionUntil = -1f;
             _expectedExit = _shownExit = _learnedExit = _suppressLeft = 0;
@@ -46,7 +47,7 @@ namespace TacOps.AI
         {
             if (!_harbor || !_targetingPlayer || !_hadVisual || Time.time - _lastVisualTime > .5f)
                 return 0;
-            return HarborCrossfire.ReadExit(transform.position, _lastVisibleChest, out _);
+            return HarborCrossfire.ReadExit(transform.position, _lastVisibleChest, out _, _ferry);
         }
 
         private void LeaveCorner()
@@ -69,7 +70,7 @@ namespace TacOps.AI
             float d = Vector3.Distance(eye, _lastVisibleChest);
             if (d < 3.1f || d > Mathf.Min(28f, ActiveWeaponProfile.MaxAttackRange) ||
                 TacOpsSmokeVolumeRegistry.IsSightBlockedBySmoke(eye, _lastVisibleChest)) return false;
-            _shownExit = HarborCrossfire.ReadExit(eye, _lastVisibleChest, out _otherExit);
+            _shownExit = HarborCrossfire.ReadExit(eye, _lastVisibleChest, out _otherExit, _ferry);
             // Elsewhere on the map, the regular cover and peek behaviour still applies.
             if (_shownExit == 0) return false;
             _watchPoint = _lastVisibleChest;
@@ -116,7 +117,7 @@ namespace TacOps.AI
 
         private void ReadReturn(Vector3 seen, float now)
         {
-            int reappeared = HarborCrossfire.ReadExit(transform.position, seen, out _);
+            int reappeared = HarborCrossfire.ReadExit(transform.position, seen, out _, _ferry);
             bool sameCover = Mathf.Abs(reappeared) == Mathf.Abs(_shownExit);
             if (sameCover && now - _holdStarted > .12f)
             {

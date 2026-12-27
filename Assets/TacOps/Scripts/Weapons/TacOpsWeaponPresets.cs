@@ -1110,8 +1110,8 @@ namespace TacOps.Weapons
             data.MagazineSize = 75;
             data.StartingReserveAmmo = 150;
             data.MaxReserveAmmo = 225;
-            data.TacticalReloadSeconds = 2.60f;
-            data.EmptyReloadSeconds = 3.20f;
+            data.TacticalReloadSeconds = 4.80f;
+            data.EmptyReloadSeconds = 5.80f;
             data.EquipSeconds = 0.36f;
             data.SprintToFireSeconds = 0.095f;
             data.SupportsIncrementalShellReload = false;

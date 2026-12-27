@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TacOps.Contracts;
+using TacOps.Core;
 using static TacOps.UI.EncoreUI;
 using static TacOps.UI.EncoreDesign;
 using Match = TacOps.Contracts.TacOpsMatchSettings;
@@ -31,7 +32,7 @@ namespace TacOps.UI
         void OpenLan()
         {
             if (pending || HasModal || LanRoom.Current) return;
-            choosing=true; joining=false;lanFocus=0;adapter=0;
+            choosing=true; joining=RangeSelected;lanFocus=0;adapter=0;
             lanBots=Mathf.Clamp(Match.BotCount>0?Match.BotCount:6,1,LanRoom.MaxBots);
             lanIps=LanRoom.Addresses();
             LanRoom.Notice=null;
@@ -59,9 +60,9 @@ namespace TacOps.UI
             if(joining)
             {
                 if(!int.TryParse(typedCode,out int pin))pin=0;
-                LanRoom.Open(false,typedIp,pin,LanMode.Duel,region,weather,0);
+                LanRoom.Open(false,typedIp,pin,LanMode.Duel,region,EncoreWeather.Preview,0);
             }
-            else LanRoom.Open(true,lanIps[adapter],Random.Range(1000,10000),format,region,weather,lanBots);
+            else if(!RangeSelected) LanRoom.Open(true,lanIps[adapter],Random.Range(1000,10000),format,region,EncoreWeather.Preview,lanBots);
             RedrawLan();
         }
 
@@ -77,7 +78,8 @@ namespace TacOps.UI
             Box(lanPanel,"Plate",0,0,1020,height,Panel).raycastTarget=true;
             Box(lanPanel,"Accent",0,0,104,5,Gold);
             Icon(lanPanel,"world",52,49,38,38,Gold);
-            string title=game?L("正在联机","Match in progress"):L("局域网联机","LAN play");
+            string title=game?L("正在联机","Match in progress"):
+                !r && RangeSelected?L("加入房间","Join a room"):L("局域网联机","LAN play");
             Caption(lanPanel,title,110,31,580,73,41,Frost);
             Button Action(string text,float x,float y,float w,float h,UnityEngine.Events.UnityAction fn,bool primary=false,bool active=false)
             {
@@ -124,8 +126,16 @@ namespace TacOps.UI
                 if(r.Host && r.Count>=2)Action(L("开始对局","Deploy"),635,501,333,82,LanAction,true);
                 return;
             }
-            Action(L("创建房间","Host"),52,132,449,63,()=>{joining=false;LanRoom.Notice=null;RedrawLan();},false,!joining);
-            Action(L("加入房间","Join"),519,132,449,63,()=>{joining=true;LanRoom.Notice=null;RedrawLan();},false,joining);
+            if(RangeSelected)
+            {
+                joining=true;
+                TextLine(L("靶场仅限单人。要创建房间，请返回主菜单切换地图。","The range is solo only. Select another map to host a room."),141,Soft);
+            }
+            else
+            {
+                Action(L("创建房间","Host"),52,132,449,63,()=>{joining=false;LanRoom.Notice=null;RedrawLan();},false,!joining);
+                Action(L("加入房间","Join"),519,132,449,63,()=>{joining=true;LanRoom.Notice=null;RedrawLan();},false,joining);
+            }
             if(!joining)
             {
                 for(int j=0;j<3;j++)
@@ -159,6 +169,7 @@ namespace TacOps.UI
                 TextLine(L("Tab   切换输入框       Ctrl + V   粘贴邀请","Tab   Switch fields        Ctrl + V   Paste invite"),410,Soft);
             }
             string note=joining?"v"+Application.version+L("    请使用相同的游戏版本","    Use the same game version"):
+                TacOpsMapCatalog.IsDistrict(_selectedMapScene)?L("2–4 人    /    所有玩家均需安装新地图","2–4 players    /    All players need the new maps"):
                 L("2–4 人    /    沿用主菜单地图和规则","2–4 players    /    Main menu map and limits");
             Fit(Caption(lanPanel,LanRoom.Notice??note,52,508,560,62,21,LanRoom.Notice==null?Soft:RGB(0xFF986E)),21,15);
             Action(joining?L("连接","Connect"):L("创建","Create"),635,501,333,82,LanAction,true);

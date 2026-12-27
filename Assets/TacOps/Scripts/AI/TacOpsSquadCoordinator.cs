@@ -363,7 +363,7 @@ namespace TacOps.AI
 
                 float duty = unit.ScorePosition(candidate, threatEyeWorldPos);
                 if (float.IsNegativeInfinity(duty)) continue;
-                float score = candidate.EvaluateTacticalScore(
+                float score = candidate.RankForSelection(
                     unitPos,
                     threatEyeWorldPos,
                     preferredDist,
@@ -372,14 +372,10 @@ namespace TacOps.AI
                     preferFlank,
                     avoidHazardPos,
                     avoidRadius,
-                    preferElevated);
-
-                // Small hysteresis bonus for keeping current cover if it is still safe and effective.
-                score += duty;
-                if (candidate == currentCover)
-                {
-                    score += 6f;
-                }
+                    preferElevated,
+                    duty,
+                    candidate == currentCover,
+                    bestScore);
 
                 if (score > bestScore)
                 {

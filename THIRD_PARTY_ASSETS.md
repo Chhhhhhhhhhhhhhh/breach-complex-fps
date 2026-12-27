@@ -1,12 +1,22 @@
 # Third-party asset provenance
 
+The MIT license covers project code and original project assets. Third-party components and content retain their respective licenses, including when distributed as part of the Windows player.
+
+## Summit Line, Last Ferry and Blackout
+
+[Poly Haven](https://polyhaven.com/license) supplies 22 material sets and three environment panoramas under CC0 1.0. [The source ledger](ArtSource/EncoreMaps/SurfaceProvenance.json) lists the asset pages, creators, original download addresses, dimensions and checksums. [The build manifest](ArtSource/EncoreMaps/SurfaceBuild.json) identifies the derived texture files.
+
+Each material uses diffuse colour, displacement, OpenGL normals, roughness and ambient occlusion. The local builder resamples the source maps to 2048 pixels per side, packs them into two BC7 arrays and generates mipmaps. The three 4096 × 2048 lighting sources are [Lago d'Isola](https://polyhaven.com/a/lago_disola), [Festival Island Dusk](https://polyhaven.com/a/festival_island_dusk) and [Shanghai Bund](https://polyhaven.com/a/shanghai_bund). The player loads the processed assets from disk.
+
+The modeled environments, interactive prop meshes and 64 print designs are local project assets. The print sheet uses the project's Rajdhani Bold font. Scene previews are Unity renders.
+
 ## KINEMATION Tactical FPS Animations 4.1.1
 
-The full Windows build uses the supplied package for first-person arms, ten weapon models, materials, sights and animation clips. The loadout previews, equipment portraits and pickups use these models. The build uses 29 action sounds in `Assets/Resources/FieldActions` and seven shot and bolt sounds in `Assets/Resources/FieldShots`. These assets and the generated weapon prefabs, meshes and portraits are excluded from the public source tree. The original package terms apply. The project's code license does not cover them.
+The full Windows build uses the supplied package for first-person arms, ten weapon models, materials, sights and animation clips. The loadout previews, equipment portraits and pickups use these models. The build uses 29 action sounds in `Assets/Resources/FieldActions` and seven shot and bolt sounds in `Assets/Resources/FieldShots`. These assets and the generated weapon prefabs, meshes and portraits are excluded from the public source tree. The original package terms apply. The project’s MIT license does not cover these assets.
 
 ## Menu artwork
 
-The original fictional operator image in Assets/Resources/EncoreOperator.png was generated with OpenAI ImageGen for this local build. Weapon portraits are rendered from the user-supplied KINEMATION models.
+The original fictional operator image in Assets/Resources/EncoreOperator.png was generated with OpenAI ImageGen for the game. Weapon portraits are rendered from the user-supplied KINEMATION models.
 
 ## Encore weapon and impact audio
 

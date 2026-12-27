@@ -1,15 +1,13 @@
 ================================================================================
-                        IRON KILLHOUSE  /  ENCORE  2.3.1
+                        IRON KILLHOUSE  /  ENCORE  2.3.2
                        by IronKillhouse Studio
 ================================================================================
 
-A tactical first-person CQB & environmental destruction shooter built on
-Unity 6 (URP). Extract `IronKillhouse.exe` alongside `IronKillhouse_Data/`,
-`MonoBleedingEdge/`, `UnityPlayer.dll`, and `dstorage.dll`, then double-click
-`IronKillhouse.exe` to play.
+Five maps for Windows x64. Extract the full archive and launch IronKillhouse.exe.
+Keep the game files together. All LAN players must use the same version.
 
 Check for updates in the main menu. Keep EncoreUpdate.exe next to the game.
-Settings lets you turn automatic checks off. Manual checks remain available.
+Turn off automatic checks in Settings > System. Manual checks remain available.
 Choose Download update to see progress in the game. Pause, resume or play
 while the download continues. Once the files are verified, choose Restart
 and update to install silently and relaunch, or choose Restart later.
@@ -18,9 +16,17 @@ If installation is interrupted, close the game and run EncoreUpdate.exe.
 --------------------------------------------------------------------------------
 1. GAME MODES
 --------------------------------------------------------------------------------
+  * FIRING RANGE (靶场)
+    Press 2 in the lobby and Enter to start a solo session with no time limit.
+    Press Tab to open or close the armory. Try any weapon for free. Reserve
+    ammo refills automatically. Reload magazines as usual with R.
+    Practice transitions on knockdown targets and track moving targets.
+    Check accuracy and actual hit distance. Compare shot groups on the
+    recoil board. Backspace clears the statistics and marks on the board.
+
   * LAN PLAY (局域网联机)   2–4 players
-    Use the same game version on a trusted IPv4 network. The host picks the
-    map, weather and FFA limits, then selects LAN play and creates a room.
+    Use the same five-map build on a trusted IPv4 network. The host picks
+    one of the four combat maps and FFA limits, then creates a room.
     Pick the correct local adapter if multiple addresses are available.
     Friends join with the host IP and four-digit code or paste the invitation
     with Ctrl+V. The host starts when everyone has joined. No mid-round joins.
@@ -32,18 +38,39 @@ If installation is interrupted, close the game and run EncoreUpdate.exe.
     The room closes when the host leaves. The host uses UDP port 27941.
 
   * CIRCUIT (信标竞速)
-    Pick a map and weather, then follow the blue line through eight gates.
+    Pick a map, then follow the blue line through eight gates.
     Movement starts the clock. Pause stops it. Race against your fastest
     recorded trail, shown in amber. Each map has its own local best.
-    Target times for an S grade are 26s, 43s and 21s in map order.
+    S grade times are 43s for Harbor Depot, 22s for Summit Line, 28s for
+    Last Ferry and 26s for Blackout.
 
   * LOBBY (主菜单)
-    Tab cycles modes. 1, 2, 3 or Left/Right select a map. Enter starts.
+    Keys 1 to 5 or the arrow keys select a map. Hold Space for a preview.
+    Tab cycles modes on combat maps. Enter starts the game.
     F12 saves a PNG in the Screenshots folder under your Encore profile.
-    Play at sundown, in daylight or in showers. Saves and preferences are
-    kept separately under Iron Killhouse Encore.
+    Saves and preferences are kept separately under Iron Killhouse Encore.
 
-  * FREE-FOR-ALL (FFA / 自由大乱斗)
+  * SETTINGS (系统设置)
+    Open Settings from the lobby or pause menu. Use the sidebar or Tab and
+    Shift + Tab to switch between Graphics, Controls, Keybinds, Crosshair
+    & HUD, Audio, Weather and System. Press Esc to save and return.
+    System includes language, update checks and game defaults. Restoring
+    defaults resets weather but keeps keybinds and update preferences.
+    Restore keybinds separately on the Keybinds page.
+
+  * WEATHER (天气设置)
+    Open Settings and choose Weather. Random conditions change gradually
+    throughout each round. Choose Signature, Clear, Showers, Cloudy, Mist,
+    Heavy rain, Snow or Dawn to play in fixed conditions. Turning weather
+    off gives clear skies and keeps your selection for next time.
+    In solo play you can change the weather while paused. When you resume,
+    the transition takes about 12 seconds. LAN matches follow the host.
+    Clouds and the sun continue to move in fixed weather. Cloud detail
+    follows the graphics preset. Pausing a solo match freezes the sky.
+    On the weather page, E toggles weather, R changes mode and 1–8 select
+    a preset. Press Esc to return.
+
+  * FREE-FOR-ALL (FFA / 自由乱斗)
     0 to 16 tactical AI combatants fighting across destructible multi-lane
     compounds. Configure Kill Target (15 / 25 / 50 / Endless), Bot Count, and
     Armory Mode (Economy with kill credits or Full Arsenal). Includes live
@@ -66,27 +93,33 @@ If installation is interrupted, close the game and run EncoreUpdate.exe.
     burst rhythm too. You can bait a predictable move and punish it.
     All LAN players need this build to see the new poses in sync.
 
-  * KILLHOUSE TACTICAL CLEAR (战术清剿计时)
+  * TIMED CLEAR (计时清剿)
     Precision timed room-clearing course across 4 sectors per map. Eliminate
     hostile squads, breach soft walls, and protect non-combatant hostages.
       - Headshot & Soft-Wall Breach Time Bonuses (-1.5s / -1.0s)
       - Hostage Hit Penalty (+5.0s)
-      - Par-Time Medals (S / A / B):
-          Breach House   : 52s / 72s / 98s
-          Harbor Depot   : 68s / 92s / 122s
-          Iron Killhouse : 42s / 58s / 78s
+      - Par times (S / A / B)
+          Harbor Depot     68s / 92s / 122s
+          Summit Line      66s / 89s / 119s
+          Last Ferry       76s / 102s / 138s
+          Blackout         54s / 73s / 100s
 
 --------------------------------------------------------------------------------
-2. MAPS (ALL 3 FULLY DESTRUCTIBLE)
+2. MAPS
 --------------------------------------------------------------------------------
-  1. BREACH HOUSE (破坏工坊)       — 72m x 72m two-story tactical compound with
-     25 timber-framed breachable soft walls, kickable doors, glass, propane
-     tanks, and GPU-baked global illumination.
-  2. HARBOR DEPOT (7号港务货场)     — 112m x 112m three-lane port logistics yard
-     featuring guard towers, a two-story freight hall, shipping-container lanes,
-     and coastal industrial skyline.
-  3. IRON KILLHOUSE (钢铁杀戮屋)    — Compact daylight tactical training course
-     with elevated steel catwalks, cover baffles, and vaultable barriers.
+  Top row
+  1. HARBOR DEPOT (7号港务货场)    Three lanes, guard towers and a freight hall
+  2. FIRING RANGE (靶场)           Solo practice with unlimited reserve ammo
+
+  Bottom row
+  3. SUMMIT LINE (雪岭索道)        Clifftop path, two-level station and gondola
+  4. LAST FERRY (末班渡轮)         Stern ramp, vehicle deck and twin gangways
+  5. BLACKOUT (雨夜断桥)           Riverside route, corner store and overpass
+
+  Maps 1, 3, 4 and 5 support FFA, Timed Clear, Circuit and LAN matches.
+  On the three bottom-row maps, the radar follows your floor. If you leave
+  the play area, follow the arrow back within five seconds. Falling into
+  water or running out of time returns you to safe ground.
 
 --------------------------------------------------------------------------------
 3. ARSENAL & 3D LOADOUT WORKSHOP
@@ -134,10 +167,11 @@ If installation is interrupted, close the game and run EncoreUpdate.exe.
     B                   Toggle Fire Mode  |  Switch Sniper 4x / 8x Zoom
     I                   Inspect Weapon
     F                   Open Armory / Pick Up Ground Weapon / Kick Door
-    T / Backspace       Drop Current Weapon (keeps ammo & attachments)
+    T                   Drop Current Weapon (keeps ammo & attachments)
+    Backspace           Reset statistics and recoil board in the firing range
 
   Interface:
-    Tab                 Live Scoreboard
+    Tab                 FFA scoreboard or firing range armory
     F1                  Toggle Full Controls Reference Card
     Esc / P             Pause Menu & Settings (Audio / Graphics / Keybinds)
 
@@ -158,9 +192,8 @@ If installation is interrupted, close the game and run EncoreUpdate.exe.
 --------------------------------------------------------------------------------
 6. LICENSE & CREDITS
 --------------------------------------------------------------------------------
-  * Source Code & Original Assets: Dual non-commercial license — see LICENSE.txt
-    (PolyForm Noncommercial 1.0.0 for code; CC BY-NC-SA 4.0 for original assets).
-    Commercial use or redistribution is prohibited without written permission.
-  * Third-Party Open Assets: CC0 textures, skyboxes, models, and audio credits
-    are documented in THIRD_PARTY_ASSETS.md.
+  * The project code and original game assets are available under the MIT
+    License. See LICENSE.txt for the copyright and permission notice.
+  * Unity, third-party packages, fonts and assets retain their own licenses.
+    See THIRD_PARTY_ASSETS.md for details, including KINEMATION content.
 ================================================================================

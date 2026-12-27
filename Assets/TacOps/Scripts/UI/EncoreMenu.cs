@@ -18,20 +18,26 @@ namespace TacOps.UI
     {
         const TextAlignmentOptions Middle = TextAlignmentOptions.Midline;
         const TextAlignmentOptions End = TextAlignmentOptions.MidlineRight;
+        const int LowerMapCount=3;
+        static int UpperMapCount=>MapCount-LowerMapCount;
+        bool RangeSelected=>TacOpsMapCatalog.IsRange(_selectedMapScene);
+        static readonly int MapCount=TacOpsMapCatalog.AllMaps.Length;
         const string LastMap = "Encore.Map";
         readonly TMP_Text[] navText = new TMP_Text[4], tabText = new TMP_Text[3], labels = new TMP_Text[5],
-            values = new TMP_Text[5], maps = new TMP_Text[3], skies = new TMP_Text[3];
+            values = new TMP_Text[5], maps = new TMP_Text[MapCount];
         readonly Image[] rules = new Image[5];
-        readonly RawImage[] photos = new RawImage[3];
-        readonly Texture2D[,] views = new Texture2D[3,3];
-        readonly Image[] modeLines=new Image[3], mapLines=new Image[3];
-        readonly EncoreMark[] icons=new EncoreMark[3];
+        readonly RawImage[] photos = new RawImage[MapCount];
+        readonly Texture2D[,] views = new Texture2D[MapCount,3];
+        readonly Image[] modeLines=new Image[3], mapLines=new Image[MapCount];
         RectTransform home, deck, operatorPlate;
-        RawImage backdrop;
-        float drift;
-        TMP_Text tagline, begin, bestTitle, bestLine, overview, info, help;
+        RawImage backdrop, mapBackdrop;
+        CanvasGroup previewShade;
+        readonly EncoreHover[] mapHover=new EncoreHover[MapCount];
+        float drift, stillTime, reveal, previewUntil;
+        int hoverMap=-1;
+        TMP_Text rangeTitle, tagline, begin, bestTitle, bestLine, selectedZone, overview, info, help;
         TMP_FontAsset face;
-        int region, weather;
+        int region, photoVariant;
         bool pending;
         Camera world;
         UniversalAdditionalCameraData cameraData;
@@ -67,7 +73,40 @@ namespace TacOps.UI
         }
 
         public bool HasModal => _isControlsGuideOpen || _isSettingsOpen || updatePanel;
-        string Zone(int i) => i==0 ? L("破坏工坊","Breach House") : i==1 ? L("7号港务货场","Harbor Depot") : L("钢铁杀戮屋","Iron Killhouse");
+        string Zone(int i)
+        {
+            if ((uint)i >= (uint)MapCount) return "";
+            var map=TacOpsMapCatalog.AllMaps[i];
+            return TacOpsMapCatalog.IsHarborDepot(map.SceneName)
+                ? L("7号港务货场","Harbor Depot")
+                : L(map.DisplayNameZh,map.DisplayNameEn);
+        }
+
+        // The first row holds the port and range. Give both rows the same outer edges.
+        static UnityEngine.Rect MapTile(int index,float x,float y,float width,float gap,float height,float step)
+        {
+            bool upper=index<UpperMapCount;
+            int columns=upper?UpperMapCount:LowerMapCount;
+            int column=upper?index:index-UpperMapCount;
+            float pitch=(width+gap)/columns;
+            return new UnityEngine.Rect(x+column*pitch,y+(upper?0:step),pitch-gap,height);
+        }
+
+        static UnityEngine.Rect MapCrop(float width,float height)
+        {
+            float v=height*16f/(width*9f);
+            if(v>1) return new UnityEngine.Rect((1-1/v)*.5f,0,1/v,1);
+            return new UnityEngine.Rect(0,(1-v)*.5f,1,v);
+        }
+
+        void ChangeMapRow()
+        {
+            bool upper=region<UpperMapCount;
+            int from=upper?UpperMapCount:LowerMapCount;
+            int to=upper?LowerMapCount:UpperMapCount;
+            int col=upper?region:region-UpperMapCount;
+            PickMap((upper?UpperMapCount:0)+Mathf.FloorToInt((col+.5f)*to/from));
+        }
 
         TMP_Text Caption(Transform p,string s,float x,float y,float w,float h,float size,Color color,TextAlignmentOptions align=TextAlignmentOptions.MidlineLeft)
             => Type(p,face,s,x,y,w,h,size,color,align);
@@ -84,9 +123,29 @@ namespace TacOps.UI
             EncoreDesign.Hero(home,1);
             operatorPlate=(RectTransform)home.Find("Operator");
             backdrop=operatorPlate.GetComponent<RawImage>();
+            mapBackdrop=Photo(home,"Map preview");
+            mapBackdrop.enabled=false;
             Shade(home,true,RGB(0x04090C,.92f),RGB(0x080F11,0),.35f,.46f);
             Shade(home,false,RGB(0x05090D,.83f),RGB(0x040C0E,0),.23f,1);
             Shade(home,false,RGB(0x050C10,0),RGB(0x04090D,.98f),.52f,.13f);
+            // The station roof and the ferry lights pass behind pale labels
+            // during map preview. Fade the local contrast with the photo,
+            // keeping the operator artwork and centre of the image unchanged.
+            var veil=Rect(home,"Preview contrast",0,0,1,1);
+            Fill(veil);
+            previewShade=veil.gameObject.AddComponent<CanvasGroup>();
+            previewShade.alpha=0;
+            previewShade.blocksRaycasts=false;
+            previewShade.interactable=false;
+            var left=Rect(veil,"Settings contrast",0,0,1,1);
+            Fill(left);
+            left.anchorMax=new Vector2(.584f,1);
+            Shade(left,true,RGB(0x040B0E,.695f),RGB(0x040B0E,0),.62f,.087f);
+            var shadeFrame=Center(veil,"Map contrast");
+            var above=Rect(shadeFrame,"Upper fade",586,374,1614,172);
+            var below=Rect(shadeFrame,"Lower fade",586,546,1614,80);
+            TacOpsHudController.FieldShade(above,"Falloff",new Vector2(.5f,0),1614,172,.827f);
+            TacOpsHudController.FieldShade(below,"Falloff",new Vector2(.5f,1),1614,80,.827f);
             deck=Center(home,"Front end");
             var top=Rect(deck,"Navigation",0,16,1920,88);
             Icon(top,"crest",92,16,73,60,Gold);
@@ -115,6 +174,8 @@ namespace TacOps.UI
                 modeLines[j]=Box(bg.transform,"Selected",0,58,49,3,Gold);
                 Press(bg,()=>PickMode(i),true);
             }
+            rangeTitle=Caption(deck,"",95,320,580,62,32,Gold);
+            rangeTitle.fontStyle=FontStyles.Bold;
             tagline=Fit(Caption(deck,"",95,396,665,42,20,Soft),20);
             for(int j=0;j<5;j++)
             {
@@ -138,48 +199,54 @@ namespace TacOps.UI
             Caption(play.transform,"ENTER",414,0,95,95,19,RGB(0x36410D),Middle).characterSpacing=4;
             Icon(play.transform,"next",521,33,27,29,Ink);
             Press(play,Deploy,true);
-            // Keep the character and central sight line unobstructed. The three map
-            // photographs already carry their names, so no second title is needed.
-            overview=Fit(Caption(deck,"",958,726,370,48,21,Frost),21,16);
+            selectedZone=Fit(Caption(deck,"",958,514,360,58,34,Frost),34,23);
+            selectedZone.fontStyle=FontStyles.Bold;
+            overview=Fit(Caption(deck,"",1326,520,500,52,21,Soft,End),21,17);
             bestTitle=Caption(deck,"",1000,965,615,50,19,Soft,End);
             bestLine=Fit(Caption(deck,"",1634,965,193,50,21,Frost,End),21);
-            for(int j=0;j<3;j++)
+            for(int j=0;j<MapCount;j++)
             {
                 int i=j;
-                var t=Box(deck,"Map"+j,958+294*j,797,280,148,Ink);
-
-                var ph=Rect(t.transform,"Photograph",0,0,280,148).gameObject.AddComponent<RawImage>();
-                ph.raycastTarget=false;ph.uvRect=new UnityEngine.Rect(0,.03f,1,.94f);photos[j]=ph;
-                Shade(ph.transform,false,RGB(0x091316,0),RGB(0x03090D,.98f),.35f,.06f);
-                maps[j]=Fit(Caption(t.transform,"",18,90,247,47,23,Frost),23);
-                mapLines[j]=Box(t.transform,"Selected",0,144,280,4,Gold);
+                var tile=MapTile(i,958,585,868,14,173,187);
+                var t=Box(deck,"Map"+j,tile.x,tile.y,tile.width,tile.height,Ink);
+                var ph=Rect(t.transform,"Photograph",0,0,tile.width,tile.height).gameObject.AddComponent<RawImage>();
+                ph.raycastTarget=false;ph.uvRect=MapCrop(tile.width,tile.height);photos[j]=ph;
+                Shade(ph.transform,false,RGB(0x091316,0),RGB(0x03090D,.98f),.345f,.117f);
+                var key=Box(t.transform,"Shortcut",14,12,30,29,RGB(0x091114,.87f));
+                Caption(key.transform,(i+1).ToString(),0,-1,30,30,19,Frost,Middle);
+                maps[j]=Fit(Caption(t.transform,"",18,tile.height-58,tile.width-33,47,23,Frost),23);
+                mapLines[j]=Box(t.transform,"Selected",0,tile.height-4,tile.width,4,Gold);
                 Press(t,()=>PickMap(i));
+                mapHover[j]=t.GetComponent<EncoreHover>();
             }
             help=Fit(Caption(deck,"",95,968,784,50,18,Soft),18);
-            for(int j=0;j<3;j++)
-            {
-                int i=j;
-                var t=Box(deck,"Sky"+j,1370+155*j,726,146,48,Color.clear);
-
-                skies[j]=Fit(Caption(t.transform,"",49,0,97,48,20,Frost),20);
-                icons[j]=Icon(t.transform,new[]{"dusk","sun","rain"}[j],11,12,24,24,Frost);
-                Press(t,()=>{weather=i; EncoreAtmosphere.Choose(i); RefreshEncore();});
-            }
             string scene=SceneManager.GetActiveScene().name;
             if(!s_UserSelectedMap && _currentState==GameState.Title)
             {
                 string saved=PlayerPrefs.GetString(LastMap,scene);
-                if(TacOpsMapCatalog.IsSceneLoadable(saved))scene=saved;
+                if(TacOpsMapCatalog.IndexOf(saved)>=0 && TacOpsMapCatalog.IsSceneLoadable(saved))scene=saved;
             }
-            weather=EncoreAtmosphere.Preference;
-            region=TacOpsMapCatalog.IsBreachHouse(scene)?0:TacOpsMapCatalog.IsHarborDepot(scene)?1:2;
-            _selectedMapScene=scene;
+            region=Mathf.Max(0,TacOpsMapCatalog.IndexOf(scene));
+            _selectedMapScene=TacOpsMapCatalog.AllMaps[region].SceneName;
             RefreshEncore();
+        }
+
+        void PreviewSelection()
+        {
+            // A stationary cursor might still be over another card after a
+            // round or a keyboard selection. Only a new pointer entry should
+            // supersede the photo explicitly requested by the player.
+            foreach(var item in mapHover)
+                if(item) item.ClearFocus();
+            hoverMap=-1;
+            stillTime=0;
+            previewUntil=Time.unscaledTime+1.75f;
         }
 
         void PickMap(int index)
         {
-            region=(index+3)%3;
+            region=(index+MapCount)%MapCount;
+            PreviewSelection();
             s_UserSelectedMap=true;
             _selectedMapScene=TacOpsMapCatalog.AllMaps[region].SceneName;
             PlayerPrefs.SetString(LastMap,_selectedMapScene);
@@ -190,6 +257,7 @@ namespace TacOps.UI
 
         void PickMode(int mode)
         {
+            if(RangeSelected)return;
             if(!Match.IsKillhouseClearMode) Match.RememberRules();
             SelectGameMode((GameModeType)(mode%3));
             RefreshEncore();
@@ -197,7 +265,7 @@ namespace TacOps.UI
 
         void Adjust(int row,int delta)
         {
-            if(Match.IsCircuit || (Match.IsKillhouseClearMode && row!=0))return;
+            if(RangeSelected || Match.IsCircuit || (Match.IsKillhouseClearMode && row!=0))return;
             if(row==0) SelectBotDifficulty((BotDifficulty)(((int)Match.Difficulty+delta+4)%4));
             if(row==1) StepBotCount(delta);
             if(row==2) Match.CycleFfaKillTarget(delta);
@@ -215,10 +283,15 @@ namespace TacOps.UI
             Match.Remember();
             PlayerPrefs.SetString(LastMap,_selectedMapScene);
             PlayerPrefs.Save();
-            var env=FindAnyObjectByType<EncoreAtmosphere>();
-            if (env && env.Weather!=weather) env.Apply(weather);
             begin.text=L("正在进入","LOADING");
             OnDeployClicked();
+        }
+
+        Texture2D MapPhoto(int index,int variant)
+        {
+            if(!views[index,variant])
+                views[index,variant]=Resources.Load<Texture2D>($"Encore/Scene{index}{variant}");
+            return views[index,variant];
         }
 
         void RefreshEncore()
@@ -234,27 +307,43 @@ namespace TacOps.UI
             tabText[0].text=L("自由乱斗","Free-for-all");
             tabText[1].text=L("计时清剿","Timed clear");
             tabText[2].text=L("信标竞速","Circuit");
-            skies[0].text=L("夕照","Sundown");
-            skies[1].text=L("晴昼","Daylight");
-            skies[2].text=L("阵雨","Showers");
+            var active=TacOpsMapCatalog.AllMaps[region];
+            bool range=RangeSelected;
+            rangeTitle.gameObject.SetActive(range);
+            bool district=TacOpsMapCatalog.IsDistrict(active.SceneName);
+            selectedZone.text=Zone(region);
+            photoVariant=EncoreWeather.Preview;
             for(int j=0;j<3;j++)
             {
-                if(!views[j,weather]) views[j,weather]=Resources.Load<Texture2D>($"Encore/Scene{j}{weather}");
-                photos[j].texture=views[j,weather];
+                tabText[j].transform.parent.gameObject.SetActive(!range);
+                modeLines[j].enabled=mode==j;
+                tabText[j].color=mode==j?Gold:Soft;
+            }
+            for(int j=0;j<MapCount;j++)
+            {
+                photos[j].texture=MapPhoto(j,photoVariant);
                 bool chosen=j==region;
                 mapLines[j].enabled=chosen;
                 maps[j].text=Zone(j);
                 maps[j].color=chosen?Gold:Frost;
                 photos[j].color=chosen?Color.white:RGB(0xA3AFB5);
-                modeLines[j].enabled=mode==j;
-                tabText[j].color=mode==j?Gold:Soft;
-                icons[j].color=skies[j].color=weather==j?Gold:Soft;
             }
-            overview.text=region==0?L("双层工坊    /    近距离穿行","Two floors   /   Close quarters"):
-                region==1?L("港口仓库    /    三线货场","Freight hall   /   Three lanes"):L("露天训练场    /    高架步道","Open courtyard   /   Raised walkways");
+            overview.text=range?L("固定靶    /    横移靶","Static and moving targets"):
+                district?L(active.SubtitleZh,active.SubtitleEn):L("港口仓库    /    三线货场","Freight hall   /   Three lanes");
+            help.text=(range?"":L("TAB   切换模式      ","TAB   Mode       "))+
+                L("1–5   选择地图      空格   预览      F1   操作说明","1–5   Map       SPACE   Preview       F1   Controls");
+            if(range)
+            {
+                rangeTitle.text=L("自由练枪","Free practice");
+                tagline.text=L("单人不限时，备弹自动补充。按 Tab 免费换枪，按退格键重置靶场。","Unlimited reserves. Tab to swap weapons for free. Backspace to reset.");
+                foreach(var row in rules)row.gameObject.SetActive(false);
+                info.gameObject.SetActive(false);
+                bestTitle.enabled=bestLine.enabled=false;
+                begin.text=L("进入靶场","ENTER RANGE");
+                return;
+            }
             bestTitle.text=L("本图个人最佳","PERSONAL BEST");
             bestLine.text=L("暂无记录","No record");
-            help.text=L("TAB   切换模式         1–3   选择地图         F1   操作说明","TAB   Mode          1–3   Map          F1   Controls");
             begin.text=mode==2?L("开始竞速","START RUN"):L("开始游戏","DEPLOY");
             tagline.text=mode==0?L("率先达到目标分数，或在时间结束时领先。","Reach the target or lead when the clock expires."):
                 mode==1?L("完成四个区域的挑战，保护所有人质。","Complete all four sectors and protect the hostages."):
@@ -312,14 +401,43 @@ namespace TacOps.UI
             if(!home || _currentState!=GameState.Title || HasModal || pending) return;
             drift+=Mathf.Min(Time.unscaledDeltaTime,.04f);
             if (operatorPlate) operatorPlate.localScale=Vector3.one*(1.002f+.009f*(1-Mathf.Cos(drift*.19f)));
+            // Only the already resident weather photographs are sampled. Hovering
+            // on a card never changes the map selected for deployment.
+            int hover=-1;
+            for(int i=0;i<mapHover.Length;i++) if(mapHover[i].Hovered)hover=i;
+            if(hover!=hoverMap){hoverMap=hover;stillTime=0;}
+            stillTime+=Mathf.Min(Time.unscaledDeltaTime,.05f);
+            bool hold=kb!=null && kb.spaceKey.isPressed;
+            bool inspect=!hold && hoverMap>=0 && stillTime>.26f;
+            bool requested=inspect || hold || Time.unscaledTime<previewUntil;
+            var photo=views[inspect?hoverMap:region,photoVariant];
+            if(requested && reveal<.001f) mapBackdrop.texture=photo;
+            bool blendIn=requested && photo && mapBackdrop.texture==photo;
+            float t=Mathf.MoveTowards(reveal,blendIn?1:0,Time.unscaledDeltaTime*(blendIn?3.6f:6f));
+            if(t!=reveal)
+            {
+                reveal=t;
+                mapBackdrop.enabled=t>0;
+                previewShade.alpha=Mathf.SmoothStep(0,1,t);
+                mapBackdrop.color=new Color(.94f,.98f,1,previewShade.alpha);
+            }
             if(kb==null || _titleScreen.Alpha<.98f) return;
+
             if(kb.tabKey.wasPressedThisFrame) PickMode((int)Match.GameMode+1);
             else if(kb.leftArrowKey.wasPressedThisFrame) PickMap(region-1);
             else if(kb.rightArrowKey.wasPressedThisFrame) PickMap(region+1);
-            else if(kb.digit1Key.wasPressedThisFrame) PickMap(0);
-            else if(kb.digit2Key.wasPressedThisFrame) PickMap(1);
-            else if(kb.digit3Key.wasPressedThisFrame) PickMap(2);
-            else if(kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) Deploy();
+            else if(kb.upArrowKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame) ChangeMapRow();
+            else
+            {
+                for(int i=0;i<MapCount;i++)
+                {
+                    if(!kb[(Key)((int)Key.Digit1+i)].wasPressedThisFrame &&
+                       !kb[(Key)((int)Key.Numpad1+i)].wasPressedThisFrame) continue;
+                    PickMap(i);
+                    return;
+                }
+                if(kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) Deploy();
+            }
         }
     }
 }

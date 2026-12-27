@@ -43,9 +43,14 @@ namespace TacOps.Contracts
 
         public static event Action OnMatchSettingsChanged;
 
+        // Training overrides only the live rules. A scene switch restores the
+        // previous match without applying a new preset or writing preferences.
+        public static bool InRange { get; internal set; }
+
+
         public static int BotCount
         {
-            get => s_BotCount;
+            get => InRange ? 0 : s_BotCount;
             set
             {
                 int clamped = Mathf.Clamp(value, MinBotCount, MaxBotCount);
@@ -72,7 +77,7 @@ namespace TacOps.Contracts
 
         public static WeaponProgressionMode WeaponMode
         {
-            get => s_WeaponMode;
+            get => InRange ? WeaponProgressionMode.FullArsenalUnlocked : s_WeaponMode;
             set
             {
                 if (s_WeaponMode != value)
@@ -83,11 +88,11 @@ namespace TacOps.Contracts
             }
         }
 
-        public static bool IsFullArsenalUnlocked => s_WeaponMode == WeaponProgressionMode.FullArsenalUnlocked;
+        public static bool IsFullArsenalUnlocked => WeaponMode == WeaponProgressionMode.FullArsenalUnlocked;
 
         public static GameModeType GameMode
         {
-            get => s_GameMode;
+            get => InRange ? GameModeType.FreeForAll : s_GameMode;
             set
             {
                 if (s_GameMode != value)
@@ -98,14 +103,14 @@ namespace TacOps.Contracts
             }
         }
 
-        public static bool IsCircuit => s_GameMode == GameModeType.Circuit;
+        public static bool IsCircuit => GameMode == GameModeType.Circuit;
 
-        public static bool IsKillhouseClearMode => s_GameMode == GameModeType.KillhouseClear;
+        public static bool IsKillhouseClearMode => GameMode == GameModeType.KillhouseClear;
 
         /// <summary>Kills required for a participant (player or bot) to win the FFA match; 0 = endless.</summary>
         public static int FfaKillTarget
         {
-            get => s_FfaKillTarget;
+            get => InRange ? 0 : s_FfaKillTarget;
             set
             {
                 int sanitized = value <= 0 ? 0 : Mathf.Clamp(value, 1, 500);
@@ -120,7 +125,7 @@ namespace TacOps.Contracts
         /// <summary>FFA match time limit in seconds (180 / 300 / 600); 0 = endless.</summary>
         public static int FfaTimeLimitSeconds
         {
-            get => s_FfaTimeLimitSeconds;
+            get => InRange ? 0 : s_FfaTimeLimitSeconds;
             set
             {
                 int sanitized = value <= 0 ? 0 : Mathf.Clamp(value, 30, 3600);
@@ -132,8 +137,8 @@ namespace TacOps.Contracts
             }
         }
 
-        public static bool IsEndlessKills => s_FfaKillTarget <= 0;
-        public static bool IsEndlessTime => s_FfaTimeLimitSeconds <= 0;
+        public static bool IsEndlessKills => FfaKillTarget <= 0;
+        public static bool IsEndlessTime => FfaTimeLimitSeconds <= 0;
 
         public static float RespawnSeconds
         {
@@ -216,6 +221,7 @@ namespace TacOps.Contracts
         const string Pref = "Encore.Options.";
         public static void RememberRules()
         {
+            if (InRange) return;
             PlayerPrefs.SetInt(Pref+"Difficulty",(int)Difficulty);
             PlayerPrefs.SetInt(Pref+"Opponents",BotCount);
             PlayerPrefs.SetInt(Pref+"Target",FfaKillTarget);
@@ -226,6 +232,7 @@ namespace TacOps.Contracts
 
         public static void Remember()
         {
+            if (InRange) return;
             RememberRules();
             PlayerPrefs.SetInt(Pref+"Mode",(int)GameMode);
         }
@@ -246,6 +253,7 @@ namespace TacOps.Contracts
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ResetDefaults()
         {
+            InRange = false;
             s_BotCount = DefaultBotCount;
             s_Difficulty = DefaultDifficulty;
             s_WeaponMode = DefaultWeaponMode;

@@ -239,6 +239,7 @@ namespace TacOps.Combat
         private void Awake()
         {
             Instance = this;
+            TacOpsMatchSettings.InRange = false;
 
             // Ensure Time.timeScale is always healthy at scene boot.
             Time.timeScale = 1f;
@@ -723,6 +724,8 @@ namespace TacOps.Combat
 
         public void StartMatch()
         {
+            TacOpsMatchSettings.InRange = TacOpsMapCatalog.IsRange(CurrentMapSceneName);
+            GetComponent<EncoreAtmosphere>()?.BeginMatch();
             Time.timeScale = 1f;
             ResetMatchStatsStruct();
             _ffaKills = 0;
@@ -811,7 +814,13 @@ namespace TacOps.Combat
             _playerHealth?.PublishSnapshot();
             BroadcastFfaHudNow();
 
-            if (TacOpsMatchSettings.IsCircuit)
+            if (TacOpsMatchSettings.InRange)
+            {
+                var range = GetComponent<FiringRange>();
+                if (!range) range = gameObject.AddComponent<FiringRange>();
+                range.Begin();
+            }
+            else if (TacOpsMatchSettings.IsCircuit)
             {
                 if (Circuit) Destroy(Circuit);
                 Circuit = gameObject.AddComponent<EncoreCircuit>();
@@ -943,7 +952,7 @@ namespace TacOps.Combat
                 return;
             }
 
-            // Gracefully fall back (e.g. HarborDepot -> BreachHouse) if the requested scene is not yet in Build Settings.
+            // Resolve removed maps in old profiles to the first playable map.
             string targetScene = TacOpsMapCatalog.ResolveLoadableSceneName(sceneName);
             if (!Application.CanStreamedLevelBeLoaded(targetScene))
             {
@@ -1402,6 +1411,7 @@ namespace TacOps.Combat
 
         private void ApplyStateTransition(GameState nextState, bool forceBroadcast)
         {
+            if (nextState == GameState.Title) TacOpsMatchSettings.InRange = false;
             GameState previous = _currentState;
             if (!forceBroadcast && previous == nextState)
             {
@@ -1782,7 +1792,7 @@ namespace TacOps.Combat
         /// </summary>
         private void SyncWeaponModeForActiveGameMode()
         {
-            if (_isSyncingGameModeWeaponMode)
+            if (_isSyncingGameModeWeaponMode || TacOpsMatchSettings.InRange)
             {
                 return;
             }
@@ -2384,10 +2394,9 @@ namespace TacOps.Combat
 
         private static string NormalizeMapPrefKey(string sceneName)
         {
-            if (TacOpsMapCatalog.IsHarborDepot(sceneName)) return TacOpsMapCatalog.HarborDepotSceneName;
-            if (TacOpsMapCatalog.IsKillhouse(sceneName)) return TacOpsMapCatalog.KillhouseSceneName;
-            if (TacOpsMapCatalog.IsBreachHouse(sceneName)) return TacOpsMapCatalog.BreachHouseSceneName;
-            return string.IsNullOrEmpty(sceneName) ? TacOpsMapCatalog.BreachHouseSceneName : sceneName.Trim();
+            int index = TacOpsMapCatalog.IndexOf(sceneName);
+            if (index >= 0) return TacOpsMapCatalog.AllMaps[index].SceneName;
+            return string.IsNullOrEmpty(sceneName) ? TacOpsMapCatalog.HarborDepotSceneName : sceneName.Trim();
         }
 
         /// <summary>
