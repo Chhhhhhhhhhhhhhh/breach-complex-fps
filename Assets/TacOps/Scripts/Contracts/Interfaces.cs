@@ -49,16 +49,6 @@ namespace TacOps.Contracts
         float MaxPenetrationThickness { get; }
     }
 
-    public interface ITacOpsGrabbable
-    {
-        bool CanGrab { get; }
-        float MassKg { get; }
-        string GrabPromptLabel { get; }
-        Rigidbody Body { get; }
-        void OnGrabbed(GameObject holder);
-        void OnReleased(Vector3 releaseVelocity, bool wasThrown);
-    }
-
     public interface ITacOpsKickable
     {
         void OnKicked(Vector3 kickOrigin, Vector3 kickDirection, float impulse, GameObject kicker);

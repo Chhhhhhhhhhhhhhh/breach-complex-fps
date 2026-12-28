@@ -91,7 +91,10 @@ namespace TacOps.Core
             {
                 float travel=(lastEye-p).sqrMagnitude;
                 float turn=Quaternion.Angle(lastRotation,rotation);
-                double rate=travel<.0009f && turn<.4f ? 10 : quality>1 ? 40 : 28;
+                // Pure camera rotation doesn't change the reflected point of
+                // view. Reproject the cached image until the guard band runs
+                // out. Refresh moving viewpoints and animated scenery earlier.
+                double rate=travel<.0009f ? (turn<.4f ? 10 : 18) : quality>1 ? 40 : 28;
                 if(travel<.16f && turn<6f && now-capturedAt<1.0/rate)return;
             }
             capturedAt=now; lastQuality=quality;

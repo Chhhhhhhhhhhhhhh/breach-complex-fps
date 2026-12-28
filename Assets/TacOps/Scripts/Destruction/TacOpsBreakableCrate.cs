@@ -2,18 +2,17 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using TacOps.Contracts;
-using TacOps.UI;
 
 namespace TacOps.Destruction
 {
     /// <summary>
     /// Breakable wooden supply crate (Prop_WoodCrate.fbx: Crate_Intact + Crate_Plank_00..05 / PlankShard_0..5).
-    /// Implements IDamageable, ITacOpsGrabbable, and ITacOpsKickable.
+    /// Implements IDamageable and ITacOpsKickable.
     /// Shatters cleanly into 6 pooled Layer 15 wood planks on heavy shots, shotgun blast, explosion,
-    /// heavy kick, or high-speed thrown impact!
+    /// a heavy kick, or a high-speed impact after a kick.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class TacOpsBreakableCrate : MonoBehaviour, IDamageable, ITacOpsGrabbable, ITacOpsKickable
+    public sealed class TacOpsBreakableCrate : MonoBehaviour, IDamageable, ITacOpsKickable
     {
         private static readonly List<TacOpsBreakableCrate> ActiveCrates = new List<TacOpsBreakableCrate>(24);
 
@@ -29,8 +28,7 @@ namespace TacOps.Destruction
 
         private float _currentHealth;
         private bool _isBroken;
-        private bool _isHeld;
-        private float _thrownUntilTime = -10f;
+        private float _kickShatterUntil = -10f;
         private Vector3 _spawnPosition;
         private Quaternion _spawnRotation;
         private Collider _crateCollider;
@@ -40,12 +38,6 @@ namespace TacOps.Destruction
         public bool IsAlive => !_isBroken && _currentHealth > 0f;
         public float CurrentHealth => _currentHealth;
         public float MaxHealth => maxHealth;
-
-        // ITacOpsGrabbable
-        public bool CanGrab => !_isBroken && !_isHeld;
-        public float MassKg => massKg;
-        public string GrabPromptLabel => TacOpsLoc.Get(LocKey.PropNameCrate);
-        public Rigidbody Body => body;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticRegistry()
@@ -86,21 +78,6 @@ namespace TacOps.Destruction
             ActiveCrates.Remove(this);
         }
 
-        public void OnGrabbed(GameObject holder)
-        {
-            _isHeld = true;
-            _thrownUntilTime = -10f;
-        }
-
-        public void OnReleased(Vector3 releaseVelocity, bool wasThrown)
-        {
-            _isHeld = false;
-            if (wasThrown)
-            {
-                _thrownUntilTime = Time.time + 2.5f;
-            }
-        }
-
         public void OnKicked(Vector3 kickOrigin, Vector3 kickDirection, float impulse, GameObject kicker)
         {
             if (_isBroken) return;
@@ -118,7 +95,7 @@ namespace TacOps.Destruction
                 body.WakeUp();
                 body.linearVelocity = dir * 15.5f + Vector3.up * 2.4f;
                 body.angularVelocity = Vector3.Cross(Vector3.up, dir) * 6.5f;
-                _thrownUntilTime = Time.time + 2.2f;
+                _kickShatterUntil = Time.time + 2.2f;
             }
         }
 
@@ -167,8 +144,8 @@ namespace TacOps.Destruction
         private void OnCollisionEnter(Collision collision)
         {
             if (LanRoom.InRound && !LanRoom.Current.Host) return;
-            if (_isBroken || _isHeld || collision == null) return;
-            if (Time.time <= _thrownUntilTime && collision.relativeVelocity.magnitude >= shatterImpactSpeed)
+            if (_isBroken || collision == null) return;
+            if (Time.time <= _kickShatterUntil && collision.relativeVelocity.magnitude >= shatterImpactSpeed)
             {
                 Vector3 hitPt = collision.contactCount > 0 ? collision.GetContact(0).point : GetWorldCenter();
                 Shatter(-collision.relativeVelocity.normalized, hitPt, Mathf.Clamp(collision.relativeVelocity.magnitude * 0.85f, 8f, 15f));
@@ -184,7 +161,6 @@ namespace TacOps.Destruction
 
             if (LanRoom.Playing) LanRoom.Current.Prop(this, impulseDir, baseImpulse);
             _isBroken = true;
-            _isHeld = false;
             _currentHealth = 0f;
 
             Vector3 dir = impulseDir.sqrMagnitude > 0.001f ? impulseDir.normalized : transform.forward;
@@ -216,8 +192,7 @@ namespace TacOps.Destruction
         public void ResetCrate()
         {
             _isBroken = false;
-            _isHeld = false;
-            _thrownUntilTime = -10f;
+            _kickShatterUntil = -10f;
             _currentHealth = maxHealth;
 
             TacOpsLayers.SetLayerRecursively(gameObject, TacOpsLayers.Destructible);

@@ -182,7 +182,7 @@ namespace TacOps.Editor
             public int BreachAudioClipsBound;
             public int BreachAudioClipsNull;
             public bool M870Wired;
-            public bool PhysicsGrabAndKickWired;
+            public bool BreachKickWired;
             public bool PlayerHealthWired;
             public int WeaponViewmodelsWired;
             public bool ArmoryShopWired;
@@ -3494,17 +3494,9 @@ namespace TacOps.Editor
                 (m1911Inst != null ? 1 : 0) +
                 (m870Inst != null ? 1 : 0);
 
-            // Phase 9B/9C Tactical Physics Sandbox: Grab/Throw ([E]/[LMB]) & Kinetic Breach Kick ([F]/MMB)
-            TacOpsPhysicsGrabAndKick grabAndKick = root.AddComponent<TacOpsPhysicsGrabAndKick>();
-            grabAndKick.ConfigureReferences(playerInput, playerMotor, cameraRig, cc, mainCam.transform);
-            SerializedObject grabSo = new SerializedObject(grabAndKick);
-            grabSo.FindProperty("playerInput").objectReferenceValue = playerInput;
-            grabSo.FindProperty("playerMotor").objectReferenceValue = playerMotor;
-            grabSo.FindProperty("cameraRig").objectReferenceValue = cameraRig;
-            grabSo.FindProperty("playerController").objectReferenceValue = cc;
-            grabSo.FindProperty("aimOrigin").objectReferenceValue = mainCam.transform;
-            grabSo.ApplyModifiedPropertiesWithoutUndo();
-            stats.PhysicsGrabAndKickWired = true;
+            var kick = root.AddComponent<TacOpsBreachKick>();
+            kick.ConfigureReferences(playerInput, playerMotor, cameraRig, mainCam.transform);
+            stats.BreachKickWired = true;
 
             EnsureAndWireTacticalLaser(
                 root,
@@ -5023,7 +5015,7 @@ namespace TacOps.Editor
             sb.AppendLine($"Materials: Created/Updated={s.MaterialsCreatedOrUpdated}, DetailMapMats={s.DetailMapMaterialsConfigured}, ClearCoatMats={s.ClearCoatMaterialsConfigured}, ModelsRemapped={s.ModelsRemapped}, StaleEnemyMaterialsDeleted={s.StaleEnemyMaterialsDeleted}");
             sb.AppendLine($"Assets: DataSOs={s.DataAssetsCreated}, Prefabs={s.PrefabsCreated}");
             sb.AppendLine($"Phase7B: ViewmodelUnifiedRigs={s.ViewmodelUnifiedRigsAssembled}/4, ViewmodelAnimControllers={s.ViewmodelAnimControllersBuilt}, ViewmodelSkinnedRenderers={s.ViewmodelSkinnedRenderers}, RendererSsaoPolished={s.RendererSsaoPolished}");
-            sb.AppendLine($"Phase9C: M870Wired={s.M870Wired}, PhysicsGrabAndKickWired={s.PhysicsGrabAndKickWired}, BreachAudioClipsBound={s.BreachAudioClipsBound}/30 (Null={s.BreachAudioClipsNull})");
+            sb.AppendLine($"Phase9C: M870Wired={s.M870Wired}, BreachKickWired={s.BreachKickWired}, BreachAudioClipsBound={s.BreachAudioClipsBound}/30 (Null={s.BreachAudioClipsNull})");
             sb.AppendLine($"Phase10B: PlayerHealthWired={s.PlayerHealthWired}, WeaponViewmodelsWired={s.WeaponViewmodelsWired}/4, ArmoryShopWired={s.ArmoryShopWired}, WorldDamagePopupWired={s.WorldDamagePopupWired}, ResupplyStations={s.ResupplyStationsPlaced}");
             sb.AppendLine($"Phase6C: LaserToggleSfxWired={s.LaserToggleSfxWired}, TacticalLaserWired={s.TacticalLaserWired}, ViewmodelCameraFarClip={s.ViewmodelCameraFarClip:F1}, FpsArmsNodesVerified={s.FpsArmsNodesVerified}/{MandatoryFpsArmsNodeNames.Length} (transforms={s.FpsArmsTotalTransforms})");
             sb.AppendLine($"EnemiesV3: EnemyBonesVerified={s.EnemyBonesVerified}/{MandatoryEnemyBoneNames.Length * 4}, EnemySocketsVerified={s.EnemySocketsVerified}/{MandatoryEnemySocketNames.Length * 4}, SkinnedEnemyRenderers={s.SkinnedEnemyRenderers}, EnemyHitboxes={s.EnemyHitboxesAttached}, EnemyMeshColliders={s.EnemyMeshColliders}, EnemyPrefabDefaultMaterials={s.EnemyPrefabDefaultMaterials}, EnemyPrefabPinkShaders={s.EnemyPrefabPinkShaders}");

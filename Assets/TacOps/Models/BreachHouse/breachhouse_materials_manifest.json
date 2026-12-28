@@ -716,7 +716,7 @@
           "unity_axis": "+Y up"
         }
       },
-      "pivot": "Bottom-center (Y_min=0). Grabbable & kickable pressurized propane rocket cylinder.",
+      "pivot": "Bottom-center (Y_min=0). Kickable pressurized propane rocket cylinder.",
       "role": "Interactive physics explosive rocket tank."
     },
     "Prop_FireExtinguisher": {
@@ -759,7 +759,7 @@
           "unity_axis": "+Z forward out of horn"
         }
       },
-      "pivot": "Bottom-center (Y_min=0). Grabbable smoke-cloud CO2 fire extinguisher.",
+      "pivot": "Bottom-center (Y_min=0). Smoke-cloud CO2 fire extinguisher.",
       "role": "Interactive pressurized smoke canister blocking enemy AI LOS for 10s."
     },
     "Prop_WoodCrate": {
@@ -802,7 +802,7 @@
         0.75
       ],
       "pivot": "Crate_Intact bottom-center (Y_min=0); Crate_Plank_00..05 have geometric centroid pivots.",
-      "role": "Grabbable, throwable, breakable slatted supply crate."
+      "role": "Breakable slatted supply crate."
     },
     "Prop_OfficeDesk": {
       "fbx": "Assets/TacOps/Models/BreachHouse/Prop_OfficeDesk.fbx",

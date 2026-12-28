@@ -197,33 +197,60 @@ namespace TacOps.Updates
             File.Move(writing,journal);
         }
 
-        internal void Install(Func<bool> trial)
+        // Deny a second launch during the short file swap. Allow the existing
+        // executable to be renamed into its rollback slot while the handle is open.
+        FileStream HoldPlayer()
         {
-            if(Running(Game) || File.Exists(journal) || File.Exists(completed))throw new IOException();
-            CheckStaged(CancellationToken.None);
-            WriteJournal();
+            if(Running(Game))throw new IOException();
+            if(!File.Exists(Game))return null;
+            var guard=new FileStream(Game,FileMode.Open,FileAccess.Read,FileShare.Delete);
             try
             {
-                foreach(var e in Changed)
+                if(Running(Game))throw new IOException();
+                return guard;
+            }
+            catch {guard.Dispose();throw;}
+        }
+
+        void ReplaceStaged(FileEntry e)
+        {
+            string path=Transfer.Safe(Root,e.name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            if(File.Exists(path))File.Move(path,Temp(e,".old"));
+            else File.WriteAllText(Temp(e,".added"),"");
+            File.Move(Temp(e,".new"),path);
+        }
+
+        internal void Install(Func<bool> trial)
+        {
+            if(Running(Game) || UnfinishedInstall)throw new IOException();
+            CheckStaged(CancellationToken.None);
+            // Validation can take several seconds. No journal or live file
+            // changes if the player opened the game again during validation.
+            bool started=false;
+            try
+            {
+                using(HoldPlayer())
                 {
-                    string path=Transfer.Safe(Root,e.name);
-                    Directory.CreateDirectory(Path.GetDirectoryName(path));
-                    if(File.Exists(path))File.Move(path,Temp(e,".old"));
-                    else File.WriteAllText(Temp(e,".added"),"");
-                    File.Move(Temp(e,".new"),path);
-                }
-                // Retire only previously published content that still matches its old digest.
-                foreach(var e in Release.retired)
-                {
-                    string path=Transfer.Safe(Root,e.name);
-                    if(File.Exists(path) && Transfer.Hash(path)==e.hash)File.Move(path,Temp(e,".old"));
+                    WriteJournal();
+                    started=true;
+                    foreach(var e in Changed)
+                        if(e.name!=EncoreRelease.Player)ReplaceStaged(e);
+                    // Retire only previously published content that still matches its old digest.
+                    foreach(var e in Release.retired)
+                    {
+                        string path=Transfer.Safe(Root,e.name);
+                        if(File.Exists(path) && Transfer.Hash(path)==e.hash)File.Move(path,Temp(e,".old"));
+                    }
+                    var player=Changed.FirstOrDefault(e=>e.name==EncoreRelease.Player);
+                    if(player!=null)ReplaceStaged(player);
                 }
                 if(VersionAt(Game)!=Release.version || !trial())throw new InvalidDataException();
                 File.Move(journal,completed);
             }
             catch
             {
-                if(!Running(Game))Rollback();
+                if(started && !Running(Game))Rollback();
                 throw;
             }
             Clean();
@@ -231,21 +258,35 @@ namespace TacOps.Updates
 
         void Rollback()
         {
-            foreach(var e in managed.Reverse())
+            var player=Release.files.First(e=>e.name==EncoreRelease.Player);
+            bool replacePlayer=File.Exists(Temp(player,".old")) || File.Exists(Temp(player,".added"));
+            if(replacePlayer && File.Exists(Game) && !Transfer.Valid(Game,player))throw new IOException();
+            using(HoldPlayer())
             {
-                string path=Transfer.Safe(Root,e.name);
-                string old=Temp(e,".old"), added=Temp(e,".added");
-                if(!File.Exists(old) && !File.Exists(added))continue;
-                if(File.Exists(path))
-                {
-                    if(!Transfer.Valid(path,e))throw new IOException();
-                    File.Delete(path);
-                }
-                if(File.Exists(old))File.Move(old,path);
-                Transfer.Remove(added);
+                foreach(var e in managed.Reverse())
+                    if(e.name!=EncoreRelease.Player)RestoreEntry(e);
+                // Rename the trial player away before restoring the old one.
+                // The open handle allows a rename but prevents a second launch.
+                if(replacePlayer && File.Exists(Game))File.Move(Game,Temp(player,".new"));
+                if(File.Exists(Temp(player,".old")))File.Move(Temp(player,".old"),Game);
+                Transfer.Remove(Temp(player,".added"));
             }
             File.Delete(journal);
             Clean();
+        }
+
+        void RestoreEntry(FileEntry e)
+        {
+            string path=Transfer.Safe(Root,e.name);
+            string old=Temp(e,".old"), added=Temp(e,".added");
+            if(!File.Exists(old) && !File.Exists(added))return;
+            if(File.Exists(path))
+            {
+                if(!Transfer.Valid(path,e))throw new IOException();
+                File.Delete(path);
+            }
+            if(File.Exists(old))File.Move(old,path);
+            Transfer.Remove(added);
         }
 
         internal static void Recover(string folder)

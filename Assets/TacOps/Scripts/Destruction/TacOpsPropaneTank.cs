@@ -3,21 +3,19 @@ using System.Collections.Generic;
 using UnityEngine;
 using TacOps.AI;
 using TacOps.Contracts;
-using TacOps.UI;
 
 namespace TacOps.Destruction
 {
     /// <summary>
     /// Bright red pressurized propane rocket cylinder (Prop_PropaneTank.fbx) implementing
-    /// IDamageable, ITacOpsGrabbable, and ITacOpsKickable.
+    /// IDamageable and ITacOpsKickable.
     /// - Bullet puncture while resting -> ignites blazing flame jet from NozzleSocket, rockets wildly
     ///   across the room for 1.8s knocking down enemies, then triggers a massive 6.0m MegaExplosion
     ///   that breaches soft walls, doors, crates, and launches ragdolls!
-    /// - Mid-Air / Thrown Detonation (tactical physics sandbox signature): shooting while airborne or recently
-    ///   thrown (or hitting point-blank with M870 shotgun / explosion) triggers INSTANT MegaExplosion!
+    /// - A shot just after a kick or during high-speed flight detonates the tank instantly.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class TacOpsPropaneTank : MonoBehaviour, IDamageable, ITacOpsGrabbable, ITacOpsKickable
+    public sealed class TacOpsPropaneTank : MonoBehaviour, IDamageable, ITacOpsKickable
     {
         private enum TankState
         {
@@ -36,7 +34,7 @@ namespace TacOps.Destruction
         [Min(0.4f)] [SerializeField] private float jetFlightDuration = 1.80f;
         [SerializeField] private float jetThrustAcceleration = 42f;
         [SerializeField] private float jetImpactDetonateSpeed = 10.5f;
-        [SerializeField] private float thrownDetonateWindowSeconds = 3.5f;
+        [SerializeField] private float kickDetonateWindowSeconds = 3.5f;
 
         [Header("Mega Shockwave Detonation")]
         [Min(3f)] [SerializeField] private float blastRadius = 6.0f;
@@ -61,8 +59,7 @@ namespace TacOps.Destruction
         private float _jetElapsed;
         private Vector3 _spawnPosition;
         private Quaternion _spawnRotation;
-        private bool _isHeld;
-        private float _thrownUntilTime = -10f;
+        private float _kickDetonationUntil = -10f;
         private GameObject _lastAttacker;
         private bool _lastAttackerIsPlayer;
         private Vector3 _wobbleSeed;
@@ -73,14 +70,6 @@ namespace TacOps.Destruction
         public bool IsAlive => _state != TankState.Detonated;
         public float CurrentHealth => _currentHealth;
         public float MaxHealth => punctureHealth;
-
-        // ITacOpsGrabbable
-        public bool CanGrab => _state == TankState.Intact && !_isHeld;
-        public float MassKg => massKg;
-        public string GrabPromptLabel => TacOpsLoc.Get(LocKey.PropNamePropane);
-        public Rigidbody Body => body;
-
-        public bool IsRecentlyThrown => Time.time <= _thrownUntilTime;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticRegistry()
@@ -99,12 +88,6 @@ namespace TacOps.Destruction
                     ActiveTanks[i].ResetTank();
                 }
             }
-        }
-
-        public void MarkThrown(float windowSeconds = -1f)
-        {
-            float dur = windowSeconds > 0f ? windowSeconds : thrownDetonateWindowSeconds;
-            _thrownUntilTime = Mathf.Max(_thrownUntilTime, Time.time + dur);
         }
 
         private void Awake()
@@ -134,26 +117,6 @@ namespace TacOps.Destruction
             ActiveTanks.Remove(this);
         }
 
-        public void OnGrabbed(GameObject holder)
-        {
-            _isHeld = true;
-            _thrownUntilTime = -10f;
-            if (holder != null)
-            {
-                _lastAttacker = holder;
-                _lastAttackerIsPlayer = true;
-            }
-        }
-
-        public void OnReleased(Vector3 releaseVelocity, bool wasThrown)
-        {
-            _isHeld = false;
-            if (wasThrown)
-            {
-                MarkThrown();
-            }
-        }
-
         public void OnKicked(Vector3 kickOrigin, Vector3 kickDirection, float impulse, GameObject kicker)
         {
             if (_state == TankState.Detonated || body == null)
@@ -171,7 +134,7 @@ namespace TacOps.Destruction
             body.WakeUp();
             body.linearVelocity = dir * 16.0f + Vector3.up * 2.8f;
             body.angularVelocity = Vector3.Cross(Vector3.up, dir) * 7.5f;
-            MarkThrown();
+            _kickDetonationUntil = Time.time + kickDetonateWindowSeconds;
         }
 
         public HitResult ApplyDamage(in DamageInfo info)
@@ -198,10 +161,9 @@ namespace TacOps.Destruction
 
             float hitDist = Vector3.Distance(info.SourcePosition, info.Point);
             bool isShotgunPointBlank = (info.WeaponId == WeaponId.M870 || info.WeaponId == WeaponId.Chigurh) && hitDist <= 7.0f;
-            bool isMidAirShot = IsRecentlyThrown || IsAirborneHighSpeed();
+            bool isKickedOrAirborne = Time.time <= _kickDetonationUntil || IsAirborneHighSpeed();
 
-            // Mid-air thrown shot, explosion, close shotgun blast, or second shot while already jetting -> INSTANT MEGA DETONATION!
-            if (info.IsExplosive || isMidAirShot || isShotgunPointBlank || _state == TankState.HissingJet)
+            if (info.IsExplosive || isKickedOrAirborne || isShotgunPointBlank || _state == TankState.HissingJet)
             {
                 DetonateNow(_lastAttacker, _lastAttackerIsPlayer);
             }
@@ -294,7 +256,7 @@ namespace TacOps.Destruction
 
             float impactSpeed = collision.relativeVelocity.magnitude;
 
-            // Knock enemies flying if hit by a rocketing or high-speed thrown propane tank!
+            // A jetting or fast-moving tank can knock enemies down.
             TacOpsEnemyAI enemy = collision.collider.GetComponentInParent<TacOpsEnemyAI>();
             if (enemy != null && enemy.IsAlive && (impactSpeed >= 6.5f || _state == TankState.HissingJet))
             {
@@ -326,8 +288,7 @@ namespace TacOps.Destruction
             _state = TankState.Intact;
             _currentHealth = punctureHealth;
             _jetElapsed = 0f;
-            _isHeld = false;
-            _thrownUntilTime = -10f;
+            _kickDetonationUntil = -10f;
             _lastAttacker = null;
             _lastAttackerIsPlayer = false;
 
@@ -386,7 +347,6 @@ namespace TacOps.Destruction
 
             if (LanRoom.Playing) LanRoom.Current.Prop(this, Vector3.zero);
             _state = TankState.Detonated;
-            _isHeld = false;
             Vector3 blastCenter = transform.position + Vector3.up * 0.35f;
 
             StopJetEffects();
@@ -431,7 +391,7 @@ namespace TacOps.Destruction
                     continue;
                 }
 
-                bool isDestructible = col.gameObject.layer == TacOpsLayers.Destructible || col.gameObject.layer == TacOpsLayers.HeldProp;
+                bool isDestructible = col.gameObject.layer == TacOpsLayers.Destructible;
                 if (!isDestructible && IsOccludedByIndestructibleCover(blastCenter, closest, col))
                 {
                     continue;
@@ -484,7 +444,7 @@ namespace TacOps.Destruction
                 blastCenter,
                 blastRadius,
                 _overlapBuffer,
-                TacOpsLayers.RagdollMask | TacOpsLayers.DestructibleMask | TacOpsLayers.HeldPropMask,
+                TacOpsLayers.RagdollMask | TacOpsLayers.DestructibleMask,
                 QueryTriggerInteraction.Ignore);
 
             for (int i = 0; i < postCount; i++)

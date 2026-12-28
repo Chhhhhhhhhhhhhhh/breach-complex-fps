@@ -9,7 +9,7 @@ namespace TacOps.Destruction
     /// <summary>
     /// Tempered architectural window / interior glass partition (Glass_Frame/WindowFrame + Glass_Pane_Intact/GlassPane
     /// + Glass_Shard_00..07/GlassShard_0..7).
-    /// 1 bullet (with 0.85x penetration pass-through!), kick, thrown prop impact, or sprint/slide-through shatters
+    /// 1 bullet (with 0.85x penetration pass-through!), kick, prop impact, or sprint/slide-through shatters
     /// GlassPane into 8 sparkling Layer 15 flying shards with GlassShatter SFX.
     /// </summary>
     [DisallowMultipleComponent]

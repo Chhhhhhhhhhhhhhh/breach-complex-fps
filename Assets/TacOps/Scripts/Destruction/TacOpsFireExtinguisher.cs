@@ -2,21 +2,20 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using TacOps.Contracts;
-using TacOps.UI;
 using TacOps.VFX;
 
 namespace TacOps.Destruction
 {
     /// <summary>
     /// Pressurized CO2 / dry-powder Fire Extinguisher (Prop_FireExtinguisher.fbx) implementing
-    /// IDamageable, ITacOpsGrabbable, and ITacOpsKickable.
+    /// IDamageable and ITacOpsKickable.
     /// When shot or breached: pops valve with ExtinguisherHiss SFX, spins across the floor with
     /// pressurized thrust, spawns a dense 4.4m volumetric white smoke cloud for 10s via
     /// TacOpsVfxManager.SpawnTacticalSmokeCloud, AND registers the cloud in TacOpsSmokeVolumeRegistry
     /// so enemy AI genuinely loses line-of-sight through the smoke!
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class TacOpsFireExtinguisher : MonoBehaviour, IDamageable, ITacOpsGrabbable, ITacOpsKickable
+    public sealed class TacOpsFireExtinguisher : MonoBehaviour, IDamageable, ITacOpsKickable
     {
         private static readonly List<TacOpsFireExtinguisher> ActiveExtinguishers = new List<TacOpsFireExtinguisher>(16);
         private static Material s_SharedSprayMat;
@@ -36,7 +35,6 @@ namespace TacOps.Destruction
 
         private float _currentHealth;
         private bool _isTriggered;
-        private bool _isHeld;
         private float _sprayElapsed;
         private bool _spawnedSecondaryCloud;
         private Vector3 _initialCloudOrigin;
@@ -48,12 +46,6 @@ namespace TacOps.Destruction
         public bool IsAlive => !_isTriggered && _currentHealth > 0f;
         public float CurrentHealth => _currentHealth;
         public float MaxHealth => maxHealth;
-
-        // ITacOpsGrabbable
-        public bool CanGrab => !_isTriggered && !_isHeld;
-        public float MassKg => massKg;
-        public string GrabPromptLabel => TacOpsLoc.Get(LocKey.PropNameExtinguisher);
-        public Rigidbody Body => body;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticRegistry()
@@ -94,16 +86,6 @@ namespace TacOps.Destruction
         private void OnDisable()
         {
             ActiveExtinguishers.Remove(this);
-        }
-
-        public void OnGrabbed(GameObject holder)
-        {
-            _isHeld = true;
-        }
-
-        public void OnReleased(Vector3 releaseVelocity, bool wasThrown)
-        {
-            _isHeld = false;
         }
 
         public void OnKicked(Vector3 kickOrigin, Vector3 kickDirection, float impulse, GameObject kicker)
@@ -205,7 +187,6 @@ namespace TacOps.Destruction
         public void ResetExtinguisher()
         {
             _isTriggered = false;
-            _isHeld = false;
             _currentHealth = maxHealth;
             _sprayElapsed = 0f;
             _spawnedSecondaryCloud = false;

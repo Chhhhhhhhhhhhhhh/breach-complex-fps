@@ -11,8 +11,11 @@ struct SampledSurface
 };
 SampledSurface swatchGrad(int layer,float2 q,float2 dx,float2 dy)
 {
-    dx*=.862;
-    dy*=.862;
+    // The 2048px BC7 layers already carry a negative mip bias. Preserve
+    // crisp near detail, then temper the bias as the short axis minifies.
+    float filterScale=.817+.317*saturate(min(dot(dx,dx),dot(dy,dy))*16384);
+    dx*=filterScale;
+    dy*=filterScale;
     half4 dr=SAMPLE_TEXTURE2D_ARRAY_GRAD(_SurfaceColour,sampler_SurfaceColour,q,layer,dx,dy);
     half4 nm=SAMPLE_TEXTURE2D_ARRAY_GRAD(_SurfaceRelief,sampler_SurfaceColour,q,layer,dx,dy);
     SampledSurface a;
@@ -53,14 +56,17 @@ float3 nearestLamps(float3 at,float3 n,float3 v,float nv,float3 f0,float rough,f
     {
         float4 lamp=LOAD_TEXTURE2D(_LampField,cell+int2(j*2,0));
         if(lamp.w<=.00001)break;
-        float4 optic=LOAD_TEXTURE2D(_LampField,cell+int2(j*2+1,0));
         float3 l=lamp.xyz-at;
+        // Cull back-facing lamps before asking for the second texel.
+        float facing=dot(l,n);
+        if(facing<=0)continue;
+        float4 optic=LOAD_TEXTURE2D(_LampField,cell+int2(j*2+1,0));
         float r2=max(.001,dot(l,l));
         float falloff=1-r2*optic.x;
         if(falloff<=0)continue;
         float inv=rsqrt(r2);
         l*=inv;
-        float nl=saturate(dot(l,n));
+        float nl=saturate(facing*inv);
         if(nl<=.0001)continue;
         float3 h=SafeNormalize(v+l);
         float nh=saturate(dot(n,h));

@@ -19,6 +19,23 @@ namespace TacOps.Player
         public bool IsBraking => _brakeTime > 0f && _isGrounded && !_isSliding && !_isVaulting;
         public bool IsSettled => IsBraking && _planarVelocity.sqrMagnitude < .64f;
 
+        // Use the feet and direction of travel, never a target or an aim assist ray.
+        public float SlideSupport
+        {
+            get
+            {
+                if (!_isSliding || !_isGrounded || _isVaulting) return 0f;
+                float aligned = Vector3.Dot(_slideDirection, transform.forward);
+                float settled = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.045f, .21f, _slideTimer));
+                return settled * Mathf.Lerp(.28f, 1f, Mathf.InverseLerp(-.15f, .94f, aligned));
+            }
+        }
+
+        public float FootPlant => !_isGrounded || _isVaulting ? 0f :
+            _isSliding ? SlideSupport * .55f :
+            IsBraking ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.35f, 2.4f, PlanarSpeed)) :
+            HasSoftLanding ? .55f : 0f;
+
         private void ResetTraversal()
         {
             _pushSpent = false;
@@ -58,8 +75,8 @@ namespace TacOps.Player
                 ExitSlideToStand(true, false);
             }
             CancelSprintForCombat();
-            _brakeRate = speed / .048f;
-            _brakeTime = .093f;
+            _brakeRate = speed / .042f;
+            _brakeTime = .078f;
             _groundGrace = 0f;
         }
 
@@ -88,9 +105,10 @@ namespace TacOps.Player
                     _planarVelocity = Vector3.MoveTowards(_planarVelocity, Vector3.zero, _brakeRate * dt);
                     return;
                 }
-                float rate = wish.sqrMagnitude > .001f ? groundAcceleration : groundDeceleration;
+                bool coasting = wish.sqrMagnitude < .001f;
+                float rate = coasting ? groundDeceleration * 1.42f : groundAcceleration;
                 _planarVelocity = Vector3.Lerp(_planarVelocity, wish * targetSpeed, 1f - Mathf.Exp(-rate * dt));
-                if (wish.sqrMagnitude < .0001f && _planarVelocity.sqrMagnitude < .002f) _planarVelocity = Vector3.zero;
+                if (coasting && _planarVelocity.sqrMagnitude < .09f) _planarVelocity = Vector3.zero;
                 return;
             }
 

@@ -103,7 +103,7 @@ MonoBehaviour:
   jetFlightDuration: 1.8
   jetThrustAcceleration: 42
   jetImpactDetonateSpeed: 10.5
-  thrownDetonateWindowSeconds: 3.5
+  kickDetonateWindowSeconds: 3.5
   blastRadius: 6
   maxEnemyDamage: 220
   maxPlayerDamage: 60

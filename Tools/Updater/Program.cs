@@ -23,6 +23,7 @@ namespace TacOps.Updates
     {
         readonly string root;
         readonly string requested;
+        readonly int recoveringFrom;
         readonly bool chinese;
         readonly Label heading, status, detail;
         readonly Button primary, back;
@@ -60,7 +61,10 @@ namespace TacOps.Updates
         {
             root=path;
             requested=args.Length==3 && args[0]=="--install"?args[1]:null;
-            chinese=requested!=null?args[2]=="zh":CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="zh";
+            if(args.Length==3 && args[0]=="--recover" &&
+               String.Equals(Path.GetDirectoryName(Application.ExecutablePath),Transfer.Safe(root,EncoreRelease.Work),StringComparison.OrdinalIgnoreCase))
+                Int32.TryParse(args[1],out recoveringFrom);
+            chinese=requested!=null || recoveringFrom>0?args[2]=="zh":CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="zh";
             Text=T("Encore  游戏更新","Encore  Game update");
             StartPosition=FormStartPosition.CenterScreen;
             AutoScaleMode=AutoScaleMode.Dpi;
@@ -132,6 +136,32 @@ namespace TacOps.Updates
                 T("可以稍后再次运行更新器。","You can run the updater again later.");
         }
 
+        bool IsInstalledTool()
+        {
+            return String.Equals(Application.ExecutablePath,Transfer.Safe(root,EncoreRelease.Tool),StringComparison.OrdinalIgnoreCase);
+        }
+
+        void HandOff(string work,string arguments)
+        {
+            string helper=Transfer.Safe(work,"runner.exe");
+            File.Copy(Application.ExecutablePath,helper,true);
+            using(var proc=Process.Start(new ProcessStartInfo(helper,arguments+" "+T("zh","en")){
+                UseShellExecute=false,WorkingDirectory=work}))
+                if(proc==null)throw new IOException();
+            Finish();
+        }
+
+        void WaitForOriginalTool()
+        {
+            if(recoveringFrom<=0)return;
+            try
+            {
+                using(var parent=Process.GetProcessById(recoveringFrom))
+                    if(!parent.WaitForExit(12000))throw new IOException();
+            }
+            catch(ArgumentException){} // The installed updater has already exited.
+        }
+
         async Task Check()
         {
             if(busy)return;
@@ -150,6 +180,7 @@ namespace TacOps.Updates
                 }
                 string work=Transfer.Safe(root,EncoreRelease.Work);
                 Directory.CreateDirectory(work);
+                if(recoveringFrom>0)await Task.Run((Action)WaitForOriginalTool);
                 if(guard==null)
                 {
                     for(int n=0;;n++)
@@ -163,6 +194,20 @@ namespace TacOps.Updates
                         catch(IOException){if(n>=12)throw;}
                         await Task.Delay(200,stop.Token);
                     }
+                }
+                // A recovery may restore the installed updater too. Hand the
+                // transaction off before touching any of the old files.
+                if(File.Exists(Transfer.Safe(work,"pending.json")))
+                {
+                    if(IsInstalledTool())
+                    {
+                        using(var self=Process.GetCurrentProcess())
+                            HandOff(work,"--recover "+self.Id);
+                        return;
+                    }
+                    heading.Text=T("正在恢复上次安装","Recovering previous installation");
+                    status.Text=T("请关闭游戏，恢复期间请勿重新打开。","Keep the game closed until recovery finishes.");
+                    while(Installation.Running(game))await Task.Delay(500,stop.Token);
                 }
                 await Task.Run(()=>Installation.Recover(root));
                 string current=Installation.VersionAt(game);
@@ -215,15 +260,10 @@ namespace TacOps.Updates
                 string work=plan.Work;
                 // A running executable cannot be replaced on every supported Windows
                 // filesystem. Only hand off when the updater itself has changed.
-                if(plan.Changed.Any(e=>e.name==EncoreRelease.Tool) &&
-                   !String.Equals(Path.GetDirectoryName(Application.ExecutablePath),work,StringComparison.OrdinalIgnoreCase))
+                if(plan.Changed.Any(e=>e.name==EncoreRelease.Tool) && IsInstalledTool())
                 {
-                    string helper=Transfer.Safe(work,"runner.exe");
-                    File.Copy(Application.ExecutablePath,helper,true);
-                    using(var proc=Process.Start(new ProcessStartInfo(helper,"--install "+plan.Release.version+" "+T("zh","en")){
-                        UseShellExecute=false,WorkingDirectory=work}))
-                        if(proc==null)throw new IOException();
-                    Finish();return;
+                    HandOff(work,"--install "+plan.Release.version);
+                    return;
                 }
                 status.Text=T("正在准备更新…","Preparing update…");
                 await Task.Run(()=>plan.Prepare(stop.Token,Report));
@@ -234,7 +274,7 @@ namespace TacOps.Updates
                 installing=true;
                 back.Enabled=false;progress.Width=bar.Width;
                 heading.Text=T("正在安装","Installing update");
-                detail.Text=T("等待新版本启动，完成后自动关闭。","Waiting for the new version to start.");
+                detail.Text=T("请勿手动打开游戏，安装完成后将自动启动。","Waiting for the new version to start.");
                 status.Text="Iron Killhouse Encore    v"+plan.Release.version;
                 await Task.Run(()=>plan.Install(plan.LaunchAndCheck));
                 Finish();

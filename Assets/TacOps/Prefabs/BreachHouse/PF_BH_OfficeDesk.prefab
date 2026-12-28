@@ -175,6 +175,5 @@ MonoBehaviour:
   propKind: 1
   autoDetectKindFromName: 0
   massKg: 24
-  allowGrab: 1
   body: {fileID: 7746129642209988813}
   navObstacle: {fileID: 8975680302065133642}

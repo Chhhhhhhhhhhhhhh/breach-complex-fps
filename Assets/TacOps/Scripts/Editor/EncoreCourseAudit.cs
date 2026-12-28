@@ -99,26 +99,39 @@ namespace TacOps.Editor
                     distance+=leg;
                     prior=q.position;
                 }
+                void Crossing(string label,Vector3 a,Vector3 b,float max)
+                {
+                    float mm=0;
+                    bool ok=NavMesh.SamplePosition(a,out var one,.77f,-1)
+                        & NavMesh.SamplePosition(b,out var two,.77f,-1);
+                    for(int i=0;i<2&&ok;i++)
+                    {
+                        if(!NavMesh.CalculatePath(i==0?one.position:two.position,i==0?two.position:one.position,-1,path)
+                            ||path.status!=NavMeshPathStatus.PathComplete){ok=false;break;}
+                        var v=path.corners;
+                        float length=0;
+                        for(int j=1;j<v.Length;j++)length+=Vector3.Distance(v[j],v[j-1]);
+                        mm=Mathf.Max(mm,length);
+                    }
+                    CheckIt(ok&&mm<=max,$"{no} {label} {V(a)} to {V(b)} {mm:F1}m (max {max:F1}m)");
+                }
+                if(no=="09")
+                {
+                    // A route around the buildings must not mask a blocked flight or a leftover support.
+                    Crossing("lookout steps",new(-13.96f,0,23.93f),new(-21.65f,4.05f,23.93f),9.9f);
+                    Crossing("station steps",new(-10.34f,0,19.91f),new(-10.34f,4.05f,12.34f),9.8f);
+                    Crossing("balcony steps",new(-9.37f,0,24.66f),new(-2.58f,3.57f,24.66f),8.9f);
+                    foreach(var p in new[]{new Vector3(-25.44f,4.05f,22.46f),new Vector3(-9.1f,0,23.02f),
+                        new Vector3(-11.26f,0,23.93f),new Vector3(-10.34f,0,21.67f)})
+                    {
+                        string reason=Blockers(p,.34f);
+                        CheckIt(reason.Length==0,"09 stair clearance "+V(p)+" "+reason);
+                    }
+                }
                 // Check all four gangways and both approaches to each elevated
                 // pier, including links that a speedrun can skip completely.
                 if(no=="07")
                 {
-                    void Crossing(string label,Vector3 a,Vector3 b,float max)
-                    {
-                        float mm=0;
-                        bool ok=NavMesh.SamplePosition(a,out var one,.77f,-1)
-                            & NavMesh.SamplePosition(b,out var two,.77f,-1);
-                        for(int i=0;i<2&&ok;i++)
-                        {
-                            if(!NavMesh.CalculatePath(i==0?one.position:two.position,i==0?two.position:one.position,-1,path)
-                                ||path.status!=NavMeshPathStatus.PathComplete){ok=false;break;}
-                            var v=path.corners;
-                            float length=0;
-                            for(int j=1;j<v.Length;j++)length+=Vector3.Distance(v[j],v[j-1]);
-                            mm=Mathf.Max(mm,length);
-                        }
-                        CheckIt(ok&&mm<=max,$"{no} {label} {V(a)} to {V(b)} {mm:F1}m (max {max:F1}m)");
-                    }
                     Crossing("west gangway",new(-33.4f,5.3f,19),new(-12.41f,5.3f,19),23);
                     Crossing("east gangway",new(53.7f,5.3f,2),new(18.43f,5.3f,2),37);
                     Crossing("bow west",new(-28.64f,1.8f,43),new(-9.66f,1.8f,43),21);

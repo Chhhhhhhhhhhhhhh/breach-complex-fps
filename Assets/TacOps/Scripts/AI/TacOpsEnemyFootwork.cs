@@ -336,7 +336,7 @@ namespace TacOps.AI
                 if (previousPhase < .53f && t >= .53f) SlideContact(false);
             }
             else if (_duelMove == DuelMove.Jump && previousPhase < .88f && t >= .88f)
-                TacOpsServices.Audio?.PlayOneShot(SoundEventId.FootstepConcrete, transform.position, .63f, .86f);
+                _groundStride.Land(this, false, Role == EnemyRole.HeavyGunner ? .93f : .79f);
 
             if (t < 1f) return fake;
             EndDuelMove();

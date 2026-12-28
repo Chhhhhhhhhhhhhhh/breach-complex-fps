@@ -47,29 +47,30 @@ namespace TacOps.Core
             clouds=new EncoreClouds(sky);
             sky.SetFloat("_Location",map?map.location:0);
             RenderSettings.skybox = sky;
+            // Every pavement shader samples its own surface or planar texture.
+            // No scene in this stack needs a full opaque colour resolve.
+            var world = eye.GetUniversalAdditionalCameraData();
+            world.requiresColorOption = CameraOverrideOption.Off;
+#if UNITY_STANDALONE_WIN
+            // World AO and decals belong on the base camera, including at
+            // the port and range. Grade the full composite once as before.
+            var stack = world.cameraStack;
+            var pipeline = UniversalRenderPipeline.asset;
+            if (stack != null && pipeline && pipeline.rendererDataList.Length>1 &&
+                pipeline.rendererDataList[1] && pipeline.rendererDataList[1].name=="EncoreMirror")
+            {
+                foreach (Camera camera in stack)
+                {
+                    if (!camera || !camera.TryGetComponent<UniversalAdditionalCameraData>(out var overlay)) continue;
+                    if (overlay.renderType != CameraRenderType.Overlay) continue;
+                    overlay.SetRenderer(1);
+                    overlay.requiresColorOption = CameraOverrideOption.Off;
+                    overlay.requiresDepthOption = CameraOverrideOption.Off;
+                }
+            }
+#endif
             if(map)
             {
-                // District surfaces sample the planar map directly. The older
-                // EncoreYard pavement below still needs the opaque color copy.
-                var world = eye.GetUniversalAdditionalCameraData();
-                world.requiresColorOption = CameraOverrideOption.Off;
-#if UNITY_STANDALONE_WIN
-                // PC renderer 1 uses the same URP camera stack and post data,
-                // without repeating the scene's SSAO and decal passes for the
-                // viewmodel and HUD. Their original post/AA settings stay intact.
-                var stack = world.cameraStack;
-                if (stack != null)
-                {
-                    foreach (Camera camera in stack)
-                    {
-                        if (!camera || !camera.TryGetComponent<UniversalAdditionalCameraData>(out var overlay)) continue;
-                        if (overlay.renderType != CameraRenderType.Overlay) continue;
-                        overlay.SetRenderer(1);
-                        overlay.requiresColorOption = CameraOverrideOption.Off;
-                        overlay.requiresDepthOption = CameraOverrideOption.Off;
-                    }
-                }
-#endif
                 eye.farClipPlane=Mathf.Max(eye.farClipPlane,514);
                 gameObject.AddComponent<EncoreReflections>().Setup(eye,map.location);
             }
@@ -113,6 +114,7 @@ namespace TacOps.Core
         void OnQuality(int preset)
         {
             quality=preset;
+            GetComponent<TacOps.Combat.TacOpsGameLoop>()?.RefreshCameraGrade();
             if(map)
             {
                 EncoreRadiance.Set(site,quality,Weather);
@@ -236,9 +238,11 @@ namespace TacOps.Core
             if (!grade) return;
             if (grade.TryGet(out ColorAdjustments c))
             {
-                c.postExposure.Override(f.exposure);
-                c.saturation.Override(f.saturation);
-                c.contrast.Override(f.contrast);
+                // Keep snow and lit signage below the shoulder. Separate
+                // the old yards' warm key from the blue shadow fill.
+                c.postExposure.Override(f.exposure+(map ? .016f : -.046f));
+                c.saturation.Override(f.saturation+(map ? 1.25f : 4f));
+                c.contrast.Override(f.contrast+(map ? 1.5f : 5f));
             }
             if (grade.TryGet(out WhiteBalance wb)) wb.temperature.Override(f.warmth);
             if (grade.TryGet(out Vignette v))
@@ -255,7 +259,7 @@ namespace TacOps.Core
             if (grade.TryGet(out ShadowsMidtonesHighlights s))
             {
                 s.shadows.Override(map?Vector4.Lerp(new Vector4(.992f,1.008f,1.025f,.021f),new Vector4(.991f,1.016f,1.034f,.033f),f.dark):
-                    new Vector4(1.018f,1.003f,.982f,.035f));
+                    new Vector4(.986f,1.004f,1.028f,.029f));
                 s.highlights.Override(map?new Vector4(1.019f,1.003f,.97f,-.04f):
                     Vector4.Lerp(new Vector4(1.005f,1,.996f,-.045f),new Vector4(1.016f,1,.979f,-.047f),f.dusk));
             }
@@ -323,6 +327,21 @@ namespace TacOps.Core
                 Box(p,w+.25f,.44f,d+.25f,l*.5f,false);
                 Box(p,w*.5f,R(1.3f,3.6f),d*.62f,l,false);
                 if (i%3==0) Box(p,.19f,R(5,12),.19f,.3f,false);
+                // Offset roof equipment, overhangs and lift cores give the
+                // skyline stepped silhouettes. All share the same draw.
+                if (height>17 && i%4!=1)
+                {
+                    float side=(i&1)==0 ? 1 : -1;
+                    var core=p+new Vector3(w*.29f*side,-height,0);
+                    Box(core,.21f*w,height+2.7f,d*1.06f,.68f*l,false);
+                    Box(core+Vector3.up*(height+2.7f),.24f*w,.35f,d*1.09f,.36f*l,false);
+                    for(int j=1;j<=3;j++)
+                    {
+                        var vent=p+new Vector3(-.36f*w*side,.44f,(j-2)*d*.19f);
+                        Box(vent,.13f*w,1.04f,.14f*d,.63f*l,false);
+                        Box(vent+Vector3.up*1.04f,.15f*w,.28f,.16f*d,.24f*l,false);
+                    }
+                }
             }
             horizon=new Mesh {name="Coastal district"};
             horizon.SetVertices(vertices);horizon.SetColors(colors);horizon.SetUVs(0,uv);horizon.SetTriangles(indices,0);

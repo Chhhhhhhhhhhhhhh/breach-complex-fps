@@ -1091,7 +1091,6 @@ namespace TacOps.Editor
             so.FindProperty("propKind").enumValueIndex = (int)propKind;
             so.FindProperty("autoDetectKindFromName").boolValue = false;
             so.FindProperty("massKg").floatValue = massKg;
-            so.FindProperty("allowGrab").boolValue = true;
             so.FindProperty("body").objectReferenceValue = rb;
             so.FindProperty("navObstacle").objectReferenceValue = obstacle;
             so.ApplyModifiedPropertiesWithoutUndo();

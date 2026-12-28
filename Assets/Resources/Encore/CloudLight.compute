@@ -64,7 +64,12 @@ float towardsSun(float3 p, float lod)
 void CloudLight(uint3 tid:SV_DispatchThreadID)
 {
     if(tid.y>=(uint)_Strip.w || tid.x>=(uint)_Strip.x) return;
-    uint2 pixel=uint2(tid.x,tid.y+(uint)_Strip.z);
+    // Disperse the heavy, low-elevation samples across frames instead of
+    // landing on a single long horizon band. 53 is coprime to all three
+    // tile counts (80, 135, 192). Each 8x8 group remains contiguous.
+    uint y=tid.y+(uint)_Strip.z;
+    uint band=((y>>3)*53u)%((uint)_Strip.x>>3);
+    uint2 pixel=uint2(tid.x,(band<<3)+(y&7u));
     float2 q=(float2(pixel)+.5f)*(2.0f*_Strip.y)-1.0f;
     float r=dot(q,q);
     if(r>=1) { _LightField[pixel]=float4(0,0,0,1);return; }

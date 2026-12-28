@@ -40,6 +40,10 @@ IronKillhouse_Encore_*_Win64.zip
 /Assets/Resources/FieldActions.meta
 /Assets/Resources/FieldShots/
 /Assets/Resources/FieldShots.meta
+/Assets/Resources/FieldReports/
+/Assets/Resources/FieldReports.meta
+/Assets/Resources/Encore/FeedIcons.png
+/Assets/Resources/Encore/FeedIcons.png.meta
 
 # Logs, crash dumps & temporary backups (may embed local paths / hardware info)
 *.log

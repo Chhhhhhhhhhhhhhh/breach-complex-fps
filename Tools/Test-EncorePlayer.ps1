@@ -27,42 +27,52 @@ $stream=[IO.File]::OpenRead($runtime)
 $required=@{
     EncoreAtmosphere='Apply','BeginMatch','TickWeather','UpdateParticles','Present','AdvanceSky'
     EncoreClouds='Render','Configure','Dispatch','Dispose'
+    EncoreNoiseTable='Bind'
     EncoreWeather='NewPlan','Name','get_Preview'
     WeatherForecast='Start','At'
     WeatherFrame='Blend'
     EncoreDistrict='Outside','TryReturn'
     EncoreDistrictLighting='Sample'
-    EncoreReflections='Setup'
+    EncoreReflections='Setup','TrySurfaceBelow','Capture'
     TacOpsMapCatalog='IndexOf','IsDistrict','IsRange'
     FiringRange='Begin'
-    EncoreYard='SetWet'
+    EncoreYard='SetWet','Cladding'
     EncoreCircuit='Begin','UpdateGhost','RefreshPath'
     TacOpsShellController='TickPhotos','BuildEncoreHome','TickEncore','BuildPauseMenu','BuildClock','BuildResults','OpenLan','TickLan','TrackAllies'
     LanRoom='Open','Begin','Approve','Receive','ApplySpawn','ResolveAttack','SendFrames','ReadFrames','ApplyEvent','TickRound','IndexScene','Leave'
     TacOpsTacticalLaser='ComputeIsSuppressed','UpdateDualLayerLaserGeometry'
-    TacOpsHudController='MountScore'
-    TacOpsPlayerMotor='CarveSlide','TryWallPush','TryVaultPush','IntegrateLocomotion','BeginLandingSlide','CheckCounterStep','TrySideStep','DriveSideStep','ResolveLanding'
-    TacOpsWeaponController='RefreshShotSpread','InterruptReload','TickMagazineTransition','TickWeaponSwap'
+    TacOpsHudController='MountScore','MountElimination','ConfirmElimination','TickElimination','PushFeedRow','LayoutFeedRow','PlaceFeedIcon'
+    FeedIcons='Get','Bounds'
+    EliminationCrest='Prepare','Present','Fit','OnPopulateMesh','BakePlates','Travel','Quad','Relight','BakeRelief','Flare'
+    GroundStride='Advance','Land','Surface'
+    BootSteps='Play'
+    TacOpsPlayerMotor='CarveSlide','TryWallPush','TryVaultPush','IntegrateLocomotion','BeginLandingSlide','CheckCounterStep','TrySideStep','DriveSideStep','ResolveLanding','get_SlideSupport','get_FootPlant'
+    TacOpsWeaponController='RefreshShotSpread','InterruptReload','TickMagazineTransition','TickWeaponSwap','BeginWeaponSwap','SwapPhases','get_SwapDuration'
     TacOpsEnemyAI='PrepareArena','TickTactics','AnnounceBurst','TryBound','ResolveRevenge','UpdateTracking','ResolveAimTarget','BeginCorner','ReadReturn','TickHarborDuel','LastHarborExit','TrackMovement','LoseBalance','StepBalance','DeathVelocity',
         'TryFollowUp','ReadFootwork','ExpectingReturn','SightPlayer','PickMove','TryDuelMove','TryTravel','TickDuelMove',
         'SetDuelStance','ConsiderCounterMove','SlideContact','TickExchange','ChooseExchange','UpdateEvasion','BeginDuelStep','AdjustDuelCapsule',
         'StudyDuel','ObserveDischarge','KeepExample','TickImitation','CopyTravel','MatchBurst'
     HarborCrossfire='ReadExit'
-    TacOpsEnemyAnimator='ShowRivalWraps','UpdateVisorGlintVisual','TriggerHitReaction','BreakWeight','BendLeg','ApplyDuelPose','PlantFoot','SlideLeg','JumpLeg','ApplyEvasionPose','BraceFoot'
-    TacOpsEnemyRagdoll='IsLeg','ActivateRagdoll','ApplyFatalImpulse','BodyLanded'
+    TacOpsEnemyAnimator='ShowRivalWraps','UpdateVisorGlintVisual','TriggerHitReaction','BreakWeight','ApplyDuelPose','PlantFoot','SlideLeg','JumpLeg','ApplyEvasionPose','BraceFoot','BraceOnImpact'
+    TacOpsEnemyRagdoll='IsLeg','ActivateRagdoll','ApplyFatalImpulse','BodyLanded','StrideSpin','TransferContact'
     TacOpsWeaponPickup='OnCollisionEnter'
     TacOpsBodyContact='OnCollisionEnter'
-    TacOpsVfxManager='ScatterArmorChips'
-    TacOpsAudioManager='OnElimination','PlayElimination','PlayArmorBreakV10','GetMultiKillPitch','PlayBotSlide'
+    TacOpsVfxManager='ScatterArmorChips','StepCase','BounceCase','TickThermalWake','VentGas'
+    TacOpsAudioManager='OnElimination','PlayElimination','PlayArmorBreakV10','GetMultiKillPitch','PlayBotSlide','PlayActionCycle','CreateActionClick','MeasureRoom','ShotCoverage','PlayRemoteRoomReturn'
+    TacOpsCameraRig='ShotRay','CounterRecoil','get_ShakeGain'
+    ProceduralWeaponRig='MotionLook','UpdateRecoilSpring','AdvanceSight','ApplyShotImpulse'
+    ShotResponse='At','BurstWindow'
 }
 $found=@()
+$required.TacOpsVfxManager+=@('BuildBloodVeil','EmitBloodVeil')
+$required.TacOpsAudioManager+=@('PrepareFootfalls','PickContact','PlayContact','PlayRemoteStep','MixBoot','UpdateFootfalls')
 $required.TacOpsShellController+=@('UpdateNav','OpenUpdates','CheckRelease','UpdateNow','AcknowledgeBoot','ToggleAutomaticUpdates','RefreshAutoSwitch','ShowProgress','RestartWithUpdate')
 $required.EncoreDownload=@('Start','Pause','Run','Report')
 $required.Installation=@('Plan','Prepare','CheckStaged')
 $required.Transfer=@('Stage','Download','DownloadPatch')
 $required.LanRoom+=@('Handshake','CheckGuest','get_WeatherPlan','get_WeatherSeconds')
 $required.TacOpsShellController+=@('BuildWeatherSettings','ToggleWeather','PickWeather','SetWeatherMode')
-$required.TacOpsShellController+=@('BuildSettingsPages','SwitchSettingsTab','SyncSettingsSwitches','ShowReset','RefreshSettingsPages')
+$required.TacOpsShellController+=@('BuildSettingsPages','SwitchSettingsTab','SyncSettingsSwitches','ShowReset','RefreshSettingsPages','FeedbackRows','SetFeedback')
 $required.EncoreRelease=@('Read','NewerThan')
 try {
     $pe=[System.Reflection.PortableExecutable.PEReader]::new($stream)
@@ -71,6 +81,7 @@ try {
         foreach ($handle in $md.TypeDefinitions){
             $t=$md.GetTypeDefinition($handle)
             $name=$md.GetString($t.Name)
+            if($name -eq 'RenderSurveyTemp'){throw 'Temporary rendering benchmark included in player'}
             if(!$required.ContainsKey($name)){continue}
             $methods=foreach($m in $t.GetMethods()){$md.GetString($md.GetMethodDefinition($m).Name)}
             foreach($method in $required[$name]){
@@ -85,12 +96,30 @@ if($required.Count){throw "Missing runtime types $($required.Keys -join ', ')"}
 $manifest=[Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $data 'globalgamemanagers')))
 if ($FullArsenal) {
     # Unity keeps the Resources paths in the player manifest, not in the object payload.
+    foreach ($surface in 'Stone','Steel','Wood','Soil','Snow','Wet','Roll','Drive','Brake','Land','Kit','Room') {
+        foreach ($variant in 0..7) {
+            $key = "Footfalls/$surface$variant"
+            if (!$manifest.Contains($key,[StringComparison]::OrdinalIgnoreCase)) {
+                throw "Missing footstep sample $key"
+            }
+        }
+    }
     foreach ($id in 'M4A1','MP7','M1911','M870','KR76','MG55','SR7','HC50','Chigurh','Oryx') {
+        foreach ($take in 0..11) {
+            $key = "FieldReports/$id/{0:D2}" -f $take
+            if (!$manifest.Contains($key,[StringComparison]::OrdinalIgnoreCase)) {
+                throw "Missing first-person gun sound $key"
+            }
+        }
         foreach ($prefix in 'TacticalFPS','TacticalFPS/Display','Arsenal') {
             if (!$manifest.Contains("$prefix/$id",[StringComparison]::OrdinalIgnoreCase)) {
                 throw "Missing weapon resource $prefix/$id"
             }
         }
+    }
+    foreach ($take in 0..23) {
+        $key = "FieldReports/Surfaces/{0:D2}" -f $take
+        if (!$manifest.Contains($key,[StringComparison]::OrdinalIgnoreCase)) {throw "Missing material sound $key"}
     }
     foreach ($folder in 'FieldActions','FieldShots') {
         $clips=@(Get-ChildItem -LiteralPath (Join-Path $root "Assets/Resources/$folder") -File -Filter '*.wav')
@@ -178,7 +207,8 @@ foreach ($index in 0..2) {
     $mapReport+=[PSCustomObject]@{Code=$id;Scene=$scenes[$level];Landmark=$landmark;Checks=$counts;Fittings=$fittings}
 }
 $commonArt=$null
-$names='CloudVolume','CloudLight','Coast','District','Signal','Pavement','Yard','Yard0','Yard1','Yard2','DistrictSky','World','Glare','Updraft','Site09','Site07','Site03','Sky09','Sky07','Sky03'
+$names='CloudVolume','CloudLight','Coast','District','Signal','Pavement','Yard','Yard0','Yard1','Yard2','DistrictSky','World','Glare','Updraft','Faceplate','Site09','Site07','Site03','Sky09','Sky07','Sky03','BarrelWake'
+if ($FullArsenal) { $names+='FeedIcons' }
 foreach($map in 0..4){foreach($sky in 0..2){$names+="Scene$map$sky"}}
 $resources=[Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $data 'resources.assets')))
 foreach($name in $names){

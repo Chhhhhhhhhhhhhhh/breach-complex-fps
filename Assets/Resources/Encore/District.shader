@@ -2,7 +2,8 @@ Shader "Encore/District" {
  SubShader {
   Tags {"RenderType"="Opaque" "RenderPipeline"="UniversalPipeline"}
   Pass {
-   Cull Off
+   // The horizon boxes are closed on top with inward-facing triangles.
+   Cull Front
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
@@ -17,11 +18,18 @@ Shader "Encore/District" {
      float2 uv=i.uv*float2(.61,.34);
      float2 cell=floor(uv);
      float2 pane=abs(frac(uv)-.5);
-     float w=step(pane.x,.36)*step(pane.y,.21)*i.color.a;
+     float2 pixel=max(fwidth(uv),.005);
+     float2 aperture=1-smoothstep(float2(.36,.21)-.55*pixel,float2(.36,.21)+.55*pixel,pane);
+     float resolved=1-smoothstep(.30,.91,max(pixel.x,pixel.y));
+     float w=lerp(.3024,aperture.x*aperture.y,resolved)*i.color.a;
      float3 col=i.color.rgb*.23*(1-.31*w);
-     col+=float3(1.35,.74,.35)*step(.916,hash(cell))*w;
+     // Let the top of a pane catch the sky and retain a subtle concrete sill.
+     float y=frac(uv.y);
+     col+=float3(.013,.022,.036)*w*y*resolved;
+     float lit=lerp(.084,step(.916,hash(cell)),resolved);
+     col+=float3(1.35,.74,.35)*lit*w;
      float dist=distance(_WorldSpaceCameraPos,i.world);
-     float fog=clamp(.025+dist*.0052-i.world.y*.002,.18,.96);
+     float fog=clamp(.034+dist*.00445-i.world.y*.002,.18,.94);
      return half4(lerp(col,unity_FogColor.rgb,fog),1);
    }
    ENDHLSL

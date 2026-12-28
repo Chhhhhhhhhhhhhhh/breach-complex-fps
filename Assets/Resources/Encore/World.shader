@@ -55,17 +55,6 @@ SubShader {
     o.fog=ComputeFogFactor(o.p.z);
     return o;
  }
- float hash2(float2 p){
-    float3 q=frac(float3(p.x,p.y,p.x)*.1031);
-    q+=dot(q,q.yzx+33.33);
-    return frac((q.x+q.y)*q.z);
- }
- float value2(float2 p){
-    float2 g=floor(p),t=frac(p);
-    t=t*t*(3-2*t);
-    return lerp(lerp(hash2(g),hash2(g+float2(1,0)),t.x),
-                lerp(hash2(g+float2(0,1)),hash2(g+1),t.x),t.y);
- }
  float seams(float2 uv,float w) {
     float2 dv=max(fwidth(uv),.00001);
     float2 gap=abs(frac(uv+.5)-.5);
@@ -104,6 +93,7 @@ SubShader {
     #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
     #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/AmbientOcclusion.hlsl"
+    #include "SurfaceNoise.hlsl"
     #include "FieldBRDF.hlsl"
     #include "Local.hlsl"
     float4 _EncoreIncidentCells[145];
@@ -190,7 +180,8 @@ SubShader {
         float dist=distance(p,_WorldSpaceCameraPos);
         int k=(int)round(i.c.a*255);
         float rain=_EncoreConditions.x,dusk=_EncoreConditions.y;
-        float quality=_EncoreMirrorPlane.z>.5?0:_EncoreConditions.z;
+        bool inMirror=_EncoreMirrorPlane.z>.5;
+        float quality=inMirror?0:_EncoreConditions.z;
         float night=(_Map==3?1:0)*max(dusk,rain);
         float natural=_Map==7?.63*saturate(dusk+rain):night;
         half3 sky=lerp(half3(.378,.474,.59),half3(.19,.282,.419),rain);
@@ -257,7 +248,10 @@ SubShader {
             float2 f=abs(pane-.5);
             float depth=saturate(dot(view,normal));
             float sill=_Map==3?.214+address*.193:.27+address*.157;
-            float window=(1-smoothstep(.405,.453,f.x))*(1-smoothstep(sill-.017,sill+.02,f.y))*(1-sunup);
+            float2 footprint=fwidth(st);
+            float2 edgeAA=max(float2(.024,.0185),.51*footprint);
+            float window=(1-smoothstep(.429-edgeAA.x,.429+edgeAA.x,f.x))*
+                         (1-smoothstep(sill-edgeAA.y,sill+edgeAA.y,f.y))*(1-sunup);
             float lit=smoothstep(.336,.489,.63*suite+.37*id);
             float3 glow=lerp(half3(.27,.52,.81),half3(1,.666,.328),step(.41,hash2(cell+suite*.01+17)));
             if(_Map==3){
@@ -274,9 +268,11 @@ SubShader {
             float shade=lerp(.21,.93,saturate(interior.y+.33));
             float blind=step(.667,id)*step(id-.575,pane.y);
             float curtain=step(frac(id*1.93),.41)*step(.73,pane.x);
-            float bars=step(abs(pane.y-.646),.009)+step(abs(pane.x-.73),.017)*step(.34,address);
+            float2 frame=1-smoothstep(float2(.017,.009)-edgeAA,float2(.017,.009)+edgeAA,abs(pane-float2(.73,.646)));
+            frame*=saturate(float2(.034,.018)/max(footprint,.0001));
+            float bars=frame.y+frame.x*step(.34,address);
             float fittings=.4*step(.12+.241*id,interior.y)+.6*smoothstep(.035,.059,abs(frac(interior.x+.5*id)-.41));
-            float slats=(.47+.29*step(.31,frac(st.y*21)))*(1-saturate(fwidth(st.y)*14));
+            float slats=(.47+.29*step(.31,frac(st.y*21)))*(1-saturate(footprint.y*14));
             float visibility=(1-.76*saturate(bars))*(1-curtain*.84)*(1-blind*slats)*shade*fittings;
             float reflectance=.21+.45*value2(st*float2(.21,.11))+.37*pow(1-depth,2);
             float3 c=base*(.79+id*.56+sunup*.5);
@@ -304,7 +300,14 @@ SubShader {
         bool automobile=(k==28||k==29);
         bool concrete=(k==1||k==37||k==39);
         float exterior=saturate(open*2);
-        float macro=value2(uv*.328+12.4)*.53+value2(uv*1.26)*.31+value2(uv*6)*.16;
+        float2 uvWidth=abs(projX)+abs(projY);
+        float span=max(uvWidth.x,uvWidth.y);
+        float macro=value2(uv*.328+12.4)*.53+value2(uv*1.26)*.31;
+        // Keep the original 16 cm mottle nearby. Lose the highest octave
+        // gradually when a pixel spans more than a single lattice cell.
+        float micro=.5;
+        [branch] if(span<.25)micro=lerp(value2(uv*6),.5,smoothstep(.085,.25,span));
+        macro+=micro*.16;
         // Albedo/relief array slice and repeats per metre, indexed by the
         // material byte. Keep the three extended ranges out of the table.
         static const float2 surfaceTile[40]={
@@ -338,16 +341,20 @@ SubShader {
             half h1=SAMPLE_TEXTURE2D_ARRAY_GRAD(_SurfaceColour,sampler_SurfaceColour,q+ray*h0,(int)slice,gx,gy).a-.5;
             q+=ray*(.41*h0+.59*h1);
         }
-        SampledSurface a=swatchGrad((int)slice,q,gx,gy);
+        // Rock gets its height, colour and cavity from the three projections
+        // below. Don't fetch a fourth set from the dominant axis.
+        bool stone=alpine||k==23;
+        SampledSurface a=(SampledSurface)0;
+        [branch] if(!stone)a=swatchGrad((int)slice,q,gx,gy);
         // Cross-fade at curved seams where the dominant projection changes.
         // Keep this limited to the small objects seen at arm's length.
-        if(smoothChart&&quality>.5&&dist<18&&(seat||k==8||k==28||k==31||k==0))
+        [branch] if(smoothChart&&quality>.5&&dist<18&&(seat||k==8||k==28||k==31||k==0))
         {
             float3 w=absN*absN;
             w=w*w*w;
             float top=max(w.x,max(w.y,w.z));
             float mid=min(max(w.x,w.y),max(min(w.x,w.y),w.z));
-            if(mid>top*.024){
+            [branch] if(mid>top*.024){
                 bool zDom=w.z>w.x&&w.z>w.y;
                 bool yDom=w.y>=max(w.x,w.z);
                 float3 axis0=(zDom?(w.y>w.x):(yDom?w.z>w.x:true))?float3(1,0,0):float3(0,0,1);
@@ -394,7 +401,7 @@ SubShader {
             bevel*=saturate(1-aa*19);
         }
         if(concrete||pavement||k==3||k==32){
-            SampledSurface b=swatch(17,uv*1.21+float2(.172,.486));
+            SampledSurface b=swatchGrad(17,uv*1.21+float2(.172,.486),projX*1.21,projY*1.21);
             if(concrete){
                 float soot=1-smoothstep(.1,1.17,p.y+runoff*.36-.15);
                 float damp=saturate((.41-runoff)*2.75)*(.57+.43*macro);
@@ -441,7 +448,7 @@ SubShader {
             }
         }
         else if(road){
-            SampledSurface b=swatch(14,uv*.67+float2(.281,.714));
+            SampledSurface b=swatchGrad(14,uv*.67+float2(.281,.714),projX*.67,projY*.67);
             float dust=grey(b.reflectance);
             float cavity=saturate((.992-grain)*1.49);
             float fissures=saturate(cavity+.739*pits);
@@ -463,17 +470,38 @@ SubShader {
             detail*=k==36?1.12:.78;
             rough=(k==36?.477:.306)+rawRough*.31;
         }
-        else if(alpine||k==23){
-            float3 w=pow(abs(normal.xyz),5.0);
+        else if(stone){
+            // Fifth-power blend weights often make two of the three fetches
+            // irrelevant. Reuse explicit gradients from before the branch.
+            float3 axis=abs(normal.xyz);
+            float3 w=axis*axis;
+            w=w*w*axis;
+            w=max(0,w-.0007);
             w/=max(.001,w.x+w.y+w.z);
-            SampledSurface X=swatch(5,p.zy*frequency+float2(.116,.752));
-            SampledSurface Y=swatch(5,p.xz*frequency+float2(.437,.161));
-            SampledSurface Z=swatch(5,p.xy*frequency+float2(.335,.383));
-            SampledSurface mineral=swatch(17,uv*(k==26?.327:.86));
-            float face=w.x*grey(X.reflectance)+w.y*grey(Y.reflectance)+w.z*grey(Z.reflectance);
-            float3 slopes=X.slope.yyx*float3(0,1,1)*w.x+Y.slope.xxy*float3(1,0,1)*w.y+Z.slope.xyy*float3(1,1,0)*w.z;
+            float face=0,pocket=0;
+            float3 slopes=0;
+            [branch] if(w.x>0) {
+                SampledSurface X=swatchGrad(5,p.zy*frequency+float2(.116,.752),dpdx.zy*frequency,dpdy.zy*frequency);
+                face+=w.x*grey(X.reflectance);
+                slopes.zy+=X.slope*w.x;
+                pocket+=w.x*X.cavity;
+            }
+            [branch] if(w.y>0) {
+                SampledSurface Y=swatchGrad(5,p.xz*frequency+float2(.437,.161),dpdx.xz*frequency,dpdy.xz*frequency);
+                face+=w.y*grey(Y.reflectance);
+                slopes.xz+=Y.slope*w.y;
+                pocket+=w.y*Y.cavity;
+            }
+            [branch] if(w.z>0) {
+                SampledSurface Z=swatchGrad(5,p.xy*frequency+float2(.335,.383),dpdx.xy*frequency,dpdy.xy*frequency);
+                face+=w.z*grey(Z.reflectance);
+                slopes.xy+=Z.slope*w.z;
+                pocket+=w.z*Z.cavity;
+            }
+            float mineralScale=k==26?.327:.86;
+            SampledSurface mineral=swatchGrad(17,uv*mineralScale,projX*mineralScale,projY*mineralScale);
             detail=float2(dot(slopes,T),dot(slopes,B))*.939+.23*mineral.slope;
-            float pocket=X.cavity*w.x+Y.cavity*w.y+Z.cavity*w.z;
+            pits=1-pocket;
             float common=clamp(.81*face+.297*macro+.233*(grey(mineral.reflectance)-1),.251,1.76);
             float stratum=value2(uv*float2(.42,2.076)+face*1.17);
             colour*=common*(.57+.443*pocket)*(.768+.442*stratum);
@@ -532,7 +560,7 @@ SubShader {
                 rough=.69;
             }
             // Snow crystals have isolated bright facets at low grazing angles.
-            silica=smoothstep(.754,.953,hash2(floor(uv*166.7)))*saturate(1-dist*.123);
+            silica=smoothstep(.754,.953,hash2(floor(uv*166.7)))*saturate(1-dist*.123)*(1-smoothstep(.003,.011,span));
         }
         else if(k==11){
             float2 caustic=uv*.152+float2(_Time.y*.025,_Time.y*.061);
@@ -583,7 +611,9 @@ SubShader {
             // Windows have a thin, lightly scuffed film. Long water runs break
             // the reflection without tinting the entire cabin.
             float dropside=_EncoreRainfall*(1-isGround)*saturate(.3+open*2);
-            float bead=smoothstep(.636,.81,value2(uv*float2(59,12)+.19*detail));
+            float bead=0;
+            [branch] if(dropside>.001)
+                bead=smoothstep(.636,.81,value2(uv*float2(59,12)+.19*detail));
             float trail=smoothstep(.716,.81,value2(uv*float2(99,2.6)+.18*detail));
             half3 nGlass=normalize(normal+(T*detail.x+B*detail.y)*(.016+dropside*.141*(bead+trail)));
             float3 r=reflect(-view,nGlass);
@@ -633,6 +663,22 @@ SubShader {
             }
         }
 
+        // Use the existing height and cavity channels to separate aggregate,
+        // exposed metal and pigment in grazing light without another decal.
+        // Keep this local to resolved detail on hard surfaces.
+        if(concrete||pavement||coated||road||lumber){
+            float closeUp=1-smoothstep(.008,.044,span);
+            float reliefContrast=clamp(variance*.48-pits*.27,-.21,.14)*closeUp;
+            colour*=1+reliefContrast;
+            detail*=1+.154*closeUp;
+            rough-=reliefContrast*.36;
+            if(coated){
+                float lip=shoulder*closeUp;
+                rough=lerp(rough,.235,lip*.58);
+                metal=lerp(metal,.77,lip*.55);
+            }
+        }
+
         // Weather controls saturation. Only water collected in shallow
         // depressions forms a reflective surface. Baked sky visibility keeps
         // covered streets, interiors and the lower decks sheltered.
@@ -669,7 +715,9 @@ SubShader {
         rough=lerp(rough,.48,wet*.58);
         rough=lerp(rough,.122,film);
         rough=lerp(rough,.252,thin);
-        rough=clamp(rough+.063*min(1,length(fwidth(n))),.085,.961);
+        // Broaden only the sharpest, under-sampled lobes. Dry stone and
+        // softly painted panels keep their original highlight width.
+        rough=clamp(rough+(.063+.185*saturate(.41-rough))*min(1,length(fwidth(n))),.085,.961);
         Light sun=GetMainLight();
         float shadowFade=GetMainLightShadowFade(p);
         float shadow=saturate(open*2+.11);
@@ -723,7 +771,11 @@ SubShader {
         float shine=lerp(1,film,ground);
         [branch] if(shine>.001 && (planar.a<1 || k==11))
         {
-            float3 env=environmentLight(reflected,clamp(8.52*rough+.14,0,9),_Map);
+            // A broad lobe in a second-order reflection only needs the sky
+            // irradiance. Keep the actual panorama on glass and polished metal.
+            float3 env=sky;
+            [branch] if(!inMirror || rough<.38 || metal>.36)
+                env=environmentLight(reflected,clamp(8.52*rough+.14,0,9),_Map);
             if(_Map==7)env*=lerp(float3(1,1,1),float3(.69,.68,.634),dusk);
             float visible=lerp(.08,.92,exterior);
             float3 reflection=lerp(sky*.23,env,visible)*(.68+.338*saturate(reflected.y));

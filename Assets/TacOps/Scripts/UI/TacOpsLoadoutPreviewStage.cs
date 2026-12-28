@@ -162,6 +162,7 @@ namespace TacOps.UI
                     _activeWeaponRoot.transform.localRotation = Quaternion.identity;
                     _activeWeaponRoot.transform.localScale = Vector3.one;
                     SanitizePreviewModel(_activeWeaponRoot);
+                    ProceduralWeaponRig.SetReceiverFinish(_activeWeaponRoot.transform, firstPerson: false);
                 }
 
                 // Reset orbit smoothly toward hero 3/4 profile when inspecting a different weapon

@@ -30,7 +30,7 @@ namespace TacOps.Weapons
 
         private Motion reload, inspection, shot, previous;
         private bool nextCheck, endOfMag;
-        private float shotTime, shotDuration, drawTime, drawDuration;
+        private float shotTime, shotDuration, drawTime, drawDuration, initialDrawStep;
         private float returnTime, poseWindow;
         private Transform[] bones;
         private Pose[] previousPose;
@@ -119,9 +119,10 @@ namespace TacOps.Weapons
             euler += motionEuler * weight;
         }
 
-        public void BeginDraw(float duration)
+        public void BeginDraw(float duration, float firstDrawStep = -1f)
         {
             drawTime = 0f;
+            initialDrawStep = firstDrawStep;
             drawDuration = Mathf.Max(0.08f, duration);
             shotDuration = 0f;
         }
@@ -167,7 +168,9 @@ namespace TacOps.Weapons
             else if (lower > 0.001f) Play(holster, lower, dt);
             else if (drawTime < drawDuration)
             {
-                drawTime += dt;
+                // The first LateUpdate can straddle the holster/draw boundary.
+                drawTime += initialDrawStep >= 0f ? initialDrawStep : dt;
+                initialDrawStep = -1f;
                 Play(draw, drawTime / drawDuration, dt);
             }
             else if (inspecting) Play(inspection, inspectSeconds / InspectDuration, dt);

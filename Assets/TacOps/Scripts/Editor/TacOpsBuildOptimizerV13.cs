@@ -763,8 +763,7 @@ namespace TacOps.Editor
                 || layer == TacOpsLayers.Destructible
                 || layer == TacOpsLayers.Projectile
                 || layer == TacOpsLayers.Ragdoll
-                || layer == TacOpsLayers.Debris
-                || layer == TacOpsLayers.HeldProp)
+                || layer == TacOpsLayers.Debris)
             {
                 return false;
             }
@@ -1041,8 +1040,7 @@ namespace TacOps.Editor
                 || layer == TacOpsLayers.UI
                 || layer == TacOpsLayers.Projectile
                 || layer == TacOpsLayers.Ragdoll
-                || layer == TacOpsLayers.Debris
-                || layer == TacOpsLayers.HeldProp)
+                || layer == TacOpsLayers.Debris)
             {
                 return false;
             }

@@ -972,23 +972,11 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 63342ccc22650bb41aaaf7c3c2f0c79d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Player.TacOpsPhysicsGrabAndKick
+  m_EditorClassIdentifier: TacOps.Runtime::TacOps.Player.TacOpsBreachKick
   playerInput: {fileID: 7031517433467890537}
   playerMotor: {fileID: 4458721730302615996}
   cameraRig: {fileID: 1060703269573920077}
-  playerController: {fileID: 3326090045276573103}
   aimOrigin: {fileID: 574769010251535006}
-  grabRange: 2.85
-  holdDistance: 1.48
-  holdVerticalOffset: -0.15
-  holdProbeRadius: 0.24
-  holdFollowGain: 14
-  holdMaxSpeed: 14
-  holdSnagAutoDropDistance: 1.8
-  throwSpeed: 18.5
-  throwUpwardBoost: 2.4
-  gentleDropSpeed: 2.2
-  postReleaseCollisionGraceSeconds: 0.18
   kickCooldown: 0.48
   kickRange: 2.25
   kickSphereRadius: 0.46

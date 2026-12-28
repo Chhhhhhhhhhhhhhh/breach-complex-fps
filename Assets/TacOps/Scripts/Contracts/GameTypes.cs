@@ -907,6 +907,9 @@ namespace TacOps.Contracts
         public bool ShortRightClickTacStance;
         public bool ShowDamageNumbers;
         public bool ShowRadialReloadArc;
+        // Zero preserves normal feedback for settings saved by older clients.
+        public int ShakeReduction;
+        public bool HideHitmarker;
         public int CrosshairStyle;
         public float CrosshairThickness;
         public float CrosshairOpacity;

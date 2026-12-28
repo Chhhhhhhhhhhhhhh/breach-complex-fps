@@ -11,7 +11,7 @@ namespace TacOps.VFX
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(40)] // resolve the socket after the viewmodel spring
-    public sealed class TacOpsVfxManager : MonoBehaviour, ITacOpsVfx
+    public sealed partial class TacOpsVfxManager : MonoBehaviour, ITacOpsVfx
     {
         [Header("Optional Scene-Wired URP Decal Materials (Auto-Fallback If Null)")]
         [SerializeField] private Material bulletHoleConcreteDecalMat;
@@ -154,16 +154,6 @@ namespace TacOps.VFX
             public Color HdrGainColor;
         }
 
-        private sealed class ShellCasingItem
-        {
-            public GameObject Root;
-            public Vector3 Velocity;
-            public Vector3 AngularVelocity;
-            public float Elapsed;
-            public float Lifetime;
-            public int BounceCount;
-            public bool IsResting;
-        }
 
         private sealed class ImpactBurstItem
         {
@@ -331,7 +321,7 @@ namespace TacOps.VFX
 
         /// <summary>
         /// Spawns differentiated, daylight-readable combat impact feedback directly on a struck enemy:
-        /// - Body hit: crisp directional impact puff / dark crimson micro-mist (5-50m tactical readability)
+        /// - Body hit: directional mist with a faster fringe of fine droplets
         /// - Armor hit: bright cyan-steel ceramic spark burst (#38E0FF) + ceramic plate chips
         /// - Armor Break: dramatic shattering blue-white shard/spark flash (28 high-velocity cyan-white streaks)
         /// - Headshot: bright gold-crimson directional spark shower + sharp flash + crimson droplets
@@ -366,7 +356,11 @@ namespace TacOps.VFX
 
             float hitScale = isHeadshot ? 1.38f : 1.0f;
             float killMult = isKill ? 1.24f : 1.0f;
-            float combinedScale = hitScale * killMult;
+            if (!isArmorHit && !isArmorBreak)
+                EmitBloodVeil(origin, safeNormal, isHeadshot, isKill, true);
+            if (isArmorBreak || isArmorHit)
+                _strikeLight.Fire(origin + safeNormal * .31f, new Color(.34f, .78f, 1f),
+                    isArmorBreak ? 1.65f : .68f, isArmorBreak ? 1.85f : 1.08f, isArmorBreak ? .071f : .039f);
 
             if (isArmorBreak)
             {
@@ -421,17 +415,10 @@ namespace TacOps.VFX
                     0.18f,
                     0.26f);
 
-                if (!isHeadshot)
-                {
-                    ArmImpactFlash(
-                        item,
-                        0.44f * killMult,
-                        0.046f,
-                        new Color(2.4f, 5.2f, 6.4f, 1.0f));
-                }
+                ArmImpactFlash(item, .44f * killMult, .046f, new Color(2.4f, 5.2f, 6.4f, 1f));
             }
 
-            if (isHeadshot)
+            if (isHeadshot && !isArmorHit && !isArmorBreak)
             {
                 // Bright gold-crimson directional spark burst
                 EmitDirectionalSparks(
@@ -471,27 +458,8 @@ namespace TacOps.VFX
                     0.026f * hitScale,
                     0.26f);
 
-                // Tight dark-crimson micro-mist
-                EmitHitMist(
-                    item.MistPs,
-                    origin,
-                    safeNormal,
-                    isKill ? 8 : 6,
-                    new Color(0.52f, 0.028f, 0.036f, 0.84f),
-                    new Color(0.30f, 0.016f, 0.022f, 0.78f),
-                    1.9f * killMult,
-                    4.6f * killMult,
-                    0.13f * combinedScale,
-                    0.24f);
-
                 // Razor-sharp brief golden-amber headshot spark flash
-                ArmImpactFlash(
-                    item,
-                    (isArmorBreak ? 0.44f : 0.36f) * killMult,
-                    0.040f,
-                    isArmorBreak
-                        ? new Color(5.2f, 4.8f, 3.6f, 1.0f)
-                        : new Color(6.2f, 3.95f, 1.25f, 1.0f));
+                ArmImpactFlash(item, .36f * killMult, .040f, new Color(6.2f, 3.95f, 1.25f, 1f));
             }
             else if (isArmorHit && !isArmorBreak)
             {
@@ -501,8 +469,8 @@ namespace TacOps.VFX
                     origin,
                     safeNormal,
                     isKill ? 18 : 15,
-                    new Color(0.42f, 0.94f, 1.0f, 1.0f),
-                    new Color(0.14f, 0.62f, 0.98f, 1.0f),
+                    new Color(.12f, .86f, 1f, 1f),
+                    new Color(.025f, .45f, 1f, 1f),
                     6.6f * killMult,
                     14.4f * killMult,
                     0.038f * killMult,
@@ -533,21 +501,6 @@ namespace TacOps.VFX
                     0.024f,
                     0.26f);
 
-                if (isKill)
-                {
-                    EmitHitMist(
-                        item.MistPs,
-                        origin,
-                        safeNormal,
-                        6,
-                        new Color(0.52f, 0.032f, 0.040f, 0.82f),
-                        new Color(0.30f, 0.018f, 0.024f, 0.74f),
-                        1.6f,
-                        3.8f,
-                        0.12f,
-                        0.22f);
-                }
-
                 // Crisp electric cyan-steel spark flash
                 ArmImpactFlash(
                     item,
@@ -557,7 +510,7 @@ namespace TacOps.VFX
             }
             else if (!isArmorBreak)
             {
-                // Enemy Flesh/Body: grounded non-gory dark-crimson directional micro-mist + crisp droplets (readable 5-50m)
+                // Faster droplets separate from the central veil.
                 EmitAlphaDroplets(
                     item.DropletsPs,
                     origin,
@@ -580,18 +533,6 @@ namespace TacOps.VFX
                     2.9f * killMult,
                     6.6f * killMult,
                     0.020f,
-                    0.24f);
-
-                EmitHitMist(
-                    item.MistPs,
-                    origin,
-                    safeNormal,
-                    isKill ? 9 : 6,
-                    new Color(0.54f, 0.032f, 0.042f, 0.84f),
-                    new Color(0.32f, 0.018f, 0.026f, 0.76f),
-                    1.7f * killMult,
-                    4.2f * killMult,
-                    0.135f * killMult,
                     0.24f);
 
                 // Extra kill-pop spark glint + brief crimson-gold flash so fatal body shots visibly pop
@@ -651,6 +592,9 @@ namespace TacOps.VFX
             BuildUrpMaterials();
             InitializePools();
             BuildArmorChips();
+            BuildSurfaceDetails();
+            BuildBloodVeil();
+            BuildThermalWake();
 
             TacOpsServices.Register<ITacOpsVfx>(this);
         }
@@ -664,13 +608,19 @@ namespace TacOps.VFX
         private void OnDisable()
         {
             TacOpsEvents.OnWeaponHudUpdated -= HandleWeaponHudUpdated;
+            _wallLight.Clear();
+            _strikeLight.Clear();
+            if (_bloodVeil) _bloodVeil.Clear(false);
+            ClearThermalWake();
         }
 
         private void HandleWeaponHudUpdated(WeaponHudState state)
         {
             if (state.WeaponId != WeaponId.None)
             {
+                if (state.WeaponId != _currentPlayerWeaponId) ClearThermalWake();
                 _currentPlayerWeaponId = state.WeaponId;
+                SetMuzzleAdsBlend(state.AdsBlend);
             }
         }
 
@@ -704,6 +654,8 @@ namespace TacOps.VFX
                 return;
             }
 
+            _wallLight.Step(dt);
+            _strikeLight.Step(dt);
             TickMuzzleFlashes(dt);
             TickTracers(dt);
             TickShellCasings(dt);
@@ -873,7 +825,8 @@ namespace TacOps.VFX
             item.CardsObject.transform.localScale = Vector3.one * item.BaseScale;
             ApplyMpbColor(item.CardsRenderer, hdrColor);
 
-            item.FlashLight.enabled = true;
+            // Keep the flash cards visible at distance, but spend a pixel light only nearby.
+            item.FlashLight.enabled = isViewmodel || UseLocalFlash(position);
             item.FlashLight.intensity = item.PeakLightIntensity;
             item.FlashLight.range = lightRange * (isViewmodel ? .56f : .84f);
             item.FlashLight.color = isViewmodel ? new Color(1f, 0.76f, 0.40f) : new Color(1f, 0.50f, 0.24f);
@@ -881,6 +834,12 @@ namespace TacOps.VFX
             Vector3 forward = rotation * Vector3.forward;
             Vector3 right = rotation * Vector3.right;
             Vector3 up = rotation * Vector3.up;
+
+            if (isViewmodel)
+            {
+                if (!isSuppressed) LightNearCover(position, forward, lightIntensity, adsBlend);
+                HeatBarrel(anchor, weapon, isSuppressed);
+            }
 
             // Low-alpha wispy cordite smoke ribbon drifting UP & RIGHT AWAY from sightline!
             // Automatically attenuated by >70% (alpha <= 0.042, size *= 0.45) when _muzzleAdsBlend > 0.5.
@@ -922,6 +881,18 @@ namespace TacOps.VFX
                         startColor = new Color(0.56f, 0.60f, 0.66f, finalAlpha)
                     };
                     item.SmokeWisp.Emit(ep, 1);
+                    if (isViewmodel) VentGas(item.SmokeWisp, position, forward, right, finalSize, finalAlpha, isSuppressed, adsBlend);
+                    if (isViewmodel && !isSuppressed && adsBlend < .48f)
+                    {
+                        // A brief side vent peels away before the slower rising wisp.
+                        ep.position = position + forward * .052f - right * .024f;
+                        ep.velocity = forward * .44f - right * 1.18f + Vector3.up * .32f;
+                        ep.startSize = finalSize * .76f;
+                        ep.startColor = new Color(.83f, .79f, .72f, finalAlpha * .74f);
+                        ep.startLifetime = .155f;
+                        ep.angularVelocity = -130f;
+                        item.SmokeWisp.Emit(ep, 1);
+                    }
                 }
             }
 
@@ -1196,34 +1167,6 @@ namespace TacOps.VFX
             ApplyMpbColor(item.Line, gain);
         }
 
-        public void SpawnShellCasing(Vector3 position, Quaternion rotation, Vector3 ejectVelocity)
-        {
-            if (_shellPool == null) return;
-
-            ShellCasingItem item = _shellPool.Get();
-
-            // Nudge slightly along eject direction so gleaming hot brass clears the receiver silhouette immediately
-            Vector3 ejectDir = ejectVelocity.sqrMagnitude > 0.001f ? ejectVelocity.normalized : Vector3.right;
-            item.Root.transform.SetPositionAndRotation(position + ejectDir * 0.045f, rotation);
-
-            // Preserve crisp right-upward ejection arc while keeping the spinning brass readable in viewport
-            Vector3 tunedVel = new Vector3(
-                ejectVelocity.x * 0.88f,
-                ejectVelocity.y * 1.18f + 0.38f,
-                ejectVelocity.z * 0.86f);
-            item.Velocity = tunedVel;
-
-            item.AngularVelocity = new Vector3(
-                Random.Range(880f, 1520f),
-                Random.Range(-860f, 860f),
-                Random.Range(680f, 1320f));
-            item.Elapsed = 0f;
-            item.Lifetime = 1.95f;
-            item.BounceCount = 0;
-            item.IsResting = false;
-
-            _activeShells.Add(item);
-        }
 
         public void SpawnImpact(Vector3 point, Vector3 normal, SurfaceType surface)
         {
@@ -1265,6 +1208,8 @@ namespace TacOps.VFX
             Camera camera = ResolveMainCamera();
             float range = camera ? Vector3.Distance(camera.transform.position, point) : 0f;
             float readability = 1f + Mathf.Clamp((range - 4f) * .092f, 0f, 1.72f);
+            if (isPlayerShot && range < 33f && incoming.sqrMagnitude > .001f)
+                SurfaceDetails(surface, origin, safeNormal, incoming.normalized, readability, item.MistPs);
             switch (surface)
             {
                 case SurfaceType.Metal:
@@ -1284,7 +1229,8 @@ namespace TacOps.VFX
                     break;
 
                 case SurfaceType.Flesh:
-                    // Daylight-readable fallback flesh impact (crisp directional droplets + tight crimson hit burst, ZERO smoke cloud!)
+                    // Secondary hits (AI vs AI, remote shooter seen by host).
+                    EmitBloodVeil(origin, safeNormal, false, false, false);
                     EmitAlphaDroplets(
                         item.DropletsPs,
                         origin,
@@ -1296,21 +1242,10 @@ namespace TacOps.VFX
                         8.2f,
                         0.024f,
                         0.24f);
-                    EmitHitMist(
-                        item.MistPs,
-                        origin,
-                        safeNormal,
-                        5,
-                        new Color(0.48f, 0.030f, 0.038f, 0.82f),
-                        new Color(0.28f, 0.016f, 0.022f, 0.74f),
-                        1.5f,
-                        3.8f,
-                        0.12f,
-                        0.22f);
                     break;
 
                 case SurfaceType.Wood:
-                    // Crisp solid flying wood splinters + subtle warm sparks (100% smoke-free on regular gunfire!)
+                    // A quick splinter fan and a slower veil of sawdust.
                     EmitAlphaDroplets(
                         item.DropletsPs,
                         origin,
@@ -1322,34 +1257,18 @@ namespace TacOps.VFX
                         7.8f,
                         0.028f,
                         0.30f);
-                    EmitDirectionalSparks(
-                        item.SparksPs,
-                        origin,
-                        safeNormal,
-                        6,
-                        new Color(1.0f, 0.80f, 0.34f, 0.96f),
-                        new Color(0.95f, 0.46f, 0.12f, 0.92f),
-                        4.0f,
-                        8.6f,
-                        0.024f,
-                        0.22f);
-                    ArmImpactFlash(item, 0.16f, 0.028f, new Color(3.2f, 2.15f, 0.95f, 0.90f));
+                    // Fine sawdust hangs behind the faster chips.
+                    EmitHitMist(item.MistPs, origin, safeNormal, 4,
+                        new Color(.76f,.56f,.33f,.68f), new Color(.42f,.31f,.17f,.32f),
+                        .55f, 1.85f, .17f * Mathf.Sqrt(readability), .24f);
                     if (spawnDecal) SpawnDecal(point, safeNormal, false, surface, 0.152f, isPlayerShot);
                     break;
 
                 case SurfaceType.Glass:
-                    // Crisp blue-white glinting sparks + sharp glass shards (ZERO smoke puffs!)
-                    EmitDirectionalSparks(
-                        item.SparksPs,
-                        origin,
-                        safeNormal,
-                        16,
-                        new Color(0.82f, 0.95f, 1.0f, 1.0f),
-                        new Color(0.48f, 0.82f, 1.0f, 0.96f),
-                        4.0f,
-                        9.2f,
-                        0.030f,
-                        0.32f);
+                    // Short glints leave the tumbling facets visible. Reserve long blue streaks for armour.
+                    EmitDirectionalSparks(item.SparksPs, origin, safeNormal, 6,
+                        new Color(.87f, 1f, .98f, .86f), new Color(.52f, .93f, .83f, .66f),
+                        2.8f, 6.2f, .021f * Mathf.Sqrt(readability), .117f);
                     EmitAlphaDroplets(
                         item.DropletsPs,
                         origin,
@@ -1391,18 +1310,9 @@ namespace TacOps.VFX
                         7.8f,
                         0.026f,
                         0.30f);
-                    EmitDirectionalSparks(
-                        item.SparksPs,
-                        origin,
-                        safeNormal,
-                        8,
-                        new Color(1.0f, 0.82f, 0.36f, 0.96f),
-                        new Color(0.96f, 0.48f, 0.12f, 0.92f),
-                        4.2f,
-                        9.2f,
-                        0.025f,
-                        0.24f);
-                    ArmImpactFlash(item, 0.17f, 0.028f, new Color(3.4f, 2.25f, 0.98f, 0.90f));
+                    EmitHitMist(item.MistPs, origin, safeNormal, 7,
+                        new Color(.59f,.46f,.32f,.81f), new Color(.39f,.31f,.23f,.38f),
+                        .6f, 2.3f, .29f * Mathf.Sqrt(readability), .38f);
                     if (spawnDecal) SpawnDecal(point, safeNormal, false, surface, 0.155f, isPlayerShot);
                     break;
 
@@ -1419,18 +1329,9 @@ namespace TacOps.VFX
                         8.0f,
                         0.024f,
                         0.28f);
-                    EmitDirectionalSparks(
-                        item.SparksPs,
-                        origin,
-                        safeNormal,
-                        5,
-                        new Color(1.0f, 0.86f, 0.44f, 0.92f),
-                        new Color(0.95f, 0.54f, 0.16f, 0.86f),
-                        4.2f,
-                        9.0f,
-                        0.022f,
-                        0.20f);
-                    ArmImpactFlash(item, 0.15f, 0.026f, new Color(3.1f, 2.35f, 1.35f, 0.85f));
+                    EmitHitMist(item.MistPs, origin, safeNormal, 6,
+                        new Color(.89f,.86f,.81f,.72f), new Color(.64f,.61f,.57f,.37f),
+                        .45f, 1.95f, .27f * Mathf.Sqrt(readability), .36f);
                     if (spawnDecal) SpawnDecal(point, safeNormal, false, surface, 0.148f, isPlayerShot);
                     break;
 
@@ -1439,9 +1340,11 @@ namespace TacOps.VFX
                     EmitHitMist(item.MistPs, origin, safeNormal, 5,
                         new Color(.76f, .72f, .65f, .74f), new Color(.46f, .435f, .41f, .45f),
                         .35f, 1.45f, .32f * Mathf.Sqrt(readability), .325f);
-                    EmitDirectionalSparks(item.SparksPs, origin, safeNormal, 4,
-                        new Color(1f, .87f, .53f), new Color(1f, .54f, .25f),
-                        3.4f, 7.1f, .032f * readability, .131f);
+                    // Glancing strikes can glint. A square hit should read as stone, not a steel plate.
+                    if (incoming.sqrMagnitude > .001f && Mathf.Abs(Vector3.Dot(incoming.normalized, safeNormal)) < .38f)
+                        EmitDirectionalSparks(item.SparksPs, origin, safeNormal, 2,
+                            new Color(1f, .87f, .53f), new Color(1f, .54f, .25f),
+                            3.4f, 7.1f, .025f * readability, .095f, Vector3.Reflect(incoming.normalized, safeNormal));
                     EmitAlphaDroplets(
                         item.DropletsPs,
                         origin,
@@ -1453,7 +1356,6 @@ namespace TacOps.VFX
                         8.6f,
                         0.023f,
                         0.28f);
-                    ArmImpactFlash(item, .17f * Mathf.Sqrt(readability), .025f, new Color(3.45f, 2.39f, 1.27f, .78f));
                     if (spawnDecal) SpawnDecal(point, safeNormal, false, surface, .084f, isPlayerShot);
                     break;
             }
@@ -1693,6 +1595,7 @@ namespace TacOps.VFX
         // ejected particles and the tracer remain in world space.
         private void LateUpdate()
         {
+            TickThermalWake(Time.deltaTime);
             for (int i = 0; i < _activeMuzzles.Count; i++)
             {
                 var flash = _activeMuzzles[i];
@@ -1735,7 +1638,9 @@ namespace TacOps.VFX
                 else
                 {
                     float lt = item.Elapsed / Mathf.Max(0.005f, item.LightDuration);
-                    item.FlashLight.intensity = item.PeakLightIntensity * (1f - lt * lt);
+                    float tail = 1f - lt;
+                    item.FlashLight.intensity = item.PeakLightIntensity * tail * (1f - .37f * lt);
+                    item.FlashLight.color = Color.Lerp(item.FlashLight.color, new Color(1f, .38f, .12f), lt);
                 }
 
                 if (item.Elapsed >= item.TotalDuration)
@@ -1773,62 +1678,6 @@ namespace TacOps.VFX
             }
         }
 
-        private void TickShellCasings(float dt)
-        {
-            for (int i = _activeShells.Count - 1; i >= 0; i--)
-            {
-                ShellCasingItem item = _activeShells[i];
-                item.Elapsed += dt;
-
-                if (!item.IsResting)
-                {
-                    item.Velocity.y -= 14.2f * dt;
-                    Vector3 pos = item.Root.transform.position;
-                    Vector3 step = item.Velocity * dt;
-                    float stepLen = step.magnitude;
-
-                    if (stepLen > 0.0005f)
-                    {
-                        if (Physics.Raycast(pos, step / stepLen, out RaycastHit hit, stepLen + 0.022f, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore))
-                        {
-                            pos = hit.point + hit.normal * 0.011f;
-                            item.BounceCount++;
-                            Vector3 reflected = Vector3.Reflect(item.Velocity, hit.normal);
-                            // Damped elastic brass bounce across multiple floor hits (never drops through floor!)
-                            float restitution = item.BounceCount == 1 ? 0.42f : (item.BounceCount == 2 ? 0.28f : 0.14f);
-                            item.Velocity = reflected * restitution;
-                            item.Velocity.x *= 0.78f;
-                            item.Velocity.z *= 0.78f;
-                            item.AngularVelocity *= 0.48f;
-                            step = Vector3.zero;
-
-                            bool hitFloor = hit.normal.y > 0.55f;
-                            if (hitFloor && (item.BounceCount >= 3 || item.Velocity.sqrMagnitude < 0.09f))
-                            {
-                                item.Velocity = Vector3.zero;
-                                item.AngularVelocity = Vector3.zero;
-                                item.IsResting = true;
-                                // Settle casing lengthwise along the floor surface cleanly
-                                Vector3 euler = item.Root.transform.eulerAngles;
-                                item.Root.transform.rotation = Quaternion.Euler(90f, euler.y, euler.z);
-                            }
-                        }
-                    }
-
-                    item.Root.transform.position = pos + step;
-                    if (!item.IsResting)
-                    {
-                        item.Root.transform.Rotate(item.AngularVelocity * dt, Space.Self);
-                    }
-                }
-
-                if (item.Elapsed >= item.Lifetime)
-                {
-                    _activeShells.RemoveAt(i);
-                    _shellPool.Release(item);
-                }
-            }
-        }
 
         private void TickImpacts(float dt)
         {
@@ -2600,7 +2449,7 @@ namespace TacOps.VFX
             mr.receiveShadows = true;
             root.SetActive(false);
 
-            return new ShellCasingItem { Root = root };
+            return new ShellCasingItem { Root = root, Mesh = mf, Renderer = mr };
         }
 
         private ImpactBurstItem CreateImpactBurstItem()
@@ -3016,7 +2865,7 @@ namespace TacOps.VFX
             // Vertex color supplies the taper; additive blending preserves the background.
             _tracerMat = CreateUrpParticleMaterial("Mat_TacOps_Tracer", shot, _tracerStreakTex, true, Color.white);
             // Neutral HDR multiplier on additive spark material so warm amber metal sparks AND vivid cyan-steel armor sparks both bloom true!
-            _additiveSparkMat = CreateUrpParticleMaterial("Mat_TacOps_Sparks", shot, _sparkStreakTex, true, new Color(6.7f, 4.38f, 2.74f, 1f));
+            _additiveSparkMat = CreateUrpParticleMaterial("Mat_TacOps_Sparks", shot, _sparkStreakTex, true, new Color(5.65f, 5.25f, 5.10f, 1f));
             // Neutral tint on alpha-blended dust/mist/droplet materials so per-emit startColor renders with accurate daylight contrast
             _alphaSmokeMat = CreateUrpParticleMaterial("Mat_TacOps_Smoke", particleUnlit, _smokePuffTex, false, new Color(0.92f, 0.93f, 0.95f, 1f));
             _corditeSmokeMat = CreateUrpParticleMaterial("Mat_TacOps_CorditeWisp", shot, _corditeWispTex, false, new Color(0.80f, 0.84f, 0.90f, 1f));
@@ -3036,6 +2885,7 @@ namespace TacOps.VFX
                 _brassCasingMat.SetColor(EmissionColorId, Color.black);
             }
             _ownedAssets.Add(_brassCasingMat);
+            BuildHullMaterials();
 
             Shader quadUnlit = Shader.Find("Universal Render Pipeline/Unlit") ?? particleUnlit;
             _bulletHoleQuadMat = CreateUrpParticleMaterial("Mat_TacOps_BulletHoleQuad", quadUnlit, _bulletHoleTex, false, Color.white);
@@ -3105,7 +2955,11 @@ namespace TacOps.VFX
         {
             _quadMesh = CreateCenteredQuadMesh();
             _muzzleCardsMesh = CreateMultiCardMuzzleMesh();
-            _shellMesh = CreateBottleneckCasingMesh(0.0038f, 0.026f, 10);
+            _shellMesh = CaseMesh(.68f, false);
+            _straightMesh = CaseMesh(.98f, false);
+            _hullMesh = CaseMesh(1f, true);
+            _ownedAssets.Add(_straightMesh);
+            _ownedAssets.Add(_hullMesh);
 
             _ownedAssets.Add(_quadMesh);
             _ownedAssets.Add(_muzzleCardsMesh);
@@ -3189,80 +3043,6 @@ namespace TacOps.VFX
             return mesh;
         }
 
-        /// <summary>
-        /// Solid capped bottleneck brass cartridge casing (base headstamp cap + brass body + tapered neck)
-        /// so spinning ejected shells catch bright sunlight highlights cleanly from every tumble angle.
-        /// </summary>
-        private static Mesh CreateBottleneckCasingMesh(float radius, float length, int segments)
-        {
-            Mesh mesh = new Mesh { name = "TacOps_VFX_ShellCasing" };
-            int ringVerts = segments + 1;
-            float halfLen = length * 0.5f;
-            float shoulderZ = halfLen * 0.36f;
-            float neckRadius = radius * 0.66f;
-
-            // 3 profile rings (base, shoulder, mouth) + 2 center cap vertices
-            Vector3[] verts = new Vector3[ringVerts * 3 + 2];
-            Vector2[] uvs = new Vector2[verts.Length];
-            int baseCapCenter = ringVerts * 3;
-            int mouthCapCenter = baseCapCenter + 1;
-
-            for (int i = 0; i <= segments; i++)
-            {
-                float u = i / (float)segments;
-                float angle = u * Mathf.PI * 2f;
-                float cx = Mathf.Cos(angle);
-                float cy = Mathf.Sin(angle);
-
-                verts[i] = new Vector3(cx * radius, cy * radius, -halfLen);
-                uvs[i] = new Vector2(u, 0f);
-
-                verts[i + ringVerts] = new Vector3(cx * radius, cy * radius, shoulderZ);
-                uvs[i + ringVerts] = new Vector2(u, 0.68f);
-
-                verts[i + ringVerts * 2] = new Vector3(cx * neckRadius, cy * neckRadius, halfLen);
-                uvs[i + ringVerts * 2] = new Vector2(u, 1f);
-            }
-
-            verts[baseCapCenter] = new Vector3(0f, 0f, -halfLen);
-            uvs[baseCapCenter] = new Vector2(0.5f, 0f);
-            verts[mouthCapCenter] = new Vector3(0f, 0f, halfLen);
-            uvs[mouthCapCenter] = new Vector2(0.5f, 1f);
-
-            int[] tris = new int[segments * 18];
-            int t = 0;
-            for (int i = 0; i < segments; i++)
-            {
-                // Body cylinder (ring 0 -> ring 1): outward clockwise winding (+normal radially outward)
-                int a0 = i;
-                int b0 = i + 1;
-                int c0 = i + ringVerts;
-                int d0 = i + ringVerts + 1;
-                tris[t++] = a0; tris[t++] = b0; tris[t++] = c0;
-                tris[t++] = b0; tris[t++] = d0; tris[t++] = c0;
-
-                // Bottleneck taper (ring 1 -> ring 2): outward clockwise winding
-                int a1 = i + ringVerts;
-                int b1 = i + ringVerts + 1;
-                int c1 = i + ringVerts * 2;
-                int d1 = i + ringVerts * 2 + 1;
-                tris[t++] = a1; tris[t++] = b1; tris[t++] = c1;
-                tris[t++] = b1; tris[t++] = d1; tris[t++] = c1;
-
-                // Headstamp base cap (normal along -Z)
-                tris[t++] = baseCapCenter; tris[t++] = b0; tris[t++] = a0;
-
-                // Mouth end cap (normal along +Z)
-                tris[t++] = mouthCapCenter; tris[t++] = c1; tris[t++] = d1;
-            }
-
-            mesh.vertices = verts;
-            mesh.uv = uvs;
-            mesh.triangles = tris;
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
-        }
 
         private void BuildProceduralTextures()
         {

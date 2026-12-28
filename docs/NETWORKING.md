@@ -24,7 +24,7 @@ The last value came from a NetworkVariable<int> on a spawned NetworkObject. For 
 
 ## Session model
 
-Version 2.3.2 retains transport protocol 2118. Invites append the build version after an @ sign. The approval payload carries the four-byte room code followed by the UTF-8 game version. Hosts reject missing or mismatched versions before allocating a slot. All players must use the same release. The host also checks support for the selected district before admitting guests.
+Version 2.3.3 retains transport protocol 2118. Invites append the build version after an @ sign. The approval payload carries the four-byte room code followed by the UTF-8 game version. Hosts reject missing or mismatched versions before allocating a slot. All players must use the same release. The host also checks support for the selected district before admitting guests.
 
 Two one-byte fields per actor carry lateral lean and vertical ducking. Each aligned frame occupies 64 bytes. The host records visible gestures and burst timing for each rival. Clients receive the resulting poses and the red armband flag. No input recordings are exchanged.
 
@@ -34,7 +34,7 @@ Use the same LAN build for every participant. The original 2.1.1 release predate
 
 The lobby accepts two to four humans. Choose all-human free-for-all, mixed free-for-all, or humans versus bots. The latter two allow up to 12 bots. The host sends the map, weather, bot difficulty and match limits. All players load the scene before the host signals the start. The host owns the bots, damage, spawn protection, respawns and match results. Clients provide motion and aim. The host associates each connection with a slot, checks shots and runs the existing weapon raycasts. The protocol assumes honest clients for movement and equipment.
 
-Movement snapshots use unreliable sequenced delivery at up to 30 Hz. Reliable events carry the lobby, shots, hits, deaths, spawns, grenade blasts and broken objects. Per-life counters discard stale snapshots after a respawn. The local player moves immediately. Remote players use the existing third-person rig with AI decision-making disabled. Breakage is replicated, while minor debris and loose-body flight are local effects. Prop carrying is disabled for network play. The LAN menu leaves the match clock running. The host leaving closes the session.
+Movement snapshots use unreliable sequenced delivery at up to 30 Hz. Reliable events carry the lobby, shots, hits, deaths, spawns, grenade blasts and broken objects. Per-life counters discard stale snapshots after a respawn. The local player moves immediately. Remote players use the existing third-person rig with AI decision-making disabled. Breakage is replicated, while minor debris and loose-body flight are local effects. The LAN menu leaves the match clock running. The host leaving closes the session.
 
 ## Regression checks
 

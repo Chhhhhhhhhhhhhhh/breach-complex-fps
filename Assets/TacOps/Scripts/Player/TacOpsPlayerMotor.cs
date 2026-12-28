@@ -154,8 +154,7 @@ namespace TacOps.Player
         // Lean & Headbob
         private float _leanCurrent;
         private float _bobPhase;
-        private int _lastFootstepHalfCycle;
-        private float _footstepMinIntervalTimer;
+        private GroundStride _groundStride;
 
         // Interaction
         private IInteractable _currentInteractable;
@@ -542,7 +541,7 @@ namespace TacOps.Player
             _isTacStance = false;
             _tacStanceBlend = 0f;
             _bobPhase = 0f;
-            _lastFootstepHalfCycle = 0;
+            _groundStride = default;
 
             _currentHealth = maxHealth;
             _isAlive = true;
@@ -730,7 +729,6 @@ namespace TacOps.Player
             if (_vaultCooldownTimer > 0f) _vaultCooldownTimer = Mathf.Max(0f, _vaultCooldownTimer - dt);
             if (_sprintSuppressTimer > 0f) _sprintSuppressTimer = Mathf.Max(0f, _sprintSuppressTimer - dt);
             if (_jumpBufferTimer > 0f) _jumpBufferTimer = Mathf.Max(0f, _jumpBufferTimer - dt);
-            if (_footstepMinIntervalTimer > 0f) _footstepMinIntervalTimer = Mathf.Max(0f, _footstepMinIntervalTimer - dt);
 
             if (playerInput != null && playerInput.JumpPressedThisFrame)
             {
@@ -1075,12 +1073,10 @@ namespace TacOps.Player
                 {
                     float cushion = _isSliding ? .32f : HasSoftLanding ? .48f : 1f;
                     cameraRig?.TriggerLandingDip(_peakFallSpeed, cushion);
-                    float landVol = Mathf.Clamp01(0.45f + (_peakFallSpeed / 14f) * 0.55f) * Mathf.Lerp(.68f, 1f, cushion);
-                    TacOpsServices.Audio?.PlayOneShot(
-                        SoundEventId.Land,
-                        transform.position,
-                        landVol,
-                        Random.Range(0.92f, 1.06f));
+                    float force = Mathf.Lerp(.53f, 1f, Mathf.InverseLerp(2.2f, 11f, _peakFallSpeed));
+                    // Briefly losing the ground on stairs is still part of a stride.
+                    if (!_isSliding && _timeSinceGrounded >= .09f)
+                        _groundStride.Land(this, true, force * Mathf.Lerp(.35f, 1f, cushion));
                 }
 
                 _timeSinceGrounded = 0f;
@@ -1092,7 +1088,7 @@ namespace TacOps.Player
             }
 
             // --- Stride-Synced Footsteps & Headbob Phase ---
-            UpdateFootstepsAndBobPhase(dt);
+            UpdateFootstepsAndBobPhase(dt, transform.position - prevPosition, wishDir.sqrMagnitude < .001f && !IsSideStepping);
         }
 
         private bool TryStartVault(Vector3 wishDir, Vector2 moveInput)
@@ -1240,6 +1236,7 @@ namespace TacOps.Player
             }
 
             _brakeTime = _plantGrace = _landBuffer = _groundGrace = 0f;
+            _groundStride.Stop();
             _isVaulting = true;
             _isCrouching = false;
             _pendingAutoStandAfterSlide = false;
@@ -1345,6 +1342,7 @@ namespace TacOps.Player
             _isGrounded = !_vaultIsOverMantle && !aborted;
             _wasGrounded = _isGrounded;
             _timeSinceGrounded = _isGrounded ? 0f : 0.04f;
+            if (_isGrounded) _groundStride.Land(this, true, .60f);
         }
 
         private static bool HasCapsuleClearanceAt(Vector3 feetPos, float height, float radius, int mask)
@@ -1573,111 +1571,22 @@ namespace TacOps.Player
                 QueryTriggerInteraction.Ignore);
         }
 
-        private void UpdateFootstepsAndBobPhase(float dt)
+        private void UpdateFootstepsAndBobPhase(float dt, Vector3 actualTravel, bool released)
         {
-            float planarSpeed = _planarVelocity.magnitude;
-            if (!_isGrounded || _isSliding || planarSpeed < 0.35f)
+            if (!_isGrounded || _isSliding)
             {
+                if (_isSliding || _timeSinceGrounded >= .09f) _groundStride.Stop();
                 return;
             }
+            float planarSpeed = _planarVelocity.magnitude;
+            if (planarSpeed >= .35f)
+                _bobPhase += planarSpeed * strideCyclesPerMeter * Mathf.PI * 2f * dt;
 
-            float prevPhase = _bobPhase;
-            _bobPhase += planarSpeed * strideCyclesPerMeter * Mathf.PI * 2f * dt;
-
-            int prevHalfCycle = Mathf.FloorToInt(prevPhase / Mathf.PI);
-            int currHalfCycle = Mathf.FloorToInt(_bobPhase / Mathf.PI);
-
-            if (currHalfCycle != prevHalfCycle && currHalfCycle != _lastFootstepHalfCycle && _footstepMinIntervalTimer <= 0f)
-            {
-                _lastFootstepHalfCycle = currHalfCycle;
-                _footstepMinIntervalTimer = 0.16f;
-                PlaySurfaceFootstep(planarSpeed);
-            }
+            _groundStride.Advance(this, actualTravel, dt, true, _isCrouching, _isSprinting || _isTacSprinting,
+                braking: IsBraking, released: released, bob: _bobPhase);
         }
 
-        private void PlaySurfaceFootstep(float planarSpeed)
-        {
-            SurfaceType surface = ResolveFootstepSurfaceType();
-            SoundEventId clipId;
-            float pitchBias = 1.0f;
-            switch (surface)
-            {
-                case SurfaceType.Metal:
-                    clipId = SoundEventId.FootstepMetal;
-                    break;
-                case SurfaceType.Snow:
-                    clipId = SoundEventId.FootstepDirt;
-                    pitchBias = 1.13f;
-                    break;
-                case SurfaceType.WetRoad:
-                    clipId = SoundEventId.FootstepConcrete;
-                    pitchBias = .93f;
-                    break;
-                case SurfaceType.Dirt:
-                    clipId = SoundEventId.FootstepDirt;
-                    break;
-                case SurfaceType.Wood:
-                    clipId = SoundEventId.FootstepConcrete;
-                    pitchBias = 0.78f;
-                    break;
-                default:
-                    clipId = SoundEventId.FootstepConcrete;
-                    break;
-            }
-
-            float speedNorm = Mathf.Clamp01(planarSpeed / sprintSpeed);
-            float volume = _isCrouching
-                ? 0.28f
-                : Mathf.Lerp(0.45f, 0.92f, speedNorm);
-            if (_isTacSprinting)
-            {
-                volume = 1.0f;
-            }
-
-            TacOpsServices.Audio?.PlayOneShot(
-                clipId,
-                transform.position,
-                surface==SurfaceType.Snow ? volume*.77f : volume,
-                Random.Range(0.93f, 1.07f) * pitchBias);
-        }
-
-        private SurfaceType ResolveFootstepSurfaceType()
-        {
-            Vector3 origin = transform.position + Vector3.up * 0.25f;
-            if (Physics.Raycast(
-                origin,
-                Vector3.down,
-                out RaycastHit hit,
-                1.35f,
-                TacOpsLayers.WorldGeometryMask,
-                QueryTriggerInteraction.Ignore))
-            {
-                if (TacOps.Core.EncoreGround.TryRead(in hit,out var terrain)) return terrain;
-                string parentName = hit.collider.transform.parent != null ? hit.collider.transform.parent.name : string.Empty;
-                string surfaceName = string.IsNullOrEmpty(parentName)
-                    ? hit.collider.name
-                    : $"{hit.collider.name}_{parentName}";
-                Renderer rend = hit.collider.GetComponent<Renderer>();
-                string matName = rend != null && rend.sharedMaterial != null ? rend.sharedMaterial.name : string.Empty;
-
-                if (ContainsAnyIgnoreCase(surfaceName, matName, "metal", "steel", "catwalk", "container", "grate", "stair", "iron", "gantry", "tower", "deck"))
-                {
-                    return SurfaceType.Metal;
-                }
-
-                if (ContainsAnyIgnoreCase(surfaceName, matName, "dirt", "sand", "gravel", "earth", "mud", "sandbag"))
-                {
-                    return SurfaceType.Dirt;
-                }
-
-                if (ContainsAnyIgnoreCase(surfaceName, matName, "wood", "plank", "pallet", "crate", "plywood"))
-                {
-                    return SurfaceType.Wood;
-                }
-            }
-
-            return SurfaceType.Concrete;
-        }
+        private SurfaceType ResolveFootstepSurfaceType() => GroundStride.Surface(transform.position);
 
         private void UpdateLeanAndCameraFeedback(float dt)
         {
@@ -1887,6 +1796,7 @@ namespace TacOps.Player
             if (next != GameState.Playing)
             {
                 _jumpBufferTimer = _plantGrace = _landBuffer = _groundGrace = _brakeTime = 0f;
+                _groundStride.Stop();
                 if (next != GameState.Paused) ResetTraversal();
             }
         }
@@ -1899,24 +1809,159 @@ namespace TacOps.Player
                 Heal(resupplyHealAmount);
             }
         }
+    }
 
-        private static bool ContainsAnyIgnoreCase(string a, string b, params string[] keywords)
+    // Audio uses its own phase. Camera/weapon bob includes deliberate animation intent
+    // even when a wall stops the controller. Only measured travel counts as a footfall.
+    internal struct GroundStride
+    {
+        private float phase, speed, idle, nextContact, travel, approachSpeed;
+        private Vector3 heading;
+        private bool moving, left, first;
+
+        internal void Stop()
         {
-            for (int i = 0; i < keywords.Length; i++)
+            moving = first = false;
+            phase = speed = idle = travel = approachSpeed = 0f;
+            heading = Vector3.zero;
+        }
+
+        internal void Advance(Component actor, Vector3 delta, float dt, bool local, bool crouched, bool sprinting,
+            bool heavy = false, bool braking = false, bool released = false, float bob = 0f)
+        {
+            if (dt <= .0001f) return;
+            delta.y = 0f;
+            float distance = delta.magnitude;
+            // Reject snaps. Small network updates can be unevenly spaced within a stride.
+            if (dt > .24f || distance > 12f * dt + .2f) { Stop(); return; }
+            // The local counter-step is explicit. Do not mistake turning the camera
+            // or pushing into a wall for a heel plant. Proxies only expose travel.
+            if (braking || released)
             {
-                string kw = keywords[i];
-                if (!string.IsNullOrEmpty(a) && a.IndexOf(kw, System.StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return true;
-                }
-
-                if (!string.IsNullOrEmpty(b) && b.IndexOf(kw, System.StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return true;
-                }
+                if (moving && !crouched) Brace(actor, local, heavy, braking ? StepKind.Pivot : StepKind.Plant);
+                Stop();
+                return;
             }
+            if (distance < dt * .33f)
+            {
+                idle += dt;
+                if (!local && !crouched && idle >= .065f && moving)
+                    Brace(actor, false, heavy, StepKind.Plant);
+                if (idle > .145f) Stop();
+                return;
+            }
+            idle = 0f;
+            // Leave headroom for brief 30 Hz proxy catch-up before smoothing.
+            float rate = Mathf.Min(distance / dt, 16f);
+            Vector3 course = delta / distance;
+            if (!local && !crouched && rate >= 1.6f && Vector3.Dot(heading, course) < -.58f)
+                Brace(actor, false, heavy, StepKind.Pivot);
+            if (rate >= 1.6f) heading = course;
+            if (!moving)
+            {
+                first = true;
+                speed = rate;
+                moving = true;
+            }
+            speed = Mathf.Lerp(speed, rate, 1f - Mathf.Exp(-dt * 14f));
+            approachSpeed = Mathf.Max(speed, approachSpeed - dt * 12f);
+            travel += distance;
+            float length = Mathf.Min(2.37f, .81f + .184f * speed);
+            if (crouched) length *= .92f;
+            if (first)
+            {
+                // First weight transfer is a short push, not a full walking stride.
+                float push = crouched ? .32f : .36f + .015f * speed;
+                if (travel < push) return;
+                phase = 1f + (travel - push) / length;
+                first = false;
+            }
+            else phase += distance / (length * (left ? 1.018f : .982f));
 
-            return false;
+            // Soft alignment to the nearest weapon/camera dip. The visual cycle is
+            // faster than foot cadence, so keep residual phase and bound the nudge.
+            float bias = 0f;
+            if (local && phase > .93f)
+                bias = .035f * Mathf.Sin(2f * (bob - .625f * Mathf.PI));
+            if (phase + bias < 1f || Time.time < nextContact) return;
+            phase = Mathf.Min(phase - 1f, .25f);
+            float force = crouched ? Mathf.Lerp(.07f, .15f, speed / 3.8f)
+                : Mathf.Lerp(.20f, .59f, speed / 5.7f) + Mathf.InverseLerp(4.8f, 8.8f, speed) * .37f;
+            if (sprinting && !crouched) force += .08f * Mathf.InverseLerp(3.5f, 6f, speed);
+            Play(actor, local, Mathf.Min(1f, force * (heavy ? 1.13f : 1f)), StepKind.Stride);
+        }
+
+        private void Brace(Component actor, bool local, bool heavy, StepKind kind)
+        {
+            // A genuine approach is required. This also rejects aim jitter, tiny
+            // strafe taps and delayed snapshots between two consecutive contacts.
+            if (travel < .72f || approachSpeed < 2.35f) return;
+            float weight = Mathf.InverseLerp(2.35f, 8.8f, approachSpeed);
+            float force = kind == StepKind.Pivot ? .41f + .48f * weight : .25f + .39f * weight;
+            if (Time.time >= nextContact - .045f)
+                Play(actor, local, force * (heavy ? 1.1f : 1f), kind);
+            Stop();
+        }
+
+        internal void Land(Component actor, bool local, float force)
+        {
+            Stop();
+            if (Time.time < nextContact - .10f) return;
+            moving = true;
+            // Keep a full stride after the impact instead of replaying a first step.
+            Play(actor, local, force, StepKind.Land);
+        }
+
+        private void Play(Component actor, bool local, float force, StepKind kind)
+        {
+            nextContact = Time.time + .18f;
+            left = !left;
+            var body = actor.transform;
+            Vector3 feet = body.position;
+            Vector3 sole = feet + body.right * (left ? -.11f : .11f);
+            var material = TrySurface(sole, .72f, out var surface) ? surface : Surface(feet);
+            BootSteps.Play(sole + Vector3.up * .10f, material, force, local, left, actor.GetHashCode(), kind);
+        }
+
+        internal static SurfaceType Surface(Vector3 feet) =>
+            TrySurface(feet, 1.35f, out var surface) ? surface : SurfaceType.Concrete;
+
+        private static bool TrySurface(Vector3 feet, float depth, out SurfaceType surface)
+        {
+            surface = SurfaceType.Concrete;
+            if (!Physics.Raycast(feet + Vector3.up * .28f, Vector3.down, out RaycastHit hit,
+                    depth, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore))
+                return false;
+
+            // Mountain shelf and uncovered asphalt need a per-hit check for snow or water.
+            if (TacOps.Core.EncoreGround.TryRead(in hit, out surface)) return true;
+            var floor = hit.collider;
+            if (ReadName(floor.name, out surface)) return true;
+            if (floor.TryGetComponent<Renderer>(out var visual) && visual.sharedMaterial &&
+                ReadName(visual.sharedMaterial.name, out surface)) return true;
+            var parent = floor.transform.parent;
+            if (parent) ReadName(parent.name, out surface);
+            return true;
+        }
+
+        private static bool ReadName(string name, out SurfaceType surface)
+        {
+            bool Has(string key) => name.IndexOf(key, System.StringComparison.OrdinalIgnoreCase) >= 0;
+            surface = SurfaceType.Concrete;
+            if (Has("snow")) surface = SurfaceType.Snow;
+            else if (Has("wetroad") || Has("wet asphalt")) surface = SurfaceType.WetRoad;
+            // Harbor collision proxies do not carry the visual's material. Match
+            // the cable reels, steel linkspan and hazard-painted stair landings.
+            else if (Has("wood") || Has("plank") || Has("pallet") || Has("spool") || Has("Col_Reel")) surface = SurfaceType.Wood;
+            else if (Has("metal") || Has("steel") || Has("catwalk") || Has("container") ||
+                     Has("grate") || Has("grating") || Has("stair") || Has("Tread_") || Has("Linkspan") ||
+                     Has("TopLandingBridge") || Has("BottomEntryPad") || Has("Col_Cab") || Has("Col_Flatbed") ||
+                     name.StartsWith("iron", System.StringComparison.OrdinalIgnoreCase) || Has("gantry") || Has("deck"))
+                surface = SurfaceType.Metal;
+            else if (Has("dirt") || Has("sand") || Has("gravel") || Has("earth") || Has("mud")) surface = SurfaceType.Dirt;
+            else if (Has("crate")) surface = SurfaceType.Wood;
+            else if (!Has("concrete") && !Has("asphalt")) return false;
+            return true;
         }
     }
 }

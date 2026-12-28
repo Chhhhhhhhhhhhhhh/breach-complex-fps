@@ -5,7 +5,6 @@ using UnityEngine.AI;
 using TacOps.AI;
 using TacOps.Contracts;
 using TacOps.Destruction;
-using TacOps.UI;
 
 namespace TacOps.Combat
 {
@@ -14,12 +13,11 @@ namespace TacOps.Combat
     /// Emits warning sparks/fire when damaged below 50% HP, detonates at 0 HP with a 6.5m LOS-checked
     /// blast radius, triggers 0.15s delayed chain reactions on nearby barrels, wakes &amp; launches Rigidbodies,
     /// spawns explosion VFX/SFX, and requests camera trauma impulse.
-    /// Phase 9B: Implements ITacOpsGrabbable and ITacOpsKickable (supports grab/throw, mid-air instant
-    /// detonation, kick-punting, and soft-wall/door/crate radial breaching!).
+    /// A shot just after a kick detonates the barrel instantly.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(NavMeshObstacle))]
-    public sealed class TacOpsExplosiveBarrel : MonoBehaviour, IDamageable, ITacOpsGrabbable, ITacOpsKickable
+    public sealed class TacOpsExplosiveBarrel : MonoBehaviour, IDamageable, ITacOpsKickable
     {
         private static readonly List<TacOpsExplosiveBarrel> ActiveBarrels = new List<TacOpsExplosiveBarrel>(16);
         private static Material s_SharedSparkMaterial;
@@ -57,8 +55,7 @@ namespace TacOps.Combat
         private bool _isBurning;
         private bool _isDetonated;
         private bool _detonationScheduled;
-        private bool _isHeld;
-        private float _thrownUntilTime = -10f;
+        private float _kickDetonationUntil = -10f;
         private Vector3 _spawnPosition;
         private Quaternion _spawnRotation;
         private float _burnElapsed;
@@ -72,18 +69,6 @@ namespace TacOps.Combat
         public float CurrentHealth => _currentHealth;
         public float MaxHealth => maxHealth;
         public float BlastRadius => blastRadius;
-
-        // ITacOpsGrabbable
-        public bool CanGrab => !_isDetonated && !_isHeld;
-        public float MassKg => massKg;
-        public string GrabPromptLabel => TacOpsLoc.Get(LocKey.PropNameBarrel);
-        public Rigidbody Body => EnsureDynamicBody();
-        public bool IsRecentlyThrown => Time.time <= _thrownUntilTime;
-
-        public void MarkThrown(float durationSeconds = 3.5f)
-        {
-            _thrownUntilTime = Mathf.Max(_thrownUntilTime, Time.time + durationSeconds);
-        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticRegistry()
@@ -206,14 +191,14 @@ namespace TacOps.Combat
                 _lastAttackerIsPlayer = info.IsPlayerSource;
             }
 
-            bool midAirOrShotgunInstant = IsRecentlyThrown
+            bool instantDetonation = Time.time <= _kickDetonationUntil
                 || ((info.WeaponId == WeaponId.M870 || info.WeaponId == WeaponId.Chigurh) && Vector3.Distance(info.SourcePosition, info.Point) <= 6.5f);
-            bool killed = _currentHealth <= 0.001f || midAirOrShotgunInstant;
+            bool killed = _currentHealth <= 0.001f || instantDetonation;
 
             if (killed)
             {
                 _currentHealth = 0f;
-                float delay = (info.IsExplosive && !midAirOrShotgunInstant) ? chainReactionDelay : 0f;
+                float delay = (info.IsExplosive && !instantDetonation) ? chainReactionDelay : 0f;
                 TriggerDetonation(_lastAttacker, _lastAttackerIsPlayer, delay);
             }
             else if (!_isBurning && _currentHealth <= maxHealth * warningThresholdNormalized)
@@ -233,32 +218,6 @@ namespace TacOps.Combat
                 ScoreAwarded = 0,
                 HitPoint = info.Point
             };
-        }
-
-        public void OnGrabbed(GameObject holder)
-        {
-            _isHeld = true;
-            _thrownUntilTime = -10f;
-            if (holder != null)
-            {
-                _lastAttacker = holder;
-                _lastAttackerIsPlayer = true;
-            }
-            EnsureDynamicBody();
-            if (navObstacle != null)
-            {
-                navObstacle.carving = false;
-                navObstacle.enabled = false;
-            }
-        }
-
-        public void OnReleased(Vector3 releaseVelocity, bool wasThrown)
-        {
-            _isHeld = false;
-            if (wasThrown)
-            {
-                MarkThrown();
-            }
         }
 
         public void OnKicked(Vector3 kickOrigin, Vector3 kickDirection, float impulse, GameObject kicker)
@@ -285,7 +244,7 @@ namespace TacOps.Combat
             rb.WakeUp();
             rb.linearVelocity = dir * 15.5f + Vector3.up * 2.4f;
             rb.angularVelocity = Vector3.Cross(Vector3.up, dir) * 6.0f;
-            MarkThrown();
+            _kickDetonationUntil = Time.time + 3.5f;
         }
 
         private Rigidbody EnsureDynamicBody()
@@ -327,8 +286,7 @@ namespace TacOps.Combat
             _isBurning = false;
             _isDetonated = false;
             _detonationScheduled = false;
-            _isHeld = false;
-            _thrownUntilTime = -10f;
+            _kickDetonationUntil = -10f;
             _burnElapsed = 0f;
             _lastAttacker = null;
             _lastAttackerIsPlayer = false;
@@ -450,7 +408,7 @@ namespace TacOps.Combat
                 }
 
                 // Check line-of-sight occlusion against indestructible walls/containers (soft destructibles always take blast).
-                bool isDestructibleTarget = col.gameObject.layer == TacOpsLayers.Destructible || col.gameObject.layer == TacOpsLayers.HeldProp;
+                bool isDestructibleTarget = col.gameObject.layer == TacOpsLayers.Destructible;
                 if (!isDestructibleTarget && IsBlastOccludedByWorld(blastCenter, closestPoint, col))
                 {
                     continue;

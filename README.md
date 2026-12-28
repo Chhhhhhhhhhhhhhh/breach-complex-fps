@@ -1,10 +1,12 @@
-# Iron Killhouse Encore · v2.3.2
+# Iron Killhouse Encore · v2.3.3
 
-[下载 Windows 64 位完整版](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.2/IronKillhouse_Encore_2.3.2_Win64.zip)　·　[版本说明](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/tag/v2.3.2)
+[下载 Windows 64 位完整版](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.3/IronKillhouse_Encore_2.3.3_Win64.zip)　·　[版本说明](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/tag/v2.3.3)
 
-首次游玩时，请完整解压压缩包，双击 `IronKillhouse.exe`，保留同目录下的更新器和其他文件。v2.3.1 玩家可直接在主菜单点击「检查更新」。局域网联机需要所有玩家使用相同版本。
+首次游玩时，请完整解压压缩包，双击 `IronKillhouse.exe`，保留同目录下的更新器和其他文件。v2.3.2 玩家可直接在主菜单点击「检查更新」。局域网联机需要所有玩家使用相同版本。
 
-本版新增雪岭索道、末班渡轮和雨夜断桥，将钢铁杀戮屋改为单人靶场，移除破坏工坊。三张新图优化了极致画质下的材质、阴影与环境光遮蔽，保留原生渲染分辨率、动态云层和倒影。
+本版调整了连射、压枪回正和切枪的节奏，重做了脚步声。右上角的武器剪影代表致命一击使用的武器，剪影后的金色骷髅代表爆头。手雷、近战和场景爆炸也有独立标记。
+
+雪岭索道和末班渡轮修整了楼梯与栏杆。移除了搬起、抛掷场景物件的操作，保留踢击和手雷。
 
 [中文操作指南](docs/Encore.zh-CN.txt)　·　[English guide](docs/RELEASE_README.md)
 
@@ -90,8 +92,8 @@
 
 Windows 成品使用 KINEMATION Tactical FPS Animations 4.1.1。从公开源码构建时，该素材包、由它生成的模型和预览图、配套音频需单独准备。
 
-1. 持有素材授权的开发者可将适配过的模型、材质、预制体和动画放在 `Assets/KINEMATION/TacticalShooterPack/`。运行 `TacOps → Weapons → Rebuild Tactical FPS viewmodels` 和 `Render arsenal portraits` 生成持枪模型与配装图。适配代码见 [TacticalViewmodelBuilder.cs](Assets/TacOps/Scripts/Editor/TacticalViewmodelBuilder.cs)。
-2. 完整音频使用 `Assets/Resources/FieldActions` 和 `Assets/Resources/FieldShots` 下的动作及射击音效。资源名和触发时机见 [TacOpsAudioManager.cs](Assets/TacOps/Scripts/Audio/TacOpsAudioManager.cs)。
+1. 持有素材授权的开发者可将适配过的模型、材质、预制体和动画放在 `Assets/KINEMATION/TacticalShooterPack/`。运行 `TacOps → Weapons → Rebuild Tactical FPS viewmodels` 和 `Render arsenal portraits` 生成持枪模型与配装图。随后运行 `TacOps → UI → Rebuild kill feed icons` 生成击杀播报图集。适配代码见 [TacticalViewmodelBuilder.cs](Assets/TacOps/Scripts/Editor/TacticalViewmodelBuilder.cs)。
+2. 完整音频使用 `Assets/Resources/FieldActions` 和 `Assets/Resources/FieldShots` 下的动作及射击音效。准备好授权素材后，在项目根目录用安装了 NumPy 和 SciPy 的 Python 运行 `python Tools/BakeFieldReports.py` 生成枪声变体。资源名和触发时机见 [TacOpsAudioManager.cs](Assets/TacOps/Scripts/Audio/TacOpsAudioManager.cs)。
 3. 选择 `TacOps → Build → Build Windows x64 Player Only`。该操作会先清空输出目录 `Build_TacOps`，请将个人文件保存在其他位置。
 4. 构建后在项目根目录用 PowerShell 7 运行 `./Tools/Test-EncorePlayer.ps1`。完整配装版可加 `-FullArsenal` 检查武器与音效，再运行 `./Tools/Pack-Encore.ps1` 打包并校验压缩文件。
 

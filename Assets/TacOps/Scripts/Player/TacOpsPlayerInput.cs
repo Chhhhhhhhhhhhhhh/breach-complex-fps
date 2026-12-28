@@ -42,7 +42,6 @@ namespace TacOps.Player
         private InputAction _interactAction;
         private InputAction _pauseAction;
         private InputAction _toggleLaserAction;
-        private InputAction _grabAction;
         private InputAction _kickAction;
         private InputAction _weaponSlot3Action;
         private InputAction _weaponSlot4Action;
@@ -64,8 +63,6 @@ namespace TacOps.Player
         private int _focusSuppressFramesRemaining;
         private bool _wasCursorLockedLastFrame;
         private bool _usingGamepadLook;
-        private float _leanRightSuppressUntilTime;
-        private bool _grabSuppressesLeanRight;
 
         // Toggle-vs-Hold input preference state (all default false = Hold)
         private bool _toggleAds;
@@ -162,32 +159,9 @@ namespace TacOps.Player
 
         public bool MeleePressedThisFrame { get; private set; }
         public bool InteractPressedThisFrame { get; private set; }
-        public bool GrabPressedThisFrame { get; private set; }
-        public bool GrabHeld { get; private set; }
         public bool KickPressedThisFrame { get; private set; }
         public bool PausePressedThisFrame { get; private set; }
         public bool ToggleLaserPressed { get; private set; }
-
-        /// <summary>
-        /// Briefly suppresses LeanRight (shared on E) when the player grabs/drops a physics prop
-        /// so prop manipulation never causes an accidental lean twitch while preserving Q/E leaning everywhere else.
-        /// </summary>
-        public void SuppressLeanRightForGrab(float durationSeconds = 0.22f)
-        {
-            _leanRightSuppressUntilTime = Mathf.Max(_leanRightSuppressUntilTime, Time.unscaledTime + Mathf.Max(0.05f, durationSeconds));
-        }
-
-        /// <summary>
-        /// Suppresses LeanRight while looking directly at a grabbable prop or holding one.
-        /// </summary>
-        public void SetGrabPromptSuppressesLeanRight(bool suppress)
-        {
-            _grabSuppressesLeanRight = suppress;
-            if (suppress && _leanToggleState > 0)
-            {
-                _leanToggleState = 0;
-            }
-        }
 
         /// <summary>
         /// Clears all latched ADS, Crouch, and Lean toggle states (e.g. on pause, death, respawn, or shop open).
@@ -464,11 +438,7 @@ namespace TacOps.Player
                 ScoreboardHeld = FireHeld = FirePressedThisFrame = FireReleasedThisFrame = ReloadPressedThisFrame = false;
                 return;
             }
-            GrabPressedThisFrame = WasPressed(_grabAction);
-            GrabHeld = IsPressed(_grabAction);
             KickPressedThisFrame = WasPressed(_kickAction);
-
-            bool suppressLeanRight = _grabSuppressesLeanRight || Time.unscaledTime < _leanRightSuppressUntilTime;
 
             // Pure instant Q/E leaning (0ms delay): Q/E NEVER trigger weapon switching so rapid
             // alternating Q/E jiggle-peeks stay 100% responsive and conflict-free.
@@ -477,7 +447,7 @@ namespace TacOps.Player
             if (_toggleLean)
             {
                 bool leanLeftPressed = _leanLeftAction != null ? WasPressed(_leanLeftAction) : (kb != null && kb.qKey.wasPressedThisFrame);
-                bool leanRightPressed = !suppressLeanRight && (_leanRightAction != null ? WasPressed(_leanRightAction) : (kb != null && kb.eKey.wasPressedThisFrame));
+                bool leanRightPressed = _leanRightAction != null ? WasPressed(_leanRightAction) : (kb != null && kb.eKey.wasPressedThisFrame);
                 if (leanLeftPressed)
                 {
                     _leanToggleState = _leanToggleState == -1 ? 0 : -1;
@@ -491,13 +461,13 @@ namespace TacOps.Player
                     _leanToggleState = 0;
                 }
                 LeanLeftHeld = _leanToggleState == -1;
-                LeanRightHeld = !suppressLeanRight && _leanToggleState == 1;
+                LeanRightHeld = _leanToggleState == 1;
             }
             else
             {
                 _leanToggleState = 0;
                 LeanLeftHeld = _leanLeftAction != null ? IsPressed(_leanLeftAction) : (kb != null && kb.qKey.isPressed);
-                LeanRightHeld = !suppressLeanRight && (_leanRightAction != null ? IsPressed(_leanRightAction) : (kb != null && kb.eKey.isPressed));
+                LeanRightHeld = _leanRightAction != null ? IsPressed(_leanRightAction) : (kb != null && kb.eKey.isPressed);
             }
 
             QuickSwitchPressedThisFrame = _quickSwitchAction != null
@@ -702,7 +672,6 @@ namespace TacOps.Player
             _interactAction = _gameplayMap.FindAction("Interact", false);
             _pauseAction = _gameplayMap.FindAction("Pause", false);
             _toggleLaserAction = _gameplayMap.FindAction("ToggleLaser", false);
-            _grabAction = _gameplayMap.FindAction("Grab", false);
             _kickAction = _gameplayMap.FindAction("Kick", false);
             _weaponSlot3Action = _gameplayMap.FindAction("WeaponSlot3", false);
             _weaponSlot4Action = _gameplayMap.FindAction("WeaponSlot4", false);
@@ -712,7 +681,7 @@ namespace TacOps.Player
             _quickSwitchAction = _gameplayMap.FindAction("QuickSwitch", false);
             _scoreboardAction = _gameplayMap.FindAction("Scoreboard", false);
 
-            if (_gameplayMap != null && (_toggleLaserAction == null || _grabAction == null || _kickAction == null || _weaponSlot3Action == null || _weaponSlot4Action == null || _fireModeToggleAction == null || _tacStanceToggleAction == null || _dropWeaponAction == null || _quickSwitchAction == null || _scoreboardAction == null))
+            if (_gameplayMap != null && (_toggleLaserAction == null || _kickAction == null || _weaponSlot3Action == null || _weaponSlot4Action == null || _fireModeToggleAction == null || _tacStanceToggleAction == null || _dropWeaponAction == null || _quickSwitchAction == null || _scoreboardAction == null))
             {
                 // Defensive fallbacks if an older InputActionAsset lacks newly added actions
                 bool wasEnabled = _gameplayMap.enabled;
@@ -722,10 +691,6 @@ namespace TacOps.Player
                 {
                     _toggleLaserAction = _gameplayMap.AddAction("ToggleLaser", InputActionType.Button, "<Keyboard>/l");
                     _toggleLaserAction.AddBinding("<Gamepad>/dpad/right");
-                }
-                if (_grabAction == null)
-                {
-                    _grabAction = _gameplayMap.AddAction("Grab", InputActionType.Button, "<Keyboard>/e");
                 }
                 if (_kickAction == null)
                 {
@@ -1130,8 +1095,6 @@ namespace TacOps.Player
             GrenadeReleasedThisFrame = false;
             MeleePressedThisFrame = false;
             InteractPressedThisFrame = false;
-            GrabPressedThisFrame = false;
-            GrabHeld = false;
             KickPressedThisFrame = false;
             ToggleLaserPressed = false;
         }
@@ -1178,7 +1141,6 @@ namespace TacOps.Player
             map.AddAction("Interact", InputActionType.Button, "<Keyboard>/f").AddBinding("<Gamepad>/buttonNorth");
             map.AddAction("Pause", InputActionType.Button, "<Keyboard>/escape").AddBinding("<Gamepad>/start");
             map.AddAction("ToggleLaser", InputActionType.Button, "<Keyboard>/l").AddBinding("<Gamepad>/dpad/right");
-            map.AddAction("Grab", InputActionType.Button, "<Keyboard>/e");
             map.AddAction("Kick", InputActionType.Button, "<Keyboard>/f").AddBinding("<Mouse>/middleButton");
             map.AddAction("WeaponSlot3", InputActionType.Button, "<Keyboard>/3");
             map.AddAction("WeaponSlot4", InputActionType.Button, "<Keyboard>/4");

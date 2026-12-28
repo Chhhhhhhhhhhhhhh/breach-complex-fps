@@ -50,6 +50,10 @@ namespace TacOps.Editor
                 Vector3 Y(float d) => Vector3.up * d;
                 if (no == "07")
                 {
+                    // The pier handrails terminate at the corner post, not beyond the deck.
+                    foreach (var corner in new[]{new Vector3(-61.84f,.982f,56.84f),new Vector3(-61.84f,.982f,-59.84f),
+                        new Vector3(-40.16f,.982f,56.84f),new Vector3(61.84f,.982f,-59.84f)})
+                        Pair("pier return "+corner,corner+Z(Mathf.Sign(corner.z)*.12f),corner,X(.082f));
                     void Tug(string place, Vector3 center, float yaw)
                     {
                         Quaternion turn = Quaternion.Euler(0f, yaw, 0f);
@@ -105,6 +109,8 @@ namespace TacOps.Editor
                         new Vector3(.6545f,0,-.2f),false);
                     Pair("ski rack", new Vector3(3.693f,1.086f,-7.595f),
                         new Vector3(3.693f,1.326f,-7.595f), Z(.305f));
+                    Pair("lookout corner",new Vector3(-25.444f,4.64f,22.463f),
+                        new Vector3(-25.7515f,4.64f,21.591f),X(.13f));
                     Pair("mesh railing", new Vector3(-16.67f,4.57f,12.931f),
                         new Vector3(-16.67f,5.11f,12.931f), Z(.25f));
                     Pair("stone silhouette", new Vector3(-4.9595f,1.727f,19.2925f),

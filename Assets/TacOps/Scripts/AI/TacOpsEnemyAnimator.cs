@@ -248,7 +248,7 @@ namespace TacOps.AI
             _referenceWalkSpeed = Mathf.Max(1.0f, defaultWalkSpeed);
             _referenceSprintSpeed = Mathf.Max(_referenceWalkSpeed + 0.5f, defaultSprintSpeed);
 
-            DiscoverAnimatorAndRenderers();
+            DiscoverAnimator();
             BindBoneHierarchy();
             BuildTelegraphVisuals();
 
@@ -400,7 +400,9 @@ namespace TacOps.AI
         /// headshots violently jerk head/upper chest backward 18-26 deg; torso hits snap chest &amp; struck shoulder
         /// back 10-16 deg with fast organic 0.18s recovery plus brief 0.14s aim micro-stagger on headshots/heavy hits.
         /// </summary>
-        public void TriggerHitReaction(HitZone zone, Vector3 impulseDir, Vector3 worldHitPoint, bool isHeavyOrArmorHit, bool legHit = false, bool brokeArmor = false)
+        public void TriggerHitReaction(HitZone zone, Vector3 impulseDir, Vector3 worldHitPoint, bool isHeavyOrArmorHit,
+            bool legHit = false, bool brokeArmor = false, float strength = 1f, Vector3 stride = default,
+            Transform struckBone = null)
         {
             if (_isDead)
             {
@@ -435,7 +437,19 @@ namespace TacOps.AI
             // Bullet from front has localDir.z < 0 -> negative pitch snaps head/chest BACKWARD away from shot.
             float zSign = Mathf.Abs(localDir.z) > 0.18f ? Mathf.Sign(localDir.z) : -1f;
             float frontFactor = Mathf.Clamp(Mathf.Abs(localDir.z), 0.55f, 1.0f);
-            float sideBias = Mathf.Abs(hitSideX) > 0.12f ? hitSideX : (Random.value > 0.5f ? 0.45f : -0.45f);
+            float sideBias = Mathf.Abs(hitSideX) > .12f ? hitSideX : Mathf.Clamp(-localDir.x, -.5f, .5f);
+            Vector3 motion = transform.InverseTransformDirection(stride) / 7.5f;
+            // Repeated pellets share a frame. Limit the added angular energy without suppressing
+            // a subsequent head or armour reaction, and leave the combat timers unchanged.
+            if (_contactFrame == Time.frameCount && !isHeadZone && !brokeArmor)
+                strength *= .62f;
+            _contactFrame = Time.frameCount;
+            float torque = Mathf.Clamp(-sideBias * localDir.z + .52f * localDir.x, -1f, 1f);
+            frontFactor *= strength;
+            _catchTime = .245f;
+            _catchEuler = new Vector3(-zSign * (legHit ? 2f : 4.7f) - motion.z * 3f,
+                -torque * 4.2f + motion.x * 5.5f, sideBias * 2.4f - motion.x * (legHit ? 9f : 5.8f)) * strength;
+            if (brokeArmor) _catchEuler *= .45f;
             if (brokeArmor)
             {
                 _breakTime = .39f;
@@ -447,8 +461,8 @@ namespace TacOps.AI
             {
                 // Violent 18-26 deg backward head whip + upper chest snap-back + 0.14s aim stagger
                 float targetHeadPitch = zSign * Random.Range(21f, 26f) * frontFactor;
-                float targetHeadYaw = (sideBias * 11f) + Random.Range(-5.5f, 5.5f);
-                float targetHeadRoll = (-localDir.x * 13f) + Random.Range(-4.5f, 4.5f);
+                float targetHeadYaw = (torque * 13f - motion.x * 5f + Random.Range(-2f, 2f)) * strength;
+                float targetHeadRoll = (-localDir.x * 14f + Random.Range(-2.4f, 2.4f)) * strength;
 
                 float targetTorsoPitch = zSign * Random.Range(11f, 15f) * frontFactor;
                 float targetTorsoYaw = sideBias * 7.5f;
@@ -469,28 +483,33 @@ namespace TacOps.AI
             }
             else if (legHit)
             {
-                _kneeSide = Mathf.Sign(sideBias);
+                // A crossed stride can put the left boot on the right side of the root.
+                _kneeSide = TacOpsEnemyRagdoll.LegSide(struckBone, transform, sideBias);
+                _footSlip = Vector3.ClampMagnitude(new Vector3(localDir.x, 0f, localDir.z) * .067f
+                    - new Vector3(motion.x, 0f, motion.z) * .094f, .13f);
                 _kneeTime = .29f;
                 _microStaggerTimer = Mathf.Max(_microStaggerTimer, .19f);
-                _localTorsoFlinchVel = new Vector3(145f, -_kneeSide * 96f, -_kneeSide * 236f);
-                _localHeadFlinchVel += new Vector3(-86f, 0f, 44f * _kneeSide);
+                _kneeLoad = Mathf.Clamp(strength + motion.magnitude * .33f, .62f, 1.36f);
+                _localTorsoFlinchVel = new Vector3(145f + 74f * motion.z, -_kneeSide * 96f,
+                    -_kneeSide * 206f + 94f * motion.x) * _kneeLoad;
+                _localHeadFlinchVel += new Vector3(-86f, 0f, 44f * _kneeSide) * _kneeLoad;
             }
             else if (zone == HitZone.Limb)
             {
                 float targetTorsoPitch = zSign * Random.Range(7.5f, 11.5f) * frontFactor;
-                float targetTorsoYaw = sideBias * Random.Range(9f, 13f);
-                float targetTorsoRoll = -sideBias * Random.Range(7f, 11f);
+                float targetTorsoYaw = (torque * 13f - 4f * motion.x) * strength;
+                float targetTorsoRoll = (-sideBias * 9f - localDir.x * 6f) * strength;
 
                 _localTorsoFlinchEuler = ClampVec3(_localTorsoFlinchEuler * 0.40f + new Vector3(targetTorsoPitch, targetTorsoYaw, targetTorsoRoll) * 0.46f, 20f);
                 _localTorsoFlinchVel = ClampVec3(_localTorsoFlinchVel * 0.25f + new Vector3(targetTorsoPitch, targetTorsoYaw, targetTorsoRoll) * 16.5f, 380f);
 
                 if (sideBias >= 0f)
                 {
-                    _localShoulderRFlinchVel += new Vector3(zSign * 210f, 160f, -110f);
+                    _localShoulderRFlinchVel += new Vector3(zSign * 276f, 185f, -128f) * strength;
                 }
                 else
                 {
-                    _localShoulderLFlinchVel += new Vector3(zSign * 210f, -160f, 110f);
+                    _localShoulderLFlinchVel += new Vector3(zSign * 276f, -185f, 128f) * strength;
                     _supportHandTime = .21f;
                 }
 
@@ -502,10 +521,10 @@ namespace TacOps.AI
             else
             {
                 // Torso hit: crisp 10-16 deg chest & shoulder snap-back + inertial head counter-whip!
-                float torsoScale = isHeavyOrArmorHit ? 0.85f : 1.0f;
-                float targetTorsoPitch = zSign * Random.Range(12.5f, 16.0f) * frontFactor * torsoScale;
-                float targetTorsoYaw = sideBias * Random.Range(7.5f, 11.5f) * torsoScale;
-                float targetTorsoRoll = (-localDir.x * 7.0f - sideBias * 4.5f) * torsoScale;
+                float torsoScale = strength;
+                float targetTorsoPitch = zSign * Random.Range(12.5f, 16.0f) * frontFactor;
+                float targetTorsoYaw = (torque * 12.8f - 5f * motion.x) * torsoScale;
+                float targetTorsoRoll = (-localDir.x * 9.5f - sideBias * 5.5f + 4f * motion.x) * torsoScale;
 
                 _localTorsoFlinchEuler = ClampVec3(_localTorsoFlinchEuler * 0.35f + new Vector3(targetTorsoPitch, targetTorsoYaw, targetTorsoRoll) * 0.50f, 22f);
                 _localTorsoFlinchVel = ClampVec3(_localTorsoFlinchVel * 0.25f + new Vector3(targetTorsoPitch, targetTorsoYaw, targetTorsoRoll) * 18.0f, 420f);
@@ -530,11 +549,23 @@ namespace TacOps.AI
                 _microStaggerTimer = Mathf.Max(_microStaggerTimer, isHeavyOrArmorHit ? 0.14f : 0.08f);
                 _recoilKick = Mathf.Clamp(_recoilKick + 0.45f, 0f, 1.35f);
             }
+            _localShoulderLFlinchVel = ClampVec3(_localShoulderLFlinchVel, 440f);
+            _localShoulderRFlinchVel = ClampVec3(_localShoulderRFlinchVel, 440f);
+            _localHeadFlinchVel = ClampVec3(_localHeadFlinchVel, 560f);
         }
+
+        private int _contactFrame = -1;
+        private float _catchTime, _kneeLoad = 1f;
+        private Vector3 _catchEuler;
+        private Vector3 _footSlip;
 
         public void SetDead(bool dead)
         {
             _isDead = dead;
+            _catchTime = 0f;
+            _contactFrame = -1;
+            _breakTime = _kneeTime = 0f;
+            _footSlip = Vector3.zero;
             if (dead)
             {
                 _telegraphProgress = 0f;
@@ -571,13 +602,16 @@ namespace TacOps.AI
             }
 
             _breakTime = Mathf.Max(0f, _breakTime - dt);
+            _catchTime = Mathf.Max(0f, _catchTime - dt);
             _supportHandTime = Mathf.Max(0f, _supportHandTime - dt);
             EnsureAnimatorBindingsCurrent();
 
             // 1. Sample horizontal ground velocity & yaw angular turn velocity.
             //    Combine NavMeshAgent.velocity AND actual planar transform displacement so _agent.Move()
             //    lateral combat strafing / back-kiting (while _agent.isStopped == true) drives full stepping!
-            float sprintRef = Mathf.Max(_referenceSprintSpeed, _referenceWalkSpeed + 0.5f, _agent != null ? _agent.speed : 0f, 2.5f);
+            // Two-argument overloads avoid allocating a params array per soldier per frame.
+            float sprintRef = Mathf.Max(Mathf.Max(_referenceSprintSpeed, _referenceWalkSpeed + 0.5f),
+                Mathf.Max(_agent != null ? _agent.speed : 0f, 2.5f));
 
             Vector3 agentVel = Vector3.zero;
             if (_agent != null && _agent.enabled && _agent.isOnNavMesh)
@@ -751,17 +785,8 @@ namespace TacOps.AI
             {
                 _kneeTime = Mathf.Max(0f, _kneeTime - dt);
                 float brace = BreakWeight();
-                float bend = Mathf.Sin(Mathf.PI * Mathf.Sqrt(1f - _kneeTime / .29f)) * (1f - .5f * _crouchWeight);
-                if (_hips)
-                {
-                    if (!_shiftedHip) _beforeHipShift = _hips.localPosition;
-                    float shift = -.036f * _kneeSide * bend + .028f * _breakSide * brace;
-                    _hips.position += transform.right * shift - transform.up * (.045f * bend + .062f * brace);
-                    _afterHipShift = _hips.localPosition;
-                    _shiftedHip = true;
-                }
-                BendLeg(_thighL, _shinL, (_kneeSide < 0f ? bend : .22f * bend) + .64f * brace);
-                BendLeg(_thighR, _shinR, (_kneeSide > 0f ? bend : .22f * bend) + .64f * brace);
+                float bend = _kneeLoad * Mathf.Sin(Mathf.PI * Mathf.Sqrt(1f - _kneeTime / .29f)) * (1f - .5f * _crouchWeight);
+                BraceOnImpact(bend, brace);
             }
             UpdateTelegraphVisuals();
         }
@@ -772,10 +797,29 @@ namespace TacOps.AI
             return Mathf.Sin(Mathf.PI * Mathf.Sqrt(1f - _breakTime / .39f)) * (1f - .55f * _crouchWeight);
         }
 
-        private static void BendLeg(Transform thigh, Transform shin, float weight)
+        // Preserve the supporting ankle's animated position, including on stairs. The struck
+        // leg slips with the impact and the pelvis shifts over the other boot.
+        private void BraceOnImpact(float bend, float brace)
         {
-            if (thigh) thigh.localRotation *= Quaternion.Euler(-16f * weight, 0f, 0f);
-            if (shin) shin.localRotation *= Quaternion.Euler(31f * weight, 0f, 0f);
+            if (!_hips) return;
+            float support = 1f - Mathf.Clamp01(Mathf.Max(Mathf.Max(_slide, _tuck), Mathf.Max(0f, _lift) * 8f));
+            bend = Mathf.Max(0f, bend) * support;
+            brace *= support;
+            if (bend + brace < .001f) return;
+            Vector3 left = _footL ? _footL.position : default;
+            Vector3 right = _footR ? _footR.position : default;
+            if (!_shiftedHip) _beforeHipShift = _hips.localPosition;
+            float shift = -.047f * _kneeSide * bend + .028f * _breakSide * brace;
+            float drop = Mathf.Min(.115f, .069f * bend + .062f * brace);
+            _hips.position += transform.right * shift - transform.up * drop;
+            _afterHipShift = _hips.localPosition;
+            _shiftedHip = true;
+            Vector3 slip = transform.TransformDirection(_footSlip) * bend;
+            if (_kneeSide < 0f) left += slip; else right += slip;
+            Quaternion facing = Quaternion.AngleAxis(_smoothedLowerBodyYawDeg, Vector3.up) * transform.rotation;
+            float weight = Mathf.Clamp01((bend + brace) * 1.5f);
+            PlantFoot(_thighL, _shinL, _footL, left, facing * new Vector3(-.29f, 0, 1), weight);
+            PlantFoot(_thighR, _shinR, _footR, right, facing * new Vector3(.29f, 0, 1), weight);
         }
 
         private void PushAnimatorParameters()
@@ -925,6 +969,14 @@ namespace TacOps.AI
 
             Vector3 flinchTorso = _localTorsoFlinchEuler;
             Vector3 flinchHead = _localHeadFlinchEuler;
+            // Feet replant after the initial snap. Let the head lag behind the chest.
+            if (_catchTime > 0f && _catchTime < .19f)
+            {
+                float catchWeight = Mathf.Sin(Mathf.PI * _catchTime / .19f);
+                Vector3 brace = _catchEuler * (catchWeight * catchWeight);
+                flinchTorso += brace;
+                flinchHead -= brace * .48f;
+            }
             // After the initial impact the torso folds forward and the head lags.
             float fold = BreakWeight();
             flinchTorso += new Vector3(13f, -5f * _breakSide, -8f * _breakSide) * fold;
@@ -1789,7 +1841,7 @@ namespace TacOps.AI
             HideWeaponLaserVisuals();
         }
 
-        private void DiscoverAnimatorAndRenderers()
+        private void DiscoverAnimator()
         {
             _animator = GetComponentInChildren<Animator>(true);
             if (_animator != null)
@@ -1798,14 +1850,36 @@ namespace TacOps.AI
                 _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 CacheAnimatorParameters();
             }
+        }
 
-            SkinnedMeshRenderer[] skinned = GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            for (int i = 0; i < skinned.Length; i++)
+        // Run after both Animator and Ragdoll.Awake. Keep the pose graph running for eyes,
+        // weapons and hitboxes. Only the visual skins can skip work outside all camera views.
+        private void Start()
+        {
+            if (_isDead || !_rootBone || !_hips || _hips == _rootBone ||
+                (TryGetComponent<TacOpsEnemyRagdoll>(out var body) && body.IsRagdollActive))
+                return;
+
+            // The 4 soldier rigs share a stationary Root, but their bind-pose bounds are
+            // tight around individual parts. Cover the slide, reach and 0.59 m jump in
+            // character space, then transform all corners (imported rigs are Z-up).
+            Matrix4x4 toBone = _rootBone.worldToLocalMatrix * transform.localToWorldMatrix;
+            Bounds envelope = new Bounds(toBone.MultiplyPoint3x4(Vector3.up), Vector3.zero);
+            for (int i = 0; i < 8; i++)
             {
-                if (skinned[i] != null)
-                {
-                    skinned[i].updateWhenOffscreen = true;
-                }
+                Vector3 corner = new Vector3((i & 1) == 0 ? -1.4f : 1.4f,
+                    (i & 2) == 0 ? -.45f : 2.9f, (i & 4) == 0 ? -1.4f : 1.4f);
+                envelope.Encapsulate(toBone.MultiplyPoint3x4(corner));
+            }
+
+            // Activation of the physics ragdoll restores dynamic bounds before limbs scatter.
+            foreach (var skin in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (!skin || skin.rootBone != _rootBone) continue;
+                skin.updateWhenOffscreen = false;
+                Bounds bounds = skin.localBounds;
+                bounds.Encapsulate(envelope);
+                skin.localBounds = bounds;
             }
         }
 

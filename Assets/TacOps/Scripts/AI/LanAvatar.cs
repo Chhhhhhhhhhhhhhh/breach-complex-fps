@@ -6,6 +6,7 @@ namespace TacOps.AI
     public sealed partial class TacOpsEnemyAnimator
     {
         internal bool RemotePlayer;
+        internal bool BootsCrouched => _targetCrouch;
         internal void CapturePose(ref LanRoom.Frame f)
         {
             f.slide=_slide; f.tuck=_tuck; f.travel=_travelDirection; f.lift=_lift;
@@ -22,6 +23,7 @@ namespace TacOps.AI
     public sealed partial class TacOpsEnemyAI
     {
         internal int LanId=-1;
+        private float _remoteFlight;
         internal Vector3 RemoteMuzzle => enemyAnimator && enemyAnimator.MuzzleTransform ?
             enemyAnimator.MuzzleTransform.position : transform.position+Vector3.up*1.4f;
         internal void Capture(ref LanRoom.Frame f,byte id)
@@ -33,14 +35,40 @@ namespace TacOps.AI
         }
         internal void Present(in LanRoom.Frame f,bool snap,float invulnerable)
         {
-            float t=snap || (transform.position-f.pos).sqrMagnitude>9 ? 1 : 1-Mathf.Exp(-Time.unscaledDeltaTime*36);
+            Vector3 start = transform.position;
+            bool warp=snap || (transform.position-f.pos).sqrMagnitude>9;
+            float t=warp ? 1 : 1-Mathf.Exp(-Time.unscaledDeltaTime*36);
             transform.SetPositionAndRotation(Vector3.Lerp(transform.position,f.pos,t),
                 Quaternion.Slerp(transform.rotation,Quaternion.Euler(0,f.yaw,0),t));
+            // A proxy carries the velocity seen on this client, never a network correction.
+            if(warp){_previousRoot=transform.position;_strideVelocity=Vector3.zero;}
+            else TrackMovement(Time.unscaledDeltaTime);
             _currentHealth=f.hp;_invulnRemaining=invulnerable;
             _assignedWeaponId=(WeaponId)f.weapon;
             _isReloading=(f.flags&8)!=0;_hasWeaponLaser=(f.flags&4)!=0;
             _isCurrentMoveSprint=(f.flags&2)!=0;
             _remoteSlide=f.slide>.5f;_remoteAir=f.tuck>.1f;_remoteCrouch=(f.flags&1)!=0;
+            // Remote bodies have no enabled NavMeshAgent. Drive contacts from the
+            // interpolated distance once per visual update, never per packet.
+            if (warp || f.hp <= 0 || f.slide > .1f)
+            {
+                _remoteFlight = 0f;
+                _groundStride.Stop();
+            }
+            else if (_remoteAir)
+            {
+                _remoteFlight += Time.unscaledDeltaTime;
+                if (_remoteFlight >= .09f) _groundStride.Stop();
+            }
+            else
+            {
+                if (_remoteFlight >= .09f)
+                    _groundStride.Land(this, false, _remoteCrouch ? .47f : .79f);
+                else
+                    _groundStride.Advance(this, transform.position - start, Time.unscaledDeltaTime, false,
+                        _remoteCrouch, _isCurrentMoveSprint, LanId >= LanRoom.Humans && Role == EnemyRole.HeavyGunner);
+                _remoteFlight = 0f;
+            }
             if(!enemyAnimator)return;
             enemyAnimator.RemotePlayer=LanId<LanRoom.Humans;
             if(!enemyAnimator.RemotePlayer)enemyAnimator.ShowRivalWraps((f.flags&32)!=0);
@@ -64,14 +92,15 @@ namespace TacOps.AI
         }
         internal void RemoteHit(bool head,Vector3 direction)
         {
-            enemyAnimator?.TriggerHitReaction(head?HitZone.Head:HitZone.Torso,direction);
+            enemyAnimator?.TriggerHitReaction(head?HitZone.Head:HitZone.Torso,direction,Vector3.zero,false,
+                stride:Vector3.ClampMagnitude(_strideVelocity,7.5f));
         }
         internal void RemoteDown(Vector3 direction,Vector3 point,WeaponId weapon,bool head)
         {
             _state=EnemyState.Dead;_currentHealth=0;
             if(_coordinator)_coordinator.UnregisterUnit(this);
             TacOpsServices.UnregisterRadarTrackable(this);
-            if(enemyRagdoll)enemyRagdoll.ActivateRagdoll(point,direction,9f,null,Vector3.zero,
+            if(enemyRagdoll)enemyRagdoll.ActivateRagdoll(point,direction,9f,null,Vector3.ClampMagnitude(_strideVelocity,8f),
                 weapon==WeaponId.FragM67,point-direction,6.5f,head?HitZone.Head:HitZone.Torso,weapon,true);
             Destroy(gameObject,3.5f);
         }

@@ -24,7 +24,9 @@ namespace TacOps.Core
         readonly ComputeShader march;
         readonly RenderTexture[] fields = new RenderTexture[3];
         readonly Vector2[] locations = new Vector2[3];
-        int earlier, later, writing, strip, width, strips, steps, kernel;
+        int earlier, later, writing, written, width, steps, kernel;
+        float progress, fieldSeconds;
+        Vector3 bakeSun;
         bool initialized, reading;
         AsyncGPUReadbackRequest readingSun;
         float visibility = 1;
@@ -67,7 +69,10 @@ namespace TacOps.Core
             Reset();
             ReleaseFields();
             width=resolution;
-            strips=quality==0 ? 8 : quality==1 ? 9 : 12;
+            // Wind parallax and lighting interpolation still run every frame.
+            // Updating the full volume at a fixed rate keeps high refresh
+            // displays from repeatedly integrating the same patch of sky.
+            fieldSeconds=quality==0 ? .56f : quality==1 ? .48f : .4f;
             steps=quality==0 ? 20 : quality==1 ? 32 : 46;
             for(int i=0;i<fields.Length;i++)
             {
@@ -94,12 +99,18 @@ namespace TacOps.Core
             if(reading && readingSun.done)
             {
                 reading=false;
-                if(!readingSun.hasError) visibility=readingSun.GetData<Color32>()[0].a/255f;
+                if(!readingSun.hasError)
+                {
+                    var disc=readingSun.GetData<Color32>();
+                    int sum=0;
+                    for(int i=0;i<disc.Length;i++)sum+=disc[i].a;
+                    if(disc.Length!=0)visibility=sum/(255f*disc.Length);
+                }
             }
             Sunlight=Mathf.Lerp(Sunlight,visibility,1-Mathf.Exp(-1.48f*dt));
             if(!initialized)
             {
-                earlier=0; later=1; writing=2; strip=0;
+                earlier=0; later=1; writing=2; written=0; progress=0;
                 Configure(offset,elapsed,sun,cover);
                 Dispatch(later,0,width);
                 Graphics.CopyTexture(fields[later],fields[earlier]);
@@ -107,28 +118,38 @@ namespace TacOps.Core
                 initialized=true;
                 sky.SetFloat("_HasClouds",1);
             }
-            if(strip==0)
+            // Only publish complete fields. Never catch up a hitch with a
+            // burst of work. The sky follows even sub-row progress continuously.
+            if(written==0)
             {
                 locations[writing]=offset;
+                bakeSun=sun;
                 Configure(offset,elapsed,sun,cover);
             }
-            int rows=width/strips;
-            Dispatch(writing,strip*rows,rows);
-            if(++strip==strips)
+            progress+=Mathf.Clamp(dt/fieldSeconds,0,.09f);
+            int next=Mathf.Min(width,8*Mathf.FloorToInt(progress*(width/8)));
+            if(next>written)
             {
-                strip=0;
+                Dispatch(writing,written,next-written);
+                written=next;
+            }
+            if(written==width)
+            {
+                written=0;
+                progress-=1;
                 int spare=earlier;
                 earlier=later;
                 later=writing;
                 writing=spare;
-                // A single asynchronous texel controls direct lighting in the arena.
-                // Never block the render thread or alter ambient visibility.
+                // Integrate the disc instead of a flickering single point at
+                // a cloud edge. Use the sun direction of the field just finished.
                 if(!reading && SystemInfo.supportsAsyncGPUReadback)
                 {
-                    float scale=.5f*width/(1+Mathf.Max(0,sun.y));
-                    int x=Mathf.Clamp((int)(width*.5f+sun.x*scale),0,width-1);
-                    int y=Mathf.Clamp((int)(width*.5f+sun.z*scale),0,width-1);
-                    readingSun=AsyncGPUReadback.Request(fields[later],0,x,1,y,1,0,1,TextureFormat.RGBA32);
+                    float scale=.5f*width/(1+Mathf.Max(0,bakeSun.y));
+                    int radius=Mathf.Clamp(Mathf.RoundToInt(.005f*scale),1,4), span=2*radius+1;
+                    int x=Mathf.Clamp((int)(width*.5f+bakeSun.x*scale)-radius,0,width-span);
+                    int y=Mathf.Clamp((int)(width*.5f+bakeSun.z*scale)-radius,0,width-span);
+                    readingSun=AsyncGPUReadback.Request(fields[later],0,x,span,y,span,0,1,TextureFormat.RGBA32);
                     reading=true;
                 }
             }
@@ -137,7 +158,7 @@ namespace TacOps.Core
             var a=offset-locations[earlier];
             var b=offset-locations[later];
             sky.SetVector(Drift,new Vector4(a.x,a.y,b.x,b.y));
-            sky.SetFloat("_CloudBlend",(float)strip/strips);
+            sky.SetFloat("_CloudBlend",progress);
         }
 
         void Configure(Vector2 offset,float time,Vector3 sun,float cover)

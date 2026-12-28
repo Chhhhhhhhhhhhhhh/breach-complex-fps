@@ -55,6 +55,7 @@ namespace TacOps.UI
             public UnityEngine.UI.Image HeadshotIcon;
             public TMP_Text ReasonText;
             public TMP_Text PointsText;
+            [NonSerialized] public UnityEngine.UI.Image WeaponIcon;
             [NonSerialized] public float Elapsed;
             [NonSerialized] public float Lifetime;
             [NonSerialized] public bool Active;
@@ -1126,6 +1127,7 @@ namespace TacOps.UI
         private float _crosshairThickness = 1.0f;
         private float _crosshairOpacity = 0.90f;
         private bool _showRadialReloadArc = true;
+        private bool _hideHitmarker;
         private float _baseProngLengthPx = 24f;
         private float _baseProngThicknessPx = 5f;
         private float _baseDotSizePx = 10f;
@@ -1228,7 +1230,6 @@ namespace TacOps.UI
 
         // Kinetic spring-animated multi-state Hitmarker & Double-X (100% independent of hipfire crosshair group)
         private float _hitmarkerTimer;
-        private float _hitmarkerElapsed;
         private float _hitmarkerDuration = 0.15f;
         private float _hitmarkerScale = 1f;
         private float _hitmarkerScaleVel;
@@ -1237,7 +1238,6 @@ namespace TacOps.UI
         private float _hitmarkerOuterScaleVel;
         private float _hitmarkerOuterTargetScale = 1.18f;
         private float _hitmarkerAngleDeg;
-        private Vector2 _hitmarkerJitterPx;
         private Color _hitmarkerColor = Color.white;
         private bool _hitmarkerShowOuter;
         private Color _hitmarkerOuterColor = Color.white;
@@ -1825,7 +1825,6 @@ namespace TacOps.UI
             _externalAdsBlend = 0f;
             _externalAdsFrame = -10;
             _hitmarkerTimer = 0f;
-            _hitmarkerElapsed = 0f;
             _hitmarkerShowOuter = false;
             _hitmarkerShowArmorShield = false;
             _armorShieldTimer = 0f;
@@ -2372,33 +2371,28 @@ namespace TacOps.UI
 
         private void HandleEnemyKilled(KillFeedEntry entry)
         {
-            bool isBotVsBot = entry.ScoreAwarded <= 0;
-            if (isBotVsBot)
+            bool credited = entry.ScoreAwarded > 0;
+            string actor = TacOpsLoc.LocalizeEnemyName(entry.KillerName);
+            string victim = TacOpsLoc.LocalizeEnemyName(entry.VictimName);
+            Color accent = EncoreUI.RGB(0xA4B1BB, .8f);
+            if (credited)
             {
-                string killer = TacOpsLoc.LocalizeEnemyName(entry.KillerName);
-                string botVictim = TacOpsLoc.LocalizeEnemyName(entry.VictimName);
-                string botLabel = entry.IsHeadshot
-                    ? TacOpsLoc.Format(LocKey.KillBotVsBotHeadshotFormat, killer, botVictim)
-                    : TacOpsLoc.Format(LocKey.KillBotVsBotFormat, killer, botVictim);
-                PushKillFeedEntry(botLabel, string.Empty, entry.IsHeadshot, EncoreUI.RGB(0xA4B1BB, .8f));
-                return;
+                _lifeEliminations++;
+                actor = _lifeEliminations >= 3
+                    ? TacOpsLoc.Format(LocKey.ScoreStreakFormat, _lifeEliminations)
+                    : EncoreUI.L("你", "YOU");
+                accent = entry.IsHeadshot ? PrecisionTint : EncoreUI.Gold;
             }
 
-            // Score components arrive before the death event. Only this event has the final
-            // total, target and kill type. A grenade can confirm multiple victims in one frame.
-            string victim = TacOpsLoc.LocalizeEnemyName(entry.VictimName);
-            _lifeEliminations++;
-            string actor = _lifeEliminations >= 3
-                ? TacOpsLoc.Format(LocKey.ScoreStreakFormat, _lifeEliminations)
-                : EncoreUI.L("你", "YOU");
-            string label = $"{actor}   /   {victim}";
-            PushKillFeedEntry(label, string.Empty, entry.IsHeadshot, entry.IsHeadshot ? PrecisionTint : EncoreUI.Gold);
-            ConfirmElimination(entry.IsHeadshot);
+            // Use the fatal hit, even if the shooter has switched weapons since firing.
+            WeaponId weapon = entry.IsMelee ? WeaponId.Melee : entry.WeaponId;
+            PushFeedRow(actor, victim, entry.IsHeadshot, accent, weapon);
+            if (credited) ConfirmElimination(entry.IsHeadshot, entry.WeaponId);
         }
 
         private void HandleEnemyArmorBroken(EnemyArmorBreakEvent evt)
         {
-            if (!evt.FromPlayer || evt.IsKill)
+            if (_hideHitmarker || !evt.FromPlayer || evt.IsKill)
             {
                 return;
             }
@@ -2514,7 +2508,7 @@ namespace TacOps.UI
         // --- Public Direct Controls (for deterministic UI verification & live integration) ---
 
         /// <summary>
-        /// Sets the contextual center-bottom physics sandbox prompt (grab/throw propane/extinguisher, kick door, etc.).
+        /// Sets the contextual kick prompt for doors, glass and loose objects.
         /// Seamlessly shares the InteractionPrompt widget with Resupply Station without modifying TacOpsPlayerMotor.
         /// </summary>
         public void SetPhysicsPrompt(bool visible, string promptText)
@@ -2622,6 +2616,7 @@ namespace TacOps.UI
             string targetName = null,
             int multiKillCount = 0)
         {
+            if (_hideHitmarker) return;
             EnsureKineticFeedbackElements();
 
             int priority = isKill ? 5 : (isArmorBreak ? 4 : (isHeadshot ? 3 : (isArmorHit ? 2 : 1)));
@@ -2636,12 +2631,8 @@ namespace TacOps.UI
             _lastHitmarkerPriorityFrame = Time.frameCount;
             _lastHitmarkerPriority = priority;
 
-            _hitmarkerElapsed = 0f;
             _hitmarkerShowOuter = false;
             _hitmarkerIsKillStyle = false;
-            _hitmarkerJitterPx = rapidSpray
-                ? new Vector2(UnityEngine.Random.Range(-1.5f, 1.5f), UnityEngine.Random.Range(-1.5f, 1.5f))
-                : Vector2.zero;
 
             if (isKill)
             {
@@ -2652,7 +2643,6 @@ namespace TacOps.UI
                 _hitmarkerScaleVel = 0f;
                 _hitmarkerTargetScale = .92f;
                 _hitmarkerAngleDeg = 0;
-                _hitmarkerJitterPx = Vector2.zero;
                 _headshotPopTimer = 0;
 
                 // A fatal shot supersedes the last contact, including a still-visible cracked shield.
@@ -2664,11 +2654,11 @@ namespace TacOps.UI
             else if (isHeadshot)
             {
                 _hitmarkerColor = HitColorHeadshot;
-                _hitmarkerDuration = 0.24f;
-                _hitmarkerScale = 1.65f;
-                _hitmarkerScaleVel = 4.2f;
-                _hitmarkerTargetScale = 1.05f;
-                _hitmarkerAngleDeg = UnityEngine.Random.Range(-2.4f, 2.4f);
+                _hitmarkerDuration = .19f;
+                _hitmarkerScale = 1.43f;
+                _hitmarkerScaleVel = 2.2f;
+                _hitmarkerTargetScale = 1.02f;
+                _hitmarkerAngleDeg = 0f;
                 _hitmarkerShowOuter = true;
                 _hitmarkerOuterColor = isArmorBreak ? HitColorArmorBreak : HitColorHeadshotOuter;
                 _hitmarkerOuterScale = isArmorBreak ? 2.15f : 1.92f;
@@ -2717,11 +2707,11 @@ namespace TacOps.UI
             else
             {
                 _hitmarkerColor = HitColorBody;
-                _hitmarkerDuration = 0.15f;
-                _hitmarkerScale = 1.42f;
-                _hitmarkerScaleVel = 2.2f;
-                _hitmarkerTargetScale = 1.00f;
-                _hitmarkerAngleDeg = rapidSpray ? UnityEngine.Random.Range(-1.8f, 1.8f) : 0f;
+                _hitmarkerDuration = rapidSpray ? .088f : .125f;
+                _hitmarkerScale = rapidSpray ? 1.16f : 1.32f;
+                _hitmarkerScaleVel = .8f;
+                _hitmarkerTargetScale = .92f;
+                _hitmarkerAngleDeg = 0f;
             }
 
             if (_hitmarkerImage != null)
@@ -4416,6 +4406,9 @@ namespace TacOps.UI
         }
 
         public void PushKillFeedEntry(string reason, string pointsText, bool showHeadshotIcon, Color accentColor)
+            => PushFeedRow(reason, pointsText, showHeadshotIcon, accentColor, null);
+
+        private void PushFeedRow(string left, string right, bool headshot, Color accentColor, WeaponId? weapon)
         {
             if (_killFeedSlots == null || _killFeedSlots.Length == 0) return;
 
@@ -4446,50 +4439,12 @@ namespace TacOps.UI
             chosen.Lifetime = 2.6f;
             chosen.OrderStamp = ++_killFeedOrderCounter;
 
-            bool hasPoints = !string.IsNullOrEmpty(pointsText);
             if (chosen.Root != null)
             {
                 chosen.Root.gameObject.SetActive(true);
                 chosen.Root.SetAsFirstSibling();
             }
-            if (chosen.PointsText != null)
-            {
-                chosen.PointsText.text = hasPoints ? pointsText : string.Empty;
-                chosen.PointsText.color = accentColor;
-            }
-            if (chosen.HeadshotIcon != null)
-            {
-                chosen.HeadshotIcon.gameObject.SetActive(showHeadshotIcon);
-                chosen.HeadshotIcon.color = accentColor;
-                RectTransform hsRt = chosen.HeadshotIcon.rectTransform;
-                if (hsRt.anchorMax.x > 0.5f)
-                {
-                    hsRt.anchoredPosition = new Vector2(hasPoints ? -56f : -10f, 0f);
-                }
-            }
-            if (chosen.ReasonText != null)
-            {
-                chosen.ReasonText.text = reason;
-                if (chosen.ReasonText.alignment == TextAlignmentOptions.MidlineRight)
-                {
-                    float rightPad = hasPoints
-                        ? (showHeadshotIcon ? 74f : 56f)
-                        : (showHeadshotIcon ? 28f : 11f);
-                    RectTransform rRt = chosen.ReasonText.rectTransform;
-                    rRt.offsetMax = new Vector2(-rightPad, rRt.offsetMax.y);
-                    if (chosen.ContentRect != null)
-                    {
-                        RectTransform band = chosen.ContentRect;
-                        band.anchorMin = Vector2.right;
-                        band.anchorMax = Vector2.one;
-                        band.pivot = new Vector2(1f, .5f);
-                        float labelWidth = chosen.ReasonText.GetPreferredValues(reason, 600f, 60f).x;
-                        float width = hasPoints ? 310f : Mathf.Clamp(labelWidth + rightPad + 46f, 132f, 310f);
-                        band.sizeDelta = new Vector2(width, 0);
-                        band.anchoredPosition = Vector2.zero;
-                    }
-                }
-            }
+            LayoutFeedRow(chosen, left, right, weapon, headshot, accentColor);
             if (chosen.AccentBar != null) chosen.AccentBar.color = accentColor;
             if (chosen.CanvasGroup != null) chosen.CanvasGroup.alpha = 1f;
         }
@@ -5005,7 +4960,6 @@ namespace TacOps.UI
             if (_hitmarkerTimer > 0f)
             {
                 _hitmarkerTimer = Mathf.Max(0f, _hitmarkerTimer - tickDt);
-                _hitmarkerElapsed += tickDt;
 
                 // Crisp under-damped spring scale for primary hitmarker X
                 const float hmK = 520f;
@@ -5018,11 +4972,10 @@ namespace TacOps.UI
                 float t = 1f - (_hitmarkerTimer / dur);
                 float holdRatio = _hitmarkerIsKillStyle ? 0.48f : 0.56f;
                 float alpha = t < holdRatio ? 1f : Mathf.Clamp01((1f - t) / (1f - holdRatio));
-                Vector2 jitterDecay = _hitmarkerJitterPx * Mathf.Clamp01(1f - _hitmarkerElapsed / 0.08f);
 
                 if (_hitmarkerRect != null)
                 {
-                    _hitmarkerRect.anchoredPosition = jitterDecay;
+                    _hitmarkerRect.anchoredPosition = Vector2.zero;
                     _hitmarkerRect.localScale = new Vector3(_hitmarkerScale, _hitmarkerScale, 1f);
                     _hitmarkerRect.localRotation = Quaternion.Euler(0f, 0f, _hitmarkerAngleDeg);
                 }
@@ -5043,7 +4996,7 @@ namespace TacOps.UI
                         _hitmarkerOuterScaleVel += oAcc * tickDt;
                         _hitmarkerOuterScale = Mathf.Clamp(_hitmarkerOuterScale + _hitmarkerOuterScaleVel * tickDt, 0.85f, 3.2f);
 
-                        _hitmarkerOuterRect.anchoredPosition = jitterDecay * 0.65f;
+                        _hitmarkerOuterRect.anchoredPosition = Vector2.zero;
                         _hitmarkerOuterRect.localScale = new Vector3(_hitmarkerOuterScale, _hitmarkerOuterScale, 1f);
                         _hitmarkerOuterRect.localRotation = Quaternion.Euler(0f, 0f, _hitmarkerAngleDeg * 1.15f);
                         Color oc = _hitmarkerOuterColor;
@@ -6470,6 +6423,12 @@ namespace TacOps.UI
                 0.25f,
                 1.0f);
             _showRadialReloadArc = settings.ShowRadialReloadArc;
+            _hideHitmarker = settings.HideHitmarker;
+            if (_hideHitmarker)
+            {
+                _hitmarkerTimer = _armorShieldTimer = _headshotPopTimer = _killPulseTimer = 0f;
+                _hitmarkerShowArmorShield = false;
+            }
         }
 
         private void ApplyCustomCrosshairGeometry()

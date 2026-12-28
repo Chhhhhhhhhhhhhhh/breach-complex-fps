@@ -74,7 +74,10 @@ namespace TacOps.Combat
             {
                 hits++;
                 TacOpsHudController.Instance?.ShowHitmarker(precision,false,false);
-                TacOpsServices.Audio?.PlayUI(precision ? SoundEventId.HitmarkerHeadshot : SoundEventId.HitmarkerBody,.95f);
+                if (TacOpsServices.Audio is TacOps.Audio.TacOpsAudioManager audio)
+                    audio.PlayHitFeedbackV10(precision, false, false, -1);
+                else
+                    TacOpsServices.Audio?.PlayUI(precision ? SoundEventId.HitmarkerHeadshot : SoundEventId.HitmarkerBody,.95f);
             }
             contact=precision=false;
             TacOpsHudController.Instance?.PracticeScore(this);

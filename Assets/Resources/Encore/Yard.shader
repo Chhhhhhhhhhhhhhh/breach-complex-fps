@@ -19,7 +19,13 @@ Shader "Encore/Yard" {
       if (i.c.a<.1) {
         float2 uv=i.uv;
         c=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,uv).rgb;
-        c*=.64+.48*uv.y+.21*cos(uv.x*25.13)*pow(uv.y,3);
+        // Three pools under the hooded strip lights at x=1/6, 1/2, 5/6.
+        float u=frac(uv.x*3)-.5;
+        float falloff=uv.y*uv.y*uv.y;
+        float lamp=1-smoothstep(.0,.51,abs(u));
+        float lip=1-smoothstep(.0,.042,min(uv.y,1-uv.y));
+        c*=.69+.34*uv.y-.16*lip;
+        c+=c*half3(.41,.335,.22)*falloff*lamp;
       }
       if (i.c.a>.95) c*=4.2;
       return half4(MixFog(c,i.fog),1);

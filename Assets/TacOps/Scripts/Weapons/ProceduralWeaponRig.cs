@@ -288,7 +288,7 @@ namespace TacOps.Weapons
         private readonly List<PipLensBinding> _pipLensBindings = new List<PipLensBinding>(2);
         private MaterialPropertyBlock _reticleMpb;
         private MaterialPropertyBlock _pipLensMpb;
-        private MaterialPropertyBlock _finishMpb;
+        private static MaterialPropertyBlock _finishMpb;
         private ReticleColorOption _currentReticleColor = ReticleColorOption.Crimson;
         private Vector2 _pipEyeOffset;
         private Vector2 _pipEyeOffsetVel;
@@ -302,7 +302,7 @@ namespace TacOps.Weapons
         // Continuous procedural states
         private float _adsRawProgress;
         private float _adsEasedBlend;
-        private bool _adsEntering;
+        private float _adsArcDirection;
         private bool _tacStanceRequested;
         private float _tacStanceBlend;
         private float _tacStanceBlendSpeed = 12f;
@@ -335,8 +335,15 @@ namespace TacOps.Weapons
         private float _activeRotC = 29f;
         private float _activeSettleK = 155f;
         private float _activeSettleC = 21.5f;
-        private float _recoilLastShotTime = -10f;
-        private int _recoilBurstCounter;
+        private float _returnDelay, _returnImpulse;
+        private float _footPlant;
+        private bool _softLanding;
+        private float _turnPeak;
+        internal void SetFooting(float support, bool softLanding)
+        {
+            _footPlant = Mathf.Clamp01(support);
+            _softLanding = softLanding;
+        }
 
         private float _boltDisplacement;
         private float _boltRearDwellTimer;
@@ -682,7 +689,7 @@ namespace TacOps.Weapons
                 _recoilSettlePosVel = Vector3.zero;
                 _recoilSettleEuler = Vector3.zero;
                 _recoilSettleEulerVel = Vector3.zero;
-                _recoilBurstCounter = 0;
+                _returnDelay = 0f;
                 _tacStanceRequested = false;
                 _tacStanceBlend = 0f;
                 _sprintBlend = 0f;
@@ -1026,15 +1033,16 @@ namespace TacOps.Weapons
             PushAdsBlendToVfxAndHud(_adsEasedBlend);
         }
 
-        // Bind once per equip, before sights are mounted. Read the authored
-        // values on every bind so swapping weapons cannot compound the tint.
-        private void SetReceiverFinish(Transform receiver)
+        // The lighter receiver finishes reflect much more sky than the black
+        // polymer parts. Read the original material each time so equipping the
+        // same weapon again never compounds the correction.
+        internal static void SetReceiverFinish(Transform receiver, bool firstPerson)
         {
             _finishMpb ??= new MaterialPropertyBlock();
-            foreach (var skin in receiver.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            foreach (var part in receiver.GetComponentsInChildren<Renderer>(true))
             {
-                if (skin.name.IndexOf("Sight", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
-                var materials = skin.sharedMaterials;
+                if (!(part is SkinnedMeshRenderer || part is MeshRenderer)) continue;
+                var materials = part.sharedMaterials;
                 for (int i = 0; i < materials.Length; ++i)
                 {
                     var material = materials[i];
@@ -1042,13 +1050,29 @@ namespace TacOps.Weapons
                         !material.HasProperty("_TintColor") || !material.HasProperty("_BC")) continue;
                     var tint = material.GetColor("_TintColor");
                     if (tint.r != 1f || tint.g != 1f || tint.b != 1f) continue;
-                    skin.GetPropertyBlock(_finishMpb, i);
-                    _finishMpb.SetColor("_TintColor", new Color(.945f, .945f, .945f, tint.a));
-                    // This graph interpolates between x and y using 1 - roughness.
+
+                    string key = material.name;
+                    bool steel = key.StartsWith("M_Mk14EBR_", System.StringComparison.Ordinal) ||
+                                 key.StartsWith("M_MKR9_", System.StringComparison.Ordinal);
+                    bool sand = key.StartsWith("M_MX68_", System.StringComparison.Ordinal);
+                    // Keep optics, lenses and the original finish of dark weapons.
+                    if (!steel && !sand && (!firstPerson || !(part is SkinnedMeshRenderer) ||
+                        part.name.IndexOf("Sight", System.StringComparison.OrdinalIgnoreCase) >= 0)) continue;
+
+                    float value = steel ? .54f : sand ? .62f : .945f;
+                    part.GetPropertyBlock(_finishMpb, i);
+                    _finishMpb.SetColor("_TintColor", new Color(value, value, value, tint.a));
+                    // The weapon graph interpolates x to y with 1 - roughness.
                     var range = material.GetVector("_RoughnessRemapping");
-                    range.y = Mathf.Min(range.y, .82f);
+                    range.y = Mathf.Min(range.y, steel ? .62f : sand ? .61f : .82f);
                     _finishMpb.SetVector("_RoughnessRemapping", range);
-                    skin.SetPropertyBlock(_finishMpb, i);
+                    if ((steel || sand) && material.HasProperty("_MetallicRemapping"))
+                    {
+                        var metal = material.GetVector("_MetallicRemapping");
+                        metal.y = Mathf.Min(metal.y, steel ? .76f : .80f);
+                        _finishMpb.SetVector("_MetallicRemapping", metal);
+                    }
+                    part.SetPropertyBlock(_finishMpb, i);
                 }
             }
         }
@@ -1065,6 +1089,7 @@ namespace TacOps.Weapons
             _activeWeaponObject = weaponInstance;
             _tactical = weaponInstance ? weaponInstance.GetComponent<TacticalViewmodel>() : null;
             _activeData = data;
+            _returnDelay = _turnPeak = 0f;
             _isIncrementalShellReload = false;
             _shellReloadStage = 0;
             _mg55FeedCoverBone = null;
@@ -1191,7 +1216,7 @@ namespace TacOps.Weapons
 
                 _weaponRootTransform = FindSocketRecursive(root, "Weapon_Root") ?? FindSocketRecursive(root, "Root");
                 _receiverTransform = FindSocketRecursive(root, "Receiver") ?? _weaponRootTransform ?? root;
-                if (_tactical) SetReceiverFinish(_receiverTransform);
+                if (_tactical) SetReceiverFinish(_receiverTransform, firstPerson: true);
                 _muzzleSocket = FindSocketRecursive(root, muzzleName);
                 _ejectSocket = FindSocketRecursive(root, ejectName);
                 _opticSightAnchor = FindSocketRecursive(root, opticName);
@@ -1368,6 +1393,8 @@ namespace TacOps.Weapons
             _wasGroundedMotion = true;
             _prevSpeedNorm = 0f;
             _peakAirborneFallSpeed = 0f;
+            _turnPeak = _footPlant = _adsArcDirection = 0f;
+            _softLanding = false;
             _inertiaPos = Vector3.zero;
             _inertiaPosVel = Vector3.zero;
             _inertiaEuler = Vector3.zero;
@@ -1382,19 +1409,7 @@ namespace TacOps.Weapons
 
         public void SetAdsTarget(bool aiming, float transitionSeconds)
         {
-            float duration = Mathf.Max(0.05f, transitionSeconds);
-            float dt = Time.deltaTime;
-            _adsEntering = aiming;
-
-            float step = dt / duration;
-            _adsRawProgress = aiming
-                ? Mathf.Min(1f, _adsRawProgress + step)
-                : Mathf.Max(0f, _adsRawProgress - step * 1.15f);
-
-            // Snappy EaseOutExpo for ADS entry & exit
-            _adsEasedBlend = _adsEntering
-                ? EaseOutExpo(_adsRawProgress)
-                : 1f - EaseOutExpo(1f - _adsRawProgress);
+            AdvanceSight(aiming, Time.deltaTime / Mathf.Max(.05f, transitionSeconds));
 
             if (_adsEasedBlend > 0.01f)
             {
@@ -1408,6 +1423,16 @@ namespace TacOps.Weapons
             }
 
             PushAdsBlendToVfxAndHud(_adsEasedBlend);
+        }
+
+        // A single reversible path avoids the old jump between opposite exponential curves
+        // when releasing or re-pressing aim mid-stroke. The arc reverses over a short interval.
+        private void AdvanceSight(bool aiming, float step)
+        {
+            _adsRawProgress = Mathf.MoveTowards(_adsRawProgress, aiming ? 1f : 0f, aiming ? step : 1.15f * step);
+            float u = _adsRawProgress;
+            _adsEasedBlend = u + u * (1f - u) * (.92f + .48f * (1f - u));
+            _adsArcDirection = Mathf.MoveTowards(_adsArcDirection, aiming ? 1f : -1f, step * 4f);
         }
 
         private static void PushAdsBlendToVfxAndHud(float adsBlend)
@@ -1437,23 +1462,21 @@ namespace TacOps.Weapons
 
         public void TriggerRecoilKick(WeaponDataSO data, float adsBlend)
         {
-            if (data == null) return;
+            if (!data) return;
+            ApplyShotImpulse(data, adsBlend, ShotResponse.At(data.WeaponId, 0, data.DefaultFireMode == FireMode.Auto), 0);
+        }
+
+        internal void ApplyShotImpulse(WeaponDataSO data, float adsBlend, ShotResponse response, int shotIndex)
+        {
             if (_tactical) _tactical.BeginShot(ActiveRounds, data.SecondsBetweenShots);
 
             float clampedAds = Mathf.Clamp01(adsBlend);
             bool isMagnifiedOptic = (data.OpticType == OpticType.MagnifiedScope || (data.WeaponId == WeaponId.SR7 || data.WeaponId == WeaponId.Oryx))
                 && (!_hasActiveAttachmentConfig || _activeAttachmentConfig.Optic == OpticAttachment.Default);
 
-            if (Time.time - _recoilLastShotTime > 0.28f)
-            {
-                _recoilBurstCounter = 0;
-            }
-            _recoilLastShotTime = Time.time;
-            _recoilBurstCounter++;
-            float burstHeat = Mathf.Clamp01((_recoilBurstCounter - 1) / 8f);
+            float burstHeat = Mathf.Clamp01(shotIndex / 8f);
 
-            // Distinct 8-weapon dual-stage spring-damper mechanical signatures:
-            // Stage 1 (sharp chamber/bolt snap) + Stage 2 (weighted shoulder settle & organic torque).
+            // Primary action impulse and slower shoulder return.
             float hipKickZ;
             float adsKickZ;
             float hipPitchDeg;
@@ -1650,8 +1673,11 @@ namespace TacOps.Weapons
             // Direct the impulse into the stock. Reduce lateral noise when braced and
             // leave the long, slower pitch return to the secondary spring.
             float control = Mathf.Lerp(1f, .82f, clampedAds);
-            targetKickZ *= .92f * control;
-            targetPitch *= .80f * control;
+            targetKickZ *= .92f * control * response.Travel;
+            targetPitch *= .80f * control * response.Flip;
+            // Only a cycling action returns to battery. Don't kick a locked-open receiver.
+            _returnDelay = _weaponController && ActiveRounds == 0 ? 0f : response.ReturnDelay;
+            _returnImpulse = response.ReturnStrength * Mathf.Lerp(1f, .4f, clampedAds);
             targetRollMag *= .45f * control;
             targetLatX *= .62f;
             targetYawMag *= .57f;
@@ -1668,11 +1694,11 @@ namespace TacOps.Weapons
             float maxZ = Mathf.Lerp(-0.072f, -0.032f, clampedAds);
             _recoilPos.x = Mathf.Clamp(_recoilPos.x + lateralX * 0.48f, -0.018f, 0.018f);
             _recoilPos.y = Mathf.Clamp(_recoilPos.y + liftY * 0.46f, -0.014f, 0.022f);
-            _recoilPos.z = Mathf.Clamp(_recoilPos.z * 0.44f - targetKickZ * .43f, maxZ, 0.014f);
+            _recoilPos.z = Mathf.Clamp(_recoilPos.z - targetKickZ * .43f, maxZ, 0.014f);
 
-            _recoilEuler.x = Mathf.Clamp(_recoilEuler.x * 0.48f - targetPitch * .29f, -9.2f, 3.6f);
+            _recoilEuler.x = Mathf.Clamp(_recoilEuler.x - targetPitch * .29f, -9.2f, 3.6f);
             _recoilEuler.y = Mathf.Clamp(_recoilEuler.y + yawShot * 0.42f, -3.4f, 3.4f);
-            _recoilEuler.z = Mathf.Clamp(_recoilEuler.z * 0.44f + rollShot * 0.48f, -5.2f, 5.2f);
+            _recoilEuler.z = Mathf.Clamp(_recoilEuler.z + rollShot * 0.48f, -5.2f, 5.2f);
 
             _recoilPosVel += new Vector3(lateralX * 21f, liftY * 19f, -targetKickZ * 24f);
             _recoilEulerVel += new Vector3(-targetPitch * 28f, yawShot * 17f, rollShot * 19f);
@@ -1928,11 +1954,11 @@ namespace TacOps.Weapons
         /// <summary>
         /// Plays the unified skinned Equip raise animation scaled to the weapon equip window.
         /// </summary>
-        public void StartEquip(float durationSeconds)
+        public void StartEquip(float durationSeconds, float firstDrawStep = -1f)
         {
             if (_tactical)
             {
-                _tactical.BeginDraw(durationSeconds);
+                _tactical.BeginDraw(durationSeconds, firstDrawStep);
                 return;
             }
             if (!_useSkinnedAnimator || _activeAnimator == null)
@@ -4350,11 +4376,12 @@ namespace TacOps.Weapons
             {
                 float clampedDt = Mathf.Min(dt, 0.033f);
                 Vector2 swayDeg = cameraRig != null ? cameraRig.CurrentScopeSwayDegrees : Vector2.zero;
+                Vector2 look = MotionLook(Time.unscaledDeltaTime);
                 Vector2 targetOffset = new Vector2(
-                    Mathf.Clamp(-_lookDelta.x * 0.0042f, -0.095f, 0.095f)
+                    Mathf.Clamp(-look.x * 0.0042f, -0.095f, 0.095f)
                         + Mathf.Clamp(-_pipInputMoveX * 0.028f, -0.032f, 0.032f)
                         + Mathf.Clamp(swayDeg.x * 0.045f, -0.028f, 0.028f),
-                    Mathf.Clamp(-_lookDelta.y * 0.0042f, -0.095f, 0.095f)
+                    Mathf.Clamp(-look.y * 0.0042f, -0.095f, 0.095f)
                         + Mathf.Clamp(-swayDeg.y * 0.050f, -0.028f, 0.028f));
 
                 const float kEye = 190f;
@@ -4508,9 +4535,40 @@ namespace TacOps.Weapons
         // Stance, Sway, Recoil & Reload Velocity Springs
         // ------------------------------------------------------------------
 
+        // Handling affects only the visual pivot. The controller still owns aim, fire and equip timing.
+        private readonly struct Handling
+        {
+            public readonly float Swing, Response, Drop;
+            public Handling(float swing, float response, float drop)
+            {
+                Swing = swing;
+                Response = response;
+                Drop = drop;
+            }
+        }
+
+        private Handling Carry => (_activeData ? _activeData.WeaponId : WeaponId.None) switch
+        {
+            WeaponId.M1911   => new Handling(.69f, 1.38f, .74f),
+            WeaponId.HC50    => new Handling(.90f, 1.14f, 1.01f),
+            WeaponId.MP7     => new Handling(.76f, 1.31f, .80f),
+            WeaponId.KR76    => new Handling(1.12f, .94f, 1.10f),
+            WeaponId.M870    => new Handling(1.16f, .92f, 1.07f),
+            WeaponId.Chigurh => new Handling(.96f, 1.05f, .98f),
+            WeaponId.MG55    => new Handling(1.35f, .78f, 1.27f),
+            WeaponId.SR7     => new Handling(1.18f, .89f, 1.12f),
+            WeaponId.Oryx    => new Handling(1.42f, .81f, 1.19f),
+            _                => new Handling(1f, 1f, 1f)
+        };
+
         private void UpdateStanceBlends(float dt)
         {
-            float blendSpeed = 1f - Mathf.Exp(-12f * dt);
+            // Enter the carry pose with the mass of the receiver, always release it promptly to fire.
+            float carryRate = (_isSprinting || _isTacSprinting) && !_isReloading
+                ? Mathf.Lerp(Carry.Response, 1f, _adsEasedBlend) : 1f;
+            float recover = Mathf.Max(_footPlant, _adsEasedBlend);
+            if (!(_isSprinting || _isTacSprinting)) carryRate += .95f * recover;
+            float blendSpeed = 1f - Mathf.Exp(-12f * carryRate * dt);
             float sprintReloadSpeed = 1f - Mathf.Exp(-10f * dt);
 
             // Reload animation ALWAYS takes strict visual priority over sprint-carry poses so hands clearly
@@ -4523,12 +4581,12 @@ namespace TacOps.Weapons
             float tacSprintReloadTarget = (_isReloading && _isTacSprinting && !_isMeleeActive && !_isGrenadeActive) ? 1f : 0f;
             float slideReloadTarget = (_isReloading && _isSliding && !_isMeleeActive && !_isGrenadeActive) ? 1f : 0f;
 
-            bool isMagnified = IsEffectiveMagnifiedScope();
-            float slideAdsAtten = isMagnified ? 0.99f : 0.88f;
-
-            _sprintBlend = Mathf.Lerp(_sprintBlend, sprintTarget * (1f - _adsEasedBlend), blendSpeed);
-            _tacSprintBlend = Mathf.Lerp(_tacSprintBlend, tacTarget * (1f - _adsEasedBlend), blendSpeed);
-            _slideBlend = Mathf.Lerp(_slideBlend, slideTarget * (1f - _adsEasedBlend * slideAdsAtten), 1f - Mathf.Exp(-14f * dt));
+            float clearSight = 1f - _adsEasedBlend;
+            _sprintBlend = Mathf.Min(clearSight, Mathf.Lerp(_sprintBlend, sprintTarget * clearSight, blendSpeed));
+            _tacSprintBlend = Mathf.Min(clearSight, Mathf.Lerp(_tacSprintBlend, tacTarget * clearSight, blendSpeed));
+            float slideWeight = clearSight * (1f - .62f * _footPlant);
+            _slideBlend = Mathf.Min(clearSight, Mathf.Lerp(_slideBlend, slideTarget * slideWeight,
+                1f - Mathf.Exp(-(14f + 11f * recover) * dt)));
 
             _sprintReloadBlend = Mathf.Lerp(_sprintReloadBlend, sprintReloadTarget, sprintReloadSpeed);
             _tacSprintReloadBlend = Mathf.Lerp(_tacSprintReloadBlend, tacSprintReloadTarget, sprintReloadSpeed);
@@ -4561,8 +4619,14 @@ namespace TacOps.Weapons
             else if (_tacStanceBlend > 0.9995f && tacStanceTarget >= 1f) _tacStanceBlend = 1f;
         }
 
+        // The model is tuned for a 60 Hz frame. Normalize only the cosmetic
+        // response; the actual camera already consumes the full mouse delta.
+        private Vector2 MotionLook(float dt) => _lookDelta / Mathf.Max(.001f, 60f * dt);
+
         private void UpdateSway(float dt)
         {
+            Handling carry = Carry;
+            Vector2 look = MotionLook(dt) * Mathf.Lerp(carry.Swing, 1f, _adsEasedBlend);
             float adsScale = Mathf.Lerp(1f, swayAdsMultiplier, _adsEasedBlend);
             adsScale *= Mathf.Lerp(1f, 0.58f, _tacStanceBlend);
             if (IsEffectiveMagnifiedScope())
@@ -4573,34 +4637,46 @@ namespace TacOps.Weapons
             if (_isReloading) adsScale *= 0.40f;
 
             Vector3 targetPos = new Vector3(
-                Mathf.Clamp(-_lookDelta.x * swayPosAmount * adsScale, -swayMaxPos, swayMaxPos),
-                Mathf.Clamp(-_lookDelta.y * swayPosAmount * adsScale, -swayMaxPos, swayMaxPos),
+                Mathf.Clamp(-look.x * swayPosAmount * adsScale, -swayMaxPos, swayMaxPos),
+                Mathf.Clamp(-look.y * swayPosAmount * adsScale, -swayMaxPos, swayMaxPos),
                 0f);
 
             Vector3 targetEuler = new Vector3(
-                Mathf.Clamp(_lookDelta.y * swayRotAmount * 0.65f * adsScale, -swayMaxRot, swayMaxRot),
-                Mathf.Clamp(-_lookDelta.x * swayRotAmount * adsScale, -swayMaxRot, swayMaxRot),
-                Mathf.Clamp(-_lookDelta.x * swayRotAmount * 1.15f * adsScale, -swayMaxRot * 1.3f, swayMaxRot * 1.3f));
+                Mathf.Clamp(look.y * swayRotAmount * 0.65f * adsScale, -swayMaxRot, swayMaxRot),
+                Mathf.Clamp(-look.x * swayRotAmount * adsScale, -swayMaxRot, swayMaxRot),
+                Mathf.Clamp(-look.x * swayRotAmount * 1.15f * adsScale, -swayMaxRot * 1.3f, swayMaxRot * 1.3f));
 
-            float lerp = 1f - Mathf.Exp(-swaySmoothSpeed * dt);
+            // When a fast target switch ends, catch the stock up to the new sightline.
+            // Steady pans keep the original inertia. This never rotates the camera or shot ray.
+            float turn = look.magnitude;
+            _turnPeak = Mathf.Max(turn, _turnPeak * Mathf.Exp(-14f * dt));
+            float catchUp = Mathf.InverseLerp(24f, 70f, _turnPeak) * (1f - Mathf.InverseLerp(3f, 22f, turn));
+            float rate = swaySmoothSpeed * Mathf.Lerp(carry.Response, 1f, _adsEasedBlend);
+            float lerp = 1f - Mathf.Exp(-(rate + 32f * catchUp + 14f * _footPlant) * dt);
             _swayPos = Vector3.Lerp(_swayPos, targetPos, lerp);
             _swayEuler = Vector3.Lerp(_swayEuler, targetEuler, lerp);
         }
 
         private void UpdateMotionInertiaAndVault(float dt)
         {
-            float clampedDt = Mathf.Min(dt, 0.033f);
+            float clampedDt = Mathf.Min(dt, 1f / 30f);
             bool isMagnified = IsEffectiveMagnifiedScope();
             bool sprintingNow = _isSprinting || _isTacSprinting;
+            Handling carry = Carry;
+            float response = Mathf.Lerp(carry.Response, 1f, _adsEasedBlend);
+            float drop = Mathf.Lerp(carry.Drop, 1f, _adsEasedBlend);
+            float swing = Mathf.Lerp(carry.Swing, 1f, _adsEasedBlend);
 
             // 1. Sprint-to-stop deceleration dip & forward pitch recovery
-            float speedDrop = _prevSpeedNorm - _speedNorm;
-            if ((_wasSprintingMotion && !sprintingNow && !_isSliding && !_isVaulting)
-                || (_isGrounded && speedDrop > 0.28f && _prevSpeedNorm > 0.55f && !_isSliding))
+            float speedDrop = Mathf.Max(0f, _prevSpeedNorm - _speedNorm);
+            bool stoppedSprint = _wasSprintingMotion && !sprintingNow;
+            if (_isGrounded && !_isSliding && !_isVaulting && (stoppedSprint || speedDrop > 0f))
             {
-                float stopScale = _wasSprintingMotion ? 1.0f : Mathf.Clamp01(speedDrop * 2.2f);
-                _inertiaPosVel += new Vector3(0.025f, -0.24f, 0.16f) * stopScale;
-                _inertiaEulerVel += new Vector3(44f, 8f, -18f) * stopScale;
+                // Integrate the lost speed across frames. A per-frame threshold missed
+                // almost all counter-steps at high refresh rates.
+                float stopScale = (stoppedSprint ? .62f : speedDrop * .82f) * drop;
+                _inertiaPosVel += new Vector3(.025f, -.21f, .16f) * stopScale;
+                _inertiaEulerVel += new Vector3(36f, 5f, -13f) * stopScale;
             }
             _wasSprintingMotion = sprintingNow;
             _prevSpeedNorm = _speedNorm;
@@ -4626,7 +4702,8 @@ namespace TacOps.Weapons
             else if (!_wasGroundedMotion && _isGrounded && !_isVaulting)
             {
                 float fallNorm = Mathf.Clamp01(Mathf.Max(0f, _peakAirborneFallSpeed - 1.2f) / 10.0f);
-                float landWeight = Mathf.Lerp(0.38f, 1.35f, fallNorm);
+                float cushion = _isSliding ? .38f : _softLanding ? .52f : 1f;
+                float landWeight = Mathf.Lerp(0.38f, 1.35f, fallNorm) * drop * cushion;
                 _inertiaPosVel += new Vector3(0.02f * landWeight, -0.44f * landWeight, -0.07f * landWeight);
                 _inertiaEulerVel += new Vector3(68f * landWeight, 0f, -26f * landWeight);
                 _peakAirborneFallSpeed = 0f;
@@ -4641,13 +4718,16 @@ namespace TacOps.Weapons
             }
             _wasVaulting = _isVaulting;
 
-            // Integrate critically-ish damped inertia spring (substepped for frame-rate stability)
-            int sub = clampedDt > 0.016f ? 2 : 1;
+            // A coarse first step absorbs a disproportionate amount of landing velocity
+            // on slower frames. Keep each step at or below the 240 Hz reference.
+            int sub = Mathf.Clamp(Mathf.CeilToInt(clampedDt * 240f - .0001f), 1, 8);
             float subDt = clampedDt / sub;
-            const float inertiaPosK = 195f;
-            const float inertiaPosC = 20.5f;
-            const float inertiaRotK = 185f;
-            const float inertiaRotC = 19.5f;
+            // Scale natural frequency, preserving the damping ratio across weapons.
+            float frequency = Mathf.Lerp(1f, response, .74f);
+            float inertiaPosK = 195f * frequency * frequency;
+            float inertiaPosC = 20.5f * frequency;
+            float inertiaRotK = 185f * frequency * frequency;
+            float inertiaRotC = 19.5f * frequency;
             for (int i = 0; i < sub; i++)
             {
                 Vector3 pAcc = -inertiaPosK * _inertiaPos - inertiaPosC * _inertiaPosVel;
@@ -4671,13 +4751,14 @@ namespace TacOps.Weapons
             float strafeAdsAtten = isMagnified
                 ? Mathf.Lerp(1f, 0.03f, _adsEasedBlend)
                 : Mathf.Lerp(1f, 0.12f, _adsEasedBlend);
+            strafeAdsAtten *= swing;
             if (_isReloading) strafeAdsAtten *= 0.45f;
             Vector3 targetStrafePos = new Vector3(-_inputMoveX * 0.0095f * strafeAdsAtten, 0f, 0f);
             Vector3 targetStrafeEuler = new Vector3(
                 0f,
                 _inputMoveX * 0.95f * strafeAdsAtten,
                 -_inputMoveX * 2.55f * strafeAdsAtten);
-            float strafeLerp = 1f - Mathf.Exp(-10.5f * clampedDt);
+            float strafeLerp = 1f - Mathf.Exp(-10.5f * response * clampedDt);
             _strafePosCurrent = Vector3.Lerp(_strafePosCurrent, targetStrafePos, strafeLerp);
             _strafeEulerCurrent = Vector3.Lerp(_strafeEulerCurrent, targetStrafeEuler, strafeLerp);
 
@@ -4841,6 +4922,17 @@ namespace TacOps.Weapons
 
             for (int i = 0; i < substeps; i++)
             {
+                // Apply the returning action once in the same small time steps as the spring.
+                if (_returnDelay > 0f)
+                {
+                    _returnDelay -= subDt;
+                    if (_returnDelay <= 0f)
+                    {
+                        _recoilPosVel.z += _returnImpulse;
+                        _recoilEulerVel.x += 46f * _returnImpulse;
+                    }
+                }
+
                 // Stage 1: sharp mechanical snap
                 Vector3 posAccel = -posK * _recoilPos - posC * _recoilPosVel;
                 _recoilPosVel += posAccel * subDt;
@@ -5223,19 +5315,21 @@ namespace TacOps.Weapons
             Vector3 readyEuler = Vector3.Lerp(effectiveHipEuler, tacOffsetEuler, tsSmooth);
 
             Vector3 pos = Vector3.Lerp(readyPos, _computedAdsLocalPos, _adsEasedBlend);
-            Vector3 euler = Vector3.Lerp(readyEuler, _computedAdsLocalRot.eulerAngles, _adsEasedBlend);
+            Vector3 sight = _computedAdsLocalRot.eulerAngles;
+            Vector3 euler = new Vector3(
+                Mathf.LerpAngle(readyEuler.x, sight.x, _adsEasedBlend),
+                Mathf.LerpAngle(readyEuler.y, sight.y, _adsEasedBlend),
+                Mathf.LerpAngle(readyEuler.z, sight.z, _adsEasedBlend));
 
             // Subtle ADS transition cant-roll arc (attenuated during Tac-Stance handoff so direct cant->ADS stays seamless)
             if (_adsRawProgress > 0.001f && _adsRawProgress < 0.999f)
             {
-                float adsArc = Mathf.Sin(_adsRawProgress * Mathf.PI) * (1f - tsSmooth);
-                bool isMagnifiedOptic = IsEffectiveMagnifiedScope();
-                float opticDamp = isMagnifiedOptic ? 0.50f : 1.0f;
-                float cantDeg = (_adsEntering ? 3.5f : -2.2f) * adsArc * opticDamp;
-                pos.y -= 0.0038f * adsArc * opticDamp;
-                pos.x -= (_adsEntering ? 0.0032f : -0.0020f) * adsArc * opticDamp;
-                euler.z += cantDeg;
-                euler.x += (_adsEntering ? -0.75f : 0.55f) * adsArc * opticDamp;
+                float adsArc = Mathf.Sin(_adsEasedBlend * Mathf.PI) * (1f - tsSmooth);
+                float arc = adsArc * (IsEffectiveMagnifiedScope() ? .50f : 1f);
+                pos.y -= .0038f * arc;
+                pos.x -= .0027f * _adsArcDirection * arc;
+                euler.z += 2.85f * _adsArcDirection * arc;
+                euler.x -= .65f * _adsArcDirection * arc;
             }
 
             // Sprint / Tactical Sprint High-Ready / Slide Cant poses
@@ -5248,7 +5342,7 @@ namespace TacOps.Weapons
             if (_slideBlend > 0.001f)
             {
                 // Tactical canted weapon pose during slide + subtle ground-vibration rumble proportional to speed
-                float cantBias = _slideRollSign < 0f ? 1.0f : 0.72f;
+                float cantBias = Mathf.Lerp(1f, .72f, (_slideRollSign + 1f) * .5f);
                 pos += new Vector3(slideOffsetPos.x * cantBias, slideOffsetPos.y, slideOffsetPos.z) * _slideBlend;
                 euler += new Vector3(slideOffsetEuler.x, slideOffsetEuler.y * cantBias, slideOffsetEuler.z * cantBias) * _slideBlend;
 

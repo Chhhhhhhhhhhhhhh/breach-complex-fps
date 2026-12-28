@@ -17,6 +17,7 @@ namespace TacOps.Core
         readonly Color lamp = new Color(1,.61f,.175f,1);
         readonly Color beacon = new Color(1,.032f,.004f,1);
         Material yard, ground, wires;
+        readonly List<Material> fascia = new List<Material>(4);
         Mesh props, pavement, cables;
         public void SetWet(float amount,float rain)
         {
@@ -36,6 +37,11 @@ namespace TacOps.Core
             ground=new Material(Resources.Load<Shader>("Encore/Pavement"));
             ground.SetVector("_Roof",compact ? Vector4.zero : new Vector4(x,z,0,0));
             var u=Vector3.up;
+            if(port)
+            {
+                Cladding("PIER_CanopyHeaderBeam_", "PIER_CanopyHazardTrim_", Vector3.right,Vector3.forward,x,z);
+                Cladding("PIER_SideCanopyBeam_", "PIER_SideHazardTrim_", Vector3.forward,Vector3.right,z,x);
+            }
             foreach(int side in new[]{1,-1})
             {
                 Vector3 along=Vector3.right*side, outwards=Vector3.forward*side;
@@ -100,6 +106,59 @@ namespace TacOps.Core
             pavement=Bake(ground,"Exposed pavement");
         }
 
+        // The four lintels are 30–36 m long cubes with a single UV tile.
+        // Give matching faces a common physical paint scale, plus an actual
+        // lower lip and splice plates. No extra collider or per-frame update.
+        void Cladding(string beamName,string trimName,Vector3 along,Vector3 front,float half,float depth)
+        {
+            Material Pair(string label,Vector2 repeats)
+            {
+                Material shared=null;
+                for(int i=0;i<2;i++)
+                {
+                    var node=GameObject.Find(label+i);
+                    if(!node || !node.TryGetComponent<MeshRenderer>(out var r) || !r.sharedMaterial ||
+                       !r.sharedMaterial.HasProperty("_BaseMap"))continue;
+                    if(!shared)
+                    {
+                        shared=new Material(r.sharedMaterial);
+                        shared.SetTextureScale("_BaseMap",repeats);
+                        fascia.Add(shared);
+                    }
+                    r.sharedMaterial=shared;
+                }
+                return shared;
+            }
+            if(!Pair(beamName,new Vector2(half, .40f)))return;
+            Pair(trimName,new Vector2(half*.66f,.19f));
+            var steel=new Color(.071f,.097f,.126f,.5f);
+            var zinc=new Color(.29f,.34f,.39f,.5f);
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                var face=front*sign;
+                var middle=face*(depth+.283f)+Vector3.up*6.45f;
+                var end=along*(half+.29f);
+                foreach(float y in new[]{-.308f,.332f})
+                {
+                    var rail=middle+Vector3.up*y;
+                    Beam(rail-end,rail+end,.077f,iron);
+                    Beam(rail-end+Vector3.up*.043f,rail+end+Vector3.up*.043f,.032f,steel);
+                }
+                int count=Mathf.RoundToInt(half/3);
+                for(int j=-count+1;j<count;j++)
+                {
+                    var seam=middle+along*(j*3)+face*.012f;
+                    Beam(seam-Vector3.up*.28f,seam+Vector3.up*.3f,.102f,steel);
+                    for(int k=-1;k<=1;k+=2)
+                    {
+                        var stud=seam+Vector3.up*(k*.212f)+face*.064f;
+                        Quad(stud-along*.022f-Vector3.up*.022f,stud+along*.022f-Vector3.up*.022f,
+                             stud+along*.022f+Vector3.up*.022f,stud-along*.022f+Vector3.up*.022f,zinc);
+                    }
+                }
+            }
+        }
+
         void Post(Vector3 p,float h)
         {
             Vector3 end=p+Vector3.up*h;
@@ -158,6 +217,7 @@ namespace TacOps.Core
 
         void OnDestroy()
         {
+            foreach(var m in fascia)if(m)Destroy(m);
             if(yard) Destroy(yard);
             if(ground) Destroy(ground);
             if(props) Destroy(props);

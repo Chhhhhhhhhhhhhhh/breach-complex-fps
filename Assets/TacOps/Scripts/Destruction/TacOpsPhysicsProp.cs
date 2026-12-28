@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using TacOps.Contracts;
-using TacOps.UI;
 
 namespace TacOps.Destruction
 {
@@ -16,11 +15,10 @@ namespace TacOps.Destruction
 
     /// <summary>
     /// Movable dynamic physics cover &amp; toppleable warehouse prop (Prop_OfficeDesk, Prop_SteelShelf).
-    /// Implements ITacOpsGrabbable and ITacOpsKickable with smart stationary-only NavMeshObstacle carving
-    /// that disables cleanly while grabbed/moving and re-carves once settled.
+    /// Disables navigation carving while moving and restores it after the prop settles.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class TacOpsPhysicsProp : MonoBehaviour, ITacOpsGrabbable, ITacOpsKickable
+    public sealed class TacOpsPhysicsProp : MonoBehaviour, ITacOpsKickable
     {
         private static readonly List<TacOpsPhysicsProp> ActiveProps = new List<TacOpsPhysicsProp>(24);
 
@@ -28,33 +26,13 @@ namespace TacOps.Destruction
         [SerializeField] private DynamicPropKind propKind = DynamicPropKind.Generic;
         [SerializeField] private bool autoDetectKindFromName = true;
         [SerializeField] private float massKg = 24f;
-        [SerializeField] private bool allowGrab = true;
 
         [Header("Scene Wiring (Auto-Discovered if Null)")]
         [SerializeField] private Rigidbody body;
         [SerializeField] private NavMeshObstacle navObstacle;
 
-        private bool _isHeld;
         private Vector3 _spawnPosition;
         private Quaternion _spawnRotation;
-
-        // ITacOpsGrabbable
-        public bool CanGrab => allowGrab && !_isHeld && body != null;
-        public float MassKg => massKg;
-        public Rigidbody Body => body;
-
-        public string GrabPromptLabel
-        {
-            get
-            {
-                switch (propKind)
-                {
-                    case DynamicPropKind.OfficeDesk: return TacOpsLoc.Get(LocKey.PropNameDesk);
-                    case DynamicPropKind.SteelShelf: return TacOpsLoc.Get(LocKey.PropNameShelf);
-                    default:                         return TacOpsLoc.Get(LocKey.PropNameGeneric);
-                }
-            }
-        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticRegistry()
@@ -113,25 +91,11 @@ namespace TacOps.Destruction
                 return;
             }
 
-            bool shouldCarve = !_isHeld && !body.isKinematic && body.linearVelocity.sqrMagnitude < 0.06f && body.angularVelocity.sqrMagnitude < 0.15f;
+            bool shouldCarve = !body.isKinematic && body.linearVelocity.sqrMagnitude < 0.06f && body.angularVelocity.sqrMagnitude < 0.15f;
             if (navObstacle.enabled != shouldCarve)
             {
                 navObstacle.enabled = shouldCarve;
             }
-        }
-
-        public void OnGrabbed(GameObject holder)
-        {
-            _isHeld = true;
-            if (navObstacle != null)
-            {
-                navObstacle.enabled = false;
-            }
-        }
-
-        public void OnReleased(Vector3 releaseVelocity, bool wasThrown)
-        {
-            _isHeld = false;
         }
 
         public void OnKicked(Vector3 kickOrigin, Vector3 kickDirection, float impulse, GameObject kicker)
@@ -154,7 +118,6 @@ namespace TacOps.Destruction
 
         public void ResetProp()
         {
-            _isHeld = false;
             TacOpsLayers.SetLayerRecursively(gameObject, TacOpsLayers.Destructible);
             transform.SetPositionAndRotation(_spawnPosition, _spawnRotation);
 

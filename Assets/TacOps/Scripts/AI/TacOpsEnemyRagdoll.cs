@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.SceneManagement;
 using TacOps.Contracts;
 
 namespace TacOps.AI
@@ -64,6 +65,9 @@ namespace TacOps.AI
         private float _ragdollVelocityClampRemaining;
         private bool _strideReady, _landed;
         private float _settleAfter;
+        private bool _wallContact, _floorContact;
+        private Vector3 _wallNormal, _floorNormal;
+        private float _wallSpeed, _floorSpeed;
         private Coroutine _despawnCoroutine;
         private GameObject _detachedWeapon;
 
@@ -138,8 +142,71 @@ namespace TacOps.AI
             TacOpsServices.Audio?.PlayOneShot(SoundEventId.PropImpact, point, .17f + .32f * weight, .73f);
         }
 
+        // Resolve at most one wall and one load-bearing floor contact per body. Using the
+        // strongest contact in a step keeps multi-collider corners from multiplying the kick.
+        internal void QueueContact(Vector3 normal, float speed)
+        {
+            if (!_isRagdollActive || speed < 1.15f) return;
+            if (normal.y > .55f)
+            {
+                if (_floorContact || speed <= _floorSpeed) return;
+                _floorSpeed = speed;
+                _floorNormal = normal;
+            }
+            else if (!_wallContact && Mathf.Abs(normal.y) < .32f && speed > _wallSpeed)
+            {
+                _wallSpeed = speed;
+                _wallNormal = Vector3.ProjectOnPlane(normal, Vector3.up).normalized;
+            }
+        }
+
+        // Gravity and PhysX supply the fall. On a wall, shed the remaining normal speed
+        // without removing the downward slide. On landing, a fraction of the remaining
+        // tangential motion becomes rotation around the contact, not a fixed roll animation.
+        private static void TransferContact(ref Vector3 velocity, ref Vector3 spin, Vector3 normal,
+            float approach, bool wall)
+        {
+            float speed = Vector3.Dot(velocity, normal);
+            Vector3 tangent = velocity - normal * speed;
+            if (wall)
+            {
+                velocity = tangent + normal * (speed * (speed > 0f ? .24f : .51f));
+                spin *= .82f;
+                return;
+            }
+            float amount = Mathf.InverseLerp(1.15f, 4.6f, approach) *
+                           Mathf.InverseLerp(1.35f, 5.2f, tangent.magnitude);
+            Vector3 roll = Vector3.Cross(normal, tangent.normalized);
+            float rate = Mathf.Clamp(2.6f - Vector3.Dot(spin, roll), 0f, 1.35f) * amount;
+            spin += roll * rate;
+            velocity -= tangent * (rate * .095f);
+        }
+
+        private void ApplyContacts()
+        {
+            bool wall = _wallSpeed > 0f, floor = _floorSpeed > 0f;
+            if (!wall && !floor) return;
+            foreach (var part in _ragdollBones)
+            {
+                var body = part.Body;
+                if (!body || body.isKinematic || body.IsSleeping()) continue;
+                // A jacket pressed to a wall should slide like the limbs. Leave the
+                // ground-only case unchanged so a normal fall still settles promptly.
+                if (wall && body.mass >= 8f && part.Collider) part.Collider.sharedMaterial = Cloth;
+                Vector3 v = body.linearVelocity, w = body.angularVelocity;
+                if (wall) TransferContact(ref v, ref w, _wallNormal, _wallSpeed, true);
+                if (floor) TransferContact(ref v, ref w, _floorNormal, _floorSpeed, false);
+                body.linearVelocity = v;
+                body.angularVelocity = w;
+            }
+            _wallContact |= wall;
+            _floorContact |= floor;
+            _wallSpeed = _floorSpeed = 0f;
+        }
+
         private void FixedUpdate()
         {
+            ApplyContacts();
             if (_landed && _settleAfter > 0f && Time.time >= _settleAfter)
             {
                 _settleAfter = 0f;
@@ -219,6 +286,17 @@ namespace TacOps.AI
                     Quaternion.AngleAxis(_headFlinchEuler.z, transform.forward);
                 _head.rotation = delta * _head.rotation;
             }
+        }
+
+        internal static float LegSide(Transform bone, Transform root, float fallback)
+        {
+            for (Transform t = bone; t && t != root; t = t.parent)
+            {
+                string n = t.name;
+                if (n == "Thigh_L" || n == "Shin_L" || n == "Foot_L") return -1f;
+                if (n == "Thigh_R" || n == "Shin_R" || n == "Foot_R") return 1f;
+            }
+            return Mathf.Sign(fallback);
         }
 
         // Hitboxes usually resolve a bone. Fall back to impact height on alternate rigs.
@@ -409,6 +487,29 @@ namespace TacOps.AI
                 .82f, .048f);
         }
 
+        // The chest overruns the feet along the actual stride, including backward and
+        // lateral movement. A failed support leg tilts the pelvis towards the struck side.
+        private static Vector3 StrideSpin(Vector3 velocity, Vector3 right, float legSide, float support)
+        {
+            Vector3 travel = Vector3.ProjectOnPlane(velocity, Vector3.up);
+            float speed = Mathf.InverseLerp(.95f, 6.8f, travel.magnitude);
+            bool tripped = legSide != 0f;
+            Vector3 pitch = travel.normalized * (speed * (tripped ? 2.40f : 1.34f));
+            Vector3 roll = right * (legSide * Mathf.Lerp(.58f, .95f, speed));
+            return Vector3.ClampMagnitude(Vector3.Cross(Vector3.up, pitch + roll), 2.65f) * support;
+        }
+
+        private Vector3 CaptureStrideSpin(Vector3 velocity, Transform struck, Vector3 point, HitZone zone)
+        {
+            if (!_hips || !gameObject.scene.GetPhysicsScene().Raycast(_hips.position, Vector3.down, out var ground, 1.32f,
+                    TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore)) return Vector3.zero;
+            float support = Mathf.InverseLerp(.28f, .83f, ground.distance)
+                * Mathf.InverseLerp(1.31f, 1.07f, ground.distance);
+            float side = zone == HitZone.Limb && IsLeg(struck, point, transform)
+                ? LegSide(struck, transform, transform.InverseTransformPoint(point).x) : 0f;
+            return StrideSpin(velocity, transform.right, side, support);
+        }
+
         /// <summary>
         /// Transitions immediately from NavMeshAgent/procedural articulation into a dynamic Layer-13 physics ragdoll
         /// with velocity transfer from the moving skeleton and bounded local impulses.
@@ -434,6 +535,8 @@ namespace TacOps.AI
             _isRagdollActive = true;
             _ragdollVelocityClampRemaining = 0.55f;
             _landed = false;
+            _wallContact = _floorContact = false;
+            _wallSpeed = _floorSpeed = 0f;
             _settleAfter = 0f;
 
             // 0. FIRST disable ALL UnityEngine.Animator components (self + children) BEFORE waking any
@@ -504,6 +607,9 @@ namespace TacOps.AI
             float maxLinearCap = Mathf.Clamp(maxRagdollLinearSpeed, 2f, 12.5f);
             float maxAngularCap = Mathf.Max(4f, maxRagdollAngularSpeed);
             Vector3 clampedInheritedVel = Vector3.ClampMagnitude(inheritedVelocity * .91f, 7.5f);
+            Vector3 spin = isExplosion ? Vector3.zero :
+                CaptureStrideSpin(clampedInheritedVel, struckBone, impactPoint, fatalHitZone);
+            Vector3 pivot = _hips ? _hips.position + Vector3.up * .055f : transform.position;
             for (int i = 0; i < _ragdollBones.Count; i++)
             {
                 RagdollBoneEntry entry = _ragdollBones[i];
@@ -532,11 +638,18 @@ namespace TacOps.AI
                 entry.Body.maxDepenetrationVelocity = 1.85f;
                 entry.Body.solverIterations = 9;
                 entry.Body.solverVelocityIterations = 3;
-                entry.Body.linearVelocity = clampedInheritedVel + entry.Stride * .68f;
-                entry.Body.angularVelocity = Vector3.zero;
+                Vector3 drift = Vector3.Cross(spin, entry.Body.worldCenterOfMass - pivot);
+                entry.Body.linearVelocity = Vector3.ClampMagnitude(
+                    clampedInheritedVel + entry.Stride * .68f + drift, maxLinearCap);
+                entry.Body.angularVelocity = spin;
                 if (entry.Bone == _hips || entry.Bone == (_chest ? _chest : _spine) || entry.Bone == transform
                     || entry.Bone == _head || entry.Bone.name.StartsWith("Thigh_") || entry.Bone.name.StartsWith("UpperArm_"))
-                    entry.Bone.gameObject.AddComponent<TacOpsBodyContact>().Owner = this;
+                {
+                    var contact = entry.Bone.gameObject.AddComponent<TacOpsBodyContact>();
+                    contact.Owner = this;
+                    contact.LoadBearing = entry.Bone == _hips || entry.Bone == (_chest ? _chest : _spine)
+                        || entry.Bone == transform;
+                }
 
                 // Mandatory per fix-3d-physics-collisions: wake Rigidbody before applying forces.
                 entry.Body.WakeUp();
@@ -611,10 +724,12 @@ namespace TacOps.AI
                 PushAt(struck, dir * (.41f * force), point, .085f);
                 if (hips) hips.AddForce(dir * (.28f * force) - Vector3.up * 14f, ForceMode.Impulse);
                 // Fold the knee of the unsupported leg, letting the chest overrun it.
-                bool right = transform.InverseTransformPoint(point).x > 0f;
+                bool right = LegSide(bone, transform, transform.InverseTransformPoint(point).x) > 0f;
                 Rigidbody knee = ResolveBoneBody(FindDeepChild(transform, right ? "Shin_R" : "Shin_L"));
                 if (knee) knee.AddTorque(transform.right * .44f, ForceMode.Impulse);
-                torso.AddTorque(transform.right * 1.75f, ForceMode.Impulse);
+                // The full-body spin supplies the trip. Keep the local fold small so a
+                // retreating target does not pitch forward against its actual momentum.
+                torso.AddTorque(transform.right * .46f, ForceMode.Impulse);
             }
             else if (zone == HitZone.Limb)
             {
@@ -984,6 +1099,10 @@ namespace TacOps.AI
             {
                 if (skinnedRenderers[i] != null)
                 {
+                    // A live soldier may have a fixed pose envelope. Hand bounds back to
+                    // the skinner before the body can travel away from its navigation root.
+                    if (_isRagdollActive && !skinnedRenderers[i].updateWhenOffscreen)
+                        skinnedRenderers[i].ResetLocalBounds();
                     skinnedRenderers[i].updateWhenOffscreen = true;
                 }
             }

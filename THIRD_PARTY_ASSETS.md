@@ -12,7 +12,7 @@ The modeled environments, interactive prop meshes and 64 print designs are local
 
 ## KINEMATION Tactical FPS Animations 4.1.1
 
-The full Windows build uses the supplied package for first-person arms, ten weapon models, materials, sights and animation clips. The loadout previews, equipment portraits and pickups use these models. The build uses 29 action sounds in `Assets/Resources/FieldActions` and seven shot and bolt sounds in `Assets/Resources/FieldShots`. These assets and the generated weapon prefabs, meshes and portraits are excluded from the public source tree. The original package terms apply. The project’s MIT license does not cover these assets.
+The full Windows build uses the supplied package for first-person arms, ten weapon models, materials, sights and animation clips. The loadout previews, equipment portraits and pickups use these models. The build uses 29 action sounds in `Assets/Resources/FieldActions` and seven shot and bolt sounds in `Assets/Resources/FieldShots`. These assets and the generated weapon prefabs, meshes and portraits are excluded from the public source tree. The Windows build also includes shot variations in `Assets/Resources/FieldReports` mixed from the local shot library and the kill feed atlas in `Assets/Resources/Encore/FeedIcons.png` derived from weapon portraits. These generated files are excluded from the public source tree. The original package terms apply. The project’s MIT license does not cover these assets.
 
 ## Menu artwork
 

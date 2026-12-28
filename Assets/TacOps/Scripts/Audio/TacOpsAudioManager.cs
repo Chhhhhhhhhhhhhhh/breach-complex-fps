@@ -15,7 +15,7 @@ namespace TacOps.Audio
     /// - Dynamic sidechain ducking + AudioLowPassFilter muffling for Pause, Low-HP, and Shellshock.
     /// - Safe optional AudioMixer parameter binding (GetFloat check) with headless-safe software bus gain fallback.
     /// </summary>
-    public sealed class TacOpsAudioManager : MonoBehaviour, ITacOpsAudio
+    public sealed partial class TacOpsAudioManager : MonoBehaviour, ITacOpsAudio
     {
         public static TacOpsAudioManager Instance { get; private set; }
 
@@ -94,7 +94,13 @@ namespace TacOps.Audio
         // Both the initial impact and the ringing steel are in the same clip.
         // The pitch ladder keeps them in sync even during rapid eliminations.
         private enum MarkerMix { Default, Contact, Elimination, Shatter }
-        private const float MarkerAttackSeconds = .010f;
+        private const float MarkerAttackSeconds = .016f;
+        private int _contactFrame = -1, _contactPriority;
+        private AudioSource _scheduledContact;
+        private float _contactTime = -10f;
+        private readonly AudioClip[] _actionClicks = new AudioClip[4];
+        private readonly AudioSource[] _cycleVoices = new AudioSource[3];
+        private int _cycleVariant, _cycleCursor;
         private static readonly float[] MultiKillPitchLadder = { 1f, 1.052f, 1.106f, 1.158f, 1.206f, 1.248f, 1.284f, 1.315f };
 
         [Header("V13 Spatial Acoustics (Indoor Probe, Wall Occlusion & Distant Tails)")]
@@ -138,7 +144,11 @@ namespace TacOps.Audio
             Vector3.right,
             Vector3.left,
             Vector3.forward,
-            Vector3.back
+            Vector3.back,
+            new Vector3(.7071068f, 0f, .7071068f),
+            new Vector3(-.7071068f, 0f, .7071068f),
+            new Vector3(.7071068f, 0f, -.7071068f),
+            new Vector3(-.7071068f, 0f, -.7071068f)
         };
 
         [Header("Optional Unity AudioMixer Routing")]
@@ -317,7 +327,6 @@ namespace TacOps.Audio
         private float _nextCameraResolveUnscaledTime = -10f;
 
         // Throttled real-time indoor/outdoor acoustic state (0 = outdoor open air, 1 = enclosed room)
-        private float _indoorTarget;
         private float _indoorFactor;
         private float _nextIndoorProbeUnscaledTime = -10f;
 
@@ -371,10 +380,12 @@ namespace TacOps.Audio
         private void OnDisable()
         {
             StopPlayerAction();
+            StopFootfalls();
             UnsubscribeEvents();
             _cachedListenerCamera = null;
             _cachedListenerTransform = null;
             _cachedActiveListener = null;
+            _hasRoom = false;
         }
 
         private void OnDestroy()
@@ -385,6 +396,8 @@ namespace TacOps.Audio
             }
             UnsubscribeEvents();
             TacOpsServices.Unregister<ITacOpsAudio>(this);
+            foreach (AudioClip clip in _actionClicks)
+                if (clip) Destroy(clip);
         }
 
         private void InitializeIfNeeded()
@@ -402,6 +415,7 @@ namespace TacOps.Audio
 
             ProbeOptionalMixer();
             BuildDedicatedSources();
+            PrepareFootfalls();
             BuildPlayerWeaponPool();
             BuildSpatialPool();
             BindLoopClipsAndStart();
@@ -501,6 +515,11 @@ namespace TacOps.Audio
                 _lowAmmoTickSources[i] = Create2DSource($"LowAmmoTick_2D_{i:00}", feedbackMixerGroup, priority: 6, ignoreListenerPause: false, out _);
             }
 
+            for (int i = 0; i < _cycleVoices.Length; i++)
+                _cycleVoices[i] = Create2DSource($"ActionCycle_{i}", sfxMixerGroup, priority: 8, ignoreListenerPause: false, out _);
+            for (int i = 0; i < _actionClicks.Length; i++)
+                _actionClicks[i] = CreateActionClick(i);
+
             _playerSubThumpSources = new AudioSource[3];
             for (int i = 0; i < _playerSubThumpSources.Length; i++)
             {
@@ -595,6 +614,53 @@ namespace TacOps.Audio
             _actionSource.clip = null;
         }
 
+        // Two dry contacts, from the carrier and the return stroke. Pre-bake once
+        // without consuming the random stream used by ballistics.
+        private static AudioClip CreateActionClick(int variant)
+        {
+            const int sampleRate = 48000, frames = 3072;
+            var pcm = new float[frames];
+            var random = new System.Random(473 + variant);
+            float previous = 0f;
+            for (int i = 0; i < frames; i++)
+            {
+                float t = i / (float)sampleRate;
+                float noise = (float)random.NextDouble() * 2f - 1f;
+                float edge = noise - previous;
+                previous = noise;
+                float y = 0f;
+                for (int hit = 0; hit < 2; hit++)
+                {
+                    float age = t - hit * (.016f + variant * .0011f);
+                    if (age < 0f) continue;
+                    float phase = age * 2f * Mathf.PI * (hit == 0 ? 830f : 1290f) * (.97f + variant * .02f);
+                    float snap = (.34f * edge + .24f * noise) * Mathf.Exp(-age * 570f);
+                    float ring = (.34f * Mathf.Sin(phase) + .21f * Mathf.Sin(phase * 3.21f)) * Mathf.Exp(-age * 205f);
+                    y += (snap + ring) * Mathf.Min(age * 4200f, 1f) * (hit == 0 ? 1f : .66f);
+                }
+                pcm[i] = Mathf.Clamp(y, -1f, 1f) * Mathf.Min(1f, (frames - 1 - i) / 144f);
+            }
+            var clip = AudioClip.Create("Action contact " + variant, frames, 1, sampleRate, false);
+            clip.SetData(pcm, 0);
+            return clip;
+        }
+
+        internal void PlayActionCycle(WeaponId weapon, float interval, bool suppressed)
+        {
+            // Pump and bolt guns already have timed racking tracks.
+            if (!_initialized || weapon == WeaponId.M870 || weapon == WeaponId.Chigurh ||
+                weapon == WeaponId.Oryx || weapon == WeaponId.SR7) return;
+            float pitch = weapon switch
+            {
+                WeaponId.MP7 => 1.20f, WeaponId.MG55 => .81f, WeaponId.KR76 => .90f,
+                WeaponId.M1911 => 1.09f, WeaponId.HC50 => .84f, _ => 1f
+            };
+            float gain = (suppressed ? .50f : .395f) * (_lastEliminationFrame == Time.frameCount ? .48f : 1f);
+            PlayClipOn2DPool(_cycleVoices, ref _cycleCursor, _actionClicks[_cycleVariant], AudioBusGroup.SFX,
+                gain, pitch, Mathf.Clamp(interval * .34f, .020f, .044f));
+            _cycleVariant = (_cycleVariant + 1) % _actionClicks.Length;
+        }
+
         private AudioClip _oryxReport;
         private AudioClip[] _oryxQuiet, _chigurhQuiet;
         private int _quietIndex;
@@ -608,6 +674,7 @@ namespace TacOps.Audio
 
         private void BuildPlayerWeaponPool()
         {
+            LoadFieldReports();
             _actionSource = Create2DSource("PlayerAction_2D", sfxMixerGroup, priority: 7, ignoreListenerPause: false, out _);
             foreach (AudioClip clip in Resources.LoadAll<AudioClip>("FieldActions"))
                 _actionTracks[clip.name] = clip;
@@ -1062,7 +1129,7 @@ namespace TacOps.Audio
 
             if (enableSpatialAcoustics && (isEnemyShot || isFootstep || isExplosion) && entry.SpatialBlend > 0.001f)
             {
-                bool isOccluded = EvaluateWallOcclusion(worldPosition, out float distToListener, out float occGain);
+                bool isOccluded = EvaluateWallOcclusion(worldPosition, out float distToListener, out float occGain, out float occlusion, isEnemyShot);
                 if (isFootstep && distToListener <= remoteFootstepMinDistance)
                 {
                     isOccluded = false;
@@ -1071,7 +1138,7 @@ namespace TacOps.Audio
 
                 float occCutoff = 22000f;
 #if !UNITY_WEBGL
-                occCutoff = isOccluded ? ComputeOcclusionCutoffHz(distToListener) : normalLowPassHz;
+                occCutoff = isOccluded ? ComputeOcclusionCutoffHz(distToListener, occlusion) : normalLowPassHz;
 #endif
                 float effectivePitch = pitchScale;
 
@@ -1103,11 +1170,7 @@ namespace TacOps.Audio
                         ? "MG55"
                         : (id == SoundEventId.ShotEnemyRifle ? "VX4" : "PDW7");
                     TryPlayDistantGunfireTail(distCode, worldPosition, distToListener, isOccluded, volumeScale);
-                    if (_indoorFactor > 0.35f && distToListener < 18f && !isOccluded)
-                    {
-                        float indoorScale = Mathf.Lerp(0.34f, 0.10f, distToListener / 18f) * volumeScale;
-                        PlayPlayerIndoorTailSlap(worldPosition, distCode, indoorScale);
-                    }
+                    PlayRemoteRoomReturn(worldPosition, distToListener, isOccluded, volumeScale);
                 }
             }
             else
@@ -1373,12 +1436,12 @@ namespace TacOps.Audio
             }
             else
             {
-                bool isOccluded = EvaluateWallOcclusion(worldPosition, out float distToListener, out float occGain);
+                bool isOccluded = EvaluateWallOcclusion(worldPosition, out float distToListener, out float occGain, out float occlusion, true);
                 float occCutoff = cutoffHz;
 #if !UNITY_WEBGL
                 if (isOccluded)
                 {
-                    occCutoff = Mathf.Min(cutoffHz, ComputeOcclusionCutoffHz(distToListener));
+                    occCutoff = Mathf.Min(cutoffHz, ComputeOcclusionCutoffHz(distToListener, occlusion));
                 }
 #endif
                 float enemyVol = entryVolume * caliberVol * 0.78f;
@@ -1663,10 +1726,10 @@ namespace TacOps.Audio
                 }
                 else
                 {
-                    bool isOccluded = EvaluateWallOcclusion(worldPosition, out float distToListener, out float occGain);
+                    bool isOccluded = EvaluateWallOcclusion(worldPosition, out float distToListener, out float occGain, out float occlusion, true);
                     float occCutoff = 22000f;
 #if !UNITY_WEBGL
-                    occCutoff = isOccluded ? ComputeOcclusionCutoffHz(distToListener) : normalLowPassHz;
+                    occCutoff = isOccluded ? ComputeOcclusionCutoffHz(distToListener, occlusion) : normalLowPassHz;
 #endif
                     float enemyVol = bank.FireVolume * bank.EnemyFireVolumeScale * clampedScale;
                     PlayClipOnSpatialPoolOccluded(
@@ -1711,6 +1774,7 @@ namespace TacOps.Audio
                     }
 
                     TryPlayDistantGunfireTail(normalized, worldPosition, distToListener, isOccluded, clampedScale);
+                    PlayRemoteRoomReturn(worldPosition, distToListener, isOccluded, clampedScale);
                     _autoCombatHeat = Mathf.Clamp01(_autoCombatHeat + 0.10f);
                 }
 
@@ -1749,10 +1813,10 @@ namespace TacOps.Audio
             }
             else
             {
-                bool isOccluded = EvaluateWallOcclusion(worldPosition, out float distToListener, out float occGain);
+                bool isOccluded = EvaluateWallOcclusion(worldPosition, out float distToListener, out float occGain, out float occlusion, true);
                 float occCutoff = 22000f;
 #if !UNITY_WEBGL
-                occCutoff = isOccluded ? ComputeOcclusionCutoffHz(distToListener) : normalLowPassHz;
+                occCutoff = isOccluded ? ComputeOcclusionCutoffHz(distToListener, occlusion) : normalLowPassHz;
 #endif
                 PlayClipOnSpatialPoolOccluded(
                     tailClip,
@@ -1882,6 +1946,7 @@ namespace TacOps.Audio
         {
             if (paused == _isPaused) return;
             _isPaused = paused;
+            if (paused) StopFootfalls();
             if (_actionSource && _actionSource.clip)
             {
                 if (paused) _actionSource.Pause();
@@ -1970,6 +2035,7 @@ namespace TacOps.Audio
 
             bool powder = surface == SurfaceType.Snow;
             bool wet = surface == SurfaceType.WetRoad;
+            bool plaster = surface == SurfaceType.Drywall;
             if (powder) surface = SurfaceType.Dirt;
             if (wet) surface = SurfaceType.Concrete;
             if (!library.TryGetSurfaceImpact(surface, out SurfaceImpactEntry entry))
@@ -1987,8 +2053,8 @@ namespace TacOps.Audio
                 clip,
                 AudioBusGroup.SFX,
                 worldPosition,
-                entry.Volume * volumeScale * (powder ? .67f : wet ? .82f : 1f),
-                pitch * (powder ? .83f : wet ? 1.08f : 1f),
+                entry.Volume * volumeScale * (powder ? .67f : wet ? .82f : plaster ? .80f : 1f),
+                pitch * (powder ? .83f : wet ? 1.08f : plaster ? 1.21f : 1f),
                 spatialBlend: 1f,
                 minDist: entry.MinDistance,
                 maxDist: entry.MaxDistance,
@@ -2057,6 +2123,8 @@ namespace TacOps.Audio
             if (!_initialized || library == null || _lastEliminationFrame == Time.frameCount) return;
             _lastEliminationFrame = Time.frameCount;
             _autoBurstHitCount = 0;
+            if (_contactFrame == Time.frameCount && _scheduledContact) _scheduledContact.Stop();
+            CancelContactTail();
             var entry = precision && library.KillHeadshotV10 != null && library.KillHeadshotV10.HasClips
                 ? library.KillHeadshotV10 : library.KillConfirmV10;
             if (entry == null || !entry.HasClips)
@@ -2095,6 +2163,20 @@ namespace TacOps.Audio
 
                 _lastBodyHitUnscaledTime = now;
             }
+
+            // A shotgun or a network snapshot can report many pellets together.
+            // Let a more informative hit replace the pending click before its DSP start.
+            int priority = isHeadshot ? 3 : isArmor ? 2 : 1;
+            bool replacing = _contactFrame == Time.frameCount;
+            if (replacing && priority <= _contactPriority) return;
+            if (replacing && _scheduledContact) _scheduledContact.Stop();
+            if (replacing) CancelContactTail();
+            _scheduledContact = null;
+            _contactPriority = priority;
+            _contactFrame = Time.frameCount;
+            _contactTime = now;
+            PlayContactTail(priority);
+            if (replacing) burstHitIndex = _autoBurstHitCount;
 
             int effectiveBurstIndex;
             if (burstHitIndex < 0)
@@ -2195,6 +2277,7 @@ namespace TacOps.Audio
                 return;
             }
             _lastArmorBreakUnscaledTime = now;
+            CancelContactTail();
 
             // When the fatal hit also shatters a plate, put its crack behind the leading kill click.
             bool fatal = _lastEliminationFrame == Time.frameCount;
@@ -2270,7 +2353,7 @@ namespace TacOps.Audio
             SoundEventEntry entry = library.SlideBoostV10;
             if ((entry == null || !entry.HasClips) && !library.TryGetEvent(SoundEventId.Slide, out entry)) return;
             if (entry == null || !entry.HasClips) return;
-            bool blocked = EvaluateWallOcclusion(position, out float distance, out float gain);
+            bool blocked = EvaluateWallOcclusion(position, out float distance, out float gain, out _);
             if (distance > 22f) return;
             AudioClip clip = entry.PickClip(out float pitch);
             if (!clip) return;
@@ -2545,7 +2628,7 @@ namespace TacOps.Audio
             _lastPlayerSubThumpUnscaledTime = now;
 
             // Gentle headroom trim during rapid full-auto sprays so sub-bass stays tight & punchy (zero mud/clipping)
-            float rapidTrim = sinceLast < 0.14f ? 0.76f : 1.0f;
+            float rapidTrim = Mathf.Lerp(.44f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.055f, .195f, sinceLast)));
             float stateFactor = DbToLinear(_pauseBlend * pauseDuckDb + _playerDeadBlend * playerDeadDuckDb);
             float baseVol = Mathf.Clamp01(caliberGain * weaponSubThumpMasterScale * Mathf.Clamp(volumeScale, 0f, 1.3f) * rapidTrim * stateFactor);
             float pitch = Mathf.Clamp(caliberPitch + UnityEngine.Random.Range(-0.025f, 0.025f), 0.70f, 1.35f);
@@ -2751,7 +2834,7 @@ namespace TacOps.Audio
 
                 if (enableSpatialAcoustics && slotIndex == 9)
                 {
-                    bool isOccluded = EvaluateWallOcclusion(worldPos, out float distToListener, out float occGain);
+                    bool isOccluded = EvaluateWallOcclusion(worldPos, out float distToListener, out float occGain, out _);
                     float occCutoff = 22000f;
 #if !UNITY_WEBGL
                     occCutoff = isOccluded ? ComputeOcclusionCutoffHz(distToListener) : normalLowPassHz;
@@ -3174,6 +3257,7 @@ namespace TacOps.Audio
             UpdateIndoorAcousticProbe(dt);
             ProcessScheduledQueue();
             UpdateContinuousLoopsAndVoices(dt);
+            UpdateFootfalls();
         }
 
         private void LateUpdate()
@@ -3305,7 +3389,8 @@ namespace TacOps.Audio
             }
             else if (mix == MarkerMix.Contact)
             {
-                finalVol = Mathf.Clamp01(baseVolume * .94f * PlayerEffectsGain * ComputeFeedback2DPolyphonyScale());
+                _scheduledContact = src;
+                finalVol = Mathf.Clamp01(baseVolume * 1.04f * PlayerEffectsGain * ComputeFeedback2DPolyphonyScale());
             }
             else
             {
@@ -3434,8 +3519,8 @@ namespace TacOps.Audio
             else
             {
                 // Organic micro-pitch (0.96..1.04) with anti-repeat spread so rapid shots never phase
-                float loPitch = Mathf.Min(playerShotPitchMin, playerShotPitchMax);
-                float hiPitch = Mathf.Max(playerShotPitchMin, playerShotPitchMax);
+                float loPitch = Mathf.Clamp(Mathf.Min(playerShotPitchMin, playerShotPitchMax), .98f, 1f);
+                float hiPitch = Mathf.Clamp(Mathf.Max(playerShotPitchMin, playerShotPitchMax), 1f, 1.02f);
                 pitch = UnityEngine.Random.Range(loPitch, hiPitch);
                 if (Mathf.Abs(pitch - _lastPlayerShotPitch) < 0.015f)
                 {
@@ -3621,7 +3706,8 @@ namespace TacOps.Audio
             float maxDist,
             int priority,
             float occlusionGain,
-            float occlusionLowPassHz)
+            float occlusionLowPassHz,
+            float delay = 0f)
         {
             SpatialVoice voice = AcquireVoice(priority);
             if (voice == null)
@@ -3660,7 +3746,8 @@ namespace TacOps.Audio
             }
 #endif
 
-            src.Play();
+            if (delay > 0f) src.PlayDelayed(delay);
+            else src.Play();
         }
 
         private SpatialVoice AcquireVoice(int incomingPriority)
@@ -3780,64 +3867,10 @@ namespace TacOps.Audio
             return mask != 0 ? mask : TacOpsLayers.WorldGeometryMask;
         }
 
-        private void UpdateIndoorAcousticProbe(float dt)
+        private bool EvaluateWallOcclusion(Vector3 sourcePos, out float distToListener, out float occlusionGain,
+            out float coverage, bool shot = false)
         {
-            if (!enableSpatialAcoustics)
-            {
-                _indoorTarget = 0f;
-                _indoorFactor = dt > 0f
-                    ? Mathf.MoveTowards(_indoorFactor, 0f, dt * indoorBlendSpeed)
-                    : 0f;
-                return;
-            }
-
-            if (!_isPaused)
-            {
-                float now = Time.unscaledTime;
-                if (now >= _nextIndoorProbeUnscaledTime)
-                {
-                    _nextIndoorProbeUnscaledTime = now + Mathf.Max(0.08f, indoorProbeIntervalSeconds);
-                    if (TryGetListenerPosition(out Vector3 origin))
-                    {
-                        int mask = ResolveAcousticMask();
-                        float ceilDist = Mathf.Max(2.5f, indoorCeilingCheckDistance);
-                        float sideDist = Mathf.Max(2.5f, indoorLateralCheckDistance);
-
-                        float enclosure = 0f;
-
-                        // Overhead rays carry majority weight (0.62) so outdoor walls alone stay open-air.
-                        for (int i = 0; i < OverheadProbeDirs.Length; i++)
-                        {
-                            float w = i == 0 ? 0.30f : 0.08f;
-                            if (Physics.Raycast(origin, OverheadProbeDirs[i], out RaycastHit hit, ceilDist, mask, QueryTriggerInteraction.Ignore))
-                            {
-                                float tightness = Mathf.Lerp(1.0f, 0.45f, hit.distance / ceilDist);
-                                enclosure += w * tightness;
-                            }
-                        }
-
-                        // Lateral horizontal cardinal rays (0.38 total) detect enclosed rooms vs open canopies.
-                        for (int i = 0; i < LateralProbeDirs.Length; i++)
-                        {
-                            if (Physics.Raycast(origin, LateralProbeDirs[i], out RaycastHit hit, sideDist, mask, QueryTriggerInteraction.Ignore))
-                            {
-                                float tightness = Mathf.Lerp(1.0f, 0.25f, hit.distance / sideDist);
-                                enclosure += 0.095f * tightness;
-                            }
-                        }
-
-                        _indoorTarget = Mathf.Clamp01(enclosure);
-                    }
-                }
-            }
-
-            _indoorFactor = dt > 0f
-                ? Mathf.Lerp(_indoorFactor, _indoorTarget, 1f - Mathf.Exp(-dt * indoorBlendSpeed))
-                : _indoorTarget;
-        }
-
-        private bool EvaluateWallOcclusion(Vector3 sourcePos, out float distToListener, out float occlusionGain)
-        {
+            coverage = 0f;
             if (!TryGetListenerPosition(out Vector3 listenerPos))
             {
                 distToListener = Vector3.Distance(transform.position, sourcePos);
@@ -3864,18 +3897,20 @@ namespace TacOps.Audio
                 return false;
             }
 
-            bool hitWall = Physics.Linecast(start, end, ResolveAcousticMask(), QueryTriggerInteraction.Ignore);
-            occlusionGain = hitWall ? DbToLinear(wallOcclusionAttenuationDb) : 1f;
-            return hitWall;
+            int mask = ResolveAcousticMask();
+            coverage = shot ? ShotCoverage(start, end, mask) :
+                (Physics.Linecast(start, end, mask, QueryTriggerInteraction.Ignore) ? 1f : 0f);
+            occlusionGain = coverage > 0f ? DbToLinear(wallOcclusionAttenuationDb * coverage) : 1f;
+            return coverage > 0f;
         }
 
 #if !UNITY_WEBGL
-        private float ComputeOcclusionCutoffHz(float distToListener)
+        private float ComputeOcclusionCutoffHz(float distToListener, float coverage = 1f)
         {
             float lo = Mathf.Min(wallOcclusionCutoffMinHz, wallOcclusionCutoffMaxHz);
             float hi = Mathf.Max(wallOcclusionCutoffMinHz, wallOcclusionCutoffMaxHz);
             float distT = Mathf.InverseLerp(3f, 42f, distToListener);
-            return Mathf.Lerp(hi, lo, distT);
+            return Mathf.Lerp(10200f, Mathf.Lerp(hi, lo, distT), Mathf.Clamp01(coverage));
         }
 #endif
 
@@ -3902,7 +3937,7 @@ namespace TacOps.Audio
 
         private void PlayPlayerIndoorTailSlap(Vector3 worldPosition, string normalizedWeaponCode, float volumeScale)
         {
-            if (!enableSpatialAcoustics || _indoorFactor <= 0.08f || indoorTailSlapMaxScale <= 0.001f || library == null)
+            if (!enableSpatialAcoustics || !_hasRoom || _room.Return < .02f || indoorTailSlapMaxScale <= 0.001f || library == null)
             {
                 return;
             }
@@ -3913,13 +3948,13 @@ namespace TacOps.Audio
                 return;
             }
 
-            AudioClip clip = entry.PickClip(out float pitch);
+            AudioClip clip = PickSlap(entry, out float pitch);
             if (clip == null)
             {
                 return;
             }
 
-            float indoorWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.08f, 0.85f, _indoorFactor));
+            float indoorWeight = _room.Return;
             if (indoorWeight <= 0.01f)
             {
                 return;
@@ -3928,7 +3963,7 @@ namespace TacOps.Audio
             float now = Time.unscaledTime;
             float sincePrev = now - _lastIndoorTailUnscaledTime;
             _lastIndoorTailUnscaledTime = now;
-            float rapidTrim = sincePrev < 0.16f ? 0.68f : 1.0f;
+            float rapidTrim = Mathf.Lerp(.46f, 1f, Mathf.InverseLerp(.060f, .19f, sincePrev));
 
             float caliberScale = GetIndoorSlapCaliberScale(normalizedWeaponCode);
             float nominalVol = Mathf.Clamp(
@@ -3965,7 +4000,9 @@ namespace TacOps.Audio
                 }
             }
 
-            voice.Transform.position = worldPosition;
+            // Reflect from the wall side even when the player turns their back on it.
+            Vector3 ear = _cachedListenerTransform ? _cachedListenerTransform.position : worldPosition;
+            voice.Transform.position = ear + Vector3.Lerp(worldPosition - ear, _room.Bearing * 1.75f, .91f);
             voice.BaseVolume = nominalVol;
             voice.TailDuckCurrent = 1f;
             voice.TailDuckTarget = 1f;
@@ -3977,18 +4014,16 @@ namespace TacOps.Audio
             src.outputAudioMixerGroup = ResolveMixerGroup(AudioBusGroup.SFX);
             src.clip = clip;
             src.pitch = Mathf.Clamp(pitch, 0.5f, 2.0f);
-            src.spatialBlend = Mathf.Clamp01(entry.SpatialBlend);
+            src.spatialBlend = Mathf.Clamp01(entry.SpatialBlend + .54f * _room.Bearing.magnitude);
             src.minDistance = Mathf.Max(1.0f, entry.MinDistance);
             src.maxDistance = Mathf.Max(src.minDistance + 1f, entry.MaxDistance);
             src.priority = Mathf.Clamp(entry.Priority, 0, 256);
             src.volume = ComputePlayerWeaponVoiceVolume(voice);
 
 #if !UNITY_WEBGL
-            if (voice.LowPass != null)
-            {
-                bool shouldMuffle = _currentLowPassHz < 19500f;
-                ApplyLowPass(voice.LowPass, shouldMuffle, _currentLowPassHz);
-            }
+            voice.VoiceLowPassHz = _room.Cutoff;
+            float cutoff = Mathf.Min(_currentLowPassHz, voice.VoiceLowPassHz);
+            ApplyLowPass(voice.LowPass, cutoff < 19500f, cutoff);
             if (voice.Reverb != null)
             {
                 bool enableReverb = _indoorFactor > 0.20f;
@@ -3997,12 +4032,15 @@ namespace TacOps.Audio
                 {
                     voice.Reverb.room = Mathf.Lerp(-2200f, -850f, indoorWeight);
                     voice.Reverb.reflectionsLevel = Mathf.Lerp(-1200f, -340f, indoorWeight);
-                    voice.Reverb.decayTime = Mathf.Lerp(0.30f, 0.48f, indoorWeight);
+                    voice.Reverb.reflectionsDelay = .004f + .48f * _room.Delay;
+                    voice.Reverb.reverbDelay = Mathf.Lerp(.009f, .042f, _room.Size);
+                    voice.Reverb.decayTime = Mathf.Lerp(.24f, .94f, _room.Size) * Mathf.Lerp(.65f, 1f, rapidTrim);
+                    voice.Reverb.roomHF = Mathf.Lerp(-360f, -960f, _room.Size);
                 }
             }
 #endif
 
-            src.Play();
+            src.PlayDelayed(_room.Delay);
         }
 
         private void TryPlayDistantGunfireTail(
@@ -4467,7 +4505,7 @@ namespace TacOps.Audio
                 }
             }
 
-            float rapidAtten = sincePrevTail < 0.24f ? 0.68f : 1.0f;
+            float rapidAtten = Mathf.Lerp(.47f, 1f, Mathf.InverseLerp(.065f, .25f, sincePrevTail));
             voice.Transform.position = worldPosition;
             voice.BaseVolume = Mathf.Clamp(nominalVolume * rapidAtten, 0f, 0.72f);
             voice.TailDuckCurrent = 1f;
@@ -4703,7 +4741,13 @@ namespace TacOps.Audio
             // and impacts reduce it again. Keep the user's mixer and mute controls.
             if (voice.IsDirectShot)
             {
-                busGain = PlayerEffectsGain * .96f * EliminationShotGain();
+                // Leave the muzzle transient intact, then make a short gap in its
+                // sustain for confirmed hits. A miss never ducks the local shot.
+                float age = Time.unscaledTime - _contactTime;
+                float contact = age >= 0f && age < .075f
+                    ? Mathf.Min(Mathf.Clamp01(age / .016f), Mathf.Clamp01((.075f - age) / .033f)) : 0f;
+                float gain = Mathf.Min(EliminationShotGain(), 1f - contact * .23f);
+                busGain = PlayerEffectsGain * .96f * gain;
             }
             return Mathf.Clamp01(voice.BaseVolume * voice.TailDuckCurrent * busGain * stateFactor);
         }

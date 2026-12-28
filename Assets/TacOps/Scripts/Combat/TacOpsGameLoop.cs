@@ -1540,7 +1540,14 @@ namespace TacOps.Combat
             {
                 var hands = viewmodelCamera.GetUniversalAdditionalCameraData();
                 hands.renderPostProcessing = true;
-                hands.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                // At 4x native MSAA, a second full-screen edge search blurs
+                // texture detail, iron sights and already resolved railings.
+                var pipeline = UniversalRenderPipeline.asset;
+                bool multisampled = pipeline && pipeline.msaaSampleCount >= 4 &&
+                    mainCamera.allowMSAA && pipeline.renderScale >= 1f &&
+                    SystemInfo.supportsMultisampledTextures != 0;
+                hands.antialiasing = multisampled ? AntialiasingMode.None :
+                    AntialiasingMode.SubpixelMorphologicalAntiAliasing;
                 hands.antialiasingQuality = AntialiasingQuality.High;
             }
         }

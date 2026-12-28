@@ -26,7 +26,6 @@ namespace TacOps.Contracts
         public const int Ragdoll       = 13;
         public const int Interactable  = 14;
         public const int Debris        = 15;
-        public const int HeldProp      = 16;
         public const int StairWalk     = 17; // smooth support for the player and navigation only
         public const int StairTreads   = 18; // modeled steps for ballistics, sight and dynamic bodies
 
@@ -41,7 +40,6 @@ namespace TacOps.Contracts
         public const string RagdollName      = "Ragdoll";
         public const string InteractableName = "Interactable";
         public const string DebrisName       = "Debris";
-        public const string HeldPropName     = "HeldProp";
 
         // Tags
         public const string TagPlayer       = "Player";
@@ -64,17 +62,15 @@ namespace TacOps.Contracts
         public const int RagdollMask      = 1 << Ragdoll;
         public const int InteractableMask = 1 << Interactable;
         public const int DebrisMask       = 1 << Debris;
-        public const int HeldPropMask     = 1 << HeldProp;
 
         // Composite gameplay query masks
         public const int WorldGeometryMask   = DefaultMask | EnvironmentMask | DestructibleMask;
-        public const int PlayerBulletHitMask = DefaultMask | EnvironmentMask | DestructibleMask | EnemyHitboxMask | HeldPropMask;
-        public const int EnemyBulletHitMask  = DefaultMask | EnvironmentMask | DestructibleMask | PlayerMask | HeldPropMask;
-        public const int FfaBotBulletHitMask = DefaultMask | EnvironmentMask | DestructibleMask | PlayerMask | EnemyHitboxMask | EnemyBodyMask | HeldPropMask;
-        public const int ExplosionTargetMask = PlayerMask | EnemyBodyMask | EnemyHitboxMask | DestructibleMask | RagdollMask | HeldPropMask;
+        public const int PlayerBulletHitMask = DefaultMask | EnvironmentMask | DestructibleMask | EnemyHitboxMask;
+        public const int EnemyBulletHitMask  = DefaultMask | EnvironmentMask | DestructibleMask | PlayerMask;
+        public const int FfaBotBulletHitMask = DefaultMask | EnvironmentMask | DestructibleMask | PlayerMask | EnemyHitboxMask | EnemyBodyMask;
+        public const int ExplosionTargetMask = PlayerMask | EnemyBodyMask | EnemyHitboxMask | DestructibleMask | RagdollMask;
         public const int InteractQueryMask   = InteractableMask;
-        public const int GrabQueryMask       = DestructibleMask | InteractableMask | HeldPropMask;
-        public const int KickQueryMask       = EnemyBodyMask | EnemyHitboxMask | DestructibleMask | RagdollMask | InteractableMask | HeldPropMask;
+        public const int KickQueryMask       = EnemyBodyMask | EnemyHitboxMask | DestructibleMask | RagdollMask | InteractableMask;
 
         // 3-Camera URP stack culling masks
         public const int MainCameraCullingMask      = ~(ViewmodelMask | UIMask);
@@ -83,7 +79,7 @@ namespace TacOps.Contracts
 
         /// <summary>
         /// Keep player-only stair supports separate from the visible treads and
-        /// enforce debris and held-prop contacts as in DynamicsManager.asset.
+        /// enforce debris contacts as in DynamicsManager.asset.
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         public static void ApplyPhysicsLayerMatrix()
@@ -97,11 +93,6 @@ namespace TacOps.Contracts
 
             Physics.IgnoreLayerCollision(Player, StairTreads, true);
             Physics.IgnoreLayerCollision(Ragdoll, StairTreads, false);
-            Physics.IgnoreLayerCollision(HeldProp, Player, true);
-            Physics.IgnoreLayerCollision(HeldProp, Viewmodel, true);
-            Physics.IgnoreLayerCollision(HeldProp, EnemyHitbox, true);
-            Physics.IgnoreLayerCollision(HeldProp, Ragdoll, true);
-            Physics.IgnoreLayerCollision(HeldProp, Debris, true);
         }
 
         public static void SetLayerRecursively(GameObject root, int layer)

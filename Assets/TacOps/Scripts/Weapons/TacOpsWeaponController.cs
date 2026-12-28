@@ -161,8 +161,6 @@ namespace TacOps.Weapons
 
         private readonly RaycastHit[] _ballisticHitBuffer = new RaycastHit[24];
         private readonly HashSet<EntityId> _rayStruckEnemiesScratch = new HashSet<EntityId>();
-        private TacOpsPhysicsGrabAndKick _physicsGrabAndKick;
-        private bool _wasHoldingProp;
         private float _pendingPumpRackTimer;
         private float _lastPumpRackSfxTime = -10f;
         private float _lastShellInsertSfxTime = -10f;
@@ -202,8 +200,9 @@ namespace TacOps.Weapons
         // Equip / Swap state
         private bool _isSwapping;
         private float _swapTimer;
-        private float _swapHalfDuration;
-        private bool _swapMidpointReached;
+        private float _holsterDuration, _drawDuration;
+        private float SwapDuration => _holsterDuration + _drawDuration;
+        private bool _swapDrawing;
 
         // Reload & Auto-Reload state
         private bool _isReloading;
@@ -827,7 +826,7 @@ namespace TacOps.Weapons
 
         /// <summary>
         /// Refreshes the crosshair-cone ground pickup query once per frame (execution-order safe for
-        /// TacOpsPhysicsGrabAndKick to check [F] priority before kicking).
+        /// TacOpsBreachKick to check [F] priority before kicking).
         /// </summary>
         public void RefreshHoveredPickupQuery()
         {
@@ -838,10 +837,8 @@ namespace TacOps.Weapons
             _lastPickupQueryFrame = Time.frameCount;
 
             bool shopOpen = TacOpsServices.ArmoryShop != null && TacOpsServices.ArmoryShop.IsShopOpen;
-            bool holdingProp = _physicsGrabAndKick != null && _physicsGrabAndKick.IsHoldingProp;
             if (_currentGameState != GameState.Playing
                 || shopOpen
-                || holdingProp
                 || (playerMotor != null && !playerMotor.IsAlive))
             {
                 SetHoveredPickup(null);
@@ -864,7 +861,7 @@ namespace TacOps.Weapons
         }
 
         /// <summary>
-        /// Returns true when [F] kick in TacOpsPhysicsGrabAndKick must defer to weapon pickup.
+        /// Returns true when [F] kick in TacOpsBreachKick must defer to weapon pickup.
         /// </summary>
         public bool ShouldSuppressKickForPickup(bool isInteractKeyPressed)
         {
@@ -1277,29 +1274,17 @@ namespace TacOps.Weapons
                 weaponRig.SetWeaponController(this);
             }
 
-            EnsurePhysicsGrabAndKick();
+            EnsureBreachKick();
             EnsureTacticalLaser();
             EnsureWeaponDataDefaults();
             EnsurePickupTemplatesRegistered();
         }
 
-        private void EnsurePhysicsGrabAndKick()
+        private void EnsureBreachKick()
         {
-            if (_physicsGrabAndKick == null)
-            {
-                _physicsGrabAndKick = GetComponent<TacOpsPhysicsGrabAndKick>()
-                    ?? GetComponentInChildren<TacOpsPhysicsGrabAndKick>(true);
-            }
-            if (_physicsGrabAndKick == null)
-            {
-                _physicsGrabAndKick = gameObject.AddComponent<TacOpsPhysicsGrabAndKick>();
-            }
-            _physicsGrabAndKick.ConfigureReferences(
-                playerInput,
-                playerMotor,
-                cameraRig,
-                GetComponent<CharacterController>(),
-                aimOrigin);
+            var kick = GetComponentInChildren<TacOpsBreachKick>(true);
+            if (!kick) kick = gameObject.AddComponent<TacOpsBreachKick>();
+            kick.ConfigureReferences(playerInput, playerMotor, cameraRig, aimOrigin);
         }
 
         private void EnsureTacticalLaser()
@@ -1407,6 +1392,7 @@ namespace TacOps.Weapons
             bool shopOpen = TacOpsServices.ArmoryShop != null && TacOpsServices.ArmoryShop.IsShopOpen;
             if (_currentGameState != GameState.Playing || shopOpen || (playerMotor != null && !playerMotor.IsAlive))
             {
+                _fireBufferTimer = _sprintOutTimer = 0f;
                 _isAiming = false;
                 _wasAiming = false;
                 _wasAimHeldInput = false;
@@ -2130,7 +2116,8 @@ namespace TacOps.Weapons
                 }
             }
 
-            if (Time.time - _lastShotTime > 0.35f)
+            if (_burstShotIndex > 0 && (_activeSlot?.Data == null ||
+                Time.time - _lastShotTime > ShotResponse.BurstWindow(_activeSlot.Data.SecondsBetweenShots)))
             {
                 _burstShotIndex = 0;
             }
@@ -2143,35 +2130,7 @@ namespace TacOps.Weapons
                 return;
             }
 
-            // 0. Physics Prop Carry: cleanly lower viewmodel & suppress firing while holding a prop;
-            // releasing or throwing immediately restores the weapon!
-            bool holdingProp = _physicsGrabAndKick != null && _physicsGrabAndKick.IsHoldingProp;
-            if (holdingProp)
-            {
-                if (!_wasHoldingProp)
-                {
-                    _wasHoldingProp = true;
-                    CancelPendingAutoReload();
-                    if (_isReloading) InterruptReload();
-                    weaponRig?.CancelInspect(instant: false);
-                    _isAiming = false;
-                    ClearTacStanceState(immediateRigSync: false);
-                    _fireBufferTimer = 0f;
-                    ClearSniperScopeState(resetZoom: false);
-                }
-                weaponRig?.SetEquipBlend(0.76f);
-                return;
-            }
-            else if (_wasHoldingProp)
-            {
-                _wasHoldingProp = false;
-                if (!_isSwapping)
-                {
-                    weaponRig?.SetEquipBlend(0f);
-                }
-            }
-
-            // 0b. [L] laser toggle feedback when holding a bare weapon without a laser attachment
+            // [L] laser toggle feedback when holding a bare weapon without a laser attachment
             if (playerInput.ToggleLaserPressed && !ActiveWeaponHasLaser)
             {
                 ShowCombatToast(LocKey.ToastLaserNotInstalled, 1.8f);
@@ -2256,11 +2215,11 @@ namespace TacOps.Weapons
             if (_isSwapping)
             {
                 if (playerInput.FirePressedThisFrame && Time.frameCount > _suppressFireUntilFrame &&
-                    _swapHalfDuration * 2f - _swapTimer <= .13f + dt)
+                    SwapDuration - _swapTimer <= .13f + dt)
                     _fireBufferTimer = .16f;
                 TickWeaponSwap(dt);
                 if (_isSwapping) return;
-                dt = Mathf.Max(0f, _swapTimer - _swapHalfDuration * 2f);
+                dt = Mathf.Max(0f, _swapTimer - SwapDuration);
             }
 
             // 5b. [B] Dual Role: Variable Sniper Magnification (4.0x <-> 8.0x while SR-7 PiP scoped, NOT in canted Tac-Stance)
@@ -2430,6 +2389,23 @@ namespace TacOps.Weapons
                 }
             }
 
+            BeginWeaponSwap(desiredIdx);
+        }
+
+        // Weight affects the gun leaving the hands as well as the one coming up.
+        // Empty-mag sidearm draws stay quicker than voluntary switches.
+        private static (float stow, float draw) SwapPhases(float outgoing, float incoming, bool sidearm, bool emergency)
+        {
+            float stow = Mathf.Clamp(.100f + .33f * outgoing, .155f, .235f);
+            if (!sidearm)
+                return (stow, Mathf.Clamp(.065f + .68f * incoming, .19f, .345f));
+
+            float draw = Mathf.Clamp(.085f + .5f * incoming, .17f, .215f);
+            return emergency ? (stow * .68f, draw * .88f) : (stow * .89f, draw);
+        }
+
+        private void BeginWeaponSwap(int desiredIdx)
+        {
             if (desiredIdx < 0 || desiredIdx >= _loadoutSlots.Length)
             {
                 return;
@@ -2450,31 +2426,31 @@ namespace TacOps.Weapons
             ClearTacStanceState(immediateRigSync: false);
             ClearSniperScopeState(resetZoom: false);
 
+            // Scrolling past a slot during holstering redirects the draw without
+            // restarting the lowering clip from the shoulder.
+            float lowered = _isSwapping && !_swapDrawing ? Mathf.Clamp01(_swapTimer / _holsterDuration) : 0f;
             _pendingSwapSlotIndex = desiredIdx;
             _isSwapping = true;
-            _swapTimer = 0f;
             _fireBufferTimer = _sprintOutTimer = 0f;
-            _swapHalfDuration = desiredIdx == LoadoutSlotRules.PistolIndex
-                ? (emergencyDraw ? .09f : .115f)
-                : Mathf.Clamp(desired.Data.EquipSeconds * .42f, .125f, .30f);
-            _swapMidpointReached = false;
+            (_holsterDuration, _drawDuration) = SwapPhases(_activeSlot.Data.EquipSeconds,
+                desired.Data.EquipSeconds, desiredIdx == LoadoutSlotRules.PistolIndex, emergencyDraw);
+            _swapTimer = lowered * _holsterDuration;
+            _swapDrawing = false;
             _isAiming = false;
         }
 
         private void TickWeaponSwap(float dt)
         {
             _swapTimer += dt;
-            float total = _swapHalfDuration * 2f;
-
-            if (!_swapMidpointReached && _swapTimer >= _swapHalfDuration)
+            if (!_swapDrawing && _swapTimer >= _holsterDuration)
             {
-                _swapMidpointReached = true;
+                _swapDrawing = true;
                 int swapTarget = _pendingSwapSlotIndex;
                 EquipSlotImmediate(swapTarget);
                 _isSwapping = true;
                 if (weaponRig != null && weaponRig.HasEquipAnimation)
                 {
-                    weaponRig.StartEquip(_swapHalfDuration);
+                    weaponRig.StartEquip(_drawDuration, _swapTimer - _holsterDuration);
                 }
                 PlayWeaponEquipSfx(_activeSlot?.Data, 0.78f);
             }
@@ -2482,9 +2458,9 @@ namespace TacOps.Weapons
             if (weaponRig != null)
             {
                 float holsterBlend;
-                if (_swapTimer < _swapHalfDuration)
+                if (!_swapDrawing)
                 {
-                    holsterBlend = Mathf.Clamp01(_swapTimer / _swapHalfDuration);
+                    holsterBlend = Mathf.Clamp01(_swapTimer / _holsterDuration);
                 }
                 else if (weaponRig.HasEquipAnimation)
                 {
@@ -2493,12 +2469,12 @@ namespace TacOps.Weapons
                 }
                 else
                 {
-                    holsterBlend = 1f - Mathf.Clamp01((_swapTimer - _swapHalfDuration) / _swapHalfDuration);
+                    holsterBlend = 1f - Mathf.Clamp01((_swapTimer - _holsterDuration) / _drawDuration);
                 }
                 weaponRig.SetEquipBlend(holsterBlend);
             }
 
-            if (_swapTimer >= total)
+            if (_swapTimer >= SwapDuration)
             {
                 _isSwapping = false;
                 _pendingSwapSlotIndex = -1;
@@ -2509,8 +2485,7 @@ namespace TacOps.Weapons
         private void HandleFireInput()
         {
             if (Time.frameCount <= _suppressFireUntilFrame
-                || (TacOpsServices.ArmoryShop != null && TacOpsServices.ArmoryShop.IsShopOpen)
-                || (_physicsGrabAndKick != null && _physicsGrabAndKick.SuppressWeaponFireThisFrame))
+                || (TacOpsServices.ArmoryShop != null && TacOpsServices.ArmoryShop.IsShopOpen))
             {
                 _fireBufferTimer = 0f;
                 return;
@@ -2560,17 +2535,19 @@ namespace TacOps.Weapons
                 return;
             }
 
-            // Ultra-snappy Sprint-to-Fire: immediately breaks sprint with tight 55-95ms sprint-out window
-            if (playerMotor != null && (playerMotor.IsSprinting || playerMotor.IsTacticalSprinting))
+            // One sprint exit per burst. Held sprint must not re-arm a fresh delay mid-magazine.
+            if (playerMotor)
             {
+                bool leavingSprint = playerMotor.IsSprinting || playerMotor.IsTacticalSprinting;
                 playerMotor.CancelSprintForCombat();
-                _sprintOutTimer = Mathf.Max(_sprintOutTimer, data.SprintToFireSeconds);
-                if (_fireBufferTimer > 0f)
-                    _fireBufferTimer = Mathf.Max(_fireBufferTimer, _sprintOutTimer + .05f);
+                if (leavingSprint)
+                {
+                    _sprintOutTimer = Mathf.Max(_sprintOutTimer, data.SprintToFireSeconds);
+                    if (_fireBufferTimer > 0f)
+                        _fireBufferTimer = Mathf.Max(_fireBufferTimer, _sprintOutTimer + .05f);
+                }
+                if (playerMotor.IsSettled || playerMotor.SlideSupport > .4f) _sprintOutTimer = 0f;
             }
-
-            // The feet must actually stop. Keep the weapon's fire interval, recoil and shot bloom.
-            if (playerMotor != null && playerMotor.IsSettled) _sprintOutTimer = 0f;
             if (_sprintOutTimer > 0f || Time.time < _activeSlot.NextShot)
             {
                 return;
@@ -2610,24 +2587,27 @@ namespace TacOps.Weapons
             RefreshShotSpread(data, adsBlend, stance, GetActiveAttachmentModifiers());
             int pellets = Mathf.Max(1, data.PelletsPerShot);
             int audibleSurfaces = 0;
-            Vector3 lastDir = eye.forward;
+            Ray aim = cameraRig ? cameraRig.ShotRay(eye) : new Ray(eye.position, eye.forward);
+            Vector3 lastDir = aim.direction;
 
             for (int p = 0; p < pellets; p++)
             {
                 Vector3 shotDir = pellets > 1
-                    ? ApplyBuckshotPelletDirection(eye.forward, _currentSpreadDegrees, p, pellets)
-                    : ApplySpreadToDirection(eye.forward, _currentSpreadDegrees);
+                    ? ApplyBuckshotPelletDirection(aim.direction, _currentSpreadDegrees, p, pellets)
+                    : ApplySpreadToDirection(aim.direction, _currentSpreadDegrees);
                 lastDir = shotDir;
                 if (LanRoom.Playing && !LanRoom.Current.Host)
-                    LanRoom.Current.Shoot(eye.position, shotDir, data.WeaponId, p);
-                else ExecuteBallisticRay(eye.position, muzzlePos, shotDir, data, ref audibleSurfaces, null, p);
+                    LanRoom.Current.Shoot(aim.origin, shotDir, data.WeaponId, p);
+                else ExecuteBallisticRay(aim.origin, muzzlePos, shotDir, data, ref audibleSurfaces, null, p);
             }
 
             // Weapon bloom & separated Camera + Viewmodel recoil + per-shot Micro-FOV punch & micro-shake
             _bloomSpreadDegrees = Mathf.Min(data.MaxSpreadDegrees, _bloomSpreadDegrees + data.SpreadPerShotDegrees);
-            ApplyShotRecoil(data, adsBlend);
+            var response = ShotResponse.At(data.WeaponId, _burstShotIndex, _activeSlot.CurrentFireMode == FireMode.Auto);
+            ApplyShotRecoil(data, adsBlend, response);
             cameraRig?.AddFiringPunch(data.WeaponId, adsBlend);
-            weaponRig?.TriggerRecoilKick(data, adsBlend);
+            weaponRig?.ApplyShotImpulse(data, adsBlend, response, _burstShotIndex);
+            _burstShotIndex++;
             if ((data.WeaponId == WeaponId.M870 || data.WeaponId == WeaponId.Chigurh))
             {
                 cameraRig?.AddTrauma(Mathf.Lerp(.075f, .035f, adsBlend));
@@ -2673,7 +2653,10 @@ namespace TacOps.Weapons
                 + eye.up * (Random.Range(1.20f, 1.88f) * ejectEnergy)
                 + eye.forward * Random.Range(0.75f, 1.28f)
                 + playerVel * 0.42f;
-            TacOpsServices.Vfx?.SpawnShellCasing(ejectPos, ejectRot, ejectVel);
+            if (TacOpsServices.Vfx is TacOpsVfxManager brass)
+                brass.SpawnShellCasing(ejectPos, ejectRot, ejectVel, data.WeaponId);
+            else
+                TacOpsServices.Vfx?.SpawnShellCasing(ejectPos, ejectRot, ejectVel);
 
             // Audio, Audible AI Threat & Events — honors Suppressor audio + scaled AI hearing radius!
             WeaponAttachmentModifiers fireMods = GetActiveAttachmentModifiers();
@@ -2768,6 +2751,7 @@ namespace TacOps.Weapons
 
                     SurfaceType surface = TacOps.Core.EncoreGround.TryRead(in hit, out var terrain) ? terrain : ResolveSurfaceType(hit.collider);
                     bool spawnedDedicatedEnemyHitVfx = false;
+                    bool confirmedEnemyDamage = false;
                     TacOpsDestructibleCell preHitCell = hit.collider != null
                         ? hit.collider.GetComponent<TacOpsDestructibleCell>()
                         : null;
@@ -2834,6 +2818,7 @@ namespace TacOps.Weapons
                         {
                             surface = result.SurfaceType;
                             bool isEnemyHit = enemyAi != null || struckHost;
+                            confirmedEnemyDamage = enemyAi != null && result.DamageDealt > 0f;
                             bool isHeadshot = result.IsHeadshot || result.HitZone == HitZone.Head || result.HitZone == HitZone.ArmorVisor;
                             bool hasFreshEnemyArmor = enemyAi != null && enemyAi.LastHitFrame == Time.frameCount;
                             bool isArmorBreak = hasFreshEnemyArmor && enemyAi.LastHitBrokeArmor;
@@ -2877,11 +2862,13 @@ namespace TacOps.Weapons
                         }
                     }
 
-                    if (!spawnedDedicatedEnemyHitVfx)
+                    // A collider layer alone also identifies corpses, protected spawns
+                    // and LAN teammates. Only render a secondary spray on confirmed damage.
+                    if (!spawnedDedicatedEnemyHitVfx && (surface != SurfaceType.Flesh || confirmedEnemyDamage))
                     {
                         if (TacOpsServices.Vfx is TacOpsVfxManager impactVfxMgr)
                         {
-                            impactVfxMgr.SpawnImpact(hit.point, hit.normal, surface, isPlayerShot: true,
+                            impactVfxMgr.SpawnImpact(hit.point, hit.normal, surface, isPlayerShot: !remote,
                                 spawnDecal: !shatteredDestructibleCell && !(damageable is TacOps.Combat.RangePlate), incoming: shotDir);
                         }
                         else if (!shatteredDestructibleCell)
@@ -2898,7 +2885,8 @@ namespace TacOps.Weapons
                         int bit = 1 << (int)surface;
                         if (data.PelletsPerShot <= 1 || (audibleSurfaces & bit) == 0)
                         {
-                            impactAudio.PlaySurfaceImpact(surface, hit.point, .90f);
+                            if (remote) impactAudio.PlaySurfaceImpact(surface, hit.point, .90f);
+                            else impactAudio.PlayRoundImpact(surface, hit.point);
                             audibleSurfaces |= bit;
                         }
                     }
@@ -3023,9 +3011,11 @@ namespace TacOps.Weapons
                 labelName,
                 multiKillCount);
 
-            // 2. Differentiated daylight-readable Enemy Hit VFX (crimson micro-mist, cyan ceramic armor sparks, shattering armor break, gold-crimson headshot)
+            // 2. Confirmed flesh and ceramic hits only. A LAN interaction with
+            // a wooden or metal prop can also return a successful damage result.
             bool spawnedEnemyVfx = false;
-            if (TacOpsServices.Vfx is TacOpsVfxManager vfxMgr)
+            if ((isArmorHit || isArmorBreak || (result.SurfaceType == SurfaceType.Flesh && result.DamageDealt > 0f))
+                && TacOpsServices.Vfx is TacOpsVfxManager vfxMgr)
             {
                 vfxMgr.SpawnEnemyHitFeedback(hitPoint, hitNormal, isHeadshot, isArmorHit, result.Killed, isArmorBreak);
                 spawnedEnemyVfx = true;
@@ -3102,7 +3092,7 @@ namespace TacOps.Weapons
             }
         }
 
-        private void ApplyShotRecoil(WeaponDataSO data, float adsBlend)
+        private void ApplyShotRecoil(WeaponDataSO data, float adsBlend, ShotResponse response)
         {
             if (cameraRig == null) return;
 
@@ -3120,28 +3110,20 @@ namespace TacOps.Weapons
             if (data.RecoilPattern != null && data.RecoilPattern.Length > 0)
             {
                 Vector2 sample = data.RecoilPattern[_burstShotIndex % data.RecoilPattern.Length];
-                pitchKick = sample.x * Random.Range(0.93f, 1.08f);
+                // Keep the authored pattern learnable through a burst.
+                float wander = Mathf.SmoothStep(.22f, 1f, _burstShotIndex / 7f);
+                pitchKick = sample.x * (1f + Random.Range(-.035f, .035f) * wander);
                 // Layer subtle organic sinusoidal sway + micro-jitter onto the learnable weapon S-curve
                 float organicSway = data.DefaultFireMode == FireMode.Auto
                     ? Mathf.Sin(_burstShotIndex * 0.58f + _recoilBurstSeed) * .105f * driftScale
                     : 0f;
-                yawKick = (sample.y * driftScale) + organicSway + Random.Range(-.065f, .065f) * driftScale;
+                yawKick = (sample.y * driftScale) + (organicSway + Random.Range(-.055f, .055f) * driftScale) * wander;
             }
             else
             {
                 pitchKick = Random.Range(data.RecoilPitchMin, data.RecoilPitchMax);
                 yawKick = Random.Range(data.RecoilYawMin, data.RecoilYawMax) * driftScale;
             }
-
-            // Realistic first-shot kick punch on opening round of a burst
-            float firstShotMult = 1f;
-            if (_burstShotIndex == 0)
-            {
-                firstShotMult = data.Category == WeaponCategory.SMG ? 1.035f
-                    : (data.DefaultFireMode == FireMode.Auto ? 1.065f : 1.0f);
-            }
-
-            _burstShotIndex++;
 
             bool isCrouching = playerMotor != null && playerMotor.IsCrouching;
             float tacStanceBlend = weaponRig != null ? weaponRig.TacStanceBlend : (_isTacStanceActive ? 1f : 0f);
@@ -3162,41 +3144,14 @@ namespace TacOps.Weapons
                 horizontalStanceScale *= data.Category == WeaponCategory.LMG ? 0.42f : 0.62f;
             }
 
-            // Sustained automatic burst climb + progressive horizontal sway on long sprays
-            float burstPitchRamp = data.DefaultFireMode == FireMode.Auto
-                ? (1f + Mathf.Min(.155f, Mathf.Max(0, _burstShotIndex - 2) * .019f))
-                : 1f;
-            float burstYawRamp = data.DefaultFireMode == FireMode.Auto
-                ? (1f + Mathf.Min(.24f, Mathf.Max(0, _burstShotIndex - 3) * .026f))
-                : 1f;
-
-            float permanentClimbFraction;
-            switch (data.WeaponId)
-            {
-                case WeaponId.MP7:  permanentClimbFraction = 0.30f; break;
-                case WeaponId.M4A1: permanentClimbFraction = 0.42f; break;
-                case WeaponId.KR76: permanentClimbFraction = 0.54f; break;
-                case WeaponId.MG55: permanentClimbFraction = isCrouching ? 0.28f : 0.50f; break;
-                case WeaponId.HC50: permanentClimbFraction = 0.34f; break;
-                case WeaponId.Chigurh:
-                case WeaponId.M870: permanentClimbFraction = 0.32f; break;
-                case WeaponId.Oryx:
-                case WeaponId.SR7:  permanentClimbFraction = 0.26f; break;
-                default:            permanentClimbFraction = 0.28f; break;
-            }
-
-            float fireIntervalSeconds = 60f / Mathf.Max(60f, data.RoundsPerMinute);
-
-            // Short taps recover most of the first impulse. Sustained fire still climbs.
-            float sustained = Mathf.SmoothStep(0f, 1f, (_burstShotIndex - 1) / 5f);
-            permanentClimbFraction *= Mathf.Lerp(.39f, .95f, sustained);
+            float support = playerMotor ? playerMotor.FootPlant : 0f;
             cameraRig.AddRecoil(
-                pitchKick * firstShotMult * verticalStanceScale * burstPitchRamp * mods.VerticalRecoilMultiplier,
-                yawKick * .86f * horizontalStanceScale * burstYawRamp * mods.HorizontalRecoilMultiplier,
-                data.RecoilSnappiness,
-                data.RecoilRecoverySpeed,
-                fireIntervalSeconds,
-                permanentClimbFraction);
+                pitchKick * verticalStanceScale * response.Lift * mods.VerticalRecoilMultiplier,
+                yawKick * horizontalStanceScale * response.Drift * mods.HorizontalRecoilMultiplier * (1f - .12f * support),
+                data.RecoilSnappiness * response.Attack,
+                data.RecoilRecoverySpeed * response.Recovery,
+                data.SecondsBetweenShots,
+                permanentClimbFraction: 0f);
         }
 
         private bool CanStartReload()
@@ -3377,7 +3332,11 @@ namespace TacOps.Weapons
                 return;
             }
 
-            if (GetActiveAttachmentModifiers().IsSuppressed)
+            bool suppressed = GetActiveAttachmentModifiers().IsSuppressed;
+            TacOpsAudioManager audioMgr = ResolveAudioManager();
+            audioMgr?.PlayActionCycle(data.WeaponId, data.SecondsBetweenShots, suppressed);
+            if (audioMgr && audioMgr.TryPlayFieldShot(data.WeaponId, muzzlePos, suppressed)) return;
+            if (suppressed)
             {
                 ITacOpsAudio suppAudio = TacOpsServices.Audio ?? ResolveAudioManager();
                 if (suppAudio != null)
@@ -3388,7 +3347,6 @@ namespace TacOps.Weapons
             }
 
             string code = ResolveWeaponCode(data);
-            TacOpsAudioManager audioMgr = ResolveAudioManager();
             if (audioMgr != null)
             {
                 if (data.WeaponId == WeaponId.Oryx && audioMgr.TryPlayOryx(muzzlePos)) return;
@@ -3911,7 +3869,7 @@ namespace TacOps.Weapons
 
             TacOpsServices.Audio?.PlayOneShot(SoundEventId.MeleeHit, hit.point, 0.95f, Random.Range(0.95f, 1.05f));
             TacOpsEvents.RaiseAudibleThreatEmitted(hit.point, meleeShatteredCell ? 16f : 7f, true);
-            if (!spawnedEnemyVfx)
+            if (!spawnedEnemyVfx && surface != SurfaceType.Flesh)
             {
                 if (TacOpsServices.Vfx is TacOpsVfxManager meleeVfxMgr)
                 {
@@ -4073,8 +4031,7 @@ namespace TacOps.Weapons
                 && !_isMeleeActive
                 && !_isCookingGrenade
                 && !_isThrowingGrenade
-                && (playerMotor == null || !playerMotor.IsVaulting)
-                && (_physicsGrabAndKick == null || !_physicsGrabAndKick.IsHoldingProp);
+                && (playerMotor == null || !playerMotor.IsVaulting);
 
             bool hasLaser = ActiveWeaponHasLaser;
             bool toggleAdsMode = playerInput != null && playerInput.IsToggleAdsEnabled;
@@ -4286,6 +4243,8 @@ namespace TacOps.Weapons
             float adsTransitionSeconds = (_isAiming && _adsEntryCompensated)
                 ? Mathf.Max(0.065f, baseAdsTime * 0.68f)
                 : baseAdsTime;
+            if (playerMotor && _isAiming)
+                adsTransitionSeconds *= 1f - .16f * playerMotor.FootPlant;
             weaponRig?.SetAdsTarget(_isAiming, adsTransitionSeconds);
             weaponRig?.SetTacStanceState(_isTacStanceActive, 12f);
             float adsBlend = weaponRig != null ? weaponRig.AdsVisualBlend : (_isAiming ? 1f : 0f);
@@ -4488,6 +4447,11 @@ namespace TacOps.Weapons
                     moveBonus += data.AirSpreadDegrees * Mathf.Lerp(1f, .45f, adsBlend)
                         * Mathf.Lerp(1f, Mathf.Lerp(.58f, .32f, adsBlend), control);
                 }
+                else if (playerMotor.IsSliding)
+                {
+                    // A straight, established slide steadies the stock. Turning across it costs support.
+                    moveBonus *= Mathf.Lerp(1f, .62f, playerMotor.SlideSupport);
+                }
                 else if (playerMotor.IsSideStepping)
                 {
                     moveBonus += .32f * data.MoveSpreadDegrees;
@@ -4543,8 +4507,11 @@ namespace TacOps.Weapons
         {
             if (weaponRig != null && playerMotor != null && playerInput != null)
             {
+                weaponRig.SetFooting(playerMotor.FootPlant, playerMotor.HasSoftLanding);
                 weaponRig.SetLocomotionState(
-                    playerInput.Look,
+                    playerInput.UsingGamepadLook
+                        ? playerInput.Look * (Time.unscaledDeltaTime * 175f / .12f)
+                        : playerInput.Look,
                     playerMotor.BobPhase,
                     playerMotor.PlanarSpeedNormalized,
                     playerMotor.IsGrounded,

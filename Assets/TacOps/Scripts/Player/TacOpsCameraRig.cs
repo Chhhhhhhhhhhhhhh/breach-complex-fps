@@ -44,6 +44,7 @@ namespace TacOps.Player
         [SerializeField] private float maxRecoilPitchDegrees = 24f;
         [SerializeField] private float maxRecoilYawDegrees = 16f;
         [SerializeField] private float recoilRecoveryDelay = 0.095f;
+        [SerializeField, Min(1f)] private float maxRecoilReturnDegreesPerSecond = 62f;
 
         [Header("Trauma Shake & Impacts")]
         [SerializeField] private float traumaDecayPerSecond = 1.65f;
@@ -294,6 +295,16 @@ namespace TacOps.Player
         public float BaseHipFov => Mathf.Clamp(_settings.FieldOfView, 70f, 100f);
         public Vector2 CurrentRecoilDegrees => _recoilCurrent;
         public Vector2 CurrentScopeSwayDegrees => new Vector2(_scopeSwayYaw, _scopeSwayPitch);
+        private float ShakeGain => _settings.ShakeReduction >= 2 ? 0f : _settings.ShakeReduction == 1 ? .38f : 1f;
+
+        // The eye follows movement, lean, landing, breath and aim recoil. The holder below
+        // the pitch pivot can animate independently without steering a shot or a LAN request.
+        public Ray ShotRay(Transform eye)
+        {
+            if (!cameraPitchPivot || !playerYawRoot) return new Ray(eye.position, eye.forward);
+            Vector3 origin = playerYawRoot.TransformPoint(_currentLeanOffsetX, _currentEyeHeight + _landingDipPos, 0f);
+            return new Ray(origin, playerYawRoot.rotation * Quaternion.Euler(_lastAppliedPitch, 0f, 0f) * Vector3.forward);
+        }
         public Vector3 CurrentReloadCameraOffsetEuler => _reloadCameraOffsetEuler;
 
         // Read-only QA telemetry properties (Phase 11A)
@@ -639,8 +650,11 @@ namespace TacOps.Player
                 }
             }
 
-            _recoilTarget.x = Mathf.Clamp(_recoilTarget.x + pitchKickDeg * springFrac, -4f, maxRecoilPitchDegrees);
+            Vector2 previous = _recoilTarget;
+            _recoilTarget.x = Mathf.Clamp(_recoilTarget.x + pitchKickDeg * springFrac, -4f, Mathf.Min(maxRecoilPitchDegrees, _basePitch - minPitchDegrees));
             _recoilTarget.y = Mathf.Clamp(_recoilTarget.y + yawKickDeg * springFrac, -maxRecoilYawDegrees, maxRecoilYawDegrees);
+            // Start fast without sacrificing the remaining motion from the last round.
+            _recoilCurrent += (_recoilTarget - previous) * .24f;
         }
 
         /// <summary>
@@ -695,7 +709,7 @@ namespace TacOps.Player
         {
             float clampedAds = Mathf.Clamp01(adsBlend);
             float pipDamp = Mathf.Lerp(1f, 0.48f, _pipScopeActiveBlend);
-            float adsScale = Mathf.Lerp(1f, 0.50f, clampedAds) * pipDamp;
+            float adsScale = Mathf.Lerp(.78f, .18f, clampedAds) * pipDamp;
 
             float baseFovKick;
             float pitchKick;
@@ -1183,12 +1197,25 @@ namespace TacOps.Player
             }
         }
 
+        // Spend the correction on visible recoil first, then on the underlying angle.
+        // Subtract the same amount from the spring goal so the next tick cannot undo input.
+        private static float CounterRecoil(float input, ref float current, ref float target)
+        {
+            if (input * current >= 0f) return input;
+            float amount = Mathf.Min(Mathf.Abs(input), Mathf.Abs(current));
+            float offset = Mathf.Sign(input) * amount;
+            if (current * target > 0f)
+                target = Mathf.MoveTowards(target, 0f, amount);
+            current += offset;
+            return input - offset;
+        }
+
         private void UpdateLookAndRecoil(float dt)
         {
             Vector2 rawLook = playerInput != null ? playerInput.Look : Vector2.zero;
             float sens = Mathf.Clamp(_settings.MouseSensitivity, 0.1f, 5f);
             float hipFov = Mathf.Clamp(_settings.FieldOfView, 70f, 100f);
-            float mainFov = mainCamera != null ? mainCamera.fieldOfView : Mathf.Lerp(hipFov, _adsTargetFov, _worldFovBlend);
+            float mainFov = _baseFovInitialized ? _smoothedBaseMainFov : Mathf.Lerp(hipFov, _adsTargetFov, _worldFovBlend);
             float activeFov = _pipScopeActiveBlend > 0.01f
                 ? Mathf.Lerp(mainFov, Mathf.Clamp(_pipScopeSmoothedFov, 7.5f, hipFov), _pipScopeActiveBlend)
                 : mainFov;
@@ -1197,7 +1224,7 @@ namespace TacOps.Player
                 0.12f,
                 1.0f);
             float effectiveAdsMult = Mathf.Clamp(_settings.AdsSensitivityMultiplier, 0.15f, 1.5f)
-                * Mathf.Lerp(1f, zoomRatio, zoomRatio < 0.70f ? 0.90f : 0.25f);
+                * Mathf.Lerp(1f, zoomRatio, Mathf.Lerp(.90f, .25f, SmoothStep(.56f, .84f, zoomRatio)));
             float adsMult = Mathf.Lerp(1f, effectiveAdsMult, _adsBlend);
 
             float deltaYaw;
@@ -1222,52 +1249,40 @@ namespace TacOps.Player
                 deltaPitchUp = -deltaPitchUp;
             }
 
-            // Counter-pull recoil yield:
-            // Pulling mouse downward while recoil pitch is elevated absorbs recoilTarget first,
-            // so auto-recovery NEVER snaps the crosshair below where the player pulled.
-            if (deltaPitchUp < 0f && _recoilTarget.x > 0.001f)
+            if (_recoilCurrent.sqrMagnitude + _recoilTarget.sqrMagnitude > .0000001f)
             {
-                float pullDown = -deltaPitchUp;
-                float absorbed = Mathf.Min(pullDown, _recoilTarget.x);
-                _recoilTarget.x -= absorbed;
-                _recoilCurrent.x = Mathf.Max(0f, _recoilCurrent.x - absorbed * 0.65f);
-                deltaPitchUp += absorbed;
-            }
-
-            // Same horizontal yield when player actively steers opposite to yaw recoil kick
-            if (Mathf.Sign(deltaYaw) != Mathf.Sign(_recoilTarget.y) && Mathf.Abs(_recoilTarget.y) > 0.001f && Mathf.Abs(deltaYaw) > 0.0001f)
-            {
-                float absorbedYaw = Mathf.Min(Mathf.Abs(deltaYaw), Mathf.Abs(_recoilTarget.y));
-                _recoilTarget.y -= Mathf.Sign(_recoilTarget.y) * absorbedYaw;
-                deltaYaw -= Mathf.Sign(deltaYaw) * absorbedYaw;
-            }
-
-            _baseYaw += deltaYaw;
-            if (_baseYaw >= 360f || _baseYaw <= -360f)
-            {
-                _baseYaw = Mathf.Repeat(_baseYaw, 360f);
-            }
-
-            // Positive pitchUp reduces Unity X Euler rotation (looking up is negative X)
-            _basePitch = Mathf.Clamp(_basePitch - deltaPitchUp, minPitchDegrees, maxPitchDegrees);
-
-            // Auto-recover recoil target after brief shot hold window
-            if (_recoilRecoveryHoldTimer > 0f)
-            {
-                _recoilRecoveryHoldTimer -= dt;
+                // Split the hold boundary and cap only automatic return. Mouse motion
+                // still uses the entire frame delta, even during a long spray.
+                int steps = Mathf.Clamp(Mathf.CeilToInt(dt * 240f), 1, 16);
+                float step = dt / steps;
+                float follow = 1f - Mathf.Exp(-_recoilSnappiness * step);
+                float decay = Mathf.Exp(-_recoilRecoverySpeed * step);
+                for (int i = 0; i < steps; i++)
+                {
+                    float recover = Mathf.Max(0f, step - _recoilRecoveryHoldTimer);
+                    _recoilRecoveryHoldTimer = Mathf.Max(0f, _recoilRecoveryHoldTimer - step);
+                    if (recover > 0f)
+                    {
+                        float factor = recover < step ? Mathf.Exp(-_recoilRecoverySpeed * recover) : decay;
+                        _recoilTarget = Vector2.MoveTowards(_recoilTarget, _recoilTarget * factor,
+                            maxRecoilReturnDegreesPerSecond * recover);
+                    }
+                    _recoilCurrent = Vector2.Lerp(_recoilCurrent, _recoilTarget, follow);
+                }
             }
             else
             {
-                float recLerp = 1f - Mathf.Exp(-_recoilRecoverySpeed * dt);
-                _recoilTarget = Vector2.Lerp(_recoilTarget, Vector2.zero, recLerp);
-                if (_recoilTarget.sqrMagnitude < 0.00001f)
-                {
-                    _recoilTarget = Vector2.zero;
-                }
+                _recoilCurrent = _recoilTarget = Vector2.zero;
+                _recoilRecoveryHoldTimer = 0f;
             }
-
-            float snapLerp = 1f - Mathf.Exp(-_recoilSnappiness * dt);
-            _recoilCurrent = Vector2.Lerp(_recoilCurrent, _recoilTarget, snapLerp);
+            deltaPitchUp = CounterRecoil(deltaPitchUp, ref _recoilCurrent.x, ref _recoilTarget.x);
+            deltaYaw = CounterRecoil(deltaYaw, ref _recoilCurrent.y, ref _recoilTarget.y);
+            _baseYaw += deltaYaw;
+            if (Mathf.Abs(_baseYaw) >= 360f) _baseYaw = Mathf.Repeat(_baseYaw, 360f);
+            _basePitch = Mathf.Clamp(_basePitch - deltaPitchUp, minPitchDegrees, maxPitchDegrees);
+            float pitchRoom = _basePitch - minPitchDegrees;
+            _recoilCurrent.x = Mathf.Min(_recoilCurrent.x, pitchRoom);
+            _recoilTarget.x = Mathf.Min(_recoilTarget.x, pitchRoom);
         }
 
         private void UpdatePoseSprings(float dt)
@@ -1425,7 +1440,7 @@ namespace TacOps.Player
             _smoothedBaseVmFov = Mathf.Lerp(_smoothedBaseVmFov, targetBaseVmFov, smooth);
 
             // Apply _fovPunchCurrent + _killFovPulse DIRECTLY on top of smoothed base FOV for instant frame-0 feel!
-            float totalFovDelta = _fovPunchCurrent + _killFovPulse;
+            float totalFovDelta = (_fovPunchCurrent + _killFovPulse) * ShakeGain;
             if (mainCamera != null)
             {
                 mainCamera.fieldOfView = Mathf.Clamp(_smoothedBaseMainFov + totalFovDelta, 9.5f, 114f);
@@ -1433,14 +1448,14 @@ namespace TacOps.Player
 
             if (viewmodelCamera != null)
             {
-                viewmodelCamera.fieldOfView = Mathf.Clamp(_smoothedBaseVmFov + _fovPunchCurrent * 0.40f + _killFovPulse * 0.25f, 40f, 80f);
+                viewmodelCamera.fieldOfView = Mathf.Clamp(_smoothedBaseVmFov + (_fovPunchCurrent * 0.40f + _killFovPulse * 0.25f) * ShakeGain, 40f, 80f);
             }
 
             if (_pipScopeRequestedActive && _scopeRenderCamera != null && _scopeRenderCamera.enabled)
             {
                 float scopeSmooth = 1f - Mathf.Exp(-18f * dt);
                 _pipScopeSmoothedFov = Mathf.Lerp(_pipScopeSmoothedFov, _pipScopeTargetFov, scopeSmooth);
-                float scopePunch = Mathf.Clamp(_fovPunchCurrent * 0.20f + _killFovPulse * 0.28f, -1.1f, 1.0f);
+                float scopePunch = ShakeGain * Mathf.Clamp(_fovPunchCurrent * 0.20f + _killFovPulse * 0.28f, -1.1f, 1.0f);
                 _scopeRenderCamera.fieldOfView = Mathf.Clamp(_pipScopeSmoothedFov + _breathFocusFovOffset + scopePunch, 7.0f, 36f);
             }
         }
@@ -1472,8 +1487,10 @@ namespace TacOps.Player
             float finalPitch = Mathf.Clamp(_basePitch - _recoilCurrent.x + _scopeSwayPitch, minPitchDegrees, maxPitchDegrees);
             _lastAppliedPitch = finalPitch;
             _lastAppliedRoll = _currentRollDegrees + _vaultCamRollDeg + _currentTacStanceRollDeg;
-            _lastEffectsBaseEuler = shakeEuler + _damagePunchRot + _fireShakeEuler + new Vector3(_vaultCamPitchDeg, 0f, 0f);
-            Vector3 totalEffectsPos = _headbobLocalOffset + shakePos + new Vector3(0f, _vaultCamOffsetY, _fireShakePosZ);
+            _lastEffectsBaseEuler = (shakeEuler + _damagePunchRot + _fireShakeEuler) * ShakeGain
+                + new Vector3(_vaultCamPitchDeg, 0f, 0f);
+            Vector3 totalEffectsPos = _headbobLocalOffset + shakePos * ShakeGain
+                + new Vector3(0f, _vaultCamOffsetY, _fireShakePosZ * ShakeGain);
 
             if (cameraPitchPivot != null)
             {
@@ -1573,9 +1590,9 @@ namespace TacOps.Player
             float scaledTrauma = Mathf.Clamp01(traumaStrength * attenuation);
             AddTrauma(scaledTrauma);
 
-            if (cinemachineImpulseSource != null && scaledTrauma > 0.02f)
+            if (ShakeGain > 0f && cinemachineImpulseSource != null && scaledTrauma > 0.02f)
             {
-                Vector3 velocity = Vector3.down * Mathf.Clamp(scaledTrauma * 1.35f, 0.1f, 2f);
+                Vector3 velocity = Vector3.down * ShakeGain * Mathf.Clamp(scaledTrauma * 1.35f, 0.1f, 2f);
                 if (worldOrigin != Vector3.zero)
                 {
                     cinemachineImpulseSource.GenerateImpulseAtPositionWithVelocity(worldOrigin, velocity);
@@ -2144,7 +2161,8 @@ namespace TacOps.Player
                 camGo.transform.localRotation = Quaternion.identity;
                 camGo.transform.localScale = Vector3.one;
 
-                _scopeRenderCamera = camGo.GetComponent<Camera>() ?? camGo.AddComponent<Camera>();
+                if (!camGo.TryGetComponent(out _scopeRenderCamera))
+                    _scopeRenderCamera = camGo.AddComponent<Camera>();
                 _scopeRenderCamera.enabled = false;
                 _scopeRenderCamera.clearFlags = mainCamera.clearFlags;
                 _scopeRenderCamera.backgroundColor = mainCamera.backgroundColor;
@@ -2159,8 +2177,8 @@ namespace TacOps.Player
                 _scopeRenderCamera.aspect = 1.0f;
                 _scopeRenderCamera.fieldOfView = _pipScopeTargetFov;
 
-                UniversalAdditionalCameraData scopeUacd = camGo.GetComponent<UniversalAdditionalCameraData>()
-                    ?? camGo.AddComponent<UniversalAdditionalCameraData>();
+                if (!camGo.TryGetComponent(out UniversalAdditionalCameraData scopeUacd))
+                    scopeUacd = camGo.AddComponent<UniversalAdditionalCameraData>();
                 scopeUacd.renderType = CameraRenderType.Base;
                 // Raw linear HDR into RT_SR7_PiPScope so ViewmodelCamera's post-process grades lens ONCE
                 // (zero double-tonemapping, zero double-vignette, and zero peripheral DOF bleed into the glass!)

@@ -132,9 +132,14 @@ namespace TacOps
                     if(!Host && p.b>0)
                     {
                         var material=(SurfaceType)(p.b-1);
-                        TacOpsServices.Vfx?.SpawnImpact(p.point,p.normal,material);
+                        if(p.actor==Local && TacOpsServices.Vfx is VFX.TacOpsVfxManager effects)
+                            effects.SpawnImpact(p.point,p.normal,material,true,true,p.point-p.dir);
+                        else TacOpsServices.Vfx?.SpawnImpact(p.point,p.normal,material);
                         if(TacOpsServices.Audio is Audio.TacOpsAudioManager audio)
-                            audio.PlaySurfaceImpact(material,p.point,.9f);
+                        {
+                            if(p.actor==Local) audio.PlayRoundImpact(material,p.point);
+                            else audio.PlaySurfaceImpact(material,p.point,.9f);
+                        }
                     }
                     break;
                 case Kind.Confirm:

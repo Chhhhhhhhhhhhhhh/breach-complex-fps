@@ -200,7 +200,7 @@ namespace TacOps.AI
 
         // Stage 2 AI tactical polish: cover return preservation, 3D footsteps, FOV stealth, burst convergence
         private bool _returningToExistingCover;
-        private float _botFootstepDistAccum;
+        private GroundStride _groundStride;
         private float _lastDamagedTime = -99f;
         private int _burstShotIndex;
 
@@ -477,7 +477,7 @@ namespace TacOps.AI
                 InitializeReactiveArmorPools(Role);
             }
             _returningToExistingCover = false;
-            _botFootstepDistAccum = 0f;
+            _groundStride = default;
             _lastDamagedTime = -99f;
             _burstShotIndex = 0;
             _lastHitFrame = -10;
@@ -953,15 +953,22 @@ namespace TacOps.AI
                 bool isHeavyHit = isArmorHit || brokeArmor || damage >= 32f || info.IsMelee;
                 bool legHit = info.HitZone == HitZone.Limb && TacOpsEnemyRagdoll.IsLeg(struckBone, info.Point, transform);
 
+                // Use the same incoming momentum as the ragdoll, even when a plate absorbed the damage.
+                float strength = Mathf.Lerp(.68f, 1.36f, Mathf.InverseLerp(7f, 39f, info.Impulse));
+                if (isArmorHit && !brokeArmor) strength *= .78f;
+                if (brokeArmor) strength = Mathf.Max(1.18f, strength);
+                Vector3 stride = Vector3.ClampMagnitude(Vector3.ProjectOnPlane(_strideVelocity, Vector3.up), 7.5f);
+                strength = Mathf.Clamp(strength - .034f * Vector3.Dot(stride, hitDir), .56f, 1.48f);
+
                 if (enemyRagdoll != null)
                 {
-                    float flinchPower = isHeadshot ? 2.15f : (brokeArmor ? 1.85f : (isHeavyHit ? 1.38f : 1.18f));
+                    float flinchPower = strength * (isHeadshot ? 2.05f : (brokeArmor ? 1.6f : (isHeavyHit ? 1.32f : 1.16f)));
                     enemyRagdoll.TriggerHitFlinch(hitDir, info.HitZone, flinchPower);
                 }
 
                 if (enemyAnimator != null)
                 {
-                    enemyAnimator.TriggerHitReaction(info.HitZone, hitDir, info.Point, isHeavyHit, legHit, brokeArmor);
+                    enemyAnimator.TriggerHitReaction(info.HitZone, hitDir, info.Point, isHeavyHit, legHit, brokeArmor, strength, stride, struckBone);
                 }
 
                 if (legHit || isHeadshot || isHeavyHit)
@@ -1222,6 +1229,7 @@ namespace TacOps.AI
                 return;
             }
 
+            UpdateBotFootsteps(Time.deltaTime);
             TrackMovement(Time.deltaTime);
             StepBalance(Time.deltaTime);
             ResolvePlayerIfNeeded();
@@ -1333,7 +1341,6 @@ namespace TacOps.AI
                 TickTactics(targetEyePos, targetChestPos, hasLos && !targetInvuln))
             {
                 UpdateStuckAgentRecovery(Time.deltaTime);
-                UpdateBotFootsteps(Time.deltaTime);
                 return;
             }
 
@@ -1360,53 +1367,19 @@ namespace TacOps.AI
             }
 
             UpdateStuckAgentRecovery(Time.deltaTime);
-            UpdateBotFootsteps(Time.deltaTime);
         }
 
         private void UpdateBotFootsteps(float dt)
         {
-            if (_duelMove == DuelMove.Jump || _duelMove == DuelMove.Slide) return;
-            if (_agent == null || !_agent.enabled || !_agent.isOnNavMesh || _knockbackRemaining > 0.05f)
+            if (CarryingMove || !_agent || !_agent.enabled || !_agent.isOnNavMesh || _knockbackRemaining > .01f)
             {
+                _groundStride.Stop();
                 return;
             }
-
-            float speed = enemyAnimator != null ? enemyAnimator.CurrentPlanarSpeed : GetAgentHorizontalSpeed();
-            if (speed < 0.85f)
-            {
-                return;
-            }
-
-            _botFootstepDistAccum += speed * dt;
-            float strideLength = _isCurrentMoveSprint ? 1.85f : 1.45f;
-            if (_botFootstepDistAccum < strideLength)
-            {
-                return;
-            }
-            _botFootstepDistAccum = 0f;
-
-            SoundEventId footSfx = SoundEventId.FootstepConcrete;
-            float pitchBias = 1.0f;
-            if (Physics.Raycast(transform.position + Vector3.up * 0.25f, Vector3.down, out RaycastHit hit, 1.25f, TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore))
-            {
-                SurfaceType surf = InferWorldSurface(hit.collider);
-                if (surf == SurfaceType.Metal) footSfx = SoundEventId.FootstepMetal;
-                else if (surf == SurfaceType.Dirt) footSfx = SoundEventId.FootstepDirt;
-                else if (surf == SurfaceType.Wood) pitchBias = 0.80f;
-            }
-
-            float vol = _isCurrentMoveSprint ? 0.62f : 0.44f;
-            if (Role == EnemyRole.HeavyGunner)
-            {
-                vol *= 1.18f;
-                pitchBias *= 0.88f;
-            }
-
-            TacOpsServices.Audio?.PlayOneShot(
-                footSfx,
-                transform.position + Vector3.up * 0.12f,
-                vol,
-                UnityEngine.Random.Range(0.92f, 1.06f) * pitchBias);
+            // Sample before TrackMovement updates _previousRoot. Animation speed keeps
+            // decaying after an abrupt stop and would otherwise produce phantom steps.
+            _groundStride.Advance(this, transform.position - _previousRoot, dt, false,
+                enemyAnimator && enemyAnimator.BootsCrouched, _isCurrentMoveSprint, Role == EnemyRole.HeavyGunner);
         }
 
         private void EnterState(EnemyState nextState)
@@ -3814,33 +3787,46 @@ namespace TacOps.AI
             if (_coordinator != null)
             {
                 IReadOnlyList<TacOpsEnemyAI> units = _coordinator.ActiveUnits;
+                bool teams = LanRoom.Teams;
+                bool rival = IsRival;
+                bool paired = Paired;
+                bool recentAttacker = now - _lastTookDamageTime <= 3.5f;
                 for (int i = 0; i < units.Count; i++)
                 {
                     TacOpsEnemyAI candidate = units[i];
-                    if (candidate == null || candidate == this || candidate == _partner || (LanRoom.Teams && candidate.LanId < 0) || !candidate.IsAlive)
+                    if (candidate == null || candidate == this || candidate == _partner || (teams && candidate.LanId < 0) || !candidate.IsAlive)
                     {
                         continue;
                     }
 
                     float dist = Vector3.Distance(myPos, candidate.transform.position);
-                    bool los = HasLineOfSightTo(candidate.GetOwnEyePosition());
                     bool invuln = candidate.IsInvulnerable;
+                    bool revenge = !invuln && rival && candidate.LanId == _memory.Opponent;
+                    bool current = !_targetingPlayer && _targetBot == candidate;
+                    bool committed = hasDuelCommit && !_duelCommitIsPlayer && _duelCommitBot == candidate
+                        && !invuln && dist <= 14f;
+                    bool attacker = recentAttacker && _lastAttackerObject == candidate.gameObject;
+                    bool assisting = paired && _partner._targetBot == candidate;
 
-                    float score = 100f - dist * 1.45f;
-                    if (los) score += 70f;
-                    if (invuln) score -= 165f;
-                    if (los && !invuln && IsRival && candidate.LanId == _memory.Opponent) score += 27f;
-                    if (!_targetingPlayer && _targetBot == candidate) score += 16f;
-                    if (hasDuelCommit && !_duelCommitIsPlayer && _duelCommitBot == candidate && !invuln && dist <= 14.0f)
+                    // Visibility only adds bonuses. Skip the bone lookup, smoke test and ray
+                    // when even a visible candidate cannot win. Keep the original addition
+                    // order for exact float ties, and never reuse sight between frames.
+                    float Score(bool visible)
                     {
-                        score += 55f;
-                    }
-                    if (_lastAttackerObject == candidate.gameObject && now - _lastTookDamageTime <= 3.5f)
-                    {
-                        score += 34f;
+                        float value = 100f - dist * 1.45f;
+                        if (visible) value += 70f;
+                        if (invuln) value -= 165f;
+                        if (visible && revenge) value += 27f;
+                        if (current) value += 16f;
+                        if (committed) value += 55f;
+                        if (attacker) value += 34f;
+                        if (visible && assisting) value += 32f;
+                        return value;
                     }
 
-                    if (los && Paired && _partner._targetBot == candidate) score += 32f;
+                    float score = Score(true);
+                    if (score <= bestScore) continue;
+                    if (!HasLineOfSightTo(candidate.GetOwnEyePosition())) score = Score(false);
                     if (score > bestScore)
                     {
                         bestScore = score;

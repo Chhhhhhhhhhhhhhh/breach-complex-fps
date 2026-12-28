@@ -486,6 +486,7 @@ namespace TacOps.Weapons
 
                 TacOpsLayers.SetLayerRecursively(cloned, TacOpsLayers.Debris);
                 StripUnwantedComponentsAndMeshes(cloned);
+                ProceduralWeaponRig.SetReceiverFinish(cloned.transform, firstPerson: false);
 
                 if (TryComputeLocalMeshBounds(_visualRoot, cloned, out Bounds meshBounds))
                 {

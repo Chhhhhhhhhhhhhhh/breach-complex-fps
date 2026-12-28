@@ -22,6 +22,9 @@ namespace TacOps.UI
         readonly List<(TMP_Text label,string zh,string en)> sectionLabels = new();
         readonly List<(Toggle toggle,Image track,Image thumb)> switches = new();
         readonly List<(Toggle toggle,Image hold,Image tap)> inputModes = new();
+        readonly (Image tile,TMP_Text label)[] shakeChoices = new (Image,TMP_Text)[3];
+        TMP_Text markerState;
+        Image markerTrack, markerThumb;
         TMP_Text pageHeading, resetQuestion, resetScope;
         Image chineseChoice, englishChoice;
         RectTransform settingsCard, confirmReset;
@@ -121,13 +124,14 @@ namespace TacOps.UI
 
             var hud=settingsPages[(int)SettingsPage.Reticle];
             CrosshairStrip(hud);
-            var style=Row(hud,"SettingRowsRight/Row_CrosshairStyle",168,84);
+            var style=Row(hud,"SettingRowsRight/Row_CrosshairStyle",168,70);
             Options(style,new[]{_crosshairClassicButton,_crosshairDotButton,_crosshairCompactButton});
-            SliderRow(hud,"SettingRowsRight/Row_CrosshairThickness",256,84);
-            SliderRow(hud,"SettingRowsRight/Row_CrosshairOpacity",344,84);
-            Section(hud,"战斗提示","Combat feedback",466);
-            ToggleRow(hud,"SettingRowsRight/Row_ShowDamageNumbers",512,88);
-            ToggleRow(hud,"SettingRowsRight/Row_ShowRadialReload",604,88);
+            SliderRow(hud,"SettingRowsRight/Row_CrosshairThickness",242,70);
+            SliderRow(hud,"SettingRowsRight/Row_CrosshairOpacity",316,70);
+            Section(hud,"战斗提示","Combat feedback",398);
+            FeedbackRows(hud);
+            ToggleRow(hud,"SettingRowsRight/Row_ShowDamageNumbers",576,62);
+            ToggleRow(hud,"SettingRowsRight/Row_ShowRadialReload",642,62);
 
             var audio=settingsPages[(int)SettingsPage.Audio];
             Section(audio,"输出","Output",0);
@@ -268,8 +272,59 @@ namespace TacOps.UI
             switches.Add((native,track,thumb));
         }
 
+        void FeedbackRows(Transform page)
+        {
+            var shake=Box(page,"CameraShake",0,444,PageWidth,62,RGB(0x1A242A,.81f)).transform;
+            SettingCaption(shake,"镜头震动","Camera shake",24,0,362,62,23,Frost);
+            const float width=700f/3;
+            for(int i=0;i<shakeChoices.Length;i++)
+            {
+                int choice=i;
+                var tile=Box(shake,"Choice"+i,404+i*(width+8),6,width,50,Slate);
+                string zh=i==0?"标准":i==1?"减弱":"关闭";
+                string en=i==0?"Normal":i==1?"Reduced":"Off";
+                var label=SettingCaption(tile.transform,zh,en,0,0,width,50,22,Frost,Middle);
+                label.fontStyle=FontStyles.Bold;
+                shakeChoices[i]=(tile,label);
+                Press(tile,()=>SetFeedback(choice,_settings.HideHitmarker));
+            }
+
+            var marker=Box(page,"Hitmarker",0,510,PageWidth,62,RGB(0x1A242A,.81f)).transform;
+            SettingCaption(marker,"命中标记","Hitmarker",24,0,362,62,23,Frost);
+            var button=Box(marker,"Switch",939,6,181,50,Color.clear);
+            markerState=Caption(button.transform,"",0,0,92,50,21,Gold,End);
+            markerState.fontStyle=FontStyles.Bold;
+            markerTrack=Box(button.transform,"Track",111,10,70,30,Slate);
+            markerThumb=Box(markerTrack.transform,"Thumb",4,4,22,22,Frost);
+            Press(button,()=>SetFeedback(_settings.ShakeReduction,!_settings.HideHitmarker));
+        }
+
+        void SetFeedback(int shake,bool hide)
+        {
+            _settings.ShakeReduction=shake;
+            _settings.HideHitmarker=hide;
+            SyncSettingsSwitches();
+            PushSettingsLive();
+            SavePersistedSettings();
+        }
+
         void SyncSettingsSwitches()
         {
+            if(markerState)
+            {
+                for(int i=0;i<shakeChoices.Length;i++)
+                {
+                    bool active=i==Mathf.Clamp(_settings.ShakeReduction,0,2);
+                    shakeChoices[i].tile.color=active?RGB(0x364035):Slate;
+                    shakeChoices[i].label.color=active?Gold:Frost;
+                }
+                bool enabledMarker=!_settings.HideHitmarker;
+                markerState.text=enabledMarker?L("开","On"):L("关","Off");
+                markerState.color=enabledMarker?Gold:Soft;
+                markerTrack.color=enabledMarker?Gold:RGB(0x47555C);
+                markerThumb.color=enabledMarker?Ink:Frost;
+                markerThumb.rectTransform.anchoredPosition=new Vector2(enabledMarker?44:4,-4);
+            }
             foreach(var item in switches)
             {
                 bool on=item.toggle.isOn;

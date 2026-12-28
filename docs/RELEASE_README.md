@@ -1,10 +1,15 @@
 ================================================================================
-                        IRON KILLHOUSE  /  ENCORE  2.3.2
+                        IRON KILLHOUSE  /  ENCORE  2.3.3
                        by IronKillhouse Studio
 ================================================================================
 
 Five maps for Windows x64. Extract the full archive and launch IronKillhouse.exe.
 Keep the game files together. All LAN players must use the same version.
+
+The kill feed shows the weapon that landed the final hit. A gold skull after
+the weapon marks a headshot. Grenades, melee and explosions have distinct icons.
+This update also revises recoil, weapon switching, footsteps and hit feedback.
+You can still kick and throw grenades. Carrying and throwing props was removed.
 
 Check for updates in the main menu. Keep EncoreUpdate.exe next to the game.
 Turn off automatic checks in Settings > System. Manual checks remain available.
@@ -34,7 +39,7 @@ If installation is interrupted, close the game and run EncoreUpdate.exe.
     Mixed and co-op allow 1–12 host-run bots. All weapons are available.
     Co-op counts team kills and blocks friendly fire. With both limits off
     the first player or team to 25 wins. Esc opens a menu without pausing.
-    Carrying loose objects is disabled online. Grenades and breaching work.
+    Grenades and breaching work online.
     The room closes when the host leaves. The host uses UDP port 27941.
 
   * CIRCUIT (信标竞速)
@@ -161,7 +166,7 @@ If installation is interrupted, close the game and run EncoreUpdate.exe.
   Weapons & Tactical Actions:
     1 / 2 / 3           Primary / Secondary / Sidearm Slot
     Mouse Wheel / X     Cycle Equipped Slots / Quick-Switch Last Weapon
-    Q / E               Lean Left / Lean Right (E also grabs/throws props)
+    Q / E               Lean Left / Lean Right
     H                   Toggle Tactical Stance (requires Tactical Laser)
     L                   Toggle Tactical Laser
     B                   Toggle Fire Mode  |  Switch Sniper 4x / 8x Zoom
