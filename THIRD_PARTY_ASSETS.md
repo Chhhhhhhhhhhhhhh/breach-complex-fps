@@ -12,7 +12,23 @@ The modeled environments, interactive prop meshes and 64 print designs are local
 
 ## KINEMATION Tactical FPS Animations 4.1.1
 
-The full Windows build uses the supplied package for first-person arms, ten weapon models, materials, sights and animation clips. The loadout previews, equipment portraits and pickups use these models. The build uses 29 action sounds in `Assets/Resources/FieldActions` and seven shot and bolt sounds in `Assets/Resources/FieldShots`. These assets and the generated weapon prefabs, meshes and portraits are excluded from the public source tree. The Windows build also includes shot variations in `Assets/Resources/FieldReports` mixed from the local shot library and the kill feed atlas in `Assets/Resources/Encore/FeedIcons.png` derived from weapon portraits. These generated files are excluded from the public source tree. The original package terms apply. The project’s MIT license does not cover these assets.
+The Windows build uses licensed first-person arms, ten weapon models, materials, sights, grips, suppressors, a weapon light, animations, procedural recoil components and profiles, shell meshes, muzzle effects and audio. The derived resources include viewmodels, display and pickup models, equipment portraits, the kill feed atlas, workshop thumbnails, particle variants, gunshot mixes and handling sounds. These resources are excluded from the public source tree.
+
+The package and derived resources remain subject to the original package terms. The project MIT license does not cover them.
+
+## FPS butterfly knife (model, textures and animations)
+
+The butterfly knife model, textures and animations come from [FPS butterfly knife](https://sketchfab.com/3d-models/fps-butterfly-knife-fc1dcc17f9434540a7165255dfa7f66a) by BURNER (@Alexander_Ovelar) on Sketchfab, licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+
+We split the mesh from the official GLB into four parts (blade, two handles and latch), adjusted the dimensions and hinge positions, and rebuilt the materials for the game. We retargeted the motion to the game's tactical gloves and adapted it for gameplay, including separate inspections for forward and reverse grips. The source GLB and converted assets are excluded from the public repository.
+
+The project generates its own butterfly knife sound effects with `Tools/BakeButterflyFoley.py`.
+
+## Knife FPS Animations (karambit)
+
+The Windows build uses the karambit from [Knife FPS Animations](https://www.fab.com/listings/ccff0d84-8219-4daf-9859-348b393b3d83) by Artem Dubinin’s Projects. The original models, textures and animations are stored locally in `Assets/KINEMATION/KarambitSource/`. The build uses `Rig.prefab` and `Moves.bytes` generated in `Assets/Resources/TacticalFPS/Karambit/`. The package's demo sounds and scripts are unused.
+
+The source assets and generated resources are excluded from the public source tree and remain under their separate license, outside the project's MIT license.
 
 ## Menu artwork
 

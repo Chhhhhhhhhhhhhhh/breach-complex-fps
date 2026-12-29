@@ -69,6 +69,7 @@ namespace TacOps.VFX
         private Material _brassCasingMat;
         private Material _bulletHoleQuadMat;
         private Material _woodBulletHoleQuadMat;
+        private Material _bladeSlashMat, _bladeThrustMat;
         private Material _fallbackConcreteDecalMat;
         private Material _fallbackMetalDecalMat;
         private Material _fallbackWoodDecalMat;
@@ -176,6 +177,9 @@ namespace TacOps.VFX
 
         private sealed class DecalItem
         {
+            public Collider BladeSurface;
+            public Vector3 LocalPoint;
+            public Quaternion LocalRotation;
             public GameObject Root;
             public DecalProjector Projector;
             public MeshRenderer QuadRenderer;
@@ -595,6 +599,7 @@ namespace TacOps.VFX
             BuildSurfaceDetails();
             BuildBloodVeil();
             BuildThermalWake();
+            BuildPackEffects();
 
             TacOpsServices.Register<ITacOpsVfx>(this);
         }
@@ -612,13 +617,14 @@ namespace TacOps.VFX
             _strikeLight.Clear();
             if (_bloodVeil) _bloodVeil.Clear(false);
             ClearThermalWake();
+            ClearPackEffects();
         }
 
         private void HandleWeaponHudUpdated(WeaponHudState state)
         {
             if (state.WeaponId != WeaponId.None)
             {
-                if (state.WeaponId != _currentPlayerWeaponId) ClearThermalWake();
+                if (state.WeaponId != _currentPlayerWeaponId) { ClearThermalWake(); ClearPackEffects(); }
                 _currentPlayerWeaponId = state.WeaponId;
                 SetMuzzleAdsBlend(state.AdsBlend);
             }
@@ -658,6 +664,7 @@ namespace TacOps.VFX
             _strikeLight.Step(dt);
             TickMuzzleFlashes(dt);
             TickTracers(dt);
+            TickBoltCase(dt);
             TickShellCasings(dt);
             TickImpacts(dt);
             TickDecals(dt);
@@ -670,7 +677,7 @@ namespace TacOps.VFX
         // ------------------------------------------------------------------
 
         public void SpawnMuzzleFlash(Vector3 position, Quaternion rotation, WeaponId weapon, bool isViewmodel)
-            => SpawnMuzzleFlash(position, rotation, weapon, isViewmodel, null, weapon == WeaponId.MP7);
+            => SpawnMuzzleFlash(position, rotation, weapon, isViewmodel, null, WeaponAttachmentConfig.DefaultFor(weapon).IsSuppressed);
 
         internal void SpawnMuzzleFlash(Vector3 position, Quaternion rotation, WeaponId weapon,
             bool isViewmodel, Transform anchor, bool isSuppressed)
@@ -813,6 +820,15 @@ namespace TacOps.VFX
                     hdrColor.a);
             }
 
+            bool authored = isViewmodel && EmitPackFlash(weapon, anchor, position, rotation, adsBlend, isSuppressed);
+            if (authored)
+            {
+                // Keep the one-frame incandescent core. The authored brake jets
+                // now provide the rest of the flash and most of the particles.
+                scale *= .74f;
+                hdrColor.a *= .72f;
+                hipSmokeAlpha *= .58f;
+            }
             item.BaseScale = scale * adsFlashScale * Random.Range(.93f, 1.26f);
             item.BaseColor = hdrColor;
             item.Elapsed = 0f;
@@ -903,6 +919,7 @@ namespace TacOps.VFX
                 item.MuzzleSparks.Clear();
 
                 int sparkCount = isSuppressed ? 0 : (isViewmodel ? (adsBlend > .5f ? 1 : Random.Range(2,5)) : 4);
+                if (authored) sparkCount = 0;
                 float sparkSize = isViewmodel ? Mathf.Lerp(.0068f, .004f, adsBlend) : .019f;
                 for (int i = 0; i < sparkCount; i++)
                 {
@@ -1191,19 +1208,8 @@ namespace TacOps.VFX
             }
 
             Vector3 safeNormal = normal.sqrMagnitude > 0.001f ? normal.normalized : Vector3.up;
-            Quaternion hitRot = Quaternion.LookRotation(safeNormal);
             Vector3 origin = point + safeNormal * 0.018f;
-
-            ImpactBurstItem item = _impactPool.Get();
-            item.Root.transform.SetPositionAndRotation(origin, hitRot);
-            item.Elapsed = 0f;
-            item.Lifetime = 0.72f;
-            item.SparksPs.Clear();
-            item.MistPs.Clear();
-            item.DropletsPs.Clear();
-            item.FlashDuration = 0f;
-            item.FlashElapsed = 0f;
-            item.FlashObject.SetActive(false);
+            ImpactBurstItem item = TakeImpact(origin, safeNormal);
 
             Camera camera = ResolveMainCamera();
             float range = camera ? Vector3.Distance(camera.transform.position, point) : 0f;
@@ -1361,6 +1367,93 @@ namespace TacOps.VFX
             }
 
             _activeImpacts.Add(item);
+        }
+
+        internal void SpawnKnifeImpact(RaycastHit hit, SurfaceType surface, Vector3 stroke, bool thrust, bool leaveMark = true)
+        {
+            if (_impactPool == null || surface == SurfaceType.Flesh || hit.normal.sqrMagnitude < .001f) return;
+            Vector3 n = hit.normal.normalized;
+            Vector3 along = Vector3.ProjectOnPlane(stroke, n);
+            if (along.sqrMagnitude < .001f)
+                along = Vector3.Cross(n, Mathf.Abs(n.y) < .9f ? Vector3.up : Vector3.right);
+            along.Normalize();
+            var origin = hit.point + n * .009f;
+            var item = TakeImpact(origin, n);
+            item.Lifetime = .42f;
+            Color tint = new Color(.93f, .90f, .84f, .94f);
+            if (surface is SurfaceType.Metal or SurfaceType.Explosive)
+            {
+                tint = new Color(.85f, .93f, 1f, .98f);
+                EmitDirectionalSparks(item.SparksPs, origin, n, thrust ? 3 : 6,
+                    new Color(1f,.84f,.42f), new Color(1f,.44f,.13f), 1.7f, 4.6f, .015f, .12f,
+                    thrust ? n : along + n * .25f);
+            }
+            else if (surface == SurfaceType.Glass)
+            {
+                tint = new Color(.70f, .92f, 1f, .65f);
+                EmitAlphaDroplets(item.DropletsPs, origin, n, 4, tint, Color.white, .8f, 2.6f, .012f, .16f);
+            }
+            else
+            {
+                if (surface == SurfaceType.Wood) tint = new Color(1f,.76f,.46f,.96f);
+                else if (surface == SurfaceType.Dirt) tint = new Color(.62f,.46f,.32f,.82f);
+                else if (surface == SurfaceType.Snow) tint = new Color(.79f,.91f,1f,.58f);
+                EmitAlphaDroplets(item.DropletsPs, origin, n, thrust ? 2 : 5,
+                    tint, tint * .6f, .55f, 2.4f, .010f, .18f);
+                EmitHitMist(item.MistPs, origin, n, 2, tint * .48f, tint * .25f, .16f, .52f, .066f, .19f);
+            }
+            _activeImpacts.Add(item);
+
+            var carrier = hit.collider;
+            if (!leaveMark || !carrier || !carrier.enabled || !carrier.gameObject.activeInHierarchy) return;
+            float radius = thrust ? Random.Range(.029f,.037f) : Random.Range(.135f,.175f);
+            // Keep the line on the struck face, especially at door jambs, thin
+            // railings and corners. Don't paint across a gap onto another prop.
+            float Extent(Vector3 axis)
+            {
+                for (int step = 4; step > 0; step--)
+                {
+                    float distance = radius * step * .25f;
+                    var ray = new Ray(hit.point + axis * distance + n * .012f, -n);
+                    if (carrier.Raycast(ray, out RaycastHit probe, .024f) &&
+                        Mathf.Abs(probe.distance - .012f) < .003f && Vector3.Dot(n, probe.normal) > .97f)
+                        return distance;
+                }
+                return 0f;
+            }
+            float left = Extent(-along), right = Extent(along);
+            if (left + right < .023f) return;
+            var mark = TakeDecal(true);
+            if (mark == null) return;
+            var center = hit.point + along * ((right-left)*.5f) + n * (.0034f + (_decalDepthStep++ & 7) * .00019f);
+            var rotation = Quaternion.LookRotation(-n, Vector3.Cross(-n, along));
+            mark.Root.transform.SetPositionAndRotation(center, rotation);
+            mark.BladeSurface = carrier;
+            mark.LocalPoint = carrier.transform.InverseTransformPoint(center);
+            mark.LocalRotation = Quaternion.Inverse(carrier.transform.rotation) * rotation;
+            mark.UseQuad = true;
+            mark.Projector.enabled = false;
+            mark.QuadRenderer.sharedMaterial = thrust ? _bladeThrustMat : _bladeSlashMat;
+            mark.QuadRenderer.transform.localScale = new Vector3(left+right, thrust ? .023f : .044f, 1f);
+            mark.QuadRenderer.enabled = true;
+            mark.BaseTint = tint;
+            mark.Lifetime = bulletHoleLifetime;
+            ApplyMpbColor(mark.QuadRenderer, tint);
+        }
+
+        private ImpactBurstItem TakeImpact(Vector3 origin, Vector3 normal)
+        {
+            var item = _impactPool.Get();
+            item.Root.transform.SetPositionAndRotation(origin, Quaternion.LookRotation(normal));
+            item.Elapsed = 0f;
+            item.Lifetime = 0.72f;
+            item.SparksPs.Clear();
+            item.MistPs.Clear();
+            item.DropletsPs.Clear();
+            item.FlashDuration = 0f;
+            item.FlashElapsed = 0f;
+            item.FlashObject.SetActive(false);
+            return item;
         }
 
         /// <summary>
@@ -1596,6 +1689,7 @@ namespace TacOps.VFX
         private void LateUpdate()
         {
             TickThermalWake(Time.deltaTime);
+            FollowBrake();
             for (int i = 0; i < _activeMuzzles.Count; i++)
             {
                 var flash = _activeMuzzles[i];
@@ -1727,6 +1821,19 @@ namespace TacOps.VFX
                 DecalItem item = _activeDecals[i];
                 item.Elapsed += dt;
                 float remaining = item.Lifetime - item.Elapsed;
+                if (!ReferenceEquals(item.BladeSurface, null))
+                {
+                    // Follow a moving prop and retire immediately when a panel
+                    // is broken. The pool keeps ownership of the quad.
+                    var owner = item.BladeSurface;
+                    if (!owner || !owner.enabled || !owner.gameObject.activeInHierarchy) remaining = 0f;
+                    else if (!owner.gameObject.isStatic)
+                    {
+                        var t = owner.transform;
+                        item.Root.transform.SetPositionAndRotation(t.TransformPoint(item.LocalPoint),
+                            t.rotation * item.LocalRotation);
+                    }
+                }
 
                 if (remaining <= 0f)
                 {
@@ -1849,9 +1956,9 @@ namespace TacOps.VFX
         // Decal Spawning (Player-Prioritized Pooled Surface Quads, 128 Cap)
         // ------------------------------------------------------------------
 
-        private void SpawnDecal(Vector3 point, Vector3 normal, bool isScorch, SurfaceType surface, float sizeMeters, bool isPlayerShot = false)
+        private DecalItem TakeDecal(bool isPlayerShot)
         {
-            if (_decalPool == null) return;
+            if (_decalPool == null) return null;
 
             int cap = Mathf.Max(32, decalPoolMaxActive);
             int maxBotDecals = Mathf.Max(16, cap / 3); // Reserve >= 2/3 (~85 of 128) exclusively for player shots!
@@ -1861,7 +1968,7 @@ namespace TacOps.VFX
             {
                 if (!TryReleaseOldestDecal(preferBotOnly: true))
                 {
-                    return;
+                    return null;
                 }
             }
 
@@ -1874,12 +1981,22 @@ namespace TacOps.VFX
             }
 
             DecalItem item = _decalPool.Get();
+            item.IsPlayerShot = isPlayerShot;
+            item.Elapsed = 0f;
+            if (!isPlayerShot) _activeBotDecalCount++;
+            _activeDecals.Add(item);
+            return item;
+        }
+
+        private void SpawnDecal(Vector3 point, Vector3 normal, bool isScorch, SurfaceType surface, float sizeMeters, bool isPlayerShot = false)
+        {
+            var item = TakeDecal(isPlayerShot);
+            if (item == null) return;
             Vector3 safeNormal = normal.sqrMagnitude > 0.001f ? normal.normalized : Vector3.up;
             Quaternion rot = Quaternion.LookRotation(-safeNormal) * Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
             // Monotonic micro-offset prevents Z-fighting on overlapping shotgun pellet / full-auto bursts
             float normalBias = isScorch ? 0.025f : (0.006f + (_decalDepthStep++ & 15) * 0.00045f);
             item.Root.transform.SetPositionAndRotation(point + safeNormal * normalBias, rot);
-            item.IsPlayerShot = isPlayerShot;
 
             bool useQuad = !isScorch && item.QuadRenderer != null && _bulletHoleQuadMat != null;
             item.UseQuad = useQuad;
@@ -1958,10 +2075,7 @@ namespace TacOps.VFX
                 }
             }
 
-            if (!isPlayerShot) _activeBotDecalCount++;
-            item.Elapsed = 0f;
             item.Lifetime = isScorch ? blastScorchLifetime : (isPlayerShot ? bulletHoleLifetime : bulletHoleLifetime * 0.55f);
-            _activeDecals.Add(item);
         }
 
         private bool TryReleaseOldestDecal(bool preferBotOnly)
@@ -2309,7 +2423,7 @@ namespace TacOps.VFX
             _decalPool = new UnityEngine.Pool.ObjectPool<DecalItem>(
                 CreateDecalItem,
                 item => item.Root.SetActive(true),
-                item => item.Root.SetActive(false),
+                item => { item.BladeSurface = null; item.Root.SetActive(false); },
                 item => { if (item.Root != null) Destroy(item.Root); },
                 collectionCheck: false,
                 defaultCapacity: Mathf.Min(16, decalPoolMaxActive),
@@ -2890,6 +3004,8 @@ namespace TacOps.VFX
             Shader quadUnlit = Shader.Find("Universal Render Pipeline/Unlit") ?? particleUnlit;
             _bulletHoleQuadMat = CreateUrpParticleMaterial("Mat_TacOps_BulletHoleQuad", quadUnlit, _bulletHoleTex, false, Color.white);
             _woodBulletHoleQuadMat = CreateUrpParticleMaterial("Mat_TacOps_BulletHoleWoodQuad", quadUnlit, _woodBulletHoleTex, false, Color.white);
+            _bladeSlashMat = CreateUrpParticleMaterial("Mat_TacOps_BladeSlash", quadUnlit, BladeTexture(false), false, Color.white);
+            _bladeThrustMat = CreateUrpParticleMaterial("Mat_TacOps_BladeThrust", quadUnlit, BladeTexture(true), false, Color.white);
 
             _fallbackConcreteDecalMat = CreateFallbackDecalMaterial("Mat_TacOps_DecalConcrete", decalShader, particleUnlit, _bulletHoleTex);
             _fallbackMetalDecalMat = CreateFallbackDecalMaterial("Mat_TacOps_DecalMetal", decalShader, particleUnlit, _bulletHoleTex);
@@ -3073,6 +3189,45 @@ namespace TacOps.VFX
             _ownedAssets.Add(_bulletHoleTex);
             _ownedAssets.Add(_woodBulletHoleTex);
             _ownedAssets.Add(_scorchMarkTex);
+        }
+
+        // A dark groove and a narrow exposed lip, with tapered tips and
+        // irregular chips. Both blade textures are shared by the decal pool.
+        private Texture2D BladeTexture(bool thrust)
+        {
+            int w = thrust ? 96 : 256;
+            const int h = 48;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) {
+                name = thrust ? "Blade thrust" : "Blade slash",
+                wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear
+            };
+            var pixels = new Color32[w*h];
+            var grain = new System.Random(thrust ? 23 : 71);
+            for (int x=0; x<w; x++)
+            {
+                float u = (x+.5f)/w;
+                float bell = Mathf.Max(0,1-Mathf.Abs(2*u-1));
+                float taper = Mathf.Sqrt(bell) * (thrust ? 1f : 1.32f-u*.62f);
+                float rough = (float)grain.NextDouble();
+                float axis = .5f + (thrust ? .02f : .092f) * Mathf.Sin(u*Mathf.PI) + (rough-.5f)*.026f;
+                float radius = (thrust ? .209f : .095f)*taper*(.76f+rough*.39f);
+                for (int y=0; y<h; y++)
+                {
+                    float speck = (float)grain.NextDouble();
+                    float v = (y+.5f)/h-axis;
+                    float edge = Mathf.Abs(v)-radius;
+                    float groove = Mathf.Clamp01(.5f-edge*h);
+                    float chip = Mathf.Clamp01(.5f-(edge-radius*(.24f+speck*.60f))*h);
+                    float sheen = v>0 ? .96f : .68f;
+                    float tone = Mathf.Lerp(sheen*(.76f+.24f*speck), .048f+.035f*speck, groove);
+                    float opacity = Mathf.Max(groove,chip*(.57f+.42f*rough))*Mathf.Clamp01(8*bell);
+                    pixels[y*w+x] = new Color(tone,tone,tone,opacity);
+                }
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply(true, true);
+            _ownedAssets.Add(tex);
+            return tex;
         }
 
         private static Texture2D GenerateWoodBulletHoleTexture(int size)

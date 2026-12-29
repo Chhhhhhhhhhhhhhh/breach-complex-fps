@@ -49,6 +49,7 @@ namespace TacOps.UI
         // camera to draw. Restore the original camera before the first frame of play.
         void LateUpdate()
         {
+            UpdateBench();
             bool hide=home && home.gameObject.activeInHierarchy && backdrop.texture &&
                 _titleScreen.Alpha>=.999f && _currentState==GameState.Title && !_isSettingsOpen && !pending;
             if(covered==hide) return;

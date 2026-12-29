@@ -231,7 +231,7 @@ namespace TacOps.Weapons
                 return;
             }
 
-            if (playerInput != null && playerInput.ToggleLaserPressed)
+            if (playerInput != null && playerInput.ToggleLaserPressed && (!weaponController || !weaponController.IsKnifeEquipped))
             {
                 ToggleLaser();
             }
@@ -677,7 +677,7 @@ namespace TacOps.Weapons
             // A mounted emitter moves with the barrel during sprint and reload.
             if (weaponController != null)
             {
-                if (weaponController.IsSwapping
+                if (weaponController.IsKnifeEquipped || weaponController.IsSwapping
                     || weaponController.IsMeleeActive
                     || weaponController.IsGrenadeActive
                     || weaponController.IsScopeOverlayActive)

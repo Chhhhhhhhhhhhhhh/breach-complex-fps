@@ -27,6 +27,26 @@ namespace TacOps.Weapons
         public Motion idle, draw, holster, fire, lastShot, inspect, check;
         public Motion[] reloads;
         public AnimationClip cartridges;
+        public Motion fastDraw, fastHolster, pickup, pushDoor, firstEquip, install, remove;
+        public AnimationClip bipodIdle;
+        public Transform[] bipodArms;
+        public Transform suppressorJoint;
+
+        private Motion extra;
+        private float extraPhase;
+        private bool rapid;
+        private Pose[] deployedArms;
+        private bool legsOut;
+        private Transform[] reachBones;
+        private Pose[] reachIdle;
+        private bool[] leftArm;
+        private Transform sleeve;
+        private SleeveGrip threadGrip;
+        private Vector3 sleevePosition, sleeveOffset;
+        private Quaternion sleeveRotation, sleeveAlignment;
+        public bool AllowsGrip => extra == null && returnTime <= 0f &&
+            (previous == idle || previous == fire || previous == lastShot);
+        internal bool CheckingAmmo => inspection == check;
 
         private Motion reload, inspection, shot, previous;
         private bool nextCheck, endOfMag;
@@ -61,6 +81,17 @@ namespace TacOps.Weapons
             motionPos = motionEuler = Vector3.zero;
             movePhase = jumpTime = walkWeight = 0f;
             inAir = landing = false;
+            rapid = false;
+            EndAction();
+            if (bipodIdle && deployedArms == null)
+            {
+                // Preserve only the leg joints. The full bipod idle clip also keys
+                // the bolt, magazine and trigger, all of which must stay animated.
+                bipodIdle.SampleAnimation(weaponRoot, 0f);
+                deployedArms = new Pose[bipodArms.Length];
+                for (int i=0; i<bipodArms.Length; i++)
+                    deployedArms[i] = new Pose(bipodArms[i].localPosition, bipodArms[i].localRotation);
+            }
             endOfMag = false;
             reload = reloads[0];
             inspection = inspect;
@@ -127,6 +158,145 @@ namespace TacOps.Weapons
             shotDuration = 0f;
         }
 
+        internal void SetRapid(bool value) => rapid = value;
+        internal bool HasRapid => fastDraw?.hands && fastHolster?.hands;
+        internal void SetLegs(bool deployed)
+        {
+            legsOut = deployed;
+            if (deployedArms == null) return;
+            // Force the idle sample even if the only change was folding the legs.
+            if (!deployed && previous == idle) previous = null;
+        }
+
+        internal void BeginAction(Motion action, Transform tube = null)
+        {
+            EndAction();
+            drawDuration = shotDuration = 0f;
+            extra = action;
+            extraPhase = 0f;
+            if (action == pickup || action == pushDoor) PrepareReach();
+            if (tube && suppressorJoint)
+            {
+                // Police uses a separate accessory. The source clip only animates a
+                // socket, starting outside the camera for the screw-on motion.
+                idle.mechanism.SampleAnimation(weaponRoot, 0f);
+                sleeve = tube;
+                sleevePosition = tube.localPosition;
+                sleeveRotation = tube.localRotation;
+                sleeveOffset = suppressorJoint.InverseTransformPoint(tube.position);
+                sleeveAlignment = Quaternion.Inverse(suppressorJoint.rotation) * tube.rotation;
+                if (threadGrip == null)
+                {
+                    // Cache the grip while the collar is coaxial with the barrel.
+                    const float grip = .38f;
+                    install.hands.SampleAnimation(operatorRoot, grip*install.hands.length);
+                    install.mechanism.SampleAnimation(weaponRoot, grip*install.mechanism.length);
+                    threadGrip = new SleeveGrip(bones, suppressorJoint.TransformPoint(sleeveOffset),
+                        suppressorJoint.rotation * sleeveAlignment);
+                }
+            }
+        }
+
+        internal void AdvanceAction(float progress) => extraPhase = progress;
+        internal void EndAction()
+        {
+            if (sleeve) sleeve.SetLocalPositionAndRotation(sleevePosition, sleeveRotation);
+            sleeve = null;
+            extra = null;
+        }
+
+        // The original threading motion holds the wide Chigurh can. The Police
+        // barrel ends farther forward and the MCS collar is narrower. Keep the
+        // authored turns of the wrist, retarget only during the grasp.
+        sealed class SleeveGrip
+        {
+            readonly Transform upper, forearm, wrist;
+            readonly Transform[] ends;
+            readonly Pose loose;
+
+            public SleeveGrip(Transform[] nodes, Vector3 position, Quaternion rotation)
+            {
+                Transform Bone(string key) => Array.Find(nodes, t => t && t.name == key);
+                upper = Bone("upperarm_r");
+                forearm = Bone("lowerarm_r");
+                wrist = Bone("hand_r");
+                if (wrist)
+                    loose = new Pose(wrist.InverseTransformPoint(position), Quaternion.Inverse(wrist.rotation)*rotation);
+                ends = new[] { Bone("thumb_03_r"), Bone("index_03_r"), Bone("middle_03_r"),
+                    Bone("ring_03_r"), Bone("pinky_03_r") };
+            }
+
+            public void Fit(Transform tube, float t, bool install)
+            {
+                float phase = install ? Mathf.Min((t-.15f)/.07f, (.74f-t)/.08f)
+                    : Mathf.Min((t-.14f)/.09f, (.76f-t)/.07f);
+                if (phase <= 0f || !wrist || !forearm || !upper) return;
+                float weight = Mathf.SmoothStep(0f, 1f, phase);
+                // Once clear of the threads the hand carries the MCS. Continuing
+                // to pivot around the old long can pulls the thumb through it.
+                float carry = weight * Mathf.SmoothStep(0f,1f, install ? (.37f-t)/.045f : (t-.535f)/.045f);
+                if (carry > 0f)
+                    tube.SetPositionAndRotation(
+                        Vector3.Lerp(tube.position,wrist.TransformPoint(loose.position),carry),
+                        Quaternion.Slerp(tube.rotation,wrist.rotation*loose.rotation,carry));
+                Vector3 along = tube.forward;
+                Vector3 inward = Vector3.ProjectOnPlane(tube.position-wrist.position, along).normalized;
+                Vector3 target = wrist.position + (along*.042f + inward*.013f) * weight;
+                Quaternion hold = wrist.rotation;
+                ProceduralWeaponRig.SolveTwoBoneArmIK(upper, forearm, wrist, target, forearm.position);
+                wrist.rotation = hold;
+                foreach (var end in ends)
+                {
+                    if (!end) continue;
+                    var knuckle = end.parent.parent;
+                    Vector3 offset = Vector3.ProjectOnPlane(end.position-tube.position, along);
+                    // The tip of the padded thumb extends past its last joint.
+                    // Keep the glove clear of the tube even when the knuckle turns inward.
+                    bool thumb = end == ends[0];
+                    if (thumb)
+                        offset += Vector3.ProjectOnPlane((end.position-end.parent.position).normalized*.013f, along);
+                    Vector3 delta = thumb
+                        ? offset.normalized * .041f - offset
+                        : Vector3.ClampMagnitude(offset,.037f) - offset;
+                    Vector3 finger = end.position-knuckle.position;
+                    var curl = Quaternion.FromToRotation(finger, finger + delta*weight);
+                    knuckle.rotation = Quaternion.RotateTowards(Quaternion.identity,curl,24f) * knuckle.rotation;
+                }
+            }
+        }
+
+        // General interactions were recorded on a TR15. Retain the correct
+        // receiver pose and trigger hand for each gun, overlay the reaching arm.
+        private void PrepareReach()
+        {
+            if (reachBones == null)
+            {
+                var arm = Array.Find(bones, t => t && t.name == "clavicle_l");
+                reachBones = Array.FindAll(bones, t => t && t != operatorRoot.transform &&
+                    !t.IsChildOf(weaponRoot.transform.parent));
+                reachIdle = new Pose[reachBones.Length];
+                leftArm = new bool[reachBones.Length];
+                for (int i=0; i<reachBones.Length; i++) leftArm[i] = arm && reachBones[i].IsChildOf(arm);
+            }
+            idle.hands.SampleAnimation(operatorRoot, 0f);
+            for (int i=0; i<reachBones.Length; i++)
+                reachIdle[i] = new Pose(reachBones[i].localPosition, reachBones[i].localRotation);
+        }
+
+        private void SampleReach(float t)
+        {
+            float reach = Mathf.SmoothStep(0f,1f,Mathf.Min(t/.18f, (1f-t)/.18f));
+            for (int i=0; i<reachBones.Length; i++)
+            {
+                var bone = reachBones[i];
+                var pose = reachIdle[i];
+                if (!leftArm[i]) bone.SetLocalPositionAndRotation(pose.position, pose.rotation);
+                else if (reach < 1f)
+                    bone.SetLocalPositionAndRotation(Vector3.Lerp(pose.position,bone.localPosition,reach),
+                        Quaternion.Slerp(pose.rotation,bone.localRotation,reach));
+            }
+        }
+
         public void BeginShot(int remaining, float cycle)
         {
             endOfMag = remaining == 0 && lastShot.mechanism != null;
@@ -165,13 +335,14 @@ namespace TacOps.Weapons
             {
                 Play(ReloadMotion(shellStage), shellStage > 0 ? shellProgress : progress, dt);
             }
-            else if (lower > 0.001f) Play(holster, lower, dt);
+            else if (lower > 0.001f) Play(rapid && HasRapid ? fastHolster : holster, lower, dt);
+            else if (extra != null) Play(extra, extraPhase, dt);
             else if (drawTime < drawDuration)
             {
                 // The first LateUpdate can straddle the holster/draw boundary.
                 drawTime += initialDrawStep >= 0f ? initialDrawStep : dt;
                 initialDrawStep = -1f;
-                Play(draw, drawTime / drawDuration, dt);
+                Play(rapid && HasRapid ? fastDraw : draw, drawTime / drawDuration, dt);
             }
             else if (inspecting) Play(inspection, inspectSeconds / InspectDuration, dt);
             else if (shotTime < shotDuration)
@@ -199,8 +370,11 @@ namespace TacOps.Weapons
             bool firing = motion == fire || motion == lastShot;
             bool fromReload = changed && (previous == reload || Array.IndexOf(reloads, previous) >= 0);
             bool blendToIdle = motion == idle && previous != fire && previous != lastShot;
+            bool leavingAction = previous == install || previous == remove || previous == pickup ||
+                previous == pushDoor || previous == firstEquip;
             bool blendToAction = (motion == reload && t > (id == WeaponId.SR7 ? .06f : .12f)) ||
-                ((firing || motion == holster) && (fromReload || previous == inspection));
+                ((firing || motion == holster || motion == fastHolster) && (fromReload || previous == inspection)) ||
+                leavingAction;
             if (changed && (blendToIdle || blendToAction))
             {
                 for (int i = 0; i < bones.Length; i++)
@@ -232,9 +406,14 @@ namespace TacOps.Weapons
             // magazine trail the hand by up to 14 frames during insertion.
             bool sharedFrames = (id == WeaponId.SR7 || id == WeaponId.MG55) &&
                 reloads != null && Array.IndexOf(reloads, motion) >= 0;
-            float handTime = t * arms.length;
+            // These two clips end with an idle hold. Keep the hand reaching
+            // through latch release and blend it directly back to the fore-end.
+            float authored = motion == pushDoor ? .64f*t : motion == pickup ? .72f*t : t;
+            float handTime = authored * arms.length;
+            if (id == WeaponId.HC50 && motion == fastDraw) handTime *= .80f;
             if (motion.hands || previous != motion || returnTime > 0f) arms.SampleAnimation(operatorRoot, handTime);
             float gunTime = t * gun.length;
+            if (id == WeaponId.HC50 && motion == fastDraw) gunTime *= .80f;
             if (sharedFrames)
             {
                 // Reload_02 alone has one extra leading key on the belt rig.
@@ -242,10 +421,20 @@ namespace TacOps.Weapons
                 gunTime = Mathf.Min(handTime + lead, gun.length);
             }
             gun.SampleAnimation(weaponRoot, gunTime);
+            if (motion == pickup || motion == pushDoor) SampleReach(t);
+            if (sleeve && motion == extra)
+            {
+                sleeve.SetPositionAndRotation(suppressorJoint.TransformPoint(sleeveOffset),
+                    suppressorJoint.rotation * sleeveAlignment);
+                threadGrip.Fit(sleeve, t, motion == install);
+            }
+            if (legsOut && deployedArms != null && motion != install && motion != remove)
+                for (int i=0;i<deployedArms.Length;i++)
+                    bipodArms[i].SetLocalPositionAndRotation(deployedArms[i].position, deployedArms[i].rotation);
             HasCameraMotion = motion.camera != null;
             if (HasCameraMotion)
             {
-                float cameraTime = sharedFrames ? Mathf.Min(handTime, motion.camera.length) : t * motion.camera.length;
+                float cameraTime = sharedFrames ? Mathf.Min(handTime, motion.camera.length) : authored * motion.camera.length;
                 motion.camera.SampleAnimation(cameraTrack.parent.gameObject, cameraTime);
                 cameraTrack.localRotation *= Quaternion.Inverse(motion.cameraRest);
             }

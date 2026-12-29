@@ -10,7 +10,7 @@ namespace TacOps.UI
 {
     /// <summary>
     /// Isolated 3D weapon turntable studio for the Loadout Workshop.
-    /// Renders any of the 10 firearms with live 3D attachments (Optic / Muzzle / Underbarrel)
+    /// Renders any of the 10 firearms with live 3D attachments (Optic / Muzzle / Grip / Side rail)
     /// into a dedicated RenderTexture on Layer 7 (Viewmodel) with 3-point rim lighting,
     /// drag-to-orbit rotation, scroll zoom, and automatic bounds framing.
     /// Disables its camera whenever the Loadout screen is hidden (zero GPU cost outside Loadout).
@@ -20,12 +20,12 @@ namespace TacOps.UI
     {
         private static readonly Vector3 IsolatedStudioOrigin = new Vector3(0f, -240f, 0f);
 
-        private const int TextureWidth = 832;
-        private const int TextureHeight = 416;
-        private const float DefaultHeroYaw = -78f;
-        private const float DefaultHeroPitch = 8f;
-        private const float AutoRotateSpeedDeg = 6f;
-        private const float AutoRotateResumeDelay = 2.6f;
+        private const int TextureWidth = 2048;
+        private const int TextureHeight = 768;
+        private const float DefaultHeroYaw = 77f;
+        private const float DefaultHeroPitch = 9f;
+        readonly Transform[] fittings = new Transform[4];
+        Transform displayedMuzzleTip;
 
         private GameObject _stageRoot;
         private Transform _turntablePivot;
@@ -34,7 +34,7 @@ namespace TacOps.UI
         private RenderTexture _renderTexture;
         private GameObject _activeWeaponRoot;
         private Light[] _studioLights = Array.Empty<Light>();
-        private Material[] _ownedMaterials = Array.Empty<Material>();
+        readonly WorkshopFinish finish = new WorkshopFinish();
 
         private WeaponId _currentWeaponId = WeaponId.None;
         private WeaponAttachmentConfig _currentConfig;
@@ -48,7 +48,7 @@ namespace TacOps.UI
         private float _baseDistance = 1.15f;
         private float _zoomFactor = 1.0f;
         private float _targetZoomFactor = 1.0f;
-        private float _autoRotatePauseUntil;
+        private bool framed;
 
         public RenderTexture PreviewTexture => _renderTexture;
         public bool HasActive3DModel => _activeWeaponRoot != null;
@@ -101,8 +101,8 @@ namespace TacOps.UI
             _previewCamera = camGo.GetComponent<Camera>();
             _previewCamera.cullingMask = TacOpsLayers.ViewmodelMask;
             _previewCamera.clearFlags = CameraClearFlags.SolidColor;
-            _previewCamera.backgroundColor = new Color(0.145f, 0.204f, 0.219f, 1f);
-            _previewCamera.fieldOfView = 30f;
+            _previewCamera.backgroundColor = Color.clear;
+            _previewCamera.fieldOfView = 18f;
             _previewCamera.nearClipPlane = 0.04f;
             _previewCamera.farClipPlane = 12f;
             _previewCamera.depth = -50f;
@@ -137,6 +137,7 @@ namespace TacOps.UI
             if (_stageRoot != null)
             {
                 _stageRoot.SetActive(active);
+                if (active && !framed && _activeWeaponRoot) FrameActiveWeaponBounds();
             }
         }
 
@@ -145,6 +146,9 @@ namespace TacOps.UI
             EnsureInitialized();
 
             bool weaponChanged = weaponId != _currentWeaponId || _activeWeaponRoot == null;
+            if (!weaponChanged && _currentConfig.Optic == config.Optic && _currentConfig.Muzzle == config.Muzzle
+                && _currentConfig.Underbarrel == config.Underbarrel && _currentConfig.SideRail == config.SideRail
+                && reticleColor == _currentReticle) return true;
             _currentWeaponId = weaponId;
             _currentConfig = config;
             _currentReticle = reticleColor;
@@ -162,10 +166,11 @@ namespace TacOps.UI
                     _activeWeaponRoot.transform.localRotation = Quaternion.identity;
                     _activeWeaponRoot.transform.localScale = Vector3.one;
                     SanitizePreviewModel(_activeWeaponRoot);
-                    ProceduralWeaponRig.SetReceiverFinish(_activeWeaponRoot.transform, firstPerson: false);
+                    SeatPreviewMuzzle(_activeWeaponRoot.transform);
+
                 }
 
-                // Reset orbit smoothly toward hero 3/4 profile when inspecting a different weapon
+                _yawDeg=DefaultHeroYaw; _pitchDeg=DefaultHeroPitch; _zoomFactor=1f;
                 _targetYawDeg = DefaultHeroYaw;
                 _targetPitchDeg = DefaultHeroPitch;
                 _targetZoomFactor = 1.0f;
@@ -176,37 +181,65 @@ namespace TacOps.UI
                 return false;
             }
 
-            // Apply live 3D attachments (Optic / Muzzle / Underbarrel) & reticle tint
+            // Apply live 3D attachments (Optic / Muzzle / Grip / Side rail) & reticle tint
             TacOpsLayers.SetLayerRecursively(_activeWeaponRoot, TacOpsLayers.Viewmodel);
             ProceduralWeaponRig.ApplyAttachmentsToPreviewModel(_activeWeaponRoot, weaponId, in config, reticleColor);
             SanitizePostAttachmentRenderers(_activeWeaponRoot);
+            finish.Apply(_activeWeaponRoot);
             TacOpsLayers.SetLayerRecursively(_activeWeaponRoot, TacOpsLayers.Viewmodel);
 
+            var receiver = _activeWeaponRoot.transform.Find("Receiver") ?? _activeWeaponRoot.transform;
+            fittings[0] = receiver.Find("TacticalRail") ?? receiver.Find("OpticSightAnchor");
+            fittings[1] = receiver.Find("MuzzleSocket");
+            displayedMuzzleTip=null;
+            if(fittings[1] && config.Muzzle!=MuzzleAttachment.Standard)
+                foreach(var node in fittings[1].GetComponentsInChildren<Transform>())
+                    if(node.name=="TacOps_MuzzleTip"){displayedMuzzleTip=node;break;}
+            fittings[2] = receiver.Find("TacOps_Attach_Underbarrel") ?? receiver.Find("TacticalGrip");
+            fittings[3] = receiver.Find("TacOps_Attach_SideRail") ?? receiver.Find("TacticalLaser");
             FrameActiveWeaponBounds();
             ApplyTurntableTransformImmediate();
             return true;
+        }
+
+        // The flash socket on some rifles sits beyond the baked barrel. On
+        // this isolated display copy, seat accessories against the bare model
+        // before installing anything. Never move the live firing socket.
+        static void SeatPreviewMuzzle(Transform model)
+        {
+            var socket=model.Find("Receiver/MuzzleSocket");
+            if(!socket)return;
+            float tip=float.NegativeInfinity;
+            foreach(var mesh in socket.parent.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if(!mesh.name.StartsWith("Tactical_",StringComparison.Ordinal))continue;
+                var toSocket=socket.worldToLocalMatrix*mesh.localToWorldMatrix;
+                var b=mesh.localBounds;
+                var e=b.extents;
+                float depth=Mathf.Abs(toSocket.m20)*e.x+Mathf.Abs(toSocket.m21)*e.y+Mathf.Abs(toSocket.m22)*e.z;
+                tip=Mathf.Max(tip,toSocket.MultiplyPoint3x4(b.center).z+depth);
+            }
+            if(tip<.001f && tip>-.085f)
+                socket.position=socket.TransformPoint(Vector3.forward*(tip-.002f));
         }
 
         public void HandleDragDelta(Vector2 deltaPixels)
         {
             _targetYawDeg -= deltaPixels.x * 0.48f;
             _targetPitchDeg = Mathf.Clamp(_targetPitchDeg + deltaPixels.y * 0.34f, -26f, 30f);
-            _autoRotatePauseUntil = Time.unscaledTime + AutoRotateResumeDelay;
         }
 
         public void HandleScrollZoom(float scrollDeltaY)
         {
             if (Mathf.Abs(scrollDeltaY) < 0.001f) return;
             _targetZoomFactor = Mathf.Clamp(_targetZoomFactor - scrollDeltaY * 0.08f, 0.76f, 1.32f);
-            _autoRotatePauseUntil = Time.unscaledTime + 1.4f;
         }
 
         public void ResetOrbitView()
         {
-            _targetYawDeg = DefaultHeroYaw;
+            _targetYawDeg = _yawDeg + Mathf.DeltaAngle(_yawDeg, DefaultHeroYaw);
             _targetPitchDeg = DefaultHeroPitch;
             _targetZoomFactor = 1.0f;
-            _autoRotatePauseUntil = Time.unscaledTime + 1.8f;
         }
 
         private void Update()
@@ -217,11 +250,6 @@ namespace TacOps.UI
             }
 
             float udt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
-            if (Time.unscaledTime >= _autoRotatePauseUntil)
-            {
-                _targetYawDeg += AutoRotateSpeedDeg * udt;
-            }
-
             float smooth = 1f - Mathf.Exp(-11f * udt);
             _yawDeg = Mathf.Lerp(_yawDeg, _targetYawDeg, smooth);
             _pitchDeg = Mathf.Lerp(_pitchDeg, _targetPitchDeg, smooth);
@@ -234,12 +262,12 @@ namespace TacOps.UI
         {
             if (_turntablePivot != null)
             {
-                _turntablePivot.localRotation = Quaternion.Euler(_pitchDeg, _yawDeg, 0f);
+                _turntablePivot.localRotation = Quaternion.AngleAxis(_pitchDeg,Vector3.right) * Quaternion.AngleAxis(_yawDeg, Vector3.up);
             }
             if (_previewCamera != null && _stageRoot != null)
             {
-                float dist = Mathf.Clamp(_baseDistance * _zoomFactor, 0.42f, 2.8f);
-                _previewCamera.transform.localPosition = new Vector3(0f, 0.04f, dist);
+                float dist = Mathf.Clamp(_baseDistance * _zoomFactor, .34f, 5.8f);
+                _previewCamera.transform.localPosition = new Vector3(0f, 0f, dist);
                 _previewCamera.transform.LookAt(_stageRoot.transform.position, Vector3.up);
             }
         }
@@ -251,6 +279,7 @@ namespace TacOps.UI
                 return;
             }
 
+            framed = false;
             _activeWeaponRoot.transform.localPosition = Vector3.zero;
             if (!TryComputeLocalMeshBounds(_weaponHolder, _activeWeaponRoot, out Bounds b))
             {
@@ -266,13 +295,32 @@ namespace TacOps.UI
             float tanHalfV = Mathf.Tan(fovRad * 0.5f);
             float tanHalfH = tanHalfV * aspect;
 
-            // Project weapon's major length & vertical height comfortably inside 78% of viewport
-            float horizontalSpan = Mathf.Max(b.extents.z, b.extents.x) * 1.12f;
-            float verticalSpan = Mathf.Max(b.extents.y, 0.08f) * 1.24f;
-            float distForWidth = horizontalSpan / Mathf.Max(0.15f, tanHalfH * 0.80f);
-            float distForHeight = verticalSpan / Mathf.Max(0.15f, tanHalfV * 0.78f);
+            // Reserve air above the rail and below extended magazines for the attachment pins.
+            float distForWidth = Mathf.Max(b.extents.z,b.extents.x) / (tanHalfH * .674f);
+            float distForHeight = b.extents.y / (tanHalfV * .53f);
+            _baseDistance = Mathf.Clamp(Mathf.Max(distForWidth, distForHeight) + b.extents.x*.65f,.49f,4.3f);
+            framed = true;
+        }
 
-            _baseDistance = Mathf.Clamp(Mathf.Max(distForWidth, distForHeight) + b.extents.x * 0.5f, 0.50f, 2.35f);
+        internal bool ProjectFitting(int slot,out Vector2 uv)
+        {
+            uv=Vector2.zero;
+            var t=fittings[slot];
+            if(!t || !_previewCamera || !framed)return false;
+            var p=t.position;
+            if(slot==0){
+                bool low=_currentConfig.Optic==OpticAttachment.IronSights ||
+                    (_currentConfig.Optic==OpticAttachment.Default && (_currentWeaponId is WeaponId.M1911 or WeaponId.HC50 or WeaponId.M870 or WeaponId.Chigurh));
+                if(!low)p+=t.up*(_currentConfig.Magnified?.035f:.018f);
+                else if(_currentWeaponId==WeaponId.M1911)p+=t.forward*.028f-t.up*.003f;
+            }
+            if(slot==1){
+                if(displayedMuzzleTip)p=Vector3.Lerp(p,displayedMuzzleTip.position,.5f);
+                else p-=t.forward*(_currentWeaponId==WeaponId.Chigurh?.045f:.008f);
+            }
+            var v=_previewCamera.WorldToViewportPoint(p);
+            uv=new Vector2(v.x,1-v.y);
+            return v.z>0 && v.x>.02f && v.x<.98f && v.y>.04f && v.y<.96f;
         }
 
         private void BuildStudioLights(Transform parent)
@@ -367,17 +415,25 @@ namespace TacOps.UI
                 || name.IndexOf("Camera_Anim", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        private static bool BelongsToPreview(Transform t,Transform root)
+        {
+            while(t && t!=root) {
+                if(!t.gameObject.activeSelf)return false;
+                t=t.parent;
+            }
+            return t==root;
+        }
         private static bool TryComputeLocalMeshBounds(Transform spaceRoot, GameObject modelRoot, out Bounds bounds)
         {
             bounds = default;
             bool hasAny = false;
             Matrix4x4 rootInv = spaceRoot.worldToLocalMatrix;
 
-            MeshFilter[] filters = modelRoot.GetComponentsInChildren<MeshFilter>(false);
+            MeshFilter[] filters = modelRoot.GetComponentsInChildren<MeshFilter>(true);
             for (int i = 0; i < filters.Length; i++)
             {
                 MeshFilter mf = filters[i];
-                if (mf == null || mf.sharedMesh == null || !mf.gameObject.activeInHierarchy) continue;
+                if (mf == null || mf.sharedMesh == null || !mf.gameObject.activeSelf || !BelongsToPreview(mf.transform,modelRoot.transform)) continue;
                 MeshRenderer mr = mf.GetComponent<MeshRenderer>();
                 if (mr == null || !mr.enabled) continue;
                 EncapsulateTransformedBounds(ref bounds, ref hasAny, mf.sharedMesh.bounds, rootInv * mf.transform.localToWorldMatrix);
@@ -441,13 +497,7 @@ namespace TacOps.UI
                 Destroy(_renderTexture);
                 _renderTexture = null;
             }
-            if (_ownedMaterials != null)
-            {
-                for (int i = 0; i < _ownedMaterials.Length; i++)
-                {
-                    if (_ownedMaterials[i] != null) Destroy(_ownedMaterials[i]);
-                }
-            }
+            finish.Dispose();
             if (_stageRoot != null)
             {
                 Destroy(_stageRoot);

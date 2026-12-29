@@ -1,15 +1,17 @@
 ================================================================================
-                        IRON KILLHOUSE  /  ENCORE  2.3.3
+                        IRON KILLHOUSE  /  ENCORE  2.3.4
                        by IronKillhouse Studio
 ================================================================================
 
 Five maps for Windows x64. Extract the full archive and launch IronKillhouse.exe.
 Keep the game files together. All LAN players must use the same version.
 
-The kill feed shows the weapon that landed the final hit. A gold skull after
-the weapon marks a headshot. Grenades, melee and explosions have distinct icons.
-This update also revises recoil, weapon switching, footsteps and hit feedback.
-You can still kick and throw grenades. Carrying and throwing props was removed.
+Choose a butterfly knife or karambit in the workshop before a match. Press 4
+to draw, I to inspect and X to put it away. Both use the same gloves and
+sleeves as your firearms. Slashes leave cuts on walls. On long guns, you can
+keep a foregrip fitted while using a laser or flashlight on the side rail.
+This release also updates gun audio, muzzle effects, shell ejection, enemy
+equipment, vehicles and environment materials.
 
 Check for updates in the main menu. Keep EncoreUpdate.exe next to the game.
 Turn off automatic checks in Settings > System. Manual checks remain available.
@@ -131,11 +133,19 @@ If installation is interrupted, close the game and run EncoreUpdate.exe.
 --------------------------------------------------------------------------------
   3-Slot Carry: [1] Primary  |  [2] Secondary  |  [3] Sidearm
   Customize per-weapon Optic, Muzzle (Standard / Suppressor / Compensator),
-  Underbarrel (None / Vertical Grip / Tactical Laser), and Reticle Color in
-  the interactive 3D Loadout Workshop before deployment, or resupply mid-match
+  Grip (long guns only), Side Rail (laser or LS3 light) and Reticle Color in the
+  3D Loadout Workshop. A grip can stay fitted with either device. Resupply mid-match
   at world-marked [F] Armory Stations. Buy with [2] through [9] and [0].
   [9] selects the Chigurh and [0] selects the Oryx. The Chigurh has a fixed
   integral suppressor. Choose Full Arsenal to deploy with your selected kit.
+
+  Before a match, choose Butterfly (default) or Karambit under MELEE at the
+  top of the workshop. Your choice saves immediately. You carry one knife
+  for the entire match and can change it between matches.
+  The butterfly knife uses BURNER's "FPS butterfly knife" model, textures
+  and animations (CC BY 4.0) with the game's tactical gloves and original
+  sound effects. Press I to fold and reopen it in a reverse grip. Press I
+  in reverse grip to spin it back.
 
   Weapons:
     * TR15 — 5.56mm Modular Assault Rifle (Full-Auto / Semi)
@@ -163,6 +173,13 @@ If installation is interrupted, close the game and run EncoreUpdate.exe.
     V                   Melee Strike & Soft-Wall Bash
     G                   Frag Grenade (Hold to cook; overcooking detonates!)
 
+  Knife:
+    4                   Draw your knife. Pressing 4 again has no effect.
+    X                   Sheathe your knife and return to your gun
+    I                   Inspect your knife
+    LMB / V             Strike. Hold LMB to chain attacks.
+    RMB                 Thrust with the karambit or switch grips on the butterfly knife
+
   Weapons & Tactical Actions:
     1 / 2 / 3           Primary / Secondary / Sidearm Slot
     Mouse Wheel / X     Cycle Equipped Slots / Quick-Switch Last Weapon
@@ -170,6 +187,10 @@ If installation is interrupted, close the game and run EncoreUpdate.exe.
     H                   Toggle Tactical Stance (requires Tactical Laser)
     L                   Toggle Tactical Laser
     B                   Toggle Fire Mode  |  Switch Sniper 4x / 8x Zoom
+    J                   Switch between the primary and canted sights on a dual mount
+    K                   Switch the LS3 light on or off
+    Y                   Fit/remove the Police suppressor or deploy/stow the Oryx bipod
+    Crouch + F          Push an eligible door open at close range
     I                   Inspect Weapon
     F                   Open Armory / Pick Up Ground Weapon / Kick Door
     T                   Drop Current Weapon (keeps ammo & attachments)

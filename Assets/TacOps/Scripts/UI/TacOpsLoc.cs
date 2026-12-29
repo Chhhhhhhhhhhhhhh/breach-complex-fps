@@ -592,7 +592,7 @@ namespace TacOps.UI
             { LocKey.BestGradeCap,          new Entry("评级", "GRADE") },
             { LocKey.BestTimeCap,           new Entry("用时", "CLEAR TIME") },
             { LocKey.NoRecord,              new Entry("暂无记录", "NO RECORD") },
-            { LocKey.ControlsLegend,        new Entry("[1-3] 切枪 · [Q/E] 探头 · [H] 据枪 · [T] 丢枪 · [F] 拾取/军械库 · [G] 手雷", "[1-3] SLOTS · [Q/E] LEAN · [H] TAC-STANCE · [T] DROP · [F] PICKUP/ARMORY · [G] FRAG") },
+            { LocKey.ControlsLegend,        new Entry("[1-3] 切枪 · [4] 近战刀 · [Q/E] 探头 · [H] 据枪 · [T] 丢枪 · [F] 拾取/军械库 · [G] 手雷", "[1-3] SLOTS · [4] KNIFE · [Q/E] LEAN · [H] TAC-STANCE · [T] DROP · [F] PICKUP/ARMORY · [G] FRAG") },
 
             // --- Loadout Screen ---
             { LocKey.LoadoutTitle,          new Entry("武器配装", "TACTICAL LOADOUT") },
@@ -1195,6 +1195,8 @@ namespace TacOps.UI
                 case OpticAttachment.IronSights:   return Get(LocKey.AttachOpticIron);
                 case OpticAttachment.MicroReflex:  return Get(LocKey.AttachOpticMicroReflex);
                 case OpticAttachment.TacticalHolo: return Get(LocKey.AttachOpticHolo);
+                case OpticAttachment.Phantom:      return "Phantom TAC";
+                case OpticAttachment.Dual:         return IsChinese ? "双瞄 · J 切换" : "DUAL · J";
                 case OpticAttachment.Prism172x:    return Get(LocKey.AttachOpticPrism);
                 case OpticAttachment.Default:
                 default:                           return Get(LocKey.AttachOpticDefault);
@@ -1216,7 +1218,10 @@ namespace TacOps.UI
         {
             switch (underbarrel)
             {
-                case UnderbarrelAttachment.VerticalGrip:  return Get(LocKey.AttachUnderbarrelGrip);
+                case UnderbarrelAttachment.VerticalGrip:  return IsChinese ? "TR15 直握把" : "TR15 GRIP";
+                case UnderbarrelAttachment.Angled:        return IsChinese ? "斜角握把" : "ANGLED GRIP";
+                case UnderbarrelAttachment.Zetco:         return IsChinese ? "Zetco 偏置握把" : "ZETCO GRIP";
+                case UnderbarrelAttachment.Flashlight:    return IsChinese ? "LS3 手电 · K" : "LS3 LIGHT · K";
                 case UnderbarrelAttachment.TacticalLaser: return Get(LocKey.AttachUnderbarrelLaser);
                 case UnderbarrelAttachment.None:
                 default:                                  return Get(LocKey.AttachUnderbarrelNone);

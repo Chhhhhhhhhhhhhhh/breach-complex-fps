@@ -306,6 +306,7 @@ namespace TacOps.AI
         private void Awake()
         {
             _entityId = GetEntityId();
+            OperatorWardrobe.Fit(gameObject, Role.ToString());
             _agent = GetComponent<NavMeshAgent>();
 
             if (enemyAnimator == null)
@@ -2485,7 +2486,7 @@ namespace TacOps.AI
                 string code = !string.IsNullOrEmpty(profile.AudioWeaponCode)
                     ? profile.AudioWeaponCode
                     : TacOpsWeaponPresets.GetWeaponCode(botWeapon);
-                audioMgr.PlayWeaponFireByCode(code, muzzlePos, false, 0.92f);
+                audioMgr.PlayWeaponFireByCode(code, muzzlePos, false, 0.92f, botWeapon);
             }
             else
             {

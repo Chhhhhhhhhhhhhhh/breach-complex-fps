@@ -271,6 +271,7 @@ namespace TacOps.Weapons
         public int OccupiedSlotCount => CountOccupiedSlots();
         public int FragCount => _fragCount;
         public bool IsAiming => _isAiming;
+        internal bool AutoForView => _activeSlot != null && _activeSlot.CurrentFireMode == FireMode.Auto;
         public bool IsTacStanceActive => _isTacStanceActive;
         public float TacStanceBlend => weaponRig != null ? weaponRig.TacStanceBlend : (_isTacStanceActive ? 1f : 0f);
         public TacOpsWeaponPickup HoveredPickup => (_hoveredPickup != null && !_hoveredPickup.IsConsumed) ? _hoveredPickup : null;
@@ -459,7 +460,7 @@ namespace TacOps.Weapons
 
             _activeSlot.HasLaserInstalled = true;
             _activeSlot.Attachments.WeaponId = _activeSlot.WeaponId;
-            _activeSlot.Attachments.Underbarrel = UnderbarrelAttachment.TacticalLaser;
+            _activeSlot.Attachments.SideRail = UnderbarrelAttachment.TacticalLaser;
             _activeLoadout.SetAttachmentsFor(in _activeSlot.Attachments);
             if (tacticalLaser != null)
             {
@@ -514,6 +515,7 @@ namespace TacOps.Weapons
                     targetSlot.AmmoInMag = data.MagazineSize;
                     targetSlot.ReserveAmmo = data.MaxReserveAmmo;
                     refilledAmmo = true;
+                    QueueSupplies();
                     CancelPendingAutoReload();
                     if (_isReloading) CancelReload();
                     UpdateSlideLockVisual();
@@ -563,7 +565,7 @@ namespace TacOps.Weapons
             ClearSniperScopeState(resetZoom: false);
 
             EquipSlotImmediate(targetSlotIdx);
-            PlayWeaponEquipSfx(targetSlot.Data, 0.85f);
+            if (!QueueAcquisition()) PlayWeaponEquipSfx(targetSlot.Data, 0.85f);
             PublishWeaponHud();
             TacOps.Combat.TacOpsGameLoop.Instance?.BroadcastFfaHudNow();
             return true;
@@ -632,7 +634,7 @@ namespace TacOps.Weapons
                 WeaponDataSO data = GetWeaponDataForId(pick);
                 if (data != null)
                 {
-                    bool laser = pick == WeaponId.M4A1 || ResolveDefaultHasLaser(data);
+                    bool laser = _activeLoadout.GetAttachmentsFor(pick).HasLaser;
                     PopulateSlot(_loadoutSlots[LoadoutSlotRules.PrimaryIndex], data, data.MagazineSize, data.MaxReserveAmmo, laser, data.DefaultFireMode);
                 }
             }
@@ -647,7 +649,7 @@ namespace TacOps.Weapons
                     WeaponDataSO data = GetWeaponDataForId(pick);
                     if (data != null)
                     {
-                        bool laser = pick != WeaponId.M870 && ResolveDefaultHasLaser(data);
+                        bool laser = _activeLoadout.GetAttachmentsFor(pick).HasLaser;
                         PopulateSlot(_loadoutSlots[LoadoutSlotRules.SecondaryIndex], data, data.MagazineSize, data.MaxReserveAmmo, laser, data.DefaultFireMode);
                     }
                 }
@@ -658,7 +660,8 @@ namespace TacOps.Weapons
                 WeaponDataSO data = GetWeaponDataForId(defaultPistol);
                 if (data != null)
                 {
-                    PopulateSlot(_loadoutSlots[LoadoutSlotRules.PistolIndex], data, data.MagazineSize, data.MaxReserveAmmo, false, data.DefaultFireMode);
+                    PopulateSlot(_loadoutSlots[LoadoutSlotRules.PistolIndex], data, data.MagazineSize, data.MaxReserveAmmo,
+                        _activeLoadout.GetAttachmentsFor(data.WeaponId).HasLaser, data.DefaultFireMode);
                 }
             }
 
@@ -811,11 +814,12 @@ namespace TacOps.Weapons
             _pickupConsumedInteractFrame = Time.frameCount;
 
             EquipSlotImmediate(targetSlotIdx);
-            if (weaponRig != null && weaponRig.HasEquipAnimation)
+            if (!QueueAcquisition())
             {
-                weaponRig.StartEquip(Mathf.Max(0.14f, incomingData.EquipSeconds * 0.55f));
+                if (weaponRig && weaponRig.HasEquipAnimation)
+                    weaponRig.StartEquip(Mathf.Max(0.14f, incomingData.EquipSeconds * 0.55f));
+                PlayWeaponEquipSfx(incomingData, 0.88f);
             }
-            PlayWeaponEquipSfx(incomingData, 0.88f);
 
             _lastPickupQueryFrame = -10;
             ClearPickupPromptIfVisible();
@@ -989,7 +993,7 @@ namespace TacOps.Weapons
                     m1911Data,
                     m1911Data.MagazineSize,
                     m1911Data.StartingReserveAmmo,
-                    false,
+                    _activeLoadout.GetAttachmentsFor(WeaponId.M1911).HasLaser,
                     m1911Data.DefaultFireMode);
                 EquipSlotImmediate(LoadoutSlotRules.PistolIndex);
             }
@@ -1073,12 +1077,6 @@ namespace TacOps.Weapons
                 }
             }
             return -1;
-        }
-
-        private static bool ResolveDefaultHasLaser(WeaponDataSO data)
-        {
-            if (data == null) return false;
-            return data.HasDefaultLaserAttachment;
         }
 
         private static void ResolveFullArsenalDefaultWeapons(
@@ -1339,6 +1337,8 @@ namespace TacOps.Weapons
 
         private void OnDisable()
         {
+            LeaveKnife();
+            FinishFieldAction();
             ResolveAudioManager()?.StopPlayerAction();
             TacOpsEvents.OnLoadoutChanged -= HandleLoadoutChanged;
             TacOpsEvents.OnWeaponAttachmentsChanged -= HandleWeaponAttachmentsChanged;
@@ -1354,6 +1354,7 @@ namespace TacOps.Weapons
 
         private void OnDestroy()
         {
+            ReleaseKnife();
             ClearSniperScopeState(resetZoom: true);
             if (Instance == this)
             {
@@ -1392,6 +1393,8 @@ namespace TacOps.Weapons
             bool shopOpen = TacOpsServices.ArmoryShop != null && TacOpsServices.ArmoryShop.IsShopOpen;
             if (_currentGameState != GameState.Playing || shopOpen || (playerMotor != null && !playerMotor.IsAlive))
             {
+                if (_currentGameState != GameState.Paused) LeaveKnife();
+                FinishFieldAction();
                 _fireBufferTimer = _sprintOutTimer = 0f;
                 _isAiming = false;
                 _wasAiming = false;
@@ -1473,8 +1476,7 @@ namespace TacOps.Weapons
         {
             if (data == null) return false;
             WeaponAttachmentConfig cfg = GetActiveAttachmentConfig();
-            return cfg.Optic == OpticAttachment.Default
-                && (data.OpticType == OpticType.MagnifiedScope || (data.WeaponId == WeaponId.SR7 || data.WeaponId == WeaponId.Oryx));
+            return cfg.Magnified && !(weaponRig && weaponRig.IsUsingAuxSight);
         }
 
         private static float GetWeaponBaseAudibleRadius(WeaponId weaponId)
@@ -1500,6 +1502,7 @@ namespace TacOps.Weapons
         public void RefillAllAmmoAndEquipment()
         {
             _lastDirectRefillFrame = Time.frameCount;
+            QueueSupplies();
 
             for (int i = 0; i < _loadoutSlots.Length; i++)
             {
@@ -1530,6 +1533,11 @@ namespace TacOps.Weapons
         /// </summary>
         public void ResetForMatch(in LoadoutSelection loadout)
         {
+            if (_knife != null && MatchKnife.UseKarambit != (_knife is KarambitView)) ReleaseKnife();
+            else LeaveKnife();
+            FinishFieldAction();
+            bipodOut = false;
+            bareMuzzle = MuzzleAttachment.Standard;
             _activeLoadout = loadout;
             ClearPickupPromptIfVisible();
             ApplyLoadoutInternal(loadout, true);
@@ -1702,7 +1710,8 @@ namespace TacOps.Weapons
                 int fallbackIdx = FindBestOccupiedSlotIndex();
                 if (fallbackIdx < 0 && m1911Data != null)
                 {
-                    PopulateSlot(_loadoutSlots[LoadoutSlotRules.PistolIndex], m1911Data, m1911Data.MagazineSize, m1911Data.StartingReserveAmmo, false, m1911Data.DefaultFireMode);
+                    PopulateSlot(_loadoutSlots[LoadoutSlotRules.PistolIndex], m1911Data, m1911Data.MagazineSize, m1911Data.StartingReserveAmmo,
+                        _activeLoadout.GetAttachmentsFor(WeaponId.M1911).HasLaser, m1911Data.DefaultFireMode);
                     fallbackIdx = LoadoutSlotRules.PistolIndex;
                 }
                 if (fallbackIdx >= 0)
@@ -1741,11 +1750,11 @@ namespace TacOps.Weapons
             cfg.WeaponId = data.WeaponId;
             if (hasLaserInstalled && !cfg.HasLaser)
             {
-                cfg.Underbarrel = UnderbarrelAttachment.TacticalLaser;
+                cfg.SideRail = UnderbarrelAttachment.TacticalLaser;
             }
             else if (!hasLaserInstalled && cfg.HasLaser)
             {
-                cfg.Underbarrel = UnderbarrelAttachment.None;
+                cfg.SideRail = UnderbarrelAttachment.None;
             }
             slot.Attachments = cfg;
             slot.HasLaserInstalled = cfg.HasLaser;
@@ -1813,6 +1822,8 @@ namespace TacOps.Weapons
 
         private void EquipSlotImmediate(int slotIndex)
         {
+            LeaveKnife();
+            FinishFieldAction();
             if (slotIndex < 0 || slotIndex >= _loadoutSlots.Length)
             {
                 return;
@@ -1871,6 +1882,7 @@ namespace TacOps.Weapons
                 weaponRig.SetViewmodelVisible(_currentGameState == GameState.Playing || _currentGameState == GameState.Paused);
             }
 
+            BindFieldView(_activeSlot.ViewmodelInstance);
             if (tacticalLaser != null)
             {
                 tacticalLaser.NotifyWeaponBound(
@@ -2130,6 +2142,9 @@ namespace TacOps.Weapons
                 return;
             }
 
+            if (TickKnife(dt)) return;
+            if (TickFieldAction(dt)) return;
+
             // [L] laser toggle feedback when holding a bare weapon without a laser attachment
             if (playerInput.ToggleLaserPressed && !ActiveWeaponHasLaser)
             {
@@ -2243,7 +2258,8 @@ namespace TacOps.Weapons
                         ? FireMode.Semi
                         : FireMode.Auto;
                     _burstShotIndex = 0;
-                    TacOpsServices.Audio?.PlayOneShot(SoundEventId.AdsToggle, transform.position, 0.48f, _activeSlot.CurrentFireMode == FireMode.Auto ? 1.24f : 1.06f);
+                    if (ResolveAudioManager()?.PlayKitAction(_activeSlot.Data.WeaponId, "FireMode") != true)
+                        TacOpsServices.Audio?.PlayOneShot(SoundEventId.AdsToggle, transform.position, 0.48f, _activeSlot.CurrentFireMode == FireMode.Auto ? 1.24f : 1.06f);
                     PublishWeaponHud();
                 }
             }
@@ -2325,9 +2341,7 @@ namespace TacOps.Weapons
             HandleFireInput();
 
             // 8. Tactical Weapon Inspect ([I]) while idle/walking (canceled instantly by any combat action)
-            Keyboard kb = Keyboard.current;
-            if (kb != null
-                && kb.iKey.wasPressedThisFrame
+            if (playerInput.InspectPressedThisFrame
                 && weaponRig != null
                 && !weaponRig.IsInspecting
                 && !_isAiming
@@ -2340,7 +2354,9 @@ namespace TacOps.Weapons
             {
                 if (weaponRig.TryStartInspect() && TacOpsServices.Audio is TacOpsAudioManager spatialAudio)
                 {
-                    spatialAudio.PlayWeaponInspectFoley(transform.position);
+                    if (!fieldView || !spatialAudio.PlayKitAction(ActiveWeaponId,
+                        fieldView.CheckingAmmo ? "Check" : "Inspect", fieldView.InspectDuration))
+                        spatialAudio.PlayWeaponInspectFoley(transform.position);
                 }
             }
         }
@@ -2418,6 +2434,8 @@ namespace TacOps.Weapons
             }
 
             bool emergencyDraw = NeedsEmergencySidearm;
+            rapidSwap = emergencyDraw || (playerInput && playerInput.QuickSwitchPressedThisFrame);
+            if (fieldView) fieldView.SetRapid(rapidSwap);
             CancelPendingAutoReload();
             if (_isReloading)
             {
@@ -2434,6 +2452,10 @@ namespace TacOps.Weapons
             _fireBufferTimer = _sprintOutTimer = 0f;
             (_holsterDuration, _drawDuration) = SwapPhases(_activeSlot.Data.EquipSeconds,
                 desired.Data.EquipSeconds, desiredIdx == LoadoutSlotRules.PistolIndex, emergencyDraw);
+            if (rapidSwap && _activeSlotIndex == LoadoutSlotRules.PistolIndex) _holsterDuration *= .86f;
+            if (lowered == 0f && fieldView)
+                ResolveAudioManager()?.PlayKitAction(ActiveWeaponId,
+                    rapidSwap && fieldView.HasRapid ? "QuickHolster" : "Holster", _holsterDuration);
             _swapTimer = lowered * _holsterDuration;
             _swapDrawing = false;
             _isAiming = false;
@@ -2448,11 +2470,14 @@ namespace TacOps.Weapons
                 int swapTarget = _pendingSwapSlotIndex;
                 EquipSlotImmediate(swapTarget);
                 _isSwapping = true;
+                if (fieldView) fieldView.SetRapid(rapidSwap);
                 if (weaponRig != null && weaponRig.HasEquipAnimation)
                 {
                     weaponRig.StartEquip(_drawDuration, _swapTimer - _holsterDuration);
                 }
-                PlayWeaponEquipSfx(_activeSlot?.Data, 0.78f);
+                if (!fieldView || ResolveAudioManager()?.PlayKitAction(ActiveWeaponId,
+                    rapidSwap && fieldView.HasRapid ? "QuickDraw" : "Draw", _drawDuration) != true)
+                    PlayWeaponEquipSfx(_activeSlot?.Data, 0.78f);
             }
 
             if (weaponRig != null)
@@ -2597,7 +2622,8 @@ namespace TacOps.Weapons
                     : ApplySpreadToDirection(aim.direction, _currentSpreadDegrees);
                 lastDir = shotDir;
                 if (LanRoom.Playing && !LanRoom.Current.Host)
-                    LanRoom.Current.Shoot(aim.origin, shotDir, data.WeaponId, p);
+                    LanRoom.Current.Shoot(aim.origin, shotDir, data.WeaponId, p,
+                        suppressed: GetActiveAttachmentConfig().IsSuppressed);
                 else ExecuteBallisticRay(aim.origin, muzzlePos, shotDir, data, ref audibleSurfaces, null, p);
             }
 
@@ -2679,7 +2705,7 @@ namespace TacOps.Weapons
         }
 
         internal void ExecuteBallisticRay(Vector3 rayOrigin, Vector3 tracerStart, Vector3 shotDir, WeaponDataSO data, ref int audibleSurfaces,
-            TacOpsEnemyAI remote, int pellet)
+            TacOpsEnemyAI remote, int pellet, bool remoteQuiet = false)
         {
             // The previous frame's LateUpdate may have moved the head between physics steps.
             // Sync once per shot, including host-side resolution of remote fire.
@@ -2927,7 +2953,8 @@ namespace TacOps.Weapons
 
             if (LanRoom.Playing)
             {
-                if (pellet==0) LanRoom.Current.GunShot(remote ? remote.LanId : 0, data.WeaponId, tracerStart, tracerEnd, lanSurface, lanNormal);
+                if (pellet==0) LanRoom.Current.GunShot(remote ? remote.LanId : 0, data.WeaponId,
+                    tracerStart, tracerEnd, lanSurface, lanNormal, remote ? remoteQuiet : mods.IsSuppressed);
                 if (remote) return;
             }
             if (TacOpsServices.Vfx is TacOpsVfxManager tracerVfxMgr)
@@ -3145,6 +3172,9 @@ namespace TacOps.Weapons
             }
 
             float support = playerMotor ? playerMotor.FootPlant : 0f;
+            float rest = Supported;
+            verticalStanceScale *= 1f - .48f * rest;
+            horizontalStanceScale *= 1f - .60f * rest;
             cameraRig.AddRecoil(
                 pitchKick * verticalStanceScale * response.Lift * mods.VerticalRecoilMultiplier,
                 yawKick * horizontalStanceScale * response.Drift * mods.HorizontalRecoilMultiplier * (1f - .12f * support),
@@ -3713,7 +3743,8 @@ namespace TacOps.Weapons
             float t = Mathf.Clamp01(_meleeTimer / Mathf.Max(0.15f, meleeDuration));
             weaponRig?.SetMeleeState(true, t);
 
-            if (!_meleeHitEvaluated && t >= meleeHitTimeNormalized)
+            float impactAt = IsKarambitEquipped && _knife is KarambitView claw ? claw.ContactFraction : meleeHitTimeNormalized;
+            if (!_meleeHitEvaluated && t >= impactAt)
             {
                 _meleeHitEvaluated = true;
                 EvaluateMeleeImpact();
@@ -3733,6 +3764,18 @@ namespace TacOps.Weapons
             if (LanRoom.Playing)
             {
                 LanRoom.Current.Shoot(eye.position, eye.forward, WeaponId.Melee, 0);
+                // The host owns damage. Predict only a cosmetic scrape on an
+                // inert surface, never on a player, a target or a breakable.
+                if (IsKnifeEquipped && Physics.Raycast(eye.position, eye.forward, out var wallHit,
+                    meleeRange, TacOpsLayers.PlayerBulletHitMask, QueryTriggerInteraction.Ignore)
+                    && !wallHit.rigidbody && !wallHit.collider.GetComponentInParent<TacOpsHitbox>()
+                    && wallHit.collider.GetComponentInParent<IDamageable>() == null
+                    && !wallHit.collider.GetComponentInParent<TacOpsDestructibleWall>())
+                {
+                    var material = TacOps.Core.EncoreGround.TryRead(in wallHit, out var ground)
+                        ? ground : ResolveSurfaceType(wallHit.collider);
+                    KnifeSurfaceContact(eye, wallHit, material, true);
+                }
                 return;
             }
             RaycastHit hit = default;
@@ -3867,11 +3910,23 @@ namespace TacOps.Weapons
                 }
             }
 
-            TacOpsServices.Audio?.PlayOneShot(SoundEventId.MeleeHit, hit.point, 0.95f, Random.Range(0.95f, 1.05f));
+            if (IsKnifeEquipped && surface == SurfaceType.Flesh) _knife.Impact();
+            else TacOpsServices.Audio?.PlayOneShot(SoundEventId.MeleeHit, hit.point, 0.95f, Random.Range(0.95f, 1.05f));
             TacOpsEvents.RaiseAudibleThreatEmitted(hit.point, meleeShatteredCell ? 16f : 7f, true);
             if (!spawnedEnemyVfx && surface != SurfaceType.Flesh)
             {
-                if (TacOpsServices.Vfx is TacOpsVfxManager meleeVfxMgr)
+                if (IsKnifeEquipped)
+                {
+                    // A sphere cast reports rounded normals at corners. Use the
+                    // true wall face when both casts struck the same collider.
+                    if (!enemyAi && !hitbox)
+                    {
+                        if (directHit.collider && directHit.collider == hit.collider) hit = directHit;
+                        KnifeSurfaceContact(eye, hit, surface, !meleeShatteredCell &&
+                            damageable is not TacOps.Combat.RangePlate);
+                    }
+                }
+                else if (TacOpsServices.Vfx is TacOpsVfxManager meleeVfxMgr)
                 {
                     meleeVfxMgr.SpawnImpact(hit.point, hit.normal, surface, isPlayerShot: true, spawnDecal: !meleeShatteredCell);
                 }
@@ -4026,7 +4081,8 @@ namespace TacOps.Weapons
             WeaponDataSO data = _activeSlot != null ? _activeSlot.Data : null;
             if (data == null) return;
 
-            bool canAim = !_isReloading
+            bool canAim = !IsKnifeEquipped && !_isReloading
+                && !IsHandlingKit
                 && !_isSwapping
                 && !_isMeleeActive
                 && !_isCookingGrenade
@@ -4213,14 +4269,16 @@ namespace TacOps.Weapons
             {
                 _adsEntryCompensated = enterCompensatedAds;
                 playerMotor?.CancelSprintForCombat();
-                TacOpsServices.Audio?.PlayOneShot(SoundEventId.AdsToggle, transform.position, 0.42f, 1.05f);
+                if (ResolveAudioManager()?.PlayKitAction(data.WeaponId, "AimIn") != true)
+                    TacOpsServices.Audio?.PlayOneShot(SoundEventId.AdsToggle, transform.position, 0.42f, 1.05f);
             }
             else if (!_isAiming)
             {
                 _adsEntryCompensated = false;
                 if (_wasAiming && !_isTacStanceActive)
                 {
-                    TacOpsServices.Audio?.PlayOneShot(SoundEventId.AdsToggle, transform.position, 0.30f, 0.90f);
+                    if (ResolveAudioManager()?.PlayKitAction(data.WeaponId, "AimOut") != true)
+                        TacOpsServices.Audio?.PlayOneShot(SoundEventId.AdsToggle, transform.position, 0.30f, 0.90f);
                 }
             }
 
@@ -4352,7 +4410,7 @@ namespace TacOps.Weapons
                     }
 
                     cameraRig?.SetScopeSwayState(
-                        scopeAlpha,
+                        scopeAlpha * (1f - .72f * Supported),
                         _isHoldingBreath,
                         _scopeBreathExhausted,
                         playerMotor != null && playerMotor.IsCrouching,
@@ -4399,7 +4457,7 @@ namespace TacOps.Weapons
                     }
                 }
 
-                float activeOpticZoom = TacOpsWeaponPresets.ResolveEffectiveOpticZoom(data, _activeSlot.Attachments.Optic, false);
+                float activeOpticZoom = weaponRig && weaponRig.IsUsingAuxSight ? 1.12f : TacOpsWeaponPresets.ResolveEffectiveOpticZoom(data, _activeSlot.Attachments.Optic, false);
                 float computedAdsWorldFov = TacOpsWeaponPresets.ComputeAdsWorldFov(baseHipFov, data, activeOpticZoom);
                 float effectiveVmAdsFov = ((data.WeaponId == WeaponId.SR7 || data.WeaponId == WeaponId.Oryx) && _activeSlot.Attachments.Optic != OpticAttachment.Default)
                     ? 60f
@@ -4467,9 +4525,10 @@ namespace TacOps.Weapons
             }
 
             float bloomScale = Mathf.Lerp(Mathf.Lerp(1f, 0.68f, tacStanceBlend), 0.45f, adsBlend);
+            float braced = Supported * adsBlend;
             _currentSpreadDegrees = Mathf.Clamp(
-                (baseSpread + moveBonus) * stanceMult + _bloomSpreadDegrees * bloomScale,
-                0.05f,
+                ((baseSpread + moveBonus) * stanceMult + _bloomSpreadDegrees * bloomScale) * (1f - .42f * braced),
+                Mathf.Lerp(.05f,.018f,braced),
                 data.MaxSpreadDegrees);
         }
 
@@ -4593,6 +4652,7 @@ namespace TacOps.Weapons
                 ActiveOpticAttachment = activeAttach.Optic,
                 ActiveMuzzleAttachment = activeAttach.Muzzle,
                 ActiveUnderbarrelAttachment = activeAttach.Underbarrel,
+                ActiveSideRailAttachment = activeAttach.SideRail,
                 IsSuppressed = activeAttach.IsSuppressed,
                 ActiveLoadoutSlot = _activeSlotIndex,
                 SlotPrimary = _loadoutSlots[LoadoutSlotRules.PrimaryIndex].ToHudEntry(_activeSlotIndex == LoadoutSlotRules.PrimaryIndex),
@@ -4657,6 +4717,7 @@ namespace TacOps.Weapons
 
         private void HandleWeaponAttachmentsChanged(WeaponId weaponId, WeaponAttachmentConfig config)
         {
+            if (weaponId == ActiveWeaponId) FinishFieldAction();
             config.WeaponId = weaponId;
             _activeLoadout.SetAttachmentsFor(in config);
 
@@ -4690,6 +4751,7 @@ namespace TacOps.Weapons
         private void HandleGameStateChanged(GameState previous, GameState next)
         {
             _currentGameState = next;
+            if (next != GameState.Playing && next != GameState.Paused) ReleaseKnife();
             if (next != GameState.Playing)
             {
                 ClearTacStanceState(immediateRigSync: true);

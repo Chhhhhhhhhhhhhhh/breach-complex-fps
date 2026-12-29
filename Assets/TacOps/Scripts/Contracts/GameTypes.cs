@@ -126,7 +126,9 @@ namespace TacOps.Contracts
         IronSights = 1,
         MicroReflex = 2,
         TacticalHolo = 3,
-        Prism172x = 4
+        Prism172x = 4,
+        Phantom = 5,
+        Dual = 6
     }
 
     public enum MuzzleAttachment
@@ -140,7 +142,10 @@ namespace TacOps.Contracts
     {
         None = 0,
         VerticalGrip = 1,
-        TacticalLaser = 2
+        TacticalLaser = 2,
+        Angled = 3,
+        Zetco = 4,
+        Flashlight = 5
     }
 
     public enum MusicState
@@ -161,10 +166,27 @@ namespace TacOps.Contracts
         public MuzzleAttachment Muzzle;
         public UnderbarrelAttachment Underbarrel;
 
-        public bool HasLaser => Underbarrel == UnderbarrelAttachment.TacticalLaser;
+        // Keep the serialized part IDs so pre-split kits retain their exact parts.
+        public UnderbarrelAttachment SideRail;
+        public bool HasLaser => SideRail == UnderbarrelAttachment.TacticalLaser;
+        public bool HasFlashlight => SideRail == UnderbarrelAttachment.Flashlight;
+
+        public readonly WeaponAttachmentConfig NormalizeRails()
+        {
+            var kit = this;
+            if (SideRail is not (UnderbarrelAttachment.TacticalLaser or UnderbarrelAttachment.Flashlight))
+                kit.SideRail = Underbarrel is UnderbarrelAttachment.TacticalLaser or UnderbarrelAttachment.Flashlight
+                    ? Underbarrel : UnderbarrelAttachment.None;
+            if (LoadoutSlotRules.IsPistolWeapon(WeaponId) || !kit.HasVerticalGrip)
+                kit.Underbarrel = UnderbarrelAttachment.None;
+            return kit;
+        }
+
         public bool IsSuppressed => Muzzle == MuzzleAttachment.Suppressor;
         public bool HasCompensator => Muzzle == MuzzleAttachment.Compensator;
-        public bool HasVerticalGrip => Underbarrel == UnderbarrelAttachment.VerticalGrip;
+        public bool HasVerticalGrip => Underbarrel is UnderbarrelAttachment.VerticalGrip or UnderbarrelAttachment.Angled or UnderbarrelAttachment.Zetco;
+        public bool Magnified => (WeaponId is WeaponId.SR7 or WeaponId.Oryx)
+            && (Optic is OpticAttachment.Default or OpticAttachment.Phantom or OpticAttachment.Dual);
 
         public static WeaponAttachmentConfig DefaultFor(WeaponId weaponId)
         {
@@ -178,7 +200,7 @@ namespace TacOps.Contracts
                 WeaponId = weaponId,
                 Optic = OpticAttachment.Default,
                 Muzzle = defaultMuzzle,
-                Underbarrel = defaultLaser ? UnderbarrelAttachment.TacticalLaser : UnderbarrelAttachment.None
+                SideRail = defaultLaser ? UnderbarrelAttachment.TacticalLaser : UnderbarrelAttachment.None
             };
         }
     }
@@ -245,6 +267,12 @@ namespace TacOps.Contracts
                 case OpticAttachment.TacticalHolo:
                     adsSpread *= 0.88f;
                     break;
+                case OpticAttachment.Phantom:
+                    adsTime *= 1.06f;
+                    break;
+                case OpticAttachment.Dual:
+                    adsTime *= 1.075f;
+                    break;
                 case OpticAttachment.Prism172x:
                     adsTime *= 1.08f;
                     adsSpread *= 0.80f;
@@ -270,15 +298,25 @@ namespace TacOps.Contracts
 
             switch (config.Underbarrel)
             {
+                case UnderbarrelAttachment.Angled:
+                    adsTime *= .89f;
+                    hRecoil *= .87f;
+                    break;
+                case UnderbarrelAttachment.Zetco:
+                    vRecoil *= .78f;
+                    hRecoil *= .84f;
+                    break;
                 case UnderbarrelAttachment.VerticalGrip:
                     vRecoil *= 0.84f;
                     hRecoil *= 0.74f;
                     adsTime *= 0.95f;
                     break;
-                case UnderbarrelAttachment.TacticalLaser:
-                    hipSpread *= 0.75f;
-                    adsTime *= 0.96f;
-                    break;
+            }
+
+            if (config.HasLaser)
+            {
+                hipSpread *= 0.75f;
+                adsTime *= 0.96f;
             }
 
             return new WeaponAttachmentModifiers(
@@ -759,6 +797,7 @@ namespace TacOps.Contracts
         public OpticAttachment ActiveOpticAttachment;
         public MuzzleAttachment ActiveMuzzleAttachment;
         public UnderbarrelAttachment ActiveUnderbarrelAttachment;
+        public UnderbarrelAttachment ActiveSideRailAttachment;
         public bool IsSuppressed;
         public int ActiveLoadoutSlot;
         public LoadoutSlotHudEntry SlotPrimary;
@@ -966,7 +1005,7 @@ namespace TacOps.Contracts
                 {
                     if (WeaponAttachments[i].WeaponId == weaponId)
                     {
-                        return WeaponAttachments[i];
+                        return WeaponAttachments[i].NormalizeRails();
                     }
                 }
             }
@@ -976,6 +1015,7 @@ namespace TacOps.Contracts
 
         public void SetAttachmentsFor(in WeaponAttachmentConfig config)
         {
+            var rails = config.NormalizeRails();
             if (config.WeaponId == WeaponId.None)
             {
                 return;
@@ -983,7 +1023,7 @@ namespace TacOps.Contracts
 
             if (WeaponAttachments == null || WeaponAttachments.Length == 0)
             {
-                WeaponAttachments = new[] { config };
+                WeaponAttachments = new[] { rails };
                 return;
             }
 
@@ -991,14 +1031,14 @@ namespace TacOps.Contracts
             {
                 if (WeaponAttachments[i].WeaponId == config.WeaponId)
                 {
-                    WeaponAttachments[i] = config;
+                    WeaponAttachments[i] = rails;
                     return;
                 }
             }
 
             WeaponAttachmentConfig[] expanded = new WeaponAttachmentConfig[WeaponAttachments.Length + 1];
             Array.Copy(WeaponAttachments, expanded, WeaponAttachments.Length);
-            expanded[WeaponAttachments.Length] = config;
+            expanded[WeaponAttachments.Length] = rails;
             WeaponAttachments = expanded;
         }
 

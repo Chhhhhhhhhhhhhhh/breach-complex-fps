@@ -60,7 +60,11 @@ $required=@{
     TacOpsVfxManager='ScatterArmorChips','StepCase','BounceCase','TickThermalWake','VentGas'
     TacOpsAudioManager='OnElimination','PlayElimination','PlayArmorBreakV10','GetMultiKillPitch','PlayBotSlide','PlayActionCycle','CreateActionClick','MeasureRoom','ShotCoverage','PlayRemoteRoomReturn'
     TacOpsCameraRig='ShotRay','CounterRecoil','get_ShakeGain'
-    ProceduralWeaponRig='MotionLook','UpdateRecoilSpring','AdvanceSight','ApplyShotImpulse'
+    WeaponAttachmentConfig='NormalizeRails','get_HasLaser','get_HasVerticalGrip'
+    BalisongView='Attack','StrikePose','SupportElbow','Present','Tick'
+    KarambitView='ReadPose','Present','Tick','Thrust','Attack','get_ContactFraction'
+    MatchKnife='Lock','get_UseKarambit'
+    ProceduralWeaponRig='MotionLook','UpdateRecoilSpring','AdvanceSight','ApplyShotImpulse','BuildGripAttachment','BuildSideRailAttachment'
     ShotResponse='At','BurstWindow'
 }
 $found=@()
@@ -96,6 +100,34 @@ if($required.Count){throw "Missing runtime types $($required.Keys -join ', ')"}
 $manifest=[Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes((Join-Path $data 'globalgamemanagers')))
 if ($FullArsenal) {
     # Unity keeps the Resources paths in the player manifest, not in the object payload.
+    foreach ($lib in 'Assembly-CSharp','RecoilAnimation.Runtime','KAnimationCore.Runtime') {
+        if (!(Test-Path -LiteralPath (Join-Path $data "Managed/$lib.dll"))) {throw "Missing field kit dependency $lib"}
+    }
+    $binary = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($runtime))
+    if ($binary -match 'RailTest|FieldCheck\x00|SoundCheck\x00|ActionCheck\x00') {throw 'Diagnostic runtime is not for shipping'}
+    if (!$manifest.Contains("Encore/Operators",[StringComparison]::OrdinalIgnoreCase) -or $manifest.Contains("TacticalFPS/FieldOperators",[StringComparison]::OrdinalIgnoreCase)) {throw 'Unexpected bot wardrobe'}
+    $kit = @('Ballistics','Karambit/Rig','Karambit/Moves','Balisong/Balisong','Balisong/Poses','Balisong/CloseHit',
+        'Sights/DMCO','Sights/Holograph','Sights/MicroRedDot','Sights/MicroRedDot_Picatinny',
+        'Rails/TR15_Grip','Rails/AngledForegrip','Rails/Zetco_MountedGrip','Rails/LS3_Flashlight',
+        'Rails/Phantom_TAC','Rails/MicroRedDot_Canted','Rails/MCS_Suppressor','Rails/TR15_Suppressor',
+        'Recoil/Recoil_AK105','Recoil/Recoil_Herrington_11-87','Recoil/Recoil_Mk14EBR',
+        'Recoil/Recoil_Oryx_SRM-12','Recoil/Recoil_R08','Recoil/Recoil_TR15','Recoil/Recoil_WK-11_Viper',
+        'Recoil/Shake_Pistol','Recoil/Shake_Revolver','Recoil/Shake_Rifle_Heavy','Recoil/Shake_Rifle_Light','Recoil/Shake_Shotgun')
+    $kit += foreach($item in 'Micro','Iron','Holo','Reflex','Dual','Twin','DMCO','Phantom','TR15','MCS','Brake','TacticalLaser','VerticalGrip','Angled','Zetco','Flashlight'){"Workshop/$item"}
+    $kit += foreach($take in 1..8){"Balisong/Twist0$take"}
+    $kit += foreach($take in 1..7){"Balisong/Close0$take"}
+    foreach ($resource in $kit) {
+        if (!$manifest.Contains("TacticalFPS/$resource",[StringComparison]::OrdinalIgnoreCase)) {
+            throw "Missing field kit resource $resource"
+        }
+    }
+    $handling = Get-ChildItem -LiteralPath (Join-Path $root 'Assets/Resources/FieldReports/Handling') -File -Filter '*.wav'
+    if ($handling.Count -ne 45) {throw 'Expected 45 handling clips'}
+    foreach ($file in $handling) {
+        if (!$manifest.Contains("FieldReports/Handling/$($file.BaseName)",[StringComparison]::OrdinalIgnoreCase)) {
+            throw "Missing handling clip $($file.BaseName)"
+        }
+    }
     foreach ($surface in 'Stone','Steel','Wood','Soil','Snow','Wet','Roll','Drive','Brake','Land','Kit','Room') {
         foreach ($variant in 0..7) {
             $key = "Footfalls/$surface$variant"
@@ -105,7 +137,8 @@ if ($FullArsenal) {
         }
     }
     foreach ($id in 'M4A1','MP7','M1911','M870','KR76','MG55','SR7','HC50','Chigurh','Oryx') {
-        foreach ($take in 0..11) {
+        $lastTake = if ($id -eq 'M4A1') {19} else {11}
+        foreach ($take in 0..$lastTake) {
             $key = "FieldReports/$id/{0:D2}" -f $take
             if (!$manifest.Contains($key,[StringComparison]::OrdinalIgnoreCase)) {
                 throw "Missing first-person gun sound $key"

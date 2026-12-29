@@ -1,12 +1,14 @@
-# Iron Killhouse Encore · v2.3.3
+# Iron Killhouse Encore · v2.3.4
 
-[下载 Windows 64 位完整版](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.3/IronKillhouse_Encore_2.3.3_Win64.zip)　·　[版本说明](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/tag/v2.3.3)
+[下载 Windows 64 位完整版](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.4/IronKillhouse_Encore_2.3.4_Win64.zip)　·　[版本说明](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/tag/v2.3.4)
 
-首次游玩时，请完整解压压缩包，双击 `IronKillhouse.exe`，保留同目录下的更新器和其他文件。v2.3.2 玩家可直接在主菜单点击「检查更新」。局域网联机需要所有玩家使用相同版本。
+首次游玩时，请完整解压压缩包，双击 `IronKillhouse.exe`，保留同目录下的更新器和其他文件。v2.3.3 玩家可直接在主菜单点击「检查更新」。局域网联机需要所有玩家使用相同版本。
 
-本版调整了连射、压枪回正和切枪的节奏，重做了脚步声。右上角的武器剪影代表致命一击使用的武器，剪影后的金色骷髅代表爆头。手雷、近战和场景爆炸也有独立标记。
+**配装工坊**　点选枪身周围的配件槽，查看安装效果和性能变化。长枪的前握把和侧轨独立，可以同时装握把与镭射或手电。
 
-雪岭索道和末班渡轮修整了楼梯与栏杆。移除了搬起、抛掷场景物件的操作，保留踢击和手雷。
+**近战武器**　开局前任选蝴蝶刀或爪刀，局内按 4 拔刀、I 检视、X 收刀。两把刀与枪械共用同款战术手套和衣袖。挥刀命中墙面会留下划痕。
+
+本版还调整了枪声、枪口特效和抛壳表现，细化了人机装备、车辆和地图表面。
 
 [中文操作指南](docs/Encore.zh-CN.txt)　·　[English guide](docs/RELEASE_README.md)
 
@@ -68,7 +70,8 @@
 - **争夺出口**　从南门蓝箱一侧探身，缩回来，再换另一侧开火。敌人会记住你露头的位置，精英搭档还能分头封锁出口。高连杀会招来猎手。
 - **在移动中射击**　向前冲刺后滑铲，贴墙起跳时可以蹬墙反跳。翻上矮箱时按住方向键再次起跳，就能从侧面跳出。急停、换枪和换弹都有相应的开火时机。
 - **看准空隙**　叉车驾驶室侧窗、楼梯踏板与扶手之间的空隙可穿过子弹，金属立柱和横杆仍能挡弹。
-- **十把武器**　从 TR15 到 Oryx SRM-12，第一人称动作、装填节奏和枪声随武器变化。破甲、爆头和连续击杀有各自的声效，敌人的失衡与倒地会随命中部位变化。
+- **十把枪械**　从 TR15 到 Oryx SRM-12，第一人称动作、装填节奏和枪声随武器变化。破甲、爆头和连续击杀有各自的声效，敌人的失衡与倒地会随命中部位变化。
+- **近战武器**　开局前在「配装」顶部选蝴蝶刀或爪刀，默认蝴蝶刀。点选后自动保存，每局只能带一把，局内不能换刀。
 
 ## 常用按键
 
@@ -78,7 +81,13 @@
 | 侧闪、探身 | 单按 A 或 D 时轻点左 Shift、Q 或 E |
 | 滑铲 | 向前冲刺时按左 Ctrl 或 C |
 | 瞄准、射击、换弹 | 鼠标右键、左键、R |
-| 战术据枪、开关镭射 | 装好镭射后按 N 或 H、L |
+| 握把和侧轨 | 长枪可同时安装握把和镭射或手电。L 开关镭射，K 开关手电 |
+| 战术据枪 | 装好镭射后按 N 或 H |
+| 切主镜和侧瞄、开关手电 | 选双瞄后按 J，装好 LS3 后按 K |
+| 装拆消音器、收放两脚架 | 手持 11-87 Police 或 Oryx 按 Y |
+| 轻推门 | 靠近可推的门，蹲下按 F |
+| 拔刀、收刀、检视 | 按 4 拔刀，重复按无效。X 收刀，I 检视。蝴蝶刀每次完成检视后都会切换握法 |
+| 持刀攻击 | 左键或 V 攻击，长按左键连续攻击。持爪刀时右键刺击，持蝴蝶刀时右键切换握法 |
 | 切回上一把枪、检视武器 | X、I |
 | 交互、丢枪 | F、T |
 | 靶场军械库、清除统计和弹孔 | Tab、退格键 |
@@ -92,10 +101,12 @@
 
 Windows 成品使用 KINEMATION Tactical FPS Animations 4.1.1。从公开源码构建时，该素材包、由它生成的模型和预览图、配套音频需单独准备。
 
-1. 持有素材授权的开发者可将适配过的模型、材质、预制体和动画放在 `Assets/KINEMATION/TacticalShooterPack/`。运行 `TacOps → Weapons → Rebuild Tactical FPS viewmodels` 和 `Render arsenal portraits` 生成持枪模型与配装图。随后运行 `TacOps → UI → Rebuild kill feed icons` 生成击杀播报图集。适配代码见 [TacticalViewmodelBuilder.cs](Assets/TacOps/Scripts/Editor/TacticalViewmodelBuilder.cs)。
-2. 完整音频使用 `Assets/Resources/FieldActions` 和 `Assets/Resources/FieldShots` 下的动作及射击音效。准备好授权素材后，在项目根目录用安装了 NumPy 和 SciPy 的 Python 运行 `python Tools/BakeFieldReports.py` 生成枪声变体。资源名和触发时机见 [TacOpsAudioManager.cs](Assets/TacOps/Scripts/Audio/TacOpsAudioManager.cs)。
-3. 选择 `TacOps → Build → Build Windows x64 Player Only`。该操作会先清空输出目录 `Build_TacOps`，请将个人文件保存在其他位置。
-4. 构建后在项目根目录用 PowerShell 7 运行 `./Tools/Test-EncorePlayer.ps1`。完整配装版可加 `-FullArsenal` 检查武器与音效，再运行 `./Tools/Pack-Encore.ps1` 打包并校验压缩文件。
+1. 持有素材授权的开发者可将适配过的模型、材质、预制体和动画放在 `Assets/KINEMATION/TacticalShooterPack/`。完整版本还需要本地 KINEMATION 后坐力组件、配置、抛壳和枪口特效资源。先运行 `python Tools/BakePackMuzzle.py`，再运行 `TacOps → Weapons → Rebuild complete field kit`、`Render arsenal portraits` 和 `Render workshop fittings` 生成模型、武器图与配件缩略图。随后运行 `TacOps → UI → Rebuild kill feed icons` 生成击杀播报图集。适配代码见 [TacticalViewmodelBuilder.cs](Assets/TacOps/Scripts/Editor/TacticalViewmodelBuilder.cs)。
+2. 完整音频使用 `Assets/Resources/FieldActions` 和 `Assets/Resources/FieldShots` 下的动作及射击音效。准备好授权素材后，在项目根目录用安装了 NumPy 和 SciPy 的 Python 运行 `python Tools/BakeFieldReports.py --pack-sfx "<TacticalShooterPack/SFX 目录>"` 生成枪声、动作音和材质音效。资源名和触发时机见 [TacOpsAudioManager.cs](Assets/TacOps/Scripts/Audio/TacOpsAudioManager.cs)。
+3. 蝴蝶刀的模型、贴图和动画取自 BURNER 的 [FPS butterfly knife](https://sketchfab.com/3d-models/fps-butterfly-knife-fc1dcc17f9434540a7165255dfa7f66a)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。本地制作流程将源 GLB 拆分为刀片、两段刀柄和锁扣，并把检视动作适配到持枪手套。公开源码不含本地转换脚本和生成的模型、动作。用 `Tools/BakeButterflyFoley.py` 合成原创刀具音效。
+   爪刀使用 Fab 的 [Knife FPS Animations](https://www.fab.com/listings/ccff0d84-8219-4daf-9859-348b393b3d83)。原始模型、贴图和动画位于 `Assets/KINEMATION/KarambitSource/`，生成的 `Rig.prefab` 和 `Moves.bytes` 位于 `Assets/Resources/TacticalFPS/Karambit/`。两把刀的第三方素材及生成资源均需单独准备，未包含在公开源码中。
+4. 如需重建人机装备，在 Unity 中选择 `TacOps → Characters → Rebuild operator clothing`。随后选择 `TacOps → Build → Build Windows x64 Player Only`。该操作会先清空输出目录 `Build_TacOps`，请将个人文件保存在其他位置。
+5. 构建后在项目根目录用 PowerShell 7 运行 `./Tools/Test-EncorePlayer.ps1`。完整配装版可加 `-FullArsenal` 检查武器与音效，再运行 `./Tools/Pack-Encore.ps1` 打包并校验压缩文件。
 
 增量包、签名清单和升级测试见[更新发布指南](docs/UPDATES.md)。
 

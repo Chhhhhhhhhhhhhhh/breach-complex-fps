@@ -92,7 +92,7 @@ namespace TacOps.AI
                 Vector3 left = _footL ? _footL.position : default;
                 Vector3 right = _footR ? _footR.position : default;
                 Vector3 seat = transform.position - _travelDirection * .075f;
-                seat.y = _slideFloor + .145f;
+                seat.y = _slideFloor + .15f * Mathf.Abs(_hips.lossyScale.y);
                 _hips.position = Vector3.Lerp(_hips.position, seat, _slide);
                 Vector3 forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
                 float yaw = Mathf.Clamp(Vector3.SignedAngle(forward, _travelDirection, Vector3.up), -68f, 68f);
@@ -158,13 +158,14 @@ namespace TacOps.AI
             if (!thigh || !shin || !foot) return;
             Vector3 along = _travelDirection;
             Vector3 outward = Vector3.Cross(Vector3.up, along) * side;
-            float height = _slideFloor + (lead ? .114f : .106f);
+            // The raised toe rolls contact back onto the boot heel.
+            float height = _slideFloor + (lead ? .124f : .111f)*Mathf.Abs(foot.lossyScale.y);
             float length = Vector3.Distance(thigh.position, shin.position) + Vector3.Distance(shin.position, foot.position);
             float rise = Mathf.Max(0f, thigh.position.y - height);
             float reach = Mathf.Sqrt(Mathf.Max(0f, length * length * .966f - rise * rise));
-            Vector3 target = thigh.position + along * (lead ? reach : .19f) + outward * (lead ? .026f : .134f);
+            Vector3 target = thigh.position + along * (lead ? reach : .355f) + outward * (lead ? .032f : .182f);
             target.y = height;
-            Vector3 pole = Vector3.up + outward * (lead ? .21f : .73f) + along * .25f;
+            Vector3 pole = Vector3.up + outward * (lead ? .21f : 1.03f) + along * .25f;
             pole = Vector3.Slerp(transform.forward + transform.right * (side * .52f), pole, _slide);
             var boot = Quaternion.LookRotation(along + outward * (lead ? .05f : .37f)) *
                        Quaternion.Euler(lead ? -54f : -5f, 0f, 0f) * bind;
@@ -176,29 +177,73 @@ namespace TacOps.AI
             foot.rotation = Quaternion.Slerp(foot.rotation, boot, _slide);
         }
 
+        // The raw crouch clip was authored with bare boots and an unarmed upper
+        // body. Make space for the stock before applying the final aim rotation.
+        private void PrepareFittedPose()
+        {
+            if(!UseFittedGrip || !_spine || !_hips || !_head)return;
+            float crouch=_crouchWeight*(1f-Mathf.Max(_slide,_tuck));
+            if(crouch>.005f){
+                var line=_head.position-_hips.position;
+                float pitch=Mathf.Atan2(Vector3.Dot(line,transform.forward),Mathf.Max(.1f,line.y))*Mathf.Rad2Deg;
+                float recover=Mathf.Clamp(pitch-17f,0f,26f)*crouch;
+                _spine.rotation=Quaternion.AngleAxis(-recover,transform.right)*_spine.rotation;
+            }
+            float contact=Mathf.Max(crouch,_slide);
+            if(contact<.005f)return;
+            float floor=Mathf.Lerp(transform.position.y,_slideFloor,_slide);
+            SeatBoot(_thighL,_shinL,_footL,_bootBindL,floor,contact);
+            SeatBoot(_thighR,_shinR,_footR,_bootBindR,floor,contact);
+        }
+
+        private static void SeatBoot(Transform thigh,Transform shin,Transform foot,Quaternion bind,float floor,float weight)
+        {
+            if(!foot || !shin || !thigh)return;
+            var pose=foot.rotation*Quaternion.Inverse(bind);
+            float size=Mathf.Abs(foot.lossyScale.y);
+            float up=(pose*Vector3.up).y, forward=(pose*Vector3.forward).y;
+            float heel=-.096f*up-.079f*forward;
+            float toe=Mathf.Min(-.096f*up+.193f*forward,-.072f*up+.239f*forward);
+            // The front and rear rows of tread sit below the rounded toe cap.
+            float tread=-.104f*up+Mathf.Min(.195f*forward,-.071f*forward);
+            float across=Mathf.Abs((pose*Vector3.right).y)*.052f;
+            float depth=floor+.0037f-foot.position.y-(Mathf.Min(tread,Mathf.Min(heel,toe))-across)*size;
+            if(depth<=0)return;
+            PlantFoot(thigh,shin,foot,foot.position+Vector3.up*(Mathf.Min(depth,.09f)*weight),
+                shin.position-thigh.position,0f);
+        }
+
         private static void PlantFoot(Transform thigh, Transform shin, Transform foot,
             Vector3 target, Vector3 pole, float blend)
         {
             if (!thigh || !shin || !foot) return;
-            Vector3 root = thigh.position;
-            Quaternion boot = foot.rotation;
-            float a = Vector3.Distance(root, shin.position);
-            float b = Vector3.Distance(shin.position, foot.position);
+            Quaternion sole=foot.rotation;
+            SolveTwoBone(thigh,shin,foot,target,pole,blend);
+            foot.rotation=sole;
+        }
+
+        // Aim the upper and lower segment at a reachable point. Callers retain
+        // their own contact frame for the boot sole or the weapon grip.
+        private static void SolveTwoBone(Transform upper, Transform lower, Transform tip,
+            Vector3 target, Vector3 pole, float blend)
+        {
+            Vector3 root = upper.position;
+            float a = Vector3.Distance(root, lower.position);
+            float b = Vector3.Distance(lower.position, tip.position);
             if (a < .01f || b < .01f) return;
             Vector3 ray = target - root;
             float distance = Mathf.Clamp(ray.magnitude, Mathf.Abs(a - b) + .001f, a + b - .001f);
             Vector3 axis = ray.normalized;
             float along = (a * a + distance * distance - b * b) / (2f * distance);
             float bend = Mathf.Sqrt(Mathf.Max(0f, a * a - along * along));
-            Vector3 restAxis = (foot.position - root).normalized;
-            Vector3 hinge = Vector3.ProjectOnPlane(shin.position - root, restAxis);
+            Vector3 restAxis = (tip.position - root).normalized;
+            Vector3 hinge = Vector3.ProjectOnPlane(lower.position - root, restAxis);
             Vector3 oldPole = Vector3.ProjectOnPlane(hinge, axis).normalized;
             Vector3 newPole = Vector3.ProjectOnPlane(pole, axis).normalized;
-            Vector3 knee = axis * along + Vector3.Slerp(oldPole, newPole, blend).normalized * bend;
-            thigh.rotation = Quaternion.FromToRotation(shin.position - root, knee) * thigh.rotation;
-            shin.rotation = Quaternion.FromToRotation(foot.position - shin.position,
-                root + axis * distance - shin.position) * shin.rotation;
-            foot.rotation = boot;
+            Vector3 hingePoint = axis * along + Vector3.Slerp(oldPole, newPole, blend).normalized * bend;
+            upper.rotation = Quaternion.FromToRotation(lower.position - root, hingePoint) * upper.rotation;
+            lower.rotation = Quaternion.FromToRotation(tip.position - lower.position,
+                root + axis * distance - lower.position) * lower.rotation;
         }
     }
 }

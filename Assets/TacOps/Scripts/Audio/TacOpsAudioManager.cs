@@ -597,6 +597,7 @@ namespace TacOps.Audio
                 !_actionTracks.TryGetValue(key, out AudioClip clip) || !clip)
                 return false;
 
+            StopKitAction();
             _actionSource.clip = clip;
             _actionSource.volume = ActionGain;
             _actionSource.pitch = duration > .05f ? Mathf.Clamp(clip.length / duration, .5f, 2f) : 1f;
@@ -675,6 +676,7 @@ namespace TacOps.Audio
         private void BuildPlayerWeaponPool()
         {
             LoadFieldReports();
+            LoadKitCues();
             _actionSource = Create2DSource("PlayerAction_2D", sfxMixerGroup, priority: 7, ignoreListenerPause: false, out _);
             foreach (AudioClip clip in Resources.LoadAll<AudioClip>("FieldActions"))
                 _actionTracks[clip.name] = clip;
@@ -1288,6 +1290,16 @@ namespace TacOps.Audio
                 return;
             }
 
+            if (_reports.TryGetValue(weapon, out var reports))
+            {
+                if (isPlayer && TryPlayFieldShot(weapon, worldPosition, WeaponAttachmentConfig.DefaultFor(weapon).IsSuppressed)) return;
+                if (!isPlayer && library.TryGetWeaponBank(reports.Code, out var entry) && entry.HasFireClips)
+                {
+                    PlayWeaponFireByCode(reports.Code, worldPosition, false, 1f, weapon);
+                    return;
+                }
+            }
+
             SoundEventId soundId = ResolveWeaponSound(weapon, isPlayer);
             if (soundId == SoundEventId.None)
             {
@@ -1358,8 +1370,11 @@ namespace TacOps.Audio
             float basePitch = 1f;
             float entryVolume = 0.78f;
 
+            if (isPlayer && TryPlayFieldShot(weapon, worldPosition, true)) return;
             var dedicated = weapon == WeaponId.Oryx ? _oryxQuiet : weapon == WeaponId.Chigurh ? _chigurhQuiet : null;
-            if (dedicated != null) supClip = dedicated[_quietIndex++ % dedicated.Length];
+            if (!isPlayer && _reports.TryGetValue(weapon, out var remote))
+                supClip = remote.Draw(true, _reportRandom, true);
+            else if (dedicated != null) supClip = dedicated[_quietIndex++ % dedicated.Length];
             if (supClip)
             {
                 entryVolume = .64f;
@@ -1659,7 +1674,8 @@ namespace TacOps.Audio
         /// and remote/AI shots through the 3D spatialized voice pool with distance-appropriate tail presence.
         /// Safely falls back to legacy SoundEventId / BreachSfx banks if WeaponBanks has not yet been bound.
         /// </summary>
-        public void PlayWeaponFireByCode(string weaponCode, Vector3 worldPosition, bool isPlayer = true, float volumeScale = 1f)
+        public void PlayWeaponFireByCode(string weaponCode, Vector3 worldPosition, bool isPlayer = true,
+            float volumeScale = 1f, WeaponId receiver = WeaponId.None, bool? suppressed = null)
         {
             if (!_initialized || string.IsNullOrEmpty(weaponCode) || volumeScale <= 0.0001f)
             {
@@ -1675,7 +1691,28 @@ namespace TacOps.Audio
             if (library != null && library.TryGetWeaponBank(normalized, out WeaponAudioBankEntry bank) && bank.HasFireClips)
             {
                 float clampedScale = Mathf.Clamp(volumeScale, 0f, 1.5f);
-                AudioClip fireClip = bank.PickFireClip(out float clipPitch);
+                // Keep the bank's distance, room and wall parameters, while
+                // selecting the actual model even for shared B12/SR7 profiles.
+                if (receiver == WeaponId.None)
+                    receiver = normalized switch
+                    {
+                        "P45" => WeaponId.M1911, "HC50" => WeaponId.HC50, "PDW7" => WeaponId.MP7,
+                        "B12" => WeaponId.M870, "VX4" => WeaponId.M4A1, "KR76" => WeaponId.KR76,
+                        "MG55" => WeaponId.MG55, "SR7" => WeaponId.SR7, _ => WeaponId.None
+                    };
+                AudioClip fireClip;
+                float clipPitch;
+                if (!isPlayer && _reports.TryGetValue(receiver, out var reports))
+                {
+                    if (suppressed ?? WeaponAttachmentConfig.DefaultFor(receiver).IsSuppressed)
+                    {
+                        PlayWeaponShotSuppressed(receiver, worldPosition, false);
+                        return;
+                    }
+                    fireClip = reports.Draw(false, _reportRandom, true);
+                    clipPitch = .98f + .04f * (float)_reportRandom.NextDouble();
+                }
+                else fireClip = bank.PickFireClip(out clipPitch);
                 if (fireClip == null)
                 {
                     return;
@@ -1946,6 +1983,8 @@ namespace TacOps.Audio
         {
             if (paused == _isPaused) return;
             _isPaused = paused;
+            SetKitPaused(_kitHands, paused);
+            SetKitPaused(_kitSwitch, paused);
             if (paused) StopFootfalls();
             if (_actionSource && _actionSource.clip)
             {
@@ -4188,6 +4227,7 @@ namespace TacOps.Audio
             float musBus = GetSoftwareBusGain(AudioBusGroup.Music);
             float fbBus = GetSoftwareBusGain(AudioBusGroup.Feedback);
 
+            UpdateKitGains();
             if (_actionSource && _actionSource.isPlaying)
                 _actionSource.volume = ActionGain;
 

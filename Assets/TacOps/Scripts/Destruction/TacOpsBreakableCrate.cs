@@ -186,7 +186,9 @@ namespace TacOps.Destruction
 
             SetIntactActive(false);
             TacOpsBreachAudio.Play(TacOpsBreachAudio.WoodBreak, center, 0.95f);
-            TacOpsServices.Vfx?.SpawnImpact(center, -dir, SurfaceType.Wood);
+            // The intact crate has been removed. Only emit the break particles.
+            if (TacOpsServices.Vfx is VFX.TacOpsVfxManager effects)
+                effects.SpawnImpact(center, -dir, SurfaceType.Wood, isPlayerShot: false, spawnDecal: false);
         }
 
         public void ResetCrate()

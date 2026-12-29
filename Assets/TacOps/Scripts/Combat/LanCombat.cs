@@ -11,9 +11,17 @@ namespace TacOps
     {
         readonly Dictionary<int,TacOpsFragGrenade> grenades=new Dictionary<int,TacOpsFragGrenade>();
         int nextGrenade;
-        internal void Shoot(Vector3 pos,Vector3 dir,WeaponId gun,int pellet,bool kick=false)
+        // Bit 0 is kick. Bit 1 means the muzzle differs from the model default.
+        // A zero from an earlier build or a bot therefore keeps its factory sound.
+        internal static byte MuzzleFlag(WeaponId gun,bool suppressed) =>
+            (byte)(suppressed == WeaponAttachmentConfig.DefaultFor(gun).IsSuppressed ? 0 : 2);
+        internal static bool MuzzleQuiet(WeaponId gun,byte flags) =>
+            WeaponAttachmentConfig.DefaultFor(gun).IsSuppressed ^ ((flags & 2) != 0);
+
+        internal void Shoot(Vector3 pos,Vector3 dir,WeaponId gun,int pellet,bool kick=false,bool suppressed=false)
         {
-            var p=new Packet{kind=Kind.Attack,a=(int)gun,flags=(byte)(kick?1:0),b=pellet,c=units[Local].frame.life,point=pos,dir=dir};
+            var p=new Packet{kind=Kind.Attack,a=(int)gun,flags=kick ? (byte)1 : MuzzleFlag(gun,suppressed),
+                b=pellet,c=units[Local].frame.life,point=pos,dir=dir};
             if(Host)ResolveAttack(Local,p);else Send(0,p);
         }
         bool CanAct(int id,Packet p)
@@ -43,7 +51,8 @@ namespace TacOps
             if(data)
             {
                 int sounds=0;
-                weapon.ExecuteBallisticRay(p.point,u.proxy?u.proxy.RemoteMuzzle:p.point,d,data,ref sounds,u.proxy,p.b);
+                weapon.ExecuteBallisticRay(p.point,u.proxy?u.proxy.RemoteMuzzle:p.point,d,data,ref sounds,u.proxy,p.b,
+                    MuzzleQuiet(gun,p.flags));
                 return;
             }
             Physics.SyncTransforms();
@@ -79,9 +88,11 @@ namespace TacOps
                 (armor?4:0)|(broke?8:0)|(helmet?16:0))});
         }
 
-        internal void GunShot(int id,WeaponId gun,Vector3 origin,Vector3 end,int surface=0,Vector3 normal=default)
+        internal void GunShot(int id,WeaponId gun,Vector3 origin,Vector3 end,int surface=0,Vector3 normal=default,
+            bool? suppressed=null)
         {
-            var p=new Packet{kind=Kind.Shot,actor=(byte)id,a=(int)gun,b=surface,normal=normal,point=end,dir=origin};
+            var p=new Packet{kind=Kind.Shot,actor=(byte)id,a=(int)gun,b=surface,normal=normal,point=end,dir=origin,
+                flags=suppressed.HasValue ? MuzzleFlag(gun,suppressed.Value) : (byte)0};
             Broadcast(p);
             if(id!=0 && id<Humans)CombatEvent(p);
         }
@@ -123,9 +134,18 @@ namespace TacOps
                         var proxy=units[p.actor].proxy;
                         if(proxy)proxy.RemoteFire();
                         Vector3 direction=p.point-p.dir;
+                        bool quiet=MuzzleQuiet(gun,p.flags);
                         if(direction.sqrMagnitude>.001f)
-                            TacOpsServices.Vfx?.SpawnMuzzleFlash(p.dir,Quaternion.LookRotation(direction),gun,false);
-                        TacOpsServices.Audio?.PlayWeaponShot(gun,p.dir,false);
+                        {
+                            var rotation=Quaternion.LookRotation(direction);
+                            if(TacOpsServices.Vfx is VFX.TacOpsVfxManager fx)
+                                fx.SpawnMuzzleFlash(p.dir,rotation,gun,false,null,quiet);
+                            else TacOpsServices.Vfx?.SpawnMuzzleFlash(p.dir,rotation,gun,false);
+                        }
+                        if(TacOpsServices.Audio is Audio.TacOpsAudioManager mixer)
+                            mixer.PlayWeaponFireByCode(TacOpsWeaponPresets.GetWeaponCode(gun),p.dir,false,1f,gun,quiet);
+                        else if(quiet) TacOpsServices.Audio?.PlayWeaponShotSuppressed(gun,p.dir,false);
+                        else TacOpsServices.Audio?.PlayWeaponShot(gun,p.dir,false);
                         TacOpsEvents.RaiseHostileShotFired(p.dir);
                     }
                     TacOpsServices.Vfx?.SpawnTracer(p.dir,p.point,p.actor==Local);

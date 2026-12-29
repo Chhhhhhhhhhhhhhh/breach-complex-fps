@@ -19,6 +19,13 @@ float value2(float2 p)
 {
     float2 g=floor(p),t=p-g;
     t=t*t*(3-2*t);
+    // On Windows the R8 lattice is bound before scene load. Avoid inlining
+    // four additional hashes for every octave of each solid district shader.
+    #if defined(SHADER_API_D3D11) && (defined(_SOLID_RIDGE) || defined(_SOLID_FERRY) || defined(_SOLID_BRIDGE))
+    return _EncoreNoiseStep > 0
+        ? SAMPLE_TEXTURE2D_LOD(_EncoreNoiseLattice,sampler_EncoreNoiseLattice,.5+(g+t+.5)*_EncoreNoiseStep,0).r
+        : .5;
+    #else
     float sampleValue=.5;
     [branch] if(_EncoreNoiseStep>0)
     {
@@ -31,5 +38,6 @@ float value2(float2 p)
                          lerp(hash2(g+float2(0,1)),hash2(g+1),t.x),t.y);
     }
     return sampleValue;
+    #endif
 }
 #endif

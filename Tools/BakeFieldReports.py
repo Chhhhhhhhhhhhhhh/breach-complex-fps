@@ -1,4 +1,4 @@
-"""Bake the local licensed shot library into preloaded player-only cues. Python + numpy + scipy."""
+"""Bake the licensed shot library for local and spatial playback. Requires numpy and scipy."""
 from pathlib import Path
 import numpy as np
 from scipy import signal
@@ -154,11 +154,25 @@ def debris(folder, surface, variant):
 
 
 if __name__ == "__main__":
-    for voice in VOICES:
-        bake(*voice)
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pack-sfx", type=Path, help="Tactical FPS Animations 4.1.1 SFX directory")
+    parser.add_argument("--dest", type=Path, default=DEST)
+    args = parser.parse_args()
+    DEST = args.dest
+    if args.pack_sfx:
+        from BakePackReports import bake as bake_pack
+        bake_pack(args.pack_sfx, DEST, VOICES)
+    elif (DEST / "M4A1/19.wav").exists() or (DEST / "Handling").exists():
+        # Don't overwrite the first 12 slots of a 20-slot pack bank with legacy clips.
+        print("Keeping existing tactical reports. Use --pack-sfx to rebuild them.")
+    else:
+        for voice in VOICES:
+            bake(*voice)
+        print(f"Baked {len(VOICES)} legacy weapon banks.")
     surfaces = DEST / "Surfaces"
     surfaces.mkdir(parents=True, exist_ok=True)
     for material in range(8):
         for take in range(3):
             debris(surfaces, material, take)
-    print(f"Baked {len(VOICES)} weapons x (6 open + 4 suppressed + edge + tail) and 24 impact responses")
+    print("Baked 24 impact responses.")

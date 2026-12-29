@@ -4469,6 +4469,7 @@ namespace TacOps.UI
             float dt = Time.deltaTime;
             float udt = Time.unscaledDeltaTime;
 
+            SyncKnifeDisplay();
             // Smooth HUD visibility fade on unscaled time
             float targetHudAlpha = _currentGameState == GameState.Playing && !TacOpsMatchSettings.IsCircuit ? 1f : 0f;
             if (TacOpsMatchSettings.IsCircuit) _hudAlpha=0;
@@ -5220,7 +5221,7 @@ namespace TacOps.UI
 
             if (_reloadWarningGroup != null)
             {
-                if (_hasWeaponState && _weaponState.IsReloading)
+                if (bladeVisible || (_hasWeaponState && _weaponState.IsReloading))
                 {
                     // Reload progress is shown either at the reticle or under the ammo count.
                     _reloadWarningGroup.alpha = 0f;
@@ -5943,7 +5944,7 @@ namespace TacOps.UI
             bool enabled = installed && _weaponState.LaserEnabled;
             if (fieldLaser)
             {
-                fieldLaser.enabled = installed;
+                fieldLaser.enabled = !bladeVisible && installed;
                 fieldLaser.text = enabled ? EncoreUI.L("镭射", "LASER") : EncoreUI.L("镭射关", "LASER OFF");
                 fieldLaser.color = enabled ? EncoreUI.Gold : EncoreUI.Soft;
             }

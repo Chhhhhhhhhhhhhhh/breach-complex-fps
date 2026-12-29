@@ -1316,6 +1316,7 @@ namespace TacOps.UI
 
         private void OnOpenLoadoutClicked()
         {
+            benchEdit=-1;
             _isSettingsOpen = false;
             IGameLoopController loop = TacOpsServices.GameLoop;
             if (loop != null)
@@ -2395,6 +2396,7 @@ namespace TacOps.UI
                     }
                     else if (_currentState == GameState.Loadout)
                     {
+                        if(bench && benchEdit>=0){ OpenRail(-1); return; }
                         TacOpsServices.Audio?.PlayUI(SoundEventId.UiClick, 0.9f);
                         OnReturnToTitleClicked();
                     }
@@ -4225,34 +4227,14 @@ namespace TacOps.UI
             WeaponAttachmentConfig cfg = _loadout.GetAttachmentsFor(w);
             cfg.WeaponId = w;
 
-            bool isPistol = LoadoutSlotRules.IsPistolWeapon(w);
-
-            if (slotKind == 0)
-            {
-                OpticAttachment[] opts = isPistol
-                    ? new[] { OpticAttachment.Default, OpticAttachment.IronSights, OpticAttachment.MicroReflex }
-                    : new[] { OpticAttachment.Default, OpticAttachment.IronSights, OpticAttachment.MicroReflex, OpticAttachment.TacticalHolo, OpticAttachment.Prism172x };
-                int idx = Array.IndexOf(opts, cfg.Optic);
-                if (idx < 0) idx = 0;
-                cfg.Optic = opts[(idx + delta + opts.Length) % opts.Length];
-            }
-            else if (slotKind == 1)
-            {
-                if (w == WeaponId.Chigurh) return;
-                MuzzleAttachment[] opts = { MuzzleAttachment.Standard, MuzzleAttachment.Suppressor, MuzzleAttachment.Compensator };
-                int idx = Array.IndexOf(opts, cfg.Muzzle);
-                if (idx < 0) idx = 0;
-                cfg.Muzzle = opts[(idx + delta + opts.Length) % opts.Length];
-            }
-            else
-            {
-                UnderbarrelAttachment[] opts = isPistol
-                    ? new[] { UnderbarrelAttachment.None, UnderbarrelAttachment.TacticalLaser }
-                    : new[] { UnderbarrelAttachment.None, UnderbarrelAttachment.VerticalGrip, UnderbarrelAttachment.TacticalLaser };
-                int idx = Array.IndexOf(opts, cfg.Underbarrel);
-                if (idx < 0) idx = 0;
-                cfg.Underbarrel = opts[(idx + delta + opts.Length) % opts.Length];
-            }
+            var list=FittingList(w,slotKind);
+            if(list.Length<=1)return;
+            int index=Mathf.Max(0,Array.IndexOf(list,PartValue(cfg,slotKind)));
+            int next=list[(index + delta + list.Length) % list.Length];
+            if(slotKind==0)cfg.Optic=(OpticAttachment)next;
+            else if(slotKind==1)cfg.Muzzle=(MuzzleAttachment)next;
+            else if(slotKind==2)cfg.Underbarrel=(UnderbarrelAttachment)next;
+            else cfg.SideRail=(UnderbarrelAttachment)next;
 
             _loadout.SetAttachmentsFor(in cfg);
             SavePersistedWeaponAttachments(in _loadout);
@@ -4393,6 +4375,7 @@ namespace TacOps.UI
 
             WeaponId w = _inspectedLoadoutWeapon != WeaponId.None ? _inspectedLoadoutWeapon : _loadout.PrimaryWeapon;
             WeaponAttachmentConfig cfg = _loadout.GetAttachmentsFor(w);
+            DrawBench(w,cfg);
             WeaponAttachmentConfig defCfg = WeaponAttachmentConfig.DefaultFor(w);
             WeaponAttachmentModifiers mods = WeaponAttachmentModifiers.Evaluate(in cfg);
             WeaponAttachmentModifiers defMods = WeaponAttachmentModifiers.Evaluate(in defCfg);
@@ -4524,7 +4507,11 @@ namespace TacOps.UI
             for (int i = 0; i < 4; i++)
             {
                 if (_inspectStatLabels[i] != null) _inspectStatLabels[i].text = TacOpsLoc.Get(statKeys[i]);
-                if (_inspectStatFills[i] != null)
+                if (bench && benchDeltas[i])
+                {
+                    BenchStat(i, vals[i], defs[i]);
+                }
+                else if (_inspectStatFills[i] != null)
                 {
                     _inspectStatFills[i].anchorMax = new Vector2(Mathf.Clamp01(vals[i]), 1f);
                     UnityEngine.UI.Image fi = _inspectStatFills[i].GetComponent<UnityEngine.UI.Image>();

@@ -123,20 +123,30 @@ namespace TacOps.Player
             }
 
             var hud = TacOpsHudController.Instance;
-            if (!atStation && !atWeapon && TryGetKickPrompt(eye, out LocKey prompt))
-                hud?.SetPhysicsPrompt(true, TacOpsLoc.Get(prompt));
+            TacOpsDestructibleDoor push = null;
+            if (!atStation && !atWeapon && TryGetKickPrompt(eye, out LocKey prompt, out push))
+                hud?.SetPhysicsPrompt(true, push
+                    ? (TacOpsLoc.IsChinese ? "[F] 轻推门" : "[F] Push door")
+                    : TacOpsLoc.Get(prompt));
             else
                 hud?.ClearPhysicsPrompt();
 
             // F is shared with stations and weapon pickups. A pickup may already
             // have consumed this press earlier in the frame.
+            if (push && weapons && playerInput.InteractPressedThisFrame)
+            {
+                if (_kickCooldownTimer <= 0f && !weapons.ShouldSuppressKickForPickup(true) &&
+                    weapons.TryPushDoor(push)) _kickCooldownTimer = .64f;
+                return;
+            }
             if (!playerInput.KickPressedThisFrame || atStation || _kickCooldownTimer > 0f) return;
             if (weapons != null && weapons.ShouldSuppressKickForPickup(playerInput.InteractPressedThisFrame)) return;
             ExecuteBreachKick();
         }
 
-        private bool TryGetKickPrompt(Transform eye, out LocKey prompt)
+        private bool TryGetKickPrompt(Transform eye, out LocKey prompt, out TacOpsDestructibleDoor push)
         {
+            push = null;
             prompt = default;
             if (!Physics.Raycast(eye.position, eye.forward, out RaycastHit hit, kickRange,
                 TacOpsLayers.WorldGeometryMask | TacOpsLayers.InteractableMask, QueryTriggerInteraction.Ignore))
@@ -144,7 +154,12 @@ namespace TacOps.Player
 
             var target = hit.collider.GetComponentInParent<ITacOpsKickable>();
             if (target == null || (target is IDamageable damageable && !damageable.IsAlive)) return false;
-            if (target is TacOpsDestructibleDoor) prompt = LocKey.PromptKickDoor;
+            if (target is TacOpsDestructibleDoor door)
+            {
+                prompt = LocKey.PromptKickDoor;
+                if (playerMotor && playerMotor.IsCrouching && hit.distance <= TacOpsDestructibleDoor.PushDistance &&
+                    door.CanPush(eye.position,eye.forward)) push = door;
+            }
             else if (target is TacOpsBreakableGlass) prompt = LocKey.PromptKickGlass;
             else if (target is TacOpsPhysicsProp || target is TacOpsBreakableCrate ||
                      target is TacOpsFireExtinguisher || target is TacOpsPropaneTank || target is TacOpsExplosiveBarrel)

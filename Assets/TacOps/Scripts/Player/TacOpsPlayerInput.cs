@@ -129,6 +129,7 @@ namespace TacOps.Player
         public bool WeaponSlot3PressedThisFrame { get; private set; }
         public bool WeaponSlot4PressedThisFrame { get; private set; }
         public bool Weapon4PressedThisFrame => WeaponSlot4PressedThisFrame;
+        public bool InspectPressedThisFrame { get; private set; }
         public int WeaponSlotPressedIndex { get; private set; } // 0 = none, 1..3 = combat loadout slot hotkey
 
         /// <summary>
@@ -168,9 +169,15 @@ namespace TacOps.Player
         /// </summary>
         public void ResetToggles()
         {
-            _adsToggledOn = false;
+            ClearAimLatch();
             _crouchToggledOn = false;
             _leanToggleState = 0;
+        }
+
+        // Melee uses the aim button for a discrete action, even with Toggle ADS.
+        internal void ClearAimLatch()
+        {
+            _adsToggledOn = false;
             _rmbHoldTracking = false;
             _tacStanceKeyPressedDuringRmbHold = false;
         }
@@ -478,7 +485,8 @@ namespace TacOps.Player
             Weapon2PressedThisFrame = WasPressed(_weapon2Action);
             WeaponSlot3PressedThisFrame = WasPressed(_weaponSlot3Action) || WasPressed(_weapon3Action);
             Weapon3PressedThisFrame = WeaponSlot3PressedThisFrame;
-            WeaponSlot4PressedThisFrame = WasPressed(_weaponSlot4Action);
+            WeaponSlot4PressedThisFrame = WasPressed(_weaponSlot4Action) || (kb != null && kb.numpad4Key.wasPressedThisFrame);
+            InspectPressedThisFrame = kb != null && kb.iKey.wasPressedThisFrame;
 
             int slotPressed = 0;
             if (Weapon1PressedThisFrame || (kb != null && kb.numpad1Key.wasPressedThisFrame)) slotPressed = 1;
@@ -1086,6 +1094,7 @@ namespace TacOps.Player
             Weapon3PressedThisFrame = false;
             WeaponSlot3PressedThisFrame = false;
             WeaponSlot4PressedThisFrame = false;
+            InspectPressedThisFrame = false;
             WeaponSlotPressedIndex = 0;
             QuickSwitchPressedThisFrame = false;
             FireModeTogglePressedThisFrame = false;

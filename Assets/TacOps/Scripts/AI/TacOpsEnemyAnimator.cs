@@ -103,6 +103,12 @@ namespace TacOps.AI
         private Transform _shinR;
         private Transform _footR;
 
+        // Unity can write a raw clip even at zero delta. Cache the last solved
+        // pose on entering pause only, before the Animator evaluates again.
+        private Transform[] _pauseBones;
+        private Pose[] _pausePose;
+        private bool _hasLivePose, _holdingPausePose;
+
         // Rest pose snapshots for procedural fallback mode
         private Vector3 _hipsRestPos;
         private Quaternion _hipsRestRot = Quaternion.identity;
@@ -293,6 +299,7 @@ namespace TacOps.AI
 
         public void NotifyTeleported()
         {
+            _hasLivePose = _holdingPausePose = false;
             _prevWorldPos = transform.position;
             _prevYawDeg = transform.eulerAngles.y;
             _hasPrevTransformSample = true;
@@ -561,6 +568,7 @@ namespace TacOps.AI
 
         public void SetDead(bool dead)
         {
+            _hasLivePose = _holdingPausePose = false;
             _isDead = dead;
             _catchTime = 0f;
             _contactFrame = -1;
@@ -588,6 +596,27 @@ namespace TacOps.AI
             }
         }
 
+        private void CapturePausedPose()
+        {
+            if (_holdingPausePose || !_hasLivePose || !UseFittedGrip || !IsAnimatorDriven) return;
+            if (_pauseBones == null)
+            {
+                _pauseBones = new[] {
+                    _rootBone, _hips, _spine, _chest, _upperChest, _neck, _head,
+                    _shoulderL, _upperArmL, _forearmL, _handL,
+                    _shoulderR, _upperArmR, _forearmR, _handR, _weaponMountR,
+                    _thighL, _shinL, _footL, _thighR, _shinR, _footR
+                };
+                _pausePose = new Pose[_pauseBones.Length];
+            }
+            for (int i = 0; i < _pauseBones.Length; i++)
+            {
+                var bone = _pauseBones[i];
+                if (bone) bone.GetLocalPositionAndRotation(out _pausePose[i].position, out _pausePose[i].rotation);
+            }
+            _holdingPausePose = true;
+        }
+
         private void Update()
         {
             if (_isDead)
@@ -598,8 +627,10 @@ namespace TacOps.AI
             float dt = Time.deltaTime;
             if (dt <= 0.00001f)
             {
+                CapturePausedPose();
                 return;
             }
+            _holdingPausePose = false;
 
             _breakTime = Mathf.Max(0f, _breakTime - dt);
             _catchTime = Mathf.Max(0f, _catchTime - dt);
@@ -758,6 +789,12 @@ namespace TacOps.AI
             float dt = Time.deltaTime;
             if (dt <= 0.00001f)
             {
+                // Preserve both grips, including intentional reload or wound
+                // offsets. Do not advance or accumulate any IK while paused.
+                if (_holdingPausePose && IsAnimatorDriven)
+                    for (int i = 0; i < _pauseBones.Length; i++)
+                        if (_pauseBones[i]) _pauseBones[i].SetLocalPositionAndRotation(
+                            _pausePose[i].position, _pausePose[i].rotation);
                 return;
             }
 
@@ -772,6 +809,7 @@ namespace TacOps.AI
                 ApplyLowerBodyStrafeOrientation();
                 ApplyDuelPose();
                 ApplyEvasionPose();
+                PrepareFittedPose();
                 ApplyPostAnimatorUpperBodyTracking(dt, resetUnanimatedWeaponMount: true);
                 ApplyLeftHandTwoBoneIK();
             }
@@ -788,6 +826,7 @@ namespace TacOps.AI
                 float bend = _kneeLoad * Mathf.Sin(Mathf.PI * Mathf.Sqrt(1f - _kneeTime / .29f)) * (1f - .5f * _crouchWeight);
                 BraceOnImpact(bend, brace);
             }
+            _hasLivePose = true;
             UpdateTelegraphVisuals();
         }
 
@@ -1226,11 +1265,74 @@ namespace TacOps.AI
             return MuzzleTransform.position;
         }
 
-        /// <summary>
-        /// Runtime 2-bone analytical IK locking <c>UpperArm_L -&gt; Forearm_L -&gt; Hand_L</c> cleanly onto the rifle's
-        /// <c>LeftHandGripSocket</c> with a natural outward-down elbow pole vector, smoothly blended out during reloads.
-        /// Pure world-space <see cref="Quaternion.FromToRotation"/> math makes it completely invariant to bone local axes.
-        /// </summary>
+        internal bool UseFittedGrip { get; set; }
+
+        // Pose the primary wrist with the weapon. The hand stays parented to the arm
+        // when a dropped weapon separates and the ragdoll takes over.
+        private void SeatWeapon(float weight)
+        {
+            if (!_handR || !_forearmR || !_upperArmR || !_chest ||
+                !_weaponMountR || _weaponMountR.parent != _handR) return;
+            var gun=_weaponMountR;
+            _handR.rotation=gun.rotation*Quaternion.Inverse(_weaponMountRRestRot);
+            gun.localRotation=_weaponMountRRestRot;
+            // Locomotion clips have a free right arm. Blend into a two-handed
+            // low ready before the support grip crosses the knee or leaves reach.
+            float scale=Mathf.Abs(gun.lossyScale.y);
+            Vector3 left=_upperArmL.position, right=_upperArmR.position;
+            float spanL=(Vector3.Distance(left,_forearmL.position)+Vector3.Distance(_forearmL.position,_handL.position))*.98f;
+            float spanR=(Vector3.Distance(right,_forearmR.position)+Vector3.Distance(_forearmR.position,_handR.position))*.98f;
+            float excess=(Vector3.Distance(SupportTarget(),left)-spanL)/scale;
+            float low=Vector3.Dot((left+right)*.5f-gun.position,Vector3.up)/scale;
+            float carry=Mathf.Max(Mathf.InverseLerp(.006f,.117f,excess),Mathf.InverseLerp(.23f,.37f,low));
+            carry=Mathf.SmoothStep(0,1,carry)*weight;
+            Vector3 original=gun.position;
+            if(carry>.001f){
+                var ready=Quaternion.LookRotation(transform.forward,Vector3.up)*Quaternion.Euler(11,-26,9);
+                var rest=ready*Quaternion.LookRotation(Vector3.up,Vector3.back);
+                _handR.rotation=Quaternion.Slerp(gun.rotation,rest,carry*(1f-_aimWeight))*Quaternion.Inverse(_weaponMountRRestRot);
+                original=Vector3.Lerp(original,(left+right)*.5f+scale*(transform.forward*.359f+transform.right*.084f-Vector3.up*.147f),carry);
+            }
+            var g=_chest.InverseTransformPoint(original);
+            float mid=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.12f,.255f,Mathf.Abs(g.x)));
+            float clear=Mathf.Lerp(.155f,.243f,mid);
+            float push=Mathf.Clamp(clear-g.z,0,.16f);
+            Vector3 target=_handR.position+(original-gun.position)+_chest.forward*(push*scale*weight);
+            // Keep the cheek weld but clear the respirator from the stock
+            // during a crouch or when looking down a ramp. Move both grips
+            // together without changing barrel direction.
+            if(_head){
+                Vector3 chin=_head.TransformPoint(new Vector3(0f,.012f,.127f));
+                Vector3 jaw=gun.InverseTransformPoint(chin-(target-_handR.position));
+                float lateral=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.052f,.127f,Mathf.Abs(jaw.x)));
+                float stock=1f-Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(.241f,.31f,jaw.y));
+                float drop=Mathf.Clamp(.166f-jaw.z,0,.068f);
+                target-=gun.forward*(scale*drop*lateral*stock*weight);
+            }
+            // Both wrists must lie inside their respective reach spheres. Translate
+            // the support sphere to primary wrist space, keeping the bore direction.
+            Vector3 supportCenter=left-(SupportTarget()-_handR.position);
+            var unconstrained=target;
+            for(int step=0;step<3;step++){
+                target=supportCenter+Vector3.ClampMagnitude(target-supportCenter,spanL);
+                target=right+Vector3.ClampMagnitude(target-right,spanR);
+            }
+            target=Vector3.Lerp(unconstrained,target,weight);
+            if((target-_handR.position).sqrMagnitude>.000001f)
+            {
+                Quaternion grip=_handR.rotation;
+                SolveTwoBone(_upperArmR,_forearmR,_handR,target,
+                    transform.right*.56f-transform.up*.72f-transform.forward*.10f,(.34f+.61f*carry)*weight);
+                _handR.rotation=grip;
+            }
+        }
+
+        private Vector3 SupportTarget()
+        {
+            float reach=-_weaponMountR.InverseTransformPoint(_leftHandGripSocket.position).y;
+            return _leftHandGripSocket.TransformPoint(OperatorWardrobe.WristOffset(reach));
+        }
+
         private void ApplyLeftHandTwoBoneIK()
         {
             if (_upperArmL == null || _forearmL == null || _handL == null || _leftHandGripSocket == null)
@@ -1239,6 +1341,8 @@ namespace TacOps.AI
             }
 
             float weight = Mathf.Clamp01((1f - _reloadWeight) * leftHandIkWeight);
+            bool fitted=UseFittedGrip && _weaponMountR && _weaponMountR.parent==_handR;
+            if(fitted) SeatWeapon(weight);
             if (_supportHandTime > 0f)
                 weight *= 1f - .66f * Mathf.Sin(Mathf.PI * Mathf.Sqrt(1f - _supportHandTime / .21f));
             if (weight <= 0.01f)
@@ -1257,7 +1361,8 @@ namespace TacOps.AI
                 return;
             }
 
-            Vector3 gripPos = _leftHandGripSocket.position;
+            Vector3 gripPos = fitted ? SupportTarget() : _leftHandGripSocket.position;
+            Quaternion wristBefore = _handL.rotation;
             float maxReach = lenAB + lenBC;
 
             // Fade IK gracefully if weapon grip socket is unreasonably far (e.g. detached or uninitialized rig).
@@ -1317,10 +1422,20 @@ namespace TacOps.AI
 
                 // 3. Stabilize forearm axial roll + orient Hand_L cleanly to LeftHandGripSocket without wrist twisting.
                 // On the v3 humanoid rig: Hand_L/Forearm_L +Y = distal along fingers, +X = dorsal back-of-hand, +Z = radial thumb;
-                // LeftHandGripSocket -Y = barrel/muzzle forward, +X = top rail up, +Z = left outward.
+                // LeftHandGripSocket -Y = barrel/muzzle forward, +Z = top rail up, +X = right.
                 Vector3 forearmAxis = newBC.normalized;
                 Vector3 gunMuzzleDir = -_leftHandGripSocket.up;
-                Vector3 gunRailUp = _leftHandGripSocket.right;
+                Vector3 gunRailUp = _leftHandGripSocket.forward;
+                if(fitted)
+                {
+                    var gripRotation=_leftHandGripSocket.rotation*OperatorWardrobe.SupportBasis;
+                    Vector3 rest=Vector3.ProjectOnPlane(_forearmL.forward,forearmAxis);
+                    Vector3 thumb=Vector3.ProjectOnPlane(gripRotation*Vector3.forward,forearmAxis);
+                    float twist=Vector3.SignedAngle(rest,thumb,forearmAxis);
+                    _forearmL.rotation=Quaternion.AngleAxis(Mathf.Clamp(twist*.6f,-70f,70f)*weight,forearmAxis)*_forearmL.rotation;
+                    _handL.rotation=Quaternion.Slerp(wristBefore,gripRotation,weight);
+                    return;
+                }
                 Vector3 desiredThumbDir = (gunMuzzleDir * 0.86f + gunRailUp * 0.51f);
                 Vector3 projThumb = desiredThumbDir - forearmAxis * Vector3.Dot(desiredThumbDir, forearmAxis);
                 if (projThumb.sqrMagnitude > 0.001f)

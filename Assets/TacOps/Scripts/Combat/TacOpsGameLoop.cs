@@ -724,6 +724,8 @@ namespace TacOps.Combat
 
         public void StartMatch()
         {
+            // Freeze the chosen knife for the entire match, including respawns.
+            MatchKnife.Lock(KnifeSelection.SelectedKarambit);
             TacOpsMatchSettings.InRange = TacOpsMapCatalog.IsRange(CurrentMapSceneName);
             GetComponent<EncoreAtmosphere>()?.BeginMatch();
             Time.timeScale = 1f;

@@ -16,13 +16,18 @@ namespace TacOps.Core
         readonly Color cord = new Color(.008f,.011f,.016f,.5f);
         readonly Color lamp = new Color(1,.61f,.175f,1);
         readonly Color beacon = new Color(1,.032f,.004f,1);
-        Material yard, ground, wires;
+        Material yard, wires;
+        readonly List<Material> decks=new(5);
         readonly List<Material> fascia = new List<Material>(4);
-        Mesh props, pavement, cables;
+        Mesh props, cables;
         public void SetWet(float amount,float rain)
         {
-            ground.SetFloat("_Wet",amount);
-            ground.SetFloat("_Rainfall",rain);
+            Shader.SetGlobalVector("_EncoreYardWeather",new Vector4(amount,rain,0,0));
+            foreach(var m in decks)
+            {
+                m.SetFloat("_Wet",amount);
+                m.SetFloat("_Rainfall",rain);
+            }
         }
 
         void Awake()
@@ -34,8 +39,7 @@ namespace TacOps.Core
             float h=compact ? 4.42f : port ? 6.77f : 6.78f;
             yard=new Material(Resources.Load<Shader>("Encore/Yard"));
             yard.mainTexture=Resources.Load<Texture2D>("Encore/Yard"+map);
-            ground=new Material(Resources.Load<Shader>("Encore/Pavement"));
-            ground.SetVector("_Roof",compact ? Vector4.zero : new Vector4(x,z,0,0));
+            Paving(compact,port,x,z);
             var u=Vector3.up;
             if(port)
             {
@@ -99,11 +103,30 @@ namespace TacOps.Core
                 Cable(a-u*.32f,a-outwards*2*z-u*.32f,2.1f);
             }
             cables=Bake(wires,"Cable runs");
-            var w=Vector3.right*(compact ? 26 : port ? 56 : 36);
-            var d=Vector3.forward*(compact ? 21 : port ? 56 : 36);
-            var lift=Vector3.up*.0045f;
-            Quad(lift-w-d,lift-w+d,lift+w+d,lift+w-d,Color.white);
-            pavement=Bake(ground,"Exposed pavement");
+        }
+
+        // Shade the original walkable slabs once. The transparent overlay used
+        // to run across the entire yard after all opaque surfaces were lit.
+        void Paving(bool range,bool port,float halfWidth,float halfDepth)
+        {
+            if(!range && !port)return;
+            var shader=Resources.Load<Shader>("Encore/Pavement");
+            if(!shader || !shader.isSupported)return;
+            var floor=GameObject.Find(range ? "Environment_Killhouse/AsphaltCourtyard_Floor" :
+                "Architecture_Static_L10/Ground_Slabs_112x112");
+            if(!floor)return;
+            foreach(var r in floor.GetComponentsInChildren<MeshRenderer>())
+            {
+                var old=r.sharedMaterial;
+                if(!old || !old.HasProperty("_BaseMap") || !old.HasProperty("_BumpMap"))continue;
+                var m=new Material(shader){ name=old.name };
+                m.SetTexture("_BaseMap",old.GetTexture("_BaseMap"));
+                m.SetTexture("_BumpMap",old.GetTexture("_BumpMap"));
+                m.SetColor("_BaseColor",old.GetColor("_BaseColor"));
+                m.SetVector("_Roof",new Vector4(halfWidth,halfDepth,range?1:0,r.name.Contains("WarehouseFloor")?1:0));
+                r.sharedMaterial=m;
+                decks.Add(m);
+            }
         }
 
         // The four lintels are 30–36 m long cubes with a single UV tile.
@@ -219,9 +242,8 @@ namespace TacOps.Core
         {
             foreach(var m in fascia)if(m)Destroy(m);
             if(yard) Destroy(yard);
-            if(ground) Destroy(ground);
+            foreach(var m in decks) if(m) Destroy(m);
             if(props) Destroy(props);
-            if(pavement) Destroy(pavement);
             if(wires) Destroy(wires);
             if(cables) Destroy(cables);
         }

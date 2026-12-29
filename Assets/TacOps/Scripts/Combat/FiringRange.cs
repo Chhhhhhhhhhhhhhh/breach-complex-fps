@@ -14,6 +14,8 @@ namespace TacOps.Combat
         Material steel, rubber, ivory, orange, rail, ink;
         Mesh cube, drum;
         Texture2D paperGrid;
+        readonly List<Mesh> fabricated=new();
+        Dictionary<Transform,RangeHardware> assembly;
         readonly List<RangePlate> targets = new();
         readonly List<Material> finishes = new();
         readonly Transform[] holes = new Transform[160];
@@ -37,6 +39,7 @@ namespace TacOps.Combat
             TacOpsEvents.OnWeaponFired -= Fired;
             foreach (var m in finishes) if (m) Destroy(m);
             if (paperGrid) Destroy(paperGrid);
+            foreach (var mesh in fabricated) if (mesh) Destroy(mesh);
             if (line) Destroy(line.gameObject);
         }
 
@@ -152,11 +155,62 @@ namespace TacOps.Combat
             return t;
         }
 
-        Transform Box(Transform p, Vector3 pos,Vector3 size,Material mat,bool solid=false)
-            => Shape(p,pos,size,mat,cube,solid);
+        RangeHardware Assembly(Transform p,out Transform root)
+        {
+            var plate=p.GetComponentInParent<RangePlate>();
+            root=plate ? plate.transform : line;
+            if (!assembly.TryGetValue(root,out var part)) assembly[root]=part=new RangeHardware();
+            return part;
+        }
+
+        void Box(Transform p, Vector3 pos,Vector3 size,Material mat,bool solid=false)
+        {
+            // Keep the live shot groups and the paper texture independent.
+            if (assembly==null || mat.name=="Range card")
+            {
+                Shape(p,pos,size,mat,cube,solid);
+                return;
+            }
+            var part=Assembly(p,out var root);
+            part.Box(root,p,pos,size,mat);
+            if (solid)
+            {
+                var stop=Node(p,mat.name,pos);
+                stop.gameObject.AddComponent<BoxCollider>().size=size;
+            }
+        }
+
+        void FitHardware(Shader shader)
+        {
+            if (assembly==null) return;
+            var enamel=new Material(shader){name="Range enamel"};
+            finishes.Add(enamel);
+            Mesh commonPlate=null;
+            foreach (var pair in assembly)
+            {
+                bool moving=pair.Key.name=="Hinged steel";
+                var mesh=moving ? commonPlate : null;
+                if (!mesh)
+                {
+                    mesh=pair.Value.Create();
+                    if (moving) commonPlate=mesh;
+                    fabricated.Add(mesh);
+                }
+                var go=pair.Key.gameObject;
+                go.AddComponent<MeshFilter>().sharedMesh=mesh;
+                go.AddComponent<MeshRenderer>().sharedMaterial=enamel;
+            }
+            assembly=null;
+        }
 
         Transform Disc(Transform p,Vector3 pos,float diameter,float depth,Material mat)
         {
+            if (assembly!=null)
+            {
+                var part=Assembly(p,out var root);
+                part.Disc(root,p,pos,diameter,depth,mat);
+                return null;
+            }
             var t=Shape(p,pos,new Vector3(diameter,depth*.5f,diameter),mat,drum,false);
             t.localRotation=Quaternion.Euler(-90,0,0);
             return t;
@@ -200,11 +254,29 @@ namespace TacOps.Combat
             Box(mount,new Vector3(0,.115f,-.289f),new Vector3(width-.08f,.047f,.01f),travel>0?orange:ivory);
             foreach(int side in new[]{-1,1})
                 Box(mount,new Vector3(side*(width*.5f-.065f),.156f,0),new Vector3(.13f,.3f,.595f),steel);
+            for (int side=-1;side<=1;side+=2)
+            {
+                float end=side*(width*.5f-.065f);
+                Box(mount,new Vector3(end,.315f,0),new Vector3(.144f,.025f,.62f),rail);
+                Disc(mount,new Vector3(end,.221f,-.307f),.053f,.02f,rail);
+                Disc(mount,new Vector3(end,.221f,-.32f),.026f,.01f,rubber);
+            }
+            Box(mount,new Vector3(0,.205f,-.108f),new Vector3(width-.24f,.024f,.056f),rail);
+            Box(mount,new Vector3(0,.205f,.108f),new Vector3(width-.24f,.024f,.056f),rail);
             if (z == 4) Sign(x,.43f,4,.31f);
             var axle=Node(mount,"Hinged steel",new Vector3(0,.24f,0));
             var plate=axle.gameObject.AddComponent<RangePlate>();
             targets.Add(plate);
             plate.Setup(this,travel,speed);
+            Box(axle,Vector3.zero,new Vector3(.36f,.061f,.262f),steel);
+            Box(axle,new Vector3(0,.033f,-.033f),new Vector3(.264f,.09f,.154f),rail);
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                Disc(axle,new Vector3(.094f*sign,.034f,-.112f),.041f,.017f,steel);
+                Disc(axle,new Vector3(.094f*sign,.034f,-.122f),.018f,.008f,rubber);
+                Box(axle,new Vector3(.114f*sign,.974f,.051f),new Vector3(.048f,.705f,.025f),steel);
+                Disc(axle,new Vector3(.085f*sign,1.553f,-.052f),.022f,.011f,steel);
+            }
             Box(axle,new Vector3(0,.31f,0),new Vector3(.124f,.68f,.09f),steel,true);
             // Painted two-part torso and head. Only the actual steel stops a bullet.
             Box(axle,new Vector3(0,.97f,0),new Vector3(.576f,.793f,.085f),ivory,true);
@@ -258,7 +330,12 @@ namespace TacOps.Combat
             for(int i=0;i<4;i++)
                 Disc(panel,new Vector3(0,-.32f,-.053f-.003f*i),new[]{.65f,.53f,.37f,.17f}[i],.003f,i==3?orange:i==1?ivory:ink);
             foreach(int sign in new[]{-1,1})
-                Box(line,panel.localPosition+panel.localRotation*new Vector3(.85f*sign,-1.45f,.1f),new Vector3(.11f,.3f,.18f),steel,true);
+            {
+                Box(panel,new Vector3(.85f*sign,-1.425f,.087f),new Vector3(.111f,.31f,.18f),steel,true);
+                Box(panel,new Vector3(.85f*sign,-1.552f,0),new Vector3(.331f,.056f,.78f),rubber);
+                Box(panel,new Vector3(.85f*sign,1.29f,-.056f),new Vector3(.22f,.086f,.027f),rail);
+                Disc(panel,new Vector3(.85f*sign,1.29f,-.074f),.045f,.017f,steel);
+            }
         }
 
         void Build()
@@ -268,15 +345,35 @@ namespace TacOps.Combat
             // Keep the perimeter, side routes, catwalk and both equipment stations.
             // The central freight props previously blocked every sightline past 15 m.
             var yard=GameObject.Find("Environment_Killhouse").transform;
+            // The old freight contact pads are in a separate scene hierarchy.
+            // Retire only pads named after props removed from the firing lanes.
+            var removed = new HashSet<string>();
+            void Unload(Transform item)
+            {
+                if (!item) return;
+                removed.Add(item.name);
+                item.gameObject.SetActive(false);
+            }
             foreach(Transform child in yard.Find("Center_Killbox_Courtyard"))
-                if(Mathf.Abs(child.position.z)<8 && !child.name.StartsWith("Floodlight")) child.gameObject.SetActive(false);
-            yard.Find("West_Staging_Bay/SpawnBaffle_CenterForward_Jersey").gameObject.SetActive(false);
+                if(Mathf.Abs(child.position.z)<8 && !child.name.StartsWith("Floodlight")) Unload(child);
+            Unload(yard.Find("West_Staging_Bay/SpawnBaffle_CenterForward_Jersey"));
+            var pads = GameObject.Find("TacOps_V14_ContactShadows");
+            if (pads) foreach (Transform pad in pads.transform)
+            {
+                string id = pad.name;
+                if (!id.StartsWith("CS_")) continue;
+                int start = id.IndexOf('_', 3);
+                if (start > 3 && removed.Contains(id.Substring(start + 1)))
+                    pad.gameObject.SetActive(false);
+            }
             var props=GameObject.Find("Combat_Props").transform;
             foreach(Transform child in props)
                 if (child.name.StartsWith("PF_ExplosiveBarrel")) child.gameObject.SetActive(false);
             foreach(Transform child in props.Find("Destructibles_Breachables"))
                 if(Mathf.Abs(child.position.z)<8)child.gameObject.SetActive(false);
 
+            var hardware=Resources.Load<Shader>("Encore/RangeHardware");
+            if (hardware && hardware.isSupported) assembly=new Dictionary<Transform,RangeHardware>();
             cube=PrimitiveMesh(PrimitiveType.Cube);
             drum=PrimitiveMesh(PrimitiveType.Cylinder);
             steel=Finish("Gunmetal",0x414a51,.49f,.35f);
@@ -292,6 +389,13 @@ namespace TacOps.Combat
             {
                 Box(stop,new Vector3(i*1.52f,2.38f,0),new Vector3(.096f,4.76f,.1f),steel);
                 Box(stop,new Vector3(i*1.52f,4.28f,-.075f),new Vector3(1.4f,.13f,.065f),orange);
+            }
+            for(int course=1;course<10;course++)
+            {
+                float h=course*.465f;
+                Box(stop,new Vector3(0,h,.012f),new Vector3(18.22f,.021f,.057f),steel);
+                for(int stud=-6;stud<=6;stud++)
+                    Disc(stop,new Vector3(stud*1.52f,h,-.058f),.062f,.023f,rail);
             }
             Box(stop,new Vector3(0,4.73f,.08f),new Vector3(18.64f,.185f,.66f),steel,true);
             foreach(int side in new[]{-1,1})
@@ -315,6 +419,7 @@ namespace TacOps.Combat
             Sign(4.24f,.43f,15,.33f);
             Sign(0,.44f,25,.375f);
             Sign(5.13f,.43f,10,.322f);
+            FitHardware(hardware);
         }
     }
 }

@@ -17,7 +17,7 @@ v2.3.0 玩家可从主菜单完成一次升级，旧版会打开独立更新窗�
 使用 Windows、PowerShell 7.3 或更高版本和项目指定的 Unity 编辑器。先准备好上一正式版的干净解压目录，放在项目输出目录之外。保留原包的文件结构，避免把玩家个人文件、修改版游戏或待恢复的更新目录作为增量基准。
 
 1. 同步修改项目版本、`TacOpsWindowsBuilder.ReleaseBundleVersion` 和中英文指南中的版本。在 Unity 运行 `Build Windows x64 Player Only`。构建器会使用系统的 .NET Framework 编译器和 `Tools/Updater/compile.rsp` 编译更新器。
-2. 在项目根目录执行下面的命令。将 `$baseline` 设为上一正式版干净解压目录的完整路径，替换本次更新说明。
+2. 在项目根目录执行下面的命令。打包脚本会从未签名的托管程序集调试记录中清除本机编译路径。若检测到需要处理的已签名文件，会停止打包。将 `$baseline` 设为上一正式版干净解压目录的完整路径，替换本次更新说明。
 
 ```powershell
 ./Tools/Test-EncorePlayer.ps1 -FullArsenal

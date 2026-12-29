@@ -28,7 +28,7 @@ namespace TacOps.Editor
 
         public const string ReleaseProductName = "Iron Killhouse Encore";
         public const string ReleaseCompanyName = "IronKillhouse Studio";
-        public const string ReleaseBundleVersion = "2.3.3";
+        public const string ReleaseBundleVersion = "2.3.4";
         public const string ReleaseAppIdentifier = "com.ironkillhousestudio.ironkillhouse.encore";
 
         private const string ReleaseReadmeSourcePath = "docs/RELEASE_README.md";
@@ -227,14 +227,24 @@ namespace TacOps.Editor
 
             BuildReport report = BuildPipeline.BuildPlayer(options);
             BuildSummary summary = report.summary;
+            // Player serialization can report success even when a shader
+            // variant failed. Never publish a magenta material as a clean build.
+            int diagnosticErrors = 0;
             foreach (var step in report.steps)
-                foreach (var message in step.messages)
-                    if(message.type==LogType.Warning || message.type==LogType.Error)
-                        Debug.Log($"[Encore] Build diagnostic ({message.type} at {step.name}): {message.content}");
-
-            if (summary.result != BuildResult.Succeeded)
             {
-                string msg = $"[TacOpsWindowsBuilder] Windows x64 build FAILED: result={summary.result}, errors={summary.totalErrors}, warnings={summary.totalWarnings}";
+                foreach (var message in step.messages)
+                {
+                    bool error = message.type == LogType.Error || message.type == LogType.Exception ||
+                                 message.type == LogType.Assert;
+                    if (error) diagnosticErrors++;
+                    if (error || message.type == LogType.Warning)
+                        Debug.Log($"[Encore] Build diagnostic ({message.type} at {step.name}): {message.content}");
+                }
+            }
+
+            if (summary.result != BuildResult.Succeeded || summary.totalErrors > 0 || diagnosticErrors > 0)
+            {
+                string msg = $"[TacOpsWindowsBuilder] Windows x64 build FAILED: result={summary.result}, errors={summary.totalErrors}, step errors={diagnosticErrors}, warnings={summary.totalWarnings}";
                 Debug.LogError(msg);
                 throw new InvalidOperationException(msg);
             }

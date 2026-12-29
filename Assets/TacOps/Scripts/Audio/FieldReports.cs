@@ -7,26 +7,53 @@ namespace TacOps.Audio
 {
     public sealed partial class TacOpsAudioManager
     {
-        // Two shuffle bags per receiver. Leave the simulation's random sequence alone.
+        // Keep separate shuffle bags for the shooter and all distant sources.
+        // A bot firing between two local shots must not repeat a local take.
+        private sealed class TakePool
+        {
+            private int[] _order;
+            private int _left;
+
+            public TakePool(int start, int count, int extraStart, int extra)
+            {
+                _order = new int[count + extra];
+                for (int i=0; i<count; i++) _order[i] = start + i;
+                for (int i=0; i<extra; i++) _order[count+i] = extraStart+i;
+            }
+
+            public int Pick(System.Random random)
+            {
+                int pick = _left == 0 ? random.Next(1, _order.Length) : random.Next(_left);
+                if (_left == 0) _left = _order.Length;
+                int chosen = _order[pick];
+                _order[pick] = _order[--_left];
+                _order[_left] = chosen;
+                return chosen;
+            }
+        }
+
         private sealed class ReportBank
         {
-            public readonly AudioClip[] Clips = new AudioClip[12];
+            public readonly AudioClip[] Clips = new AudioClip[20];
             public string Code;
-            private readonly int[] _order = { 0,1,2,3,4,5,6,7,8,9 };
-            private int _openLeft, _quietLeft;
+            private TakePool _open, _quiet, _remoteOpen, _remoteQuiet;
 
-            public AudioClip Draw(bool quiet, System.Random random)
+            public bool Prepare()
             {
-                int start = quiet ? 6 : 0;
-                int count = quiet ? 4 : 6;
-                ref int left = ref (quiet ? ref _quietLeft : ref _openLeft);
-                // The last selection from the previous bag is always at index start.
-                int pick = left == 0 ? random.Next(1, count) : random.Next(left);
-                if (left == 0) left = count;
-                int chosen = _order[start + pick];
-                _order[start + pick] = _order[start + --left];
-                _order[start + left] = chosen;
-                return Clips[chosen];
+                for (int i=0; i<12; ++i) if (!Clips[i]) return false;
+                bool expanded = true;
+                for (int i=12; i<20; ++i) if (!Clips[i]) expanded = false;
+                _open = new TakePool(0, 6, 12, expanded ? 6 : 0);
+                _quiet = new TakePool(6, 4, 18, expanded ? 2 : 0);
+                _remoteOpen = new TakePool(0, 6, 12, expanded ? 6 : 0);
+                _remoteQuiet = new TakePool(6, 4, 18, expanded ? 2 : 0);
+                return true;
+            }
+
+            public AudioClip Draw(bool quiet, System.Random random, bool remote = false)
+            {
+                var bag = remote ? (quiet ? _remoteQuiet : _remoteOpen) : (quiet ? _quiet : _open);
+                return Clips[bag.Pick(random)];
             }
         }
 
@@ -101,7 +128,7 @@ namespace TacOps.Audio
                 foreach (AudioClip clip in Resources.LoadAll<AudioClip>("FieldReports/" + id))
                     if (int.TryParse(clip.name, out int index) && (uint)index < bank.Clips.Length)
                         bank.Clips[index] = clip;
-                if (System.Array.TrueForAll(bank.Clips, clip => clip != null)) _reports[id] = bank;
+                if (bank.Prepare()) _reports[id] = bank;
             }
             for (int i = 0; i < _contactTails.Length; i++)
                 _contactTails[i] = Create2DSource($"ContactBody_{i}", feedbackMixerGroup, 9, false, out _);
@@ -114,6 +141,7 @@ namespace TacOps.Audio
             if (!_initialized || !library || !_reports.TryGetValue(id, out ReportBank reports) ||
                 !library.TryGetWeaponBank(reports.Code, out WeaponAudioBankEntry bank)) return false;
 
+            StopKitAction();
             float interval = Time.unscaledTime - _lastPlayerShotUnscaledTime;
             float busy = 1f - Mathf.InverseLerp(.066f, .22f, interval);
             float pitch = 1f + ((float)_reportRandom.NextDouble() * 2f - 1f) * (id == WeaponId.Oryx ? .008f : .019f);
@@ -128,7 +156,9 @@ namespace TacOps.Audio
                 GetSuppressedCaliberProfile(reports.Code, out _, out _, out float scale,
                     out float damp, out bass, out max, out shellDelay, out eject);
                 gain *= scale * .94f;
-                cutoff = Mathf.Max(3900f, damp);
+                // Already filtered at the muzzle in these takes. Leave room
+                // for the carrier noise instead of low-passing them twice.
+                cutoff = Mathf.Max(13700f, damp);
                 bass *= .52f;
             }
 
@@ -146,8 +176,15 @@ namespace TacOps.Audio
             PlayPlayerWeaponTailClip(reports.Clips[11], muzzle, .225f * space * outdoor, pitch,
                 bank.MinDistance, Mathf.Max(max, 110f));
             _autoCombatHeat = Mathf.Clamp01(_autoCombatHeat + bank.CombatHeatDelta * (quiet ? .48f : 1f));
-            if (quiet && id == WeaponId.Oryx) PlayPlayerAction("A_W_SRM-12_Bolt");
-            if (enableAutomaticPlayerShellCasingEcho && eject)
+            // Direct SRM-12 reports use ShotOnly. The independently timed bolt
+            // survives the automatic-tail duck and can be cancelled on swap.
+            if (id == WeaponId.Oryx)
+            {
+                // Legacy installations without handling tracks use ShotWithBolt.
+                if (quiet || _kitCues.Count > 0) PlayPlayerAction("A_W_SRM-12_Bolt");
+                shellDelay += .55f;
+            }
+            if (enableAutomaticPlayerShellCasingEcho && eject && id != WeaponId.HC50)
                 ScheduleShellCasing(muzzle + Vector3.down * 1.15f, Mathf.Max(.12f,
                     shellDelay + (float)_reportRandom.NextDouble() * .09f - .04f),
                     autoShellCasingVolume * (quiet ? .85f : 1f));

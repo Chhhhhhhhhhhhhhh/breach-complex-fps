@@ -88,7 +88,12 @@ namespace TacOps.VFX
 
         internal void SpawnShellCasing(Vector3 position, Quaternion rotation, Vector3 velocity, WeaponId weapon)
         {
-            if (_shellPool == null) return;
+            if (_shellPool != null) ThrowOrScheduleCase(position, rotation, velocity, weapon);
+        }
+
+        private void SpawnSpentCase(Vector3 position, Quaternion rotation, Vector3 velocity,
+            WeaponId weapon, bool link, Vector3 spin)
+        {
             int limit=TacOpsGraphicsSettings.CurrentPreset == UserSettingsData.GraphicsPresetLow ? 16 : 32;
             while (_activeShells.Count >= limit)
             {
@@ -97,11 +102,14 @@ namespace TacOps.VFX
             }
             var shell = _shellPool.Get();
             bool hull = weapon==WeaponId.M870 || weapon==WeaponId.Chigurh;
-            if (shell.Hull != hull) shell.Renderer.sharedMaterials=hull?_hullParts:_brassParts;
             shell.Hull=hull;
-            shell.Mesh.sharedMesh=hull?_hullMesh:
-                (weapon==WeaponId.M1911 || weapon==WeaponId.MP7 || weapon==WeaponId.HC50 ? _straightMesh : _shellMesh);
-            var size=CaseSize(weapon);
+            if (!BindPackCase(shell, weapon, link))
+            {
+                shell.Renderer.sharedMaterials=hull?_hullParts:_brassParts;
+                shell.Mesh.sharedMesh=hull?_hullMesh:
+                    (weapon==WeaponId.M1911 || weapon==WeaponId.MP7 ? _straightMesh : _shellMesh);
+            }
+            var size=link ? new Vector2(.009f,.024f) : CaseSize(weapon);
             shell.Radius=size.x;
             shell.Scale=new Vector3(size.x,size.x,size.y);
             var tr=shell.Root.transform;
@@ -116,9 +124,7 @@ namespace TacOps.VFX
             else position=origin+travel;
             tr.SetPositionAndRotation(position,rotation);
             shell.Velocity=velocity*(hull?.82f:.94f)+Vector3.up*.19f;
-            // Retain the same three random draws as the original ejection.
-            shell.AngularVelocity=new Vector3(Random.Range(880f,1520f),Random.Range(-860f,860f),Random.Range(680f,1320f))
-                * Mathf.Clamp(.042f/size.y,.62f,1.34f);
+            shell.AngularVelocity=spin * Mathf.Clamp(.042f/size.y,.62f,1.34f);
             shell.Elapsed=shell.RollTime=0;
             shell.Lifetime=limit==16?1.6f:2.1f;
             shell.BounceCount=0;

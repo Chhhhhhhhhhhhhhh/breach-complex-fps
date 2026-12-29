@@ -67,7 +67,7 @@ namespace TacOps
         internal Quaternion LocalFacing => Quaternion.Euler(0,units[Local].frame.yaw,0);
 
         enum Kind : byte { Lobby, Load, Ready, Start, Frame, Input, Attack, Shot, Hurt, Elimination,
-            Spawn, Confirm, Frag, Blast, End, Wall, Prop, Glass, Departure, MapCheck, Recover }
+            Spawn, Confirm, Frag, Blast, End, Wall, Prop, Glass, Departure, MapCheck, Recover, Push }
         struct Packet : INetworkSerializeByMemcpy
         {
             public Kind kind;
@@ -315,6 +315,7 @@ namespace TacOps
                     if(Phase==LanPhase.Live && p.kind==Kind.Attack) ResolveAttack(from,p);
                     if(Phase==LanPhase.Live && p.kind==Kind.Frag) ThrowFrag(from,p);
                     if(Phase==LanPhase.Live && p.kind==Kind.Glass) ValidateGlass(from,p);
+                    if(Phase==LanPhase.Live && p.kind==Kind.Push) ValidatePush(from,p);
                     return;
                 }
                 if(p.kind==Kind.MapCheck && Phase==LanPhase.Connecting)

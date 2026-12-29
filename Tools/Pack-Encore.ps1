@@ -25,9 +25,11 @@ foreach ($name in 'LICENSE.txt','LICENSE-CODE.txt','LICENSE-ASSETS.txt') {
 }
 if(!$VerifyOnly){
     if(Test-Path -LiteralPath $archive){throw "Archive already exists at $archive"}
+    & (Join-Path $PSScriptRoot 'Protect-EncorePaths.ps1')
     $body=[IO.File]::ReadAllText($source).Replace("`r`n","`n").Replace("`n","`r`n")
     [IO.File]::WriteAllText($guide,$body,[Text.UTF8Encoding]::new($true))
 }
+& (Join-Path $PSScriptRoot 'Protect-EncorePaths.ps1') -VerifyOnly
 if(!(Test-Path -LiteralPath $guide -PathType Leaf)){throw 'Missing Chinese guide.'}
 $files=@(Get-ChildItem -LiteralPath $output -Recurse -File -Force)
 $index=@{}

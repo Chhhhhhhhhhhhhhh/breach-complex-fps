@@ -38,6 +38,7 @@ namespace TacOps.Player
         [SerializeField] private float fovSmoothSpeed = 20f;
         [SerializeField] private float viewmodelHipFov = 68f;
         [SerializeField] private float viewmodelAdsFov = 63f;
+        internal float ViewmodelLensScale { get; set; } = 1f;
         [SerializeField] private float fovPunchDecaySpeed = 22f;
 
         [Header("Camera Recoil")]
@@ -295,6 +296,7 @@ namespace TacOps.Player
         public float BaseHipFov => Mathf.Clamp(_settings.FieldOfView, 70f, 100f);
         public Vector2 CurrentRecoilDegrees => _recoilCurrent;
         public Vector2 CurrentScopeSwayDegrees => new Vector2(_scopeSwayYaw, _scopeSwayPitch);
+        internal Vector3 EquipmentShake;
         private float ShakeGain => _settings.ShakeReduction >= 2 ? 0f : _settings.ShakeReduction == 1 ? .38f : 1f;
 
         // The eye follows movement, lean, landing, breath and aim recoil. The holder below
@@ -1448,7 +1450,11 @@ namespace TacOps.Player
 
             if (viewmodelCamera != null)
             {
-                viewmodelCamera.fieldOfView = Mathf.Clamp(_smoothedBaseVmFov + (_fovPunchCurrent * 0.40f + _killFovPulse * 0.25f) * ShakeGain, 40f, 80f);
+                float fov = Mathf.Clamp(_smoothedBaseVmFov + (_fovPunchCurrent * 0.40f + _killFovPulse * 0.25f) * ShakeGain, 40f, 80f);
+                // A shared lens projects fingers and weapon together, independent of the world view.
+                if (ViewmodelLensScale > 1f)
+                    fov = 2f * Mathf.Rad2Deg * Mathf.Atan(Mathf.Tan(.5f * Mathf.Deg2Rad * fov) / ViewmodelLensScale);
+                viewmodelCamera.fieldOfView = fov;
             }
 
             if (_pipScopeRequestedActive && _scopeRenderCamera != null && _scopeRenderCamera.enabled)
@@ -1487,7 +1493,7 @@ namespace TacOps.Player
             float finalPitch = Mathf.Clamp(_basePitch - _recoilCurrent.x + _scopeSwayPitch, minPitchDegrees, maxPitchDegrees);
             _lastAppliedPitch = finalPitch;
             _lastAppliedRoll = _currentRollDegrees + _vaultCamRollDeg + _currentTacStanceRollDeg;
-            _lastEffectsBaseEuler = (shakeEuler + _damagePunchRot + _fireShakeEuler) * ShakeGain
+            _lastEffectsBaseEuler = (shakeEuler + _damagePunchRot + _fireShakeEuler + EquipmentShake) * ShakeGain
                 + new Vector3(_vaultCamPitchDeg, 0f, 0f);
             Vector3 totalEffectsPos = _headbobLocalOffset + shakePos * ShakeGain
                 + new Vector3(0f, _vaultCamOffsetY, _fireShakePosZ * ShakeGain);

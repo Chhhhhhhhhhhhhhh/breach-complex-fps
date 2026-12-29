@@ -216,9 +216,9 @@ namespace TacOps.AI
                     TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore)) return false;
             if (move == DuelMove.Slide)
             {
-                // The lead boot projects past the root while braking; check the last half metre too.
+                // The lead boot projects past the root while braking; allow for the extended leg and boot.
                 if (Physics.SphereCast(start + Vector3.up * .18f, .108f, delta / length, out _,
-                        length + .57f, TacOpsLayers.WorldGeometryMask | TacOpsLayers.PlayerMask,
+                        length + .8f, TacOpsLayers.WorldGeometryMask | TacOpsLayers.PlayerMask,
                         QueryTriggerInteraction.Ignore)) return false;
                 if (Physics.Linecast(start + delta * .79f + Vector3.up * .89f, threatEye,
                         TacOpsLayers.WorldGeometryMask, QueryTriggerInteraction.Ignore)) return false;

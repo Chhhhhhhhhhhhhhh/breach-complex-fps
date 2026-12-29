@@ -87,6 +87,7 @@ SubShader {
     #pragma vertex vert
     #pragma fragment shade
     #pragma shader_feature_local_fragment _ _SOLID_RIDGE _SOLID_FERRY _SOLID_BRIDGE
+    #pragma shader_feature_local_fragment _ _SKIN_ALLOY _SKIN_CEMENT _SKIN_ROAD _SKIN_TRIM _SKIN_GRANITE _SKIN_SNOW _SKIN_ALPINE
     #pragma multi_compile_fog
     #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
     #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
@@ -94,6 +95,7 @@ SubShader {
     #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/AmbientOcclusion.hlsl"
     #include "SurfaceNoise.hlsl"
+    #include "FieldBeam.hlsl"
     #include "FieldBRDF.hlsl"
     #include "Local.hlsl"
     float4 _EncoreIncidentCells[145];
@@ -173,12 +175,35 @@ SubShader {
         #define _Map 3.0
         #define _Finish 0.0
     #endif
+    // All rigid sections write depth and never discard pixels. Test them
+    // before lighting the metal fittings hidden behind structural surfaces.
+    #if defined(SHADER_API_D3D11) && (defined(_SOLID_RIDGE) || defined(_SOLID_FERRY) || defined(_SOLID_BRIDGE))
+        [earlydepthstencil]
+    #endif
     half4 shade(V i, FRONT_FACE_TYPE front:FRONT_FACE_SEMANTIC):SV_Target {
         float3 p=i.w;
         half3 normal=normalize(i.n)*IS_FRONT_VFACE(front,1,-1);
         half3 view=GetWorldSpaceNormalizeViewDir(p);
         float dist=distance(p,_WorldSpaceCameraPos);
-        int k=(int)round(i.c.a*255);
+        // Let the compiler eliminate the other material paths on homogeneous
+        // cells. Mixed cells and the unmodified editor map keep the byte lookup.
+        #if defined(_SKIN_ALLOY)
+            int k=0;
+        #elif defined(_SKIN_CEMENT)
+            int k=1;
+        #elif defined(_SKIN_ROAD)
+            int k=2;
+        #elif defined(_SKIN_TRIM)
+            int k=8;
+        #elif defined(_SKIN_GRANITE)
+            int k=24;
+        #elif defined(_SKIN_SNOW)
+            int k=25;
+        #elif defined(_SKIN_ALPINE)
+            int k=26;
+        #else
+            int k=(int)round(i.c.a*255);
+        #endif
         float rain=_EncoreConditions.x,dusk=_EncoreConditions.y;
         bool inMirror=_EncoreMirrorPlane.z>.5;
         float quality=inMirror?0:_EncoreConditions.z;
@@ -532,12 +557,23 @@ SubShader {
                     float runoffBand=smoothstep(.243,.713,value2(uv*.344)+.14*dent);
                     cloud-=melted*(.134+.247*runoffBand);
                 }
-                float trail=smoothstep(.247,.701,cloud+.231*(dent-.42)+.047*(grain-1));
-                float ice=1-smoothstep(.273,.571,cloud+.114*(dent-.5)+.031*(grain-1));
-                float3 asphalt=half3(.121,.114,.101)*clamp(pigment(pavementIce,.277),.714,1.356)*(.738+dent*.391);
-                float3 dirty=base*clamp(grain*.461+.634*dent+.11,.159,1.28);
-                float3 fresh=base*clamp(grey(powder.reflectance)*.82+.19*dent,.378,1.218);
-                colour=lerp(lerp(asphalt,dirty,smoothstep(.27,.56,trail)),fresh,smoothstep(.63,.99,trail));
+                // Wind pushes snow into connected banks. Keep the broken,
+                // granular fringe near the water line instead of a salt and
+                // pepper pattern across the entire wet half of the street.
+                float drift=value2(uv*float2(.315,.663)+macro*.34+float2(5.22,1.87));
+                float shore=cloud+.125*(macro-.51)+.098*(drift-.5);
+                float band=1-smoothstep(.052,.19,abs(shore-.424));
+                float loose=(.152*(dent-.49)+.021*(grain-1))*band;
+                float trail=smoothstep(.268,.608,shore+loose);
+                float ice=1-smoothstep(.297,.57,shore+loose*.57);
+                float3 asphalt=half3(.109,.113,.126)*clamp(pigment(pavementIce,.33),.668,1.51)*(.704+dent*.448);
+                float3 dirty=base*half3(.839,.871,.907)*clamp(grain*.317+.58*dent+.241,.334,1.164);
+                float3 fresh=base*half3(.954,.981,1.034)*clamp(grey(powder.reflectance)*.57+.232*dent+.301,.624,1.134);
+                float ledge=smoothstep(.19,.52,trail);
+                float trace=ledge*(1-smoothstep(.52,.76,trail));
+                colour=lerp(asphalt*(.883+.119*ice),dirty,ledge);
+                colour=lerp(colour,fresh,smoothstep(.485,.929,trail));
+                colour*=1-.188*trace;
                 if(k>=233){
                     // Sixteen cross-sections per tile follow the spline of
                     // the groomer. Blend the untouched shoulder back to snow.
@@ -551,7 +587,7 @@ SubShader {
                     a.slope=lerp(a.slope,pressed.slope,imprint);
                     k=25;
                 }
-                detail=lerp(pavementIce.slope*.329,a.slope*.781,trail)+powder.slope*.217;
+                detail=lerp(pavementIce.slope*.338,a.slope*(.613+.216*trace),trail)+powder.slope*.176;
                 detail=lerp(detail,powder.slope*.623,smoothstep(.67,1,trail));
                 rough=lerp(.55,.84,1-ice);
             }else{
@@ -588,9 +624,21 @@ SubShader {
             pits*=.03;
         }
         else if(automobile){
-            colour*=.943+.113*macro;
-            detail*=.018;
-            rough=k==28?.197:.119;metal=k==28?.219:.042;
+            // A broad colour coat and a tighter outer varnish on the body.
+            // Use the metre-space chart so rain beads stay on the panel.
+            float wash=.88+.09*macro+.052*grain;
+            colour*=wash;
+            detail*=.038;
+            rough=k==28?.218:.128;metal=k==28?.221:.042;
+            float detailFade=(1-smoothstep(.0015,.008,span))*_EncoreConditions.x*saturate(open*3);
+            [branch] if(detailFade>.001){
+                float2 cell=uv*121;
+                float seed=hash2(floor(cell));
+                float2 droplet=frac(cell)-.5+.46*(frac(seed*float2(117.35,6.41))-.5);
+                float bead=(1-smoothstep(.005,.041,dot(droplet,droplet)))*step(.47,seed)*detailFade;
+                detail+=droplet*bead*.93;
+                rough-=.043*bead;
+            }
         }
         else if(k==30){
             colour*=pigment(a,.196)*.936;
@@ -720,11 +768,11 @@ SubShader {
         rough=clamp(rough+(.063+.185*saturate(.41-rough))*min(1,length(fwidth(n))),.085,.961);
         Light sun=GetMainLight();
         float shadowFade=GetMainLightShadowFade(p);
-        float shadow=saturate(open*2+.11);
-        [branch] if(shadowFade<1)
-            shadow=lerp(MainLightRealtimeShadow(TransformWorldToShadowCoord(p)),shadow,shadowFade);
         float ndl=saturate(dot(n,sun.direction));
         if(k==9)ndl=abs(dot(n,sun.direction))*.76+.19;
+        float shadow=saturate(open*2+.11);
+        [branch] if(shadowFade<1 && (ndl>.0 || silica>.0))
+            shadow=lerp(MainLightRealtimeShadow(TransformWorldToShadowCoord(p)),shadow,shadowFade);
         // Warm bulbs and neutral strips are kept apart even on wet materials.
         // The short blue skylight comes from outside the cone of every bulb.
         half3 warm=half3(1.08,.493,.167)*irr.b*irr.b;
@@ -769,7 +817,7 @@ SubShader {
         // No mirrored room or skyline in powder, tire tracks, dry asphalt
         // or paving. Diffuse bounce and broad direct highlights remain.
         float shine=lerp(1,film,ground);
-        [branch] if(shine>.001 && (planar.a<1 || k==11))
+        [branch] if(!automobile && shine>.001 && (planar.a<1 || k==11))
         {
             // A broad lobe in a second-order reflection only needs the sky
             // irradiance. Keep the actual panorama on glass and polished metal.
@@ -810,21 +858,28 @@ SubShader {
             float3 envGlass=environmentLight(r,(k==29?.71:1.389),_Map);
             if(_Map==3)envGlass*=.73/(1+grey(envGlass)*.77);
             if(quality>.5)envGlass=nearbyRoom(p,r,k==29?.108:.193,envGlass);
+            // Reuse the same room and probe ray for clearcoat and substrate.
+            col+=(envGlass*(.55+.24*saturate(r.y))+(warm+white)*.59)*coverage*(.376+.624*occlusion);
             float skyMask=smoothstep(-.14,.14,r.y);
             float mask=lerp(.144,.56,skyMask);
             float3 rim=lerp(sky*.119,min(envGlass,3.65),mask);
-            if(k==28)col+=colour*(.114+.112*open+.123*sunup);
+            if(k==28){
+                float varnish=.021+.269*fres;
+                col+=colour*(.091+.102*open+.106*sunup);
+                col+=envGlass*varnish*(.56+.44*occlusion);
+            }
             else {
                 // A dark windscreen carries a gradient from the dashboard,
                 // with a much narrower reflection of the street lamps.
                 float darkening=smoothstep(.021,.573,sunup);
-                col*=.741;
+                col*=.527;
                 col+=float3(.010,.021,.026)*(.536+.74*darkening)*occlusion;
                 col+=float3(.05,.074,.097)*saturate(.7-.67*nv)*(.57+.43*open);
             }
             col+=rim*((k==29?.432:.164)+.46*fres)*(.39+.61*ao);
             col+=lamps*(.024+.113*fres);
         }
+        col+=RailBeam(p,n,colour);
         if(k!=11)col+=lamps*film*(.037+.136*fres)*(.67+.326*macro);
         if(_Map==3){
             float cabin=1;

@@ -70,7 +70,30 @@ namespace TacOps.UI
         }
 
         RectTransform vestReadout, helmetReadout;
-        TMP_Text fieldLaser;
+        TMP_Text fieldLaser, fieldKnife;
+        bool bladeVisible;
+        void SyncKnifeDisplay()
+        {
+            if(!fieldKnife)return;
+            var owner=TacOps.Weapons.TacOpsWeaponController.Instance;
+            bool show=owner && owner.IsKnifeEquipped;
+            if(bladeVisible!=show)
+            {
+                bladeVisible=show;
+                fieldKnife.enabled=show;
+                if(_weaponNameText)_weaponNameText.enabled=!show;
+                if(_magAmmoText)_magAmmoText.enabled=!show;
+                if(_reserveAmmoText)_reserveAmmoText.enabled=!show;
+                if(_fireModeText)_fireModeText.enabled=!show;
+                if(!show && _hasWeaponState)RefreshWeaponDisplay();
+            }
+            if(show)
+            {
+                var title=owner.IsKarambitEquipped ? L("爪刀","Karambit") : L("蝴蝶刀","Balisong");
+                if(fieldKnife.text!=title)fieldKnife.text=title;
+                if(fieldLaser)fieldLaser.enabled=false;
+            }
+        }
         internal static void FieldShade(Transform parent,string label,Vector2 corner,float w,float h,float opacity)
         {
             var r=Rect(parent,label,0,0,w,h);
@@ -164,6 +187,8 @@ namespace TacOps.UI
             PlaceReadout(_weaponNameText,98,1,147,32,21,end);
             At(gun.Find("FireModePill"),246,1,104,32);
             PlaceReadout(_fireModeText,0,0,104,32,18,end);
+            fieldKnife=Type(gun,_weaponNameText.font,"",147,45,203,56,30,Frost,end);
+            fieldKnife.enabled=false;
             fieldLaser=Type(gun,_weaponNameText.font,"",0,1,91,32,16,Gold,end);
             PlaceReadout(_magAmmoText,157,30,105,83,75,end);
             PlaceReadout(_reserveAmmoText,274,50,76,54,32,end);

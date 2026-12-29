@@ -37,6 +37,10 @@ namespace TacOps.Destruction
 
         private float _currentHealth;
         private bool _isBreached;
+        private Transform _hinge;
+        private Quaternion _closed;
+        private Coroutine _opening;
+        internal const float PushDistance = 1.36f;
         private Collider _slabCollider;
         private MeshFilter _slabMeshFilter;
         private MeshRenderer _slabMeshRenderer;
@@ -71,6 +75,12 @@ namespace TacOps.Destruction
         private void Awake()
         {
             DiscoverHierarchy();
+            if (doorSlab && doorSlab.parent && doorSlab.parent != transform &&
+                doorSlab.parent.name == "Door_HingePivot")
+            {
+                _hinge = doorSlab.parent;
+                _closed = _hinge.localRotation;
+            }
             ConfigureNavObstacle();
             _currentHealth = maxHealth;
             _isBreached = false;
@@ -203,8 +213,45 @@ namespace TacOps.Destruction
             TacOpsEvents.RaiseCameraImpulseRequested(0.38f, doorCenter);
         }
 
+        internal bool CanPush(Vector3 eye, Vector3 direction)
+        {
+            return _hinge && IsAlive && Physics.Raycast(eye, direction, out var hit, PushDistance,
+                TacOpsLayers.WorldGeometryMask | TacOpsLayers.InteractableMask,
+                QueryTriggerInteraction.Ignore) && hit.collider == _slabCollider;
+        }
+
+        internal void PushOpen(Vector3 direction)
+        {
+            if (!_hinge || !IsAlive) return;
+            if (LanRoom.Playing && LanRoom.Current.Host) LanRoom.Current.OpenDoor(this, direction);
+            // Keep the intact moving slab and its real collider. Only the obstacle
+            // at the old location must disappear. A push never deals kick damage.
+            _isBreached = true;
+            _currentHealth = 0f;
+            if (navObstacle) navObstacle.enabled = false;
+            float side = Vector3.Dot(direction, _hinge.forward) >= 0f ? -1f : 1f;
+            _opening = StartCoroutine(SwingOpen(side));
+            TacOpsServices.Audio?.PlayOneShot(SoundEventId.PropGrab, doorSlab.position, .31f, .84f);
+        }
+
+        private System.Collections.IEnumerator SwingOpen(float side)
+        {
+            const float seconds = .38f;
+            for (float t=0f; t < 1f; t += Time.deltaTime / seconds)
+            {
+                float angle = 90f * Mathf.SmoothStep(0f, 1f, t);
+                _hinge.localRotation = _closed * Quaternion.Euler(0f, side * angle, 0f);
+                yield return null;
+            }
+            _hinge.localRotation = _closed * Quaternion.Euler(0f, side * 90f, 0f);
+            _opening = null;
+        }
+
         public void ResetDoor()
         {
+            if (_opening != null) StopCoroutine(_opening);
+            _opening = null;
+            if (_hinge) _hinge.localRotation = _closed;
             _isBreached = false;
             _currentHealth = maxHealth;
 
@@ -269,7 +316,9 @@ namespace TacOps.Destruction
             }
 
             TacOpsBreachAudio.Play(TacOpsBreachAudio.WoodBreak, center, 1.0f);
-            TacOpsServices.Vfx?.SpawnImpact(hitPoint, -dir, SurfaceType.Wood);
+            // The slab is gone. Its splinters must not leave a floating bullet hole.
+            if (TacOpsServices.Vfx is VFX.TacOpsVfxManager effects)
+                effects.SpawnImpact(hitPoint, -dir, SurfaceType.Wood, isPlayerShot: false, spawnDecal: false);
             TacOpsEvents.RaiseCameraImpulseRequested(0.24f, center);
         }
 

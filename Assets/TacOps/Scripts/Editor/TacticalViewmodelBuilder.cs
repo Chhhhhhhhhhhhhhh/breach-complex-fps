@@ -255,7 +255,23 @@ namespace TacOps.Editor
             return mesh;
         }
 
-        static GameObject MakeArms(Transform space, TacticalViewmodel view)
+        // Use the firearm skin and its corrective bones for knives with a compatible skeleton.
+        public static GameObject MakeKnifeArms(Transform host)
+        {
+            sleeves = AssetDatabase.LoadAssetAtPath<Mesh>(Display + "Sleeves.asset");
+            var arms = MakeArms(host, Node(host, "SleeveAnchor"));
+            foreach (var skin in arms.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                skin.shadowCastingMode = ShadowCastingMode.Off;
+                skin.receiveShadows = true;
+                skin.updateWhenOffscreen = true;
+                if (!skin.sharedMesh || !skin.sharedMaterial)
+                    throw new InvalidDataException("Unbound knife skin " + skin.name);
+            }
+            return arms;
+        }
+
+        static GameObject MakeArms(Transform space, Transform shoulders)
         {
             var op = Spawn(Character + "SKM_Operator.fbx", space);
             foreach (var mesh in op.GetComponentsInChildren<SkinnedMeshRenderer>())
@@ -268,12 +284,11 @@ namespace TacOps.Editor
             var shirt = fpp.GetComponentInChildren<SkinnedMeshRenderer>();
             if (!sleeves) sleeves = FirstPersonSleeves(shirt);
             var originalBones = shirt.bones;
-            view.shoulders = Node(view.transform, "SleeveAnchor", new Vector3(0, -.16f, -.12f) - view.hip);
             shirt.sharedMesh = sleeves;
             var joints = op.GetComponentsInChildren<Transform>().GroupBy(t => t.name)
                 .ToDictionary(g => g.Key, g => g.First());
             var root = joints["root"];
-            shirt.bones = originalBones.Select(b => b && joints.TryGetValue(b.name, out var t) ? t : root).Append(view.shoulders).ToArray();
+            shirt.bones = originalBones.Select(b => b && joints.TryGetValue(b.name, out var t) ? t : root).Append(shoulders).ToArray();
             shirt.rootBone = root;
             shirt.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(Pack + Character + "Materials/M_Shirt.mat");
             shirt.transform.SetParent(op.transform, true);
@@ -292,7 +307,8 @@ namespace TacOps.Editor
                 view.hip = hip;
                 view.canted = canted;
                 var space = Node(model.transform, "GripSpace");
-                view.operatorRoot = MakeArms(space, view);
+                view.shoulders = Node(view.transform, "SleeveAnchor", new Vector3(0, -.16f, -.12f) - view.hip);
+                view.operatorRoot = MakeArms(space, view.shoulders);
                 var gunBone = Find(view.operatorRoot.transform, "ik_hand_gun");
                 string name = id switch {
                     WeaponId.M870 => code + "_Police",
@@ -327,10 +343,73 @@ namespace TacOps.Editor
                     else m.cameraRest = Quaternion.identity;
                     return m;
                 }
+                Motion General(string action)
+                {
+                    var m = new Motion {
+                        hands = GeneralClip("Character", "FP", action),
+                        camera = GeneralClip("Camera", "Cam", action)
+                    };
+                    m.camera.SampleAnimation(view.cameraTrack.parent.gameObject, 0f);
+                    m.cameraRest = view.cameraTrack.localRotation;
+                    return m;
+                }
+                AnimationClip GeneralClip(string folder, string track, string action)
+                {
+                    string path = Pack + "Animations/General/" + folder + "/A_" + track + "_" + action + ".FBX";
+                    var motion = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+                    if (!motion) throw new InvalidDataException("Missing general action " + path);
+                    return motion;
+                }
+                Motion Required(string suffix)
+                {
+                    var m = Pair(suffix);
+                    if (!m.hands || !m.camera || (!m.mechanism && id != WeaponId.M1911))
+                        throw new InvalidDataException("Incomplete action " + code + " " + suffix);
+                    return m;
+                }
+                view.pickup = General("Pickup");
+                view.pushDoor = General("Push_Door");
+                if (id == WeaponId.M1911)
+                {
+                    view.fastDraw = Required("Quick_Draw");
+                    view.fastHolster = Required("Quick_Holster");
+                }
+                if (id == WeaponId.MP7) view.firstEquip = Required("Equip");
+                if (id == WeaponId.M870)
+                {
+                    view.install = Required("Suppressor_Attach");
+                    view.remove = Required("Suppressor_Detach");
+                    view.suppressorJoint = Find(view.weaponRoot.transform, "Suppressor");
+                    if (!view.suppressorJoint) throw new InvalidDataException("Missing Police silencer joint");
+                }
+                if (id == WeaponId.Oryx)
+                {
+                    view.install = Required("Bipod_Deploy");
+                    view.remove = Required("Bipod_Stow");
+                    view.bipodIdle = Clip("W", "Bipod_Idle");
+                    view.bipodArms = new[] { Find(receiver, "BipodArm1"), Find(receiver, "BipodArm2") };
+                    if (!view.bipodIdle || view.bipodArms.Any(x => !x))
+                        throw new InvalidDataException("Missing Oryx bipod joints");
+                }
                 view.idle = Pair("Idle", "Idle_Pose", "Idle_Pose_Non_Grip");
                 view.draw = Pair("Draw");
                 if (!view.idle.mechanism) view.idle.mechanism = view.draw.mechanism;
                 view.holster = Pair("Holster");
+                if (id == WeaponId.HC50)
+                {
+                    // A_FP_Pistol_Quick_* is the *other* hand retaining a TR15.
+                    // Keep R08's cylinder and hand geometry, use the matching
+                    // short camera track and omit the trailing held frames.
+                    Motion Rapid(Motion source, string action)
+                    {
+                        var cam = GeneralClip("Camera","Cam","Pistol_Quick_" + action);
+                        cam.SampleAnimation(view.cameraTrack.parent.gameObject,0f);
+                        return new Motion { hands=source.hands, mechanism=source.mechanism,
+                            camera=cam, cameraRest=view.cameraTrack.localRotation };
+                    }
+                    view.fastDraw = Rapid(view.draw, "Draw");
+                    view.fastHolster = Rapid(view.holster, "Holster");
+                }
                 view.inspect = Pair("Inspect");
                 view.check = Pair("Mag_Check", "MagCheck", "AmmoCheck", "Ammo_Check");
                 view.fire = Pair("Fire", "Fire_Belt");
