@@ -83,10 +83,9 @@ namespace TacOps.Updates
         internal string InstalledVersion()
         {
             if(File.Exists(Game))return VersionAt(Game);
-            // Only the version-specific offline tool can restore a missing player.
-            // Require a matching Unity version record, not just a named directory.
+            // Restoring a missing player requires a matching signed Unity record.
             var record=Release.files.FirstOrDefault(e=>e.name=="IronKillhouse_Data/globalgamemanagers");
-            if(!Transfer.Pinned || record==null || !Transfer.Valid(Transfer.Safe(Root,record.name),record))
+            if(record==null || !Transfer.Valid(Transfer.Safe(Root,record.name),record))
                 throw new InvalidDataException();
             return Release.version;
         }
@@ -118,7 +117,7 @@ namespace TacOps.Updates
                 if(hash==entry.hash)continue;
                 if(String.IsNullOrEmpty(entry.basis) || (entry.basis!="-" && entry.basis!=hash))UsePatch=false;
                 Changed.Add(entry);
-                Total+=Transfer.NetworkBytes(entry);
+                Total+=entry.packed;
             }
             UsePatch=UsePatch && Release.patchBytes<Total;
             if(UsePatch)Total=Release.patchBytes;
@@ -181,7 +180,7 @@ namespace TacOps.Updates
                     prior=0; total=Release.bytes; full=true; report(0,total,true);
                 });
                 if(full)prior=total;
-                else prior+=Transfer.NetworkBytes(entry);
+                else prior+=entry.packed;
                 report(prior,total,full);
             }
         }

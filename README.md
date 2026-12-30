@@ -4,7 +4,7 @@
 
 首次游玩时，请完整解压压缩包，双击 `IronKillhouse.exe`，保留同目录下的更新器和其他文件。v2.3.3 玩家可直接在主菜单点击「检查更新」。局域网联机需要所有玩家使用相同版本。
 
-**更新后仍是旧界面？** 退出游戏，运行 [v2.3.4 文件校验与修复工具](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.4/EncoreRepair.exe)（约 1.33 MiB）。选中平时启动的 `IronKillhouse.exe`，核对窗口下方的路径。文件异常时点「修复并启动游戏」，全部通过时点「启动已验证的游戏」。保留原来的 `EncoreUpdate.exe`。
+**已经安装 v2.3.4？** 如果主菜单「检查更新」里没有「验证游戏完整性」，请退出游戏，下载并运行[新版 EncoreUpdate.exe](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.4/EncoreUpdate.exe)。选中平时使用的 `IronKillhouse.exe`，核对窗口下方的路径，再点「修复并启动游戏」。只需手动运行这一次，之后可直接在游戏内验证和修复。请停用之前的 `EncoreRepair.exe`，它只识别修订前的文件。
 
 **配装工坊**　点选枪身周围的配件槽，查看安装效果和性能变化。长枪的前握把和侧轨独立，可以同时装握把与镭射或手电。
 

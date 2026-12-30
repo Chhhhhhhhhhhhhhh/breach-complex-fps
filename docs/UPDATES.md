@@ -2,13 +2,13 @@
 
 ## 玩家使用
 
-### v2.3.4 更新后仍显示旧界面
+### 同版本校验与修复
 
-1. 退出游戏，下载并运行 [EncoreRepair.exe](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.4/EncoreRepair.exe)。如果工具与游戏放在一起，就会检查该目录。在其他位置运行时，请选中平时使用的 `IronKillhouse.exe`。电脑里有多份游戏时，请核对窗口下方的路径。
-2. 工具用 v2.3.4 的签名清单检查 221 个文件。若提示异常，点击「修复并启动游戏」。配装模块、版本记录、主程序和更新器等六个文件已内置，其他缺失或损坏的文件会按需从 GitHub 下载。若主程序缺失，请把工具放到原游戏目录，工具需要匹配的版本记录才能恢复主程序。
-3. 若校验通过，点击「启动已验证的游戏」。如果从这里启动时界面正常，请检查桌面快捷方式的目标。工具不会降级更新的游戏。请保留游戏自带的 `EncoreUpdate.exe`。
+1. 若主菜单「检查更新」中已有「验证游戏完整性」，点击它检查所有发布文件。发现异常时会显示数量与预计下载量。选择「下载修复文件」，完成后选择「重启并修复」。
+2. 较早的 v2.3.4 只比较版本号。请先退出游戏，下载并运行[新版 EncoreUpdate.exe](https://github.com/Chhhhhhhhhhhhhhh/breach-complex-fps/releases/download/v2.3.4/EncoreUpdate.exe)。直接在下载目录运行时，选择常用的 `IronKillhouse.exe`。在游戏目录运行时，默认检查同一目录。核对窗口下方路径后，点击「修复并启动游戏」。请停用旧的 `EncoreRepair.exe`，它内置的是本次修订前的清单。
+3. 若文件全部通过，点击「启动已验证的游戏」。如果从这里启动时界面正常，请检查桌面快捷方式的目标。若主程序缺失，请把新版更新器放到原游戏目录，在本地版本记录与签名清单匹配时即可恢复。
 
-v2.3.4 原包的游戏内检查只比较版本号，现有玩家需单独运行上面的工具。主分支增加了启动时的核心文件检查和「验证游戏完整性」入口。使用这些源码构建的游戏可先查看异常数量和预计下载量，再点击「下载修复文件」和「重启并修复」。
+更新和修复都需要连接 GitHub。开启自动检查时，启动检查只核对主程序、游戏逻辑、更新器和版本记录。完整扫描和下载需要玩家确认。安装程序在启动前复核全部发布文件。玩家设置、截图和清单外的个人文件不参与替换。
 
 ### 常规升级
 
@@ -50,24 +50,18 @@ v2.3.0 玩家可从主菜单完成一次升级，旧版会打开独立更新窗�
 
 ### 同版本修复
 
-在项目根目录运行以下命令。使用与本地 `Build_TacOps` 一致的正式版签名清单。工具只读取已签名的内容，不需要签名私钥。单独发布 `EncoreRepair.exe` 时保留原发布版中的四个附件。
-
-```powershell
-./Tools/New-EncoreRepair.ps1 -Index ./Library/Encore-Win64.json
-```
-
-将同版本完整游戏复制到新的临时目录，赋值给 `$fixture`，并在该副本中创建空文件 `.disposable-fixture`。下面的测试会改写副本中的运行库、启动配置、更新器和主程序。只在这个副本上运行。网络测试读取 GitHub 正式包的 ZIP 条目，离线测试使用内置文件。测试用回调模拟启动成功或失败，不启动游戏。
+在项目根目录运行以下命令。将原版 v2.3.4 复制到新临时目录，赋值给 `$fixture`，在该副本中创建空文件 `.disposable-fixture`。测试会改写副本中的运行库、启动配置、更新器和主程序。仅在副本上运行。第一步验证同版本升级，第二步模拟文件损坏和回滚。两步都使用新签名清单和完整包。发布后可省略最后一次调用的 `$zip` 参数来测试线上分段下载。测试用回调模拟启动成功或失败。
 
 ```powershell
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $options = Get-Content Tools/Updater/compile.rsp | Where-Object { $_ -notmatch '^/(target|win32manifest)' }
-& $compiler '/out:Library\RepairChecks.exe' '/target:exe' '/main:TacOps.Updates.RepairChecks' @options 'Tools\Updater\RepairChecks.cs' 'Assets\TacOps\Scripts\Core\EncoreDownload.cs'
+& $compiler '/out:Library\RepairChecks.exe' '/target:exe' '/main:TacOps.Updates.RepairChecks' @options 'Tools\Updater\Checks.cs' 'Tools\Updater\RepairChecks.cs' 'Assets\TacOps\Scripts\Core\EncoreDownload.cs'
 if ($LASTEXITCODE) { throw 'Test build failed' }
-& ./Library/RepairChecks.exe $fixture ./Library/Encore-Win64.json
-if ($LASTEXITCODE) { throw 'Network repair test failed' }
-./Tools/New-EncoreRepair.ps1 -Destination ./Library/RepairChecks.exe -TestBuild
-& ./Library/RepairChecks.exe $fixture ./Library/Encore-Win64.json --bundled
-if ($LASTEXITCODE) { throw 'Offline repair test failed' }
+$zip = './IronKillhouse_Encore_2.3.4_Win64.zip'
+& ./Library/RepairChecks.exe $fixture ./Library/Encore-Win64.json $zip --refresh
+if ($LASTEXITCODE) { throw 'Same-version refresh failed' }
+& ./Library/RepairChecks.exe $fixture ./Library/Encore-Win64.json $zip
+if ($LASTEXITCODE) { throw 'Repair test failed' }
 ```
 
 ### 跨版本升级

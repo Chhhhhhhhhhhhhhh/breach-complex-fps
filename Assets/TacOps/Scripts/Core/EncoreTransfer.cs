@@ -36,25 +36,8 @@ namespace TacOps.Updates
         }
 
 #if ENCORE_UPDATER
-        // The optional repair build carries one signed release and a few of its
-        // payloads. The installed updater has no resources and follows latest.
-        const string BundledIndex="Encore-Win64.json";
-        static readonly System.Collections.Generic.HashSet<string> bundled=
-            new System.Collections.Generic.HashSet<string>(typeof(Transfer).Assembly.GetManifestResourceNames());
-        internal static bool Pinned {get{return bundled.Contains(BundledIndex);}}
-
         internal static byte[] ReadFeed(CancellationToken cancel)
         {
-            if(Pinned)
-            {
-                cancel.ThrowIfCancellationRequested();
-                using(var stream=typeof(Transfer).Assembly.GetManifestResourceStream(BundledIndex))
-                using(var reader=new BinaryReader(stream))
-                {
-                    if(stream.Length>EncoreRelease.Limit)throw new InvalidDataException();
-                    return reader.ReadBytes((int)stream.Length);
-                }
-            }
             var request=Request(EncoreRelease.Feed);
             using(cancel.Register(request.Abort))
             using(var res=(HttpWebResponse)request.GetResponse())
@@ -75,14 +58,6 @@ namespace TacOps.Updates
         }
 
 #endif
-        internal static long NetworkBytes(EncoreRelease.Entry e)
-        {
-#if ENCORE_UPDATER
-            if(Pinned && bundled.Contains("payload."+e.hash))return 0;
-#endif
-            return e.packed;
-        }
-
         internal static string Hash(string path, CancellationToken token=default(CancellationToken), byte[] buffer=null)
         {
             using(var s=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
@@ -203,15 +178,6 @@ namespace TacOps.Updates
             cancel.ThrowIfCancellationRequested();
             if(Valid(staged,item))return;
             Remove(staged);
-#if ENCORE_UPDATER
-            if(item.packed>0 && NetworkBytes(item)==0)
-            {
-                using(var packed=typeof(Transfer).Assembly.GetManifestResourceStream("payload."+item.hash))
-                using(var source=new DeflateStream(packed,CompressionMode.Decompress))
-                    Unpack(item,staged,source);
-                return;
-            }
-#endif
             string part=Safe(cache,item.hash+".part");
             string whole=Safe(cache,release.hash+".zip.part");
             bool needWhole=!Full && (File.Exists(whole) || (item.packed>0 &&

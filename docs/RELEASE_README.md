@@ -19,6 +19,9 @@ Choose Download update to see progress in the game. Pause, resume or play
 while the download continues. Once the files are verified, choose Restart
 and update to install silently and relaunch, or choose Restart later.
 If installation is interrupted, close the game and run EncoreUpdate.exe.
+For the same version, choose Verify game files. If any files differ, choose
+Download repair, then Restart and repair. If the game cannot start, run
+EncoreUpdate.exe and check the path shown before repairing the installation.
 
 --------------------------------------------------------------------------------
 1. GAME MODES

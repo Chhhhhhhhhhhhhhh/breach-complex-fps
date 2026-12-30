@@ -16,7 +16,7 @@ namespace TacOps.Updates
             Console.WriteLine("OK "+label);
         }
 
-        static void Seed(Installation app,string archive, string patch)
+        internal static void Seed(Installation app,string archive, string patch)
         {
             string dir=Transfer.Safe(app.Work,app.Release.hash);
             Directory.CreateDirectory(dir);

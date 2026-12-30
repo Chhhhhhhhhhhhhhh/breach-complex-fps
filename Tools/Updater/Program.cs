@@ -186,13 +186,13 @@ namespace TacOps.Updates
             if(busy)return;
             busy=true;retry=false;primary.Visible=false;progress.Width=0;detail.Text="";
             heading.Text=T("检查游戏文件","Checking game files");
-            status.Text=Transfer.Pinned?T("正在验证内置清单…","Verifying release manifest…"):
-                T("正在读取最新正式版…","Looking up the latest release…");
+            status.Text=T("正在读取最新正式版…","Looking up the latest release…");
             try
             {
                 string game=Transfer.Safe(root,EncoreRelease.Player);
                 if(!Directory.Exists(Transfer.Safe(root,"IronKillhouse_Data")) ||
-                   (!File.Exists(game) && !Transfer.Pinned && !File.Exists(Path.Combine(root,EncoreRelease.Work,"pending.json"))))
+                   (!File.Exists(game) && !File.Exists(Transfer.Safe(root,"IronKillhouse_Data/globalgamemanagers")) &&
+                    !File.Exists(Path.Combine(root,EncoreRelease.Work,"pending.json"))))
                 {
                     heading.Text=T("找不到游戏","Game not found");
                     status.Text=T("请在包含 IronKillhouse.exe 和 IronKillhouse_Data 的游戏目录中运行。","Run this tool next to IronKillhouse.exe and IronKillhouse_Data.");
@@ -267,7 +267,7 @@ namespace TacOps.Updates
                         (first.name==EncoreRelease.Runtime?T("配装与游戏逻辑  ","Game logic  "):"")+Path.GetFileName(first.name);
                 }
                 else status.Text=T(release.zh,release.en);
-                detail.Text=plan.Total==0?T("已内置所需文件，无需联网下载。","All required files are included. No download needed."):
+                detail.Text=plan.Total==0?T("无需下载。","No download needed."):
                     T("预计下载  ","Estimated download  ")+MB(plan.Total)+" MB";
                 if(requested==release.version)await Apply();
                 else

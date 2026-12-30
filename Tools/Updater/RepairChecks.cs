@@ -25,6 +25,12 @@ namespace TacOps.Updates
             return job.Status;
         }
 
+        static void SupplyRanges(Installation plan,string archive)
+        {
+            Require(!plan.UsePatch,"a same-version repair never applies the previous version's block patch");
+            if(archive!=null)Checks.Seed(plan,archive,null);
+        }
+
         static int Main(string[] args)
         {
             try
@@ -34,9 +40,25 @@ namespace TacOps.Updates
                 ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
                 byte[] signed=File.ReadAllBytes(args[1]);
                 var version=Installation.VersionAt(Transfer.Safe(folder,EncoreRelease.Player));
-                bool bundled=args.Length==3 && args[2]=="--bundled";
-                if(bundled)WebRequest.DefaultWebProxy=new WebProxy("http://127.0.0.1:1");
+                string archive=args.Length>=3 && args[2]!="-"?args[2]:null;
                 Require(version==EncoreRelease.Read(signed).version,"same version as the signed release");
+                if(archive!=null)Require(Transfer.Hash(archive)==EncoreRelease.Read(signed).hash,"verified offline ZIP");
+                if(args.Length==4 && args[3]=="--refresh")
+                {
+                    var refresh=new EncoreDownload(folder,signed,version);
+                    var scan=Run(refresh,version);
+                    Require(scan.Phase==DownloadPhase.RepairAvailable && scan.Changed>0 &&
+                        scan.Total<refresh.Plan.Release.bytes,"same-version reissue offers a selective repair");
+                    foreach(var entry in refresh.Plan.Changed)Console.WriteLine(entry.name+" "+entry.packed);
+                    Console.WriteLine("Total repair bytes "+scan.Total);
+                    SupplyRanges(refresh.Plan,archive);
+                    Require(Run(refresh,version).Phase==DownloadPhase.Ready,"refresh staged");
+                    refresh.Plan.Install(delegate{return true;});
+                    refresh.Plan.Plan(CancellationToken.None);
+                    Require(refresh.Plan.Changed.Count==0 && Installation.CoreMatches(folder,refresh.Plan.Release) &&
+                        Installation.VersionAt(refresh.Plan.Game)==version,"reissue converges with no repeated repair");
+                    return 0;
+                }
                 bool refused=false;
                 byte[] changed=(byte[])signed.Clone();
                 changed[26]=changed[26]==65?(byte)66:(byte)65;
@@ -66,10 +88,11 @@ namespace TacOps.Updates
                 result=Run(job,version);
                 Require(result.Phase==DownloadPhase.RepairAvailable && result.Changed==1 && job.Plan.Changed.Count==1 &&
                     job.Plan.Changed[0].name==EncoreRelease.Runtime && !job.Plan.UsePatch &&
-                    job.Plan.Total==(bundled?0:job.Plan.Changed[0].packed) &&
+                    job.Plan.Total==job.Plan.Changed[0].packed &&
                     !Directory.Exists(Transfer.Safe(job.Plan.Work,job.Plan.Release.hash)) && Transfer.Hash(runtime)==damaged,
                     "same-length runtime mismatch requires confirmation before download");
                 Console.WriteLine("Runtime only: "+job.Plan.Total+" download bytes");
+                SupplyRanges(job.Plan,archive);
                 result=Run(job,version);
                 Require(result.Phase==DownloadPhase.Ready && !result.Full && Transfer.Hash(runtime)==damaged,
                     "replacement verified before live files change ("+result.Phase+")");
@@ -84,6 +107,7 @@ namespace TacOps.Updates
                 result=Run(job,version);
                 Require(result.Phase==DownloadPhase.RepairAvailable && result.Changed==2 && job.Plan.Changed.Count==2,
                     "missing updater and damaged runtime are both detected");
+                SupplyRanges(job.Plan,archive);
                 result=Run(job,version);
                 Require(result.Phase==DownloadPhase.Ready && !result.Full,"repair prepares only two entries");
                 string runner=job.Plan.CreateRunner();
@@ -102,22 +126,22 @@ namespace TacOps.Updates
                     "a file changed during download prevents launch and rolls back the repair");
                 job=new EncoreDownload(folder,signed,version);
                 Run(job,version);
+                SupplyRanges(job.Plan,archive);
                 Require(Run(job,version).Phase==DownloadPhase.Ready,"retry after rollback");
                 job.Plan.Install(delegate{return true;});
                 job.Plan.Plan(CancellationToken.None);
                 Require(job.Plan.Changed.Count==0 && job.Plan.Total==0 && File.Exists(helper) &&
                     File.Exists(Transfer.Safe(folder,".disposable-fixture")) && !job.Plan.UnfinishedInstall &&
                     Directory.GetFileSystemEntries(job.Plan.Work).Length==0,"valid installation, extras preserved, no transaction residue");
-                if(bundled)
-                {
-                    var plan=new Installation(folder,Transfer.ReadFeed(CancellationToken.None));
-                    File.Delete(plan.Game);
-                    plan.Plan(CancellationToken.None);
-                    Require(plan.Changed.Count==1 && plan.Total==0,"missing player with a matching version record");
-                    plan.Prepare(CancellationToken.None,delegate{});
-                    plan.Install(delegate{return true;});
-                    Require(Installation.VersionAt(plan.Game)==version,"player restored from signed embedded payload");
-                }
+                var plan=new Installation(folder,signed);
+                File.Delete(plan.Game);
+                plan.Plan(CancellationToken.None);
+                Require(plan.Changed.Count==1 && plan.Changed[0].name==EncoreRelease.Player && plan.Total>0,
+                    "missing player with a matching version record");
+                SupplyRanges(plan,archive);
+                plan.Prepare(CancellationToken.None,delegate{});
+                plan.Install(delegate{return true;});
+                Require(Installation.VersionAt(plan.Game)==version,"player restored from the verified release");
                 return 0;
             }
             catch(Exception e){Console.Error.WriteLine(e);return 1;}
