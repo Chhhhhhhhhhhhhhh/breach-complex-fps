@@ -54,6 +54,21 @@ namespace TacOps.Updates
             string path=Path.GetDirectoryName(Application.ExecutablePath);
             bool worker=Path.GetFileName(path)==EncoreRelease.Work;
             if(worker)path=Directory.GetParent(path).FullName;
+            else if(args.Length==0 && !Directory.Exists(Path.Combine(path,"IronKillhouse_Data")))
+            {
+                // A copy in Downloads must not guess between multiple installations.
+                using(var picker=new OpenFileDialog {
+                    Title=CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="zh"?
+                        "请选择平时启动游戏用的 IronKillhouse.exe":"Select the IronKillhouse.exe you normally play",
+                    Filter="Iron Killhouse Encore|IronKillhouse.exe",Multiselect=false,
+                    CheckFileExists=true,RestoreDirectory=true
+                })
+                {
+                    if(picker.ShowDialog()!=DialogResult.OK ||
+                        !String.Equals(Path.GetFileName(picker.FileName),EncoreRelease.Player,StringComparison.OrdinalIgnoreCase))return;
+                    path=Path.GetDirectoryName(picker.FileName);
+                }
+            }
             using(var form=new UpdateWindow(path,args))Application.Run(form);
         }
 
@@ -65,11 +80,11 @@ namespace TacOps.Updates
                String.Equals(Path.GetDirectoryName(Application.ExecutablePath),Transfer.Safe(root,EncoreRelease.Work),StringComparison.OrdinalIgnoreCase))
                 Int32.TryParse(args[1],out recoveringFrom);
             chinese=requested!=null || recoveringFrom>0?args[2]=="zh":CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="zh";
-            Text=T("Encore  游戏更新","Encore  Game update");
+            Text=T("Encore  更新与修复","Encore  Update and repair");
             StartPosition=FormStartPosition.CenterScreen;
             AutoScaleMode=AutoScaleMode.Dpi;
             AutoScaleDimensions=new SizeF(96F,96F);
-            ClientSize=new Size(624,337);
+            ClientSize=new Size(624,369);
             FormBorderStyle=FormBorderStyle.FixedSingle;
             MaximizeBox=false;
             BackColor=Color.FromArgb(13,23,28);
@@ -82,6 +97,10 @@ namespace TacOps.Updates
             bar.SetBounds(36,181,552,5);Controls.Add(bar);
             progress=new Panel{BackColor=accent,Height=5,Width=0};bar.Controls.Add(progress);
             detail=Copy("",36,194,552,36,10,dim,false);
+            var location=new TextBox{Text=Path.Combine(root,EncoreRelease.Player),ReadOnly=true,
+                BorderStyle=BorderStyle.None,ForeColor=dim,BackColor=BackColor,
+                Font=new Font("Microsoft YaHei UI",9),TabStop=false};
+            location.SetBounds(36,237,552,25);Controls.Add(location);
             back=ActionButton(T("关闭","Close"),36,185,false);
             back.Click+=delegate{Close();};
             primary=ActionButton(T("立即更新","Update now"),235,353,true);
@@ -109,7 +128,7 @@ namespace TacOps.Updates
         {
             var b=new Button{Text=value,FlatStyle=FlatStyle.Flat,BackColor=focus?accent:panel,
                 ForeColor=focus?BackColor:light,Font=new Font("Microsoft YaHei UI",11,FontStyle.Bold),Cursor=Cursors.Hand};
-            b.FlatAppearance.BorderSize=0;b.SetBounds(x,249,width,53);Controls.Add(b);
+            b.FlatAppearance.BorderSize=0;b.SetBounds(x,279,width,53);Controls.Add(b);
             return b;
         }
 
@@ -166,16 +185,17 @@ namespace TacOps.Updates
         {
             if(busy)return;
             busy=true;retry=false;primary.Visible=false;progress.Width=0;detail.Text="";
-            heading.Text=T("检查更新","Checking for updates");
-            status.Text=T("正在读取最新正式版…","Looking up the latest release…");
+            heading.Text=T("检查游戏文件","Checking game files");
+            status.Text=Transfer.Pinned?T("正在验证内置清单…","Verifying release manifest…"):
+                T("正在读取最新正式版…","Looking up the latest release…");
             try
             {
                 string game=Transfer.Safe(root,EncoreRelease.Player);
                 if(!Directory.Exists(Transfer.Safe(root,"IronKillhouse_Data")) ||
-                   (!File.Exists(game) && !File.Exists(Path.Combine(root,EncoreRelease.Work,"pending.json"))))
+                   (!File.Exists(game) && !Transfer.Pinned && !File.Exists(Path.Combine(root,EncoreRelease.Work,"pending.json"))))
                 {
                     heading.Text=T("找不到游戏","Game not found");
-                    status.Text=T("请把 EncoreUpdate.exe 放到 IronKillhouse.exe 旁边再运行。","Place EncoreUpdate.exe next to IronKillhouse.exe, then run it again.");
+                    status.Text=T("请在包含 IronKillhouse.exe 和 IronKillhouse_Data 的游戏目录中运行。","Run this tool next to IronKillhouse.exe and IronKillhouse_Data.");
                     busy=false;return;
                 }
                 string work=Transfer.Safe(root,EncoreRelease.Work);
@@ -210,30 +230,68 @@ namespace TacOps.Updates
                     while(Installation.Running(game))await Task.Delay(500,stop.Token);
                 }
                 await Task.Run(()=>Installation.Recover(root));
-                string current=Installation.VersionAt(game);
                 var data=await Task.Run(()=>Transfer.ReadFeed(stop.Token));
                 plan=new Installation(root,data);
                 var release=plan.Release;
-                if(!release.NewerThan(current))
+                string current=plan.InstalledVersion();
+                bool repair=current==release.version;
+                if(!release.CanApplyTo(current))
                 {
                     busy=false;
-                    heading.Text=T("已是最新版本","Up to date");
-                    status.Text="v"+current;
+                    heading.Text=T("本机版本较新","Newer game installed");
+                    status.Text="v"+current+T("  高于清单版本 v","  is newer than the manifest v")+release.version;
+                    detail.Text=T("已停止操作，未降级游戏。","Stopped without downgrading your game.");
                     return;
                 }
-                heading.Text="v"+current+"     →     v"+release.version;
-                status.Text=T("正在比对游戏文件…","Comparing installed files…");
-                await Task.Run(()=>plan.Plan(stop.Token));
-                status.Text=T(release.zh,release.en);
-                detail.Text=T("需下载  ","Download  ")+MB(plan.Total)+" MB";
+                heading.Text=repair?T("验证游戏完整性    v","Verify game files    v")+current:
+                    "v"+current+"     →     v"+release.version;
+                status.Text=T("正在核对游戏文件，请稍候…","Checking game files against the signed manifest…");
+                await Task.Run(()=>plan.Plan(stop.Token,current,InspectProgress));
+                stop.Token.ThrowIfCancellationRequested();
                 busy=false;
+                if(plan.Changed.Count==0)
+                {
+                    progress.Width=bar.Width;
+                    heading.Text=T("游戏文件完整    v","Files verified    v")+current;
+                    status.Text=release.files.Length+T(" 个文件全部通过校验。"," files verified successfully.");
+                    detail.Text=T("如果界面仍是旧版，请核对下方路径或直接从这里启动。","If you still see the old menu, check the path or launch this copy.");
+                    primary.Visible=true;primary.Enabled=true;primary.Text=T("启动已验证的游戏","Launch verified game");
+                    return;
+                }
+                progress.Width=0;
+                if(repair)
+                {
+                    heading.Text=T("需要修复    v","Repair needed    v")+current;
+                    var first=plan.Changed.FirstOrDefault(e=>e.name==EncoreRelease.Runtime)??plan.Changed[0];
+                    status.Text=plan.Changed.Count+T(" 个文件缺失或不匹配"," missing or mismatched file(s)")+"  ·  "+
+                        (first.name==EncoreRelease.Runtime?T("配装与游戏逻辑  ","Game logic  "):"")+Path.GetFileName(first.name);
+                }
+                else status.Text=T(release.zh,release.en);
+                detail.Text=plan.Total==0?T("已内置所需文件，无需联网下载。","All required files are included. No download needed."):
+                    T("预计下载  ","Estimated download  ")+MB(plan.Total)+" MB";
                 if(requested==release.version)await Apply();
-                else {primary.Visible=true;primary.Enabled=true;primary.Text=T("更新并启动游戏","Update and launch");}
+                else
+                {
+                    primary.Visible=true;primary.Enabled=true;
+                    primary.Text=repair?T("修复并启动游戏","Repair and launch"):T("更新并启动游戏","Update and launch");
+                }
             }
             catch(Exception e){Problem(e);}
         }
 
-        static string MB(long bytes){return (bytes/1048576d).ToString("0.0");}
+        void InspectProgress(int done,int count)
+        {
+            long now=Stopwatch.GetTimestamp();
+            if(done<count && now-last<Stopwatch.Frequency/12)return;
+            last=now;
+            BeginInvoke((Action)delegate {
+                if(!busy || installing)return;
+                progress.Width=bar.Width*done/count;
+                detail.Text=done+" / "+count+T(" 个文件"," files");
+            });
+        }
+
+        static string MB(long bytes){return (bytes/1048576d).ToString("0.00");}
 
         void Report(long done,long total,bool full)
         {
@@ -244,6 +302,12 @@ namespace TacOps.Updates
                 if(installing || !busy)return;
                 double ratio=(double)done/Math.Max(1,total);
                 progress.Width=(int)(bar.Width*Math.Min(1,ratio));
+                if(total==0)
+                {
+                    status.Text=T("正在校验内置文件…","Verifying included files…");
+                    detail.Text="";
+                    return;
+                }
                 status.Text=full?T("服务器不支持分段下载，正在下载完整包","Downloading the full archive. Range requests unavailable."):
                     plan.UsePatch?T("正在下载增量补丁","Downloading patch"):T("正在下载变更文件","Downloading changed files");
                 detail.Text=MB(done)+" / "+MB(total)+" MB       "+ratio.ToString("P0");
@@ -258,6 +322,18 @@ namespace TacOps.Updates
             try
             {
                 string work=plan.Work;
+                if(plan.Changed.Count==0)
+                {
+                    if(!Installation.Running(plan.Game))
+                    {
+                        var player=plan.Release.files.First(e=>e.name==EncoreRelease.Player);
+                        if(!Transfer.Valid(Transfer.Safe(root,player.name),player))throw new InvalidDataException();
+                        using(var game=Process.Start(new ProcessStartInfo(plan.Game){WorkingDirectory=root,UseShellExecute=false}))
+                            if(game==null)throw new IOException();
+                    }
+                    Finish();
+                    return;
+                }
                 // A running executable cannot be replaced on every supported Windows
                 // filesystem. Only hand off when the updater itself has changed.
                 if(plan.Changed.Any(e=>e.name==EncoreRelease.Tool) && IsInstalledTool())
@@ -265,7 +341,7 @@ namespace TacOps.Updates
                     HandOff(work,"--install "+plan.Release.version);
                     return;
                 }
-                status.Text=T("正在准备更新…","Preparing update…");
+                status.Text=T("正在准备文件…","Preparing files…");
                 await Task.Run(()=>plan.Prepare(stop.Token,Report));
                 stop.Token.ThrowIfCancellationRequested();
                 status.Text=T("请关闭游戏，随后将自动安装。","Close the game to continue installation.");
@@ -273,8 +349,8 @@ namespace TacOps.Updates
                 stop.Token.ThrowIfCancellationRequested();
                 installing=true;
                 back.Enabled=false;progress.Width=bar.Width;
-                heading.Text=T("正在安装","Installing update");
-                detail.Text=T("请勿手动打开游戏，安装完成后将自动启动。","Waiting for the new version to start.");
+                heading.Text=T("安装并复核文件","Installing and verifying");
+                detail.Text=T("复核完成后将自动启动游戏，请勿手动打开。","The game will launch after verification.");
                 status.Text="Iron Killhouse Encore    v"+plan.Release.version;
                 await Task.Run(()=>plan.Install(plan.LaunchAndCheck));
                 Finish();

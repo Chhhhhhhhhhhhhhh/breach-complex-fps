@@ -51,7 +51,7 @@ namespace TacOps.Updates
                    (e.method!=0 && e.method!=8) || (e.method==0 && e.bytes!=e.packed))
                     throw new InvalidDataException();
             foreach(string name in new[]{EncoreRelease.Tool,EncoreRelease.Player,"UnityPlayer.dll",
-                "IronKillhouse_Data/Managed/TacOps.Runtime.dll"})
+                EncoreRelease.Runtime})
                 if(!Release.files.Any(x=>x.name==name))throw new InvalidDataException();
         }
 
@@ -80,9 +80,20 @@ namespace TacOps.Updates
             return false;
         }
 
+        internal string InstalledVersion()
+        {
+            if(File.Exists(Game))return VersionAt(Game);
+            // Only the version-specific offline tool can restore a missing player.
+            // Require a matching Unity version record, not just a named directory.
+            var record=Release.files.FirstOrDefault(e=>e.name=="IronKillhouse_Data/globalgamemanagers");
+            if(!Transfer.Pinned || record==null || !Transfer.Valid(Transfer.Safe(Root,record.name),record))
+                throw new InvalidDataException();
+            return Release.version;
+        }
+
         internal void Plan(CancellationToken cancel)
         {
-            Plan(cancel,VersionAt(Game));
+            Plan(cancel,InstalledVersion());
         }
 #endif
 
@@ -91,19 +102,23 @@ namespace TacOps.Updates
             return Transfer.Safe(cache,Array.IndexOf(managed,e).ToString("D4")+suffix);
         }
 
-        internal void Plan(CancellationToken cancel, string installed)
+        internal void Plan(CancellationToken cancel, string installed, Action<int,int> inspected=null)
         {
+            if(!Release.CanApplyTo(installed))throw new InvalidDataException();
             Changed.Clear(); Total=0;
             UsePatch=Release.patchBytes>0 && Release.previous==installed;
+            int done=0;
+            byte[] buffer=new byte[131072];
             foreach(var entry in Release.files)
             {
                 cancel.ThrowIfCancellationRequested();
                 string path=Transfer.Safe(Root,entry.name);
-                string hash=File.Exists(path)?Transfer.Hash(path):null;
+                string hash=File.Exists(path)?Transfer.Hash(path,cancel,buffer):null;
+                if(inspected!=null)inspected(++done,Release.files.Length);
                 if(hash==entry.hash)continue;
                 if(String.IsNullOrEmpty(entry.basis) || (entry.basis!="-" && entry.basis!=hash))UsePatch=false;
                 Changed.Add(entry);
-                Total+=entry.packed;
+                Total+=Transfer.NetworkBytes(entry);
             }
             UsePatch=UsePatch && Release.patchBytes<Total;
             if(UsePatch)Total=Release.patchBytes;
@@ -166,7 +181,7 @@ namespace TacOps.Updates
                     prior=0; total=Release.bytes; full=true; report(0,total,true);
                 });
                 if(full)prior=total;
-                else prior+=entry.packed;
+                else prior+=Transfer.NetworkBytes(entry);
                 report(prior,total,full);
             }
         }
@@ -187,6 +202,30 @@ namespace TacOps.Updates
         }
 
         internal bool UnfinishedInstall {get {return File.Exists(journal) || File.Exists(completed);}}
+
+        internal static bool CoreMatches(string root,EncoreRelease release)
+        {
+            // Leave the large data files for an explicit full scan.
+            foreach(string name in new[]{EncoreRelease.Player,EncoreRelease.Runtime,EncoreRelease.Tool,
+                "IronKillhouse_Data/globalgamemanagers"})
+            {
+                var file=Array.Find(release.files,e=>e.name==name);
+                if(file==null || !Transfer.Valid(Transfer.Safe(root,name),file))return false;
+            }
+            return true;
+        }
+
+        internal string CreateRunner()
+        {
+            string runner=Transfer.Safe(Work,"runner.exe");
+            var tool=Array.Find(Release.files,e=>e.name==EncoreRelease.Tool);
+            string source=Changed.Contains(tool)?Temp(tool,".new"):Transfer.Safe(Root,tool.name);
+            if(!Transfer.Valid(source,tool))throw new InvalidDataException();
+            Transfer.Remove(runner);
+            File.Copy(source,runner,false);
+            if(!Transfer.Valid(runner,tool))throw new InvalidDataException();
+            return runner;
+        }
 
 #if ENCORE_UPDATER
         void WriteJournal()
@@ -224,6 +263,7 @@ namespace TacOps.Updates
         internal void Install(Func<bool> trial)
         {
             if(Running(Game) || UnfinishedInstall)throw new IOException();
+            if(!Release.CanApplyTo(InstalledVersion()))throw new InvalidDataException();
             CheckStaged(CancellationToken.None);
             // Validation can take several seconds. No journal or live file
             // changes if the player opened the game again during validation.
@@ -245,7 +285,16 @@ namespace TacOps.Updates
                     var player=Changed.FirstOrDefault(e=>e.name==EncoreRelease.Player);
                     if(player!=null)ReplaceStaged(player);
                 }
-                if(VersionAt(Game)!=Release.version || !trial())throw new InvalidDataException();
+                // A file not scheduled for replacement can change while the download
+                // is running. Only confirm a complete signed installation.
+                byte[] buffer=new byte[131072];
+                foreach(var entry in Release.files)
+                {
+                    string file=Transfer.Safe(Root,entry.name);
+                    if(!File.Exists(file) || Transfer.Hash(file,CancellationToken.None,buffer)!=entry.hash)
+                        throw new InvalidDataException();
+                }
+                if(VersionAt(Game)!=Release.version || Running(Game) || !trial())throw new InvalidDataException();
                 File.Move(journal,completed);
             }
             catch

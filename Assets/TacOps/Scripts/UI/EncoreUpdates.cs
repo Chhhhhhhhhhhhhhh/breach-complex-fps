@@ -18,11 +18,11 @@ namespace TacOps.UI
     public sealed partial class TacOpsShellController
     {
         const string AutoCheckKey="Encore.Updates.AutoCheck";
-        enum CheckState { Idle, Checking, Current, Offline, Invalid, Available, LaunchFailed, Restored }
+        enum CheckState { Idle, Checking, Current, Ahead, Offline, Invalid, Available, LaunchFailed, Restored }
         static EncoreRelease offered;
         static byte[] signedOffer;
         static EncoreDownload download;
-        static bool checkedThisSession, dismissedUpdate, signalledBoot;
+        static bool checkedThisSession, dismissedUpdate, signalledBoot, needsVerification;
         CheckState checkState;
         UnityWebRequest automaticRequest;
         RectTransform updatePanel;
@@ -38,7 +38,7 @@ namespace TacOps.UI
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetUpdateSession()
         {
-            checkedThisSession=dismissedUpdate=signalledBoot=false;
+            checkedThisSession=dismissedUpdate=signalledBoot=needsVerification=false;
             offered=null;
             signedOffer=null;
             download=null;
@@ -61,6 +61,7 @@ namespace TacOps.UI
                 RefreshAutoSwitch();
             }
             if(offered!=null)checkState=CheckState.Available;
+            else if(signedOffer!=null)checkState=CheckState.Current;
             RefreshUpdateLink();
             StartCoroutine(MenuReady());
         }
@@ -161,6 +162,7 @@ namespace TacOps.UI
             if(!updateLink)return;
             string text=offered==null?"v"+Application.version+L("    检查更新","    Check for updates"):
                 L("发现新版本    v","Update available    v")+offered.version;
+            if(needsVerification)text=L("建议校验游戏文件","Check game files");
             if(download!=null)
             {
                 var s=download.Status;
@@ -169,13 +171,16 @@ namespace TacOps.UI
                     case DownloadPhase.Inspecting:text=L("正在比对文件","Comparing files");break;
                     case DownloadPhase.Downloading:text=L("正在下载    ","Downloading    ")+Ratio(s).ToString("P0");break;
                     case DownloadPhase.Checking:text=L("正在校验更新","Verifying update");break;
-                    case DownloadPhase.Paused:text=L("继续下载","Resume download");break;
-                    case DownloadPhase.Ready:text=L("重启并更新    v","Restart to update    v")+offered.version;break;
+                    case DownloadPhase.Verified:text=L("游戏文件完整","Files verified");break;
+                    case DownloadPhase.RepairAvailable:text=L("修复游戏文件","Repair game files");break;
+                    case DownloadPhase.Paused:text=L("继续","Resume");break;
+                    case DownloadPhase.Ready:text=download.Repair?L("重启并修复","Restart and repair"):
+                        L("重启并更新    v","Restart to update    v")+download.Plan.Release.version;break;
                     default:text=L("更新未完成","Update incomplete");break;
                 }
             }
             updateLink.text=text;
-            updateLink.color=offered==null?Soft:Gold;
+            updateLink.color=offered==null && download==null && !needsVerification?Soft:Gold;
         }
 
         IEnumerator CheckRelease(bool automatic)
@@ -183,6 +188,8 @@ namespace TacOps.UI
             if(checkState==CheckState.Checking || download!=null || (automatic && !AutoCheck))yield break;
             checkedThisSession=true;
             checkState=CheckState.Checking;
+            signedOffer=null;
+            needsVerification=false;
             ShowUpdateState();
             using(var request=UnityWebRequest.Get(EncoreRelease.Feed))
             {
@@ -196,15 +203,32 @@ namespace TacOps.UI
                 if(request.result!=UnityWebRequest.Result.Success)checkState=CheckState.Offline;
                 else
                 {
+                    System.Threading.Tasks.Task<bool> quickCheck=null;
                     try
                     {
                         var envelope=request.downloadHandler.data;
                         var release=EncoreRelease.Read(envelope);
-                        offered=release.NewerThan(Application.version)?release:null;
-                        signedOffer=offered!=null?envelope:null;
-                        checkState=offered==null?CheckState.Current:CheckState.Available;
+                        if(!release.CanApplyTo(Application.version))checkState=CheckState.Ahead;
+                        else
+                        {
+                            signedOffer=envelope;
+                            offered=release.NewerThan(Application.version)?release:null;
+                            if(offered!=null)checkState=CheckState.Available;
+                            else if(Application.isEditor)checkState=CheckState.Current;
+                            else
+                            {
+                                var folder=GameFolder;
+                                quickCheck=System.Threading.Tasks.Task.Run(()=>Installation.CoreMatches(folder,release));
+                            }
+                        }
                     }
                     catch(Exception){checkState=CheckState.Invalid;}
+                    if(quickCheck!=null)
+                    {
+                        while(!quickCheck.IsCompleted)yield return null;
+                        needsVerification=quickCheck.IsFaulted || !quickCheck.Result;
+                        checkState=CheckState.Current;
+                    }
                 }
             }
             RefreshUpdateLink();
@@ -219,7 +243,7 @@ namespace TacOps.UI
                 if(updatePanel)ShowUpdateState();
                 if(home && home.gameObject.activeInHierarchy)RefreshUpdateLink();
             }
-            if(!updatePanel && offered!=null && !dismissedUpdate && _currentState==GameState.Title &&
+            if(!updatePanel && (offered!=null || needsVerification) && !dismissedUpdate && _currentState==GameState.Title &&
                home && home.gameObject.activeInHierarchy && _titleScreen.Alpha>.98f &&
                !pending && !HasModal && !choosing && !LanRoom.Current && LanRoom.Notice==null)OpenUpdates();
             if(!updatePanel)return false;
@@ -235,7 +259,7 @@ namespace TacOps.UI
         {
             if(HasModal || pending || choosing || LanRoom.Current || _currentState!=GameState.Title)return;
             ShowUpdatesPanel();
-            if(offered==null && checkState!=CheckState.Checking)StartCoroutine(CheckRelease(false));
+            if(offered==null && download==null && !needsVerification && checkState!=CheckState.Checking)StartCoroutine(CheckRelease(false));
         }
 
         void ShowUpdatesPanel()
@@ -268,6 +292,12 @@ namespace TacOps.UI
         {
             if(launchingUpdate || !updatePanel)return;
             dismissedUpdate=true;
+            if(download!=null && download.Status.Phase==DownloadPhase.Verified)
+            {
+                download=null;
+                needsVerification=false;
+                RefreshUpdateLink();
+            }
             updatePanel.gameObject.SetActive(false);
             Destroy(updatePanel.gameObject);
             updatePanel=null;
@@ -300,8 +330,13 @@ namespace TacOps.UI
                     updateActionText.text=L("检查中…","Checking…");
                     updateDetail.text=L("正在检查最新版本，可返回继续游戏。","Looking for updates. You can return to the game.");break;
                 case CheckState.Current:
-                    updateDetail.text=L("已是最新版本。","Your game is up to date.");
-                    updateActionText.text=L("继续游戏","Return to game");break;
+                    updateDetail.text=needsVerification?
+                        L("部分核心文件与发布版不一致。请验证游戏完整性，再选择是否修复。","Core files differ from this release. Verify the game before repairing it."):
+                        L("版本号一致。若界面仍是旧版或游戏异常，可以检查全部游戏文件。","The versions match. If the menu looks outdated, verify all game files.");
+                    updateActionText.text=L("验证游戏完整性","Verify game files");
+                    updateAction.interactable=!Application.isEditor;break;
+                case CheckState.Ahead:
+                    updateDetail.text=L("本机版本高于服务端版本，已跳过更新。","This installation is newer than the release. No update applied.");break;
                 case CheckState.Offline:
                     updateDetail.text=L("暂时无法连接更新服务。你可以继续离线游戏。","Update service unavailable. Offline play is still available.");break;
                 case CheckState.Invalid:
@@ -327,14 +362,28 @@ namespace TacOps.UI
         void ShowProgress(EncoreDownload.Snapshot s)
         {
             bool ready=s.Phase==DownloadPhase.Ready;
-            float fraction=ready?1:Ratio(s);
+            float fraction=ready || s.Phase==DownloadPhase.Verified?1:Ratio(s);
+            if(download.Repair)updateDetail.text=L("仅处理发布清单中的游戏文件，保留个人设置和截图。","Only published files are checked. Settings and screenshots are kept.");
             progressBar.rectTransform.sizeDelta=new Vector2(738*fraction,6);
-            progressBar.color=ready?Aqua:Gold;
+            progressBar.color=ready || s.Phase==DownloadPhase.Verified?Aqua:Gold;
             transferLabel.text=s.Full?L("完整包","Full download"):L("更新文件","Game files");
             transferValue.text=s.Total>0?Amount(s.Received)+"  /  "+Amount(s.Total):"";
             updateActionText.text=L("重试","Retry");
             switch(s.Phase)
             {
+                case DownloadPhase.Verified:
+                    updateTitle.text=L("游戏文件完整","Game files verified");
+                    updateDetail.text=download.Plan.Release.files.Length+L(" 个文件全部通过验证，无需修复。"," files verified. No repair needed.");
+                    transferLabel.text=L("验证通过","Verified");
+                    transferValue.text="100%";
+                    updateActionText.text=L("继续游戏","Return to game");break;
+                case DownloadPhase.RepairAvailable:
+                    updateTitle.text=L("发现异常文件","Repair available");
+                    updateDetail.text=s.Changed+L(" 个文件缺失或与发布版不一致。下载完成后可选择重启并修复。"," missing or mismatched files. Restart to install after downloading.");
+                    transferLabel.text=L("预计下载","Estimated download");
+                    transferValue.text=Amount(s.Total);
+                    progressTrack.gameObject.SetActive(false);
+                    updateActionText.text=L("下载修复文件","Download repair");break;
                 case DownloadPhase.Inspecting:
                 case DownloadPhase.Downloading:
                 case DownloadPhase.Checking:
@@ -343,20 +392,27 @@ namespace TacOps.UI
                         L("正在校验文件","Verifying files"):L("正在比对文件","Comparing files");
                     laterText.text=L("后台继续","Run in background");
                     updateActionText.text=L("暂停","Pause");
+                    if(s.Phase==DownloadPhase.Inspecting)
+                    {
+                        transferLabel.text=L("已检查文件","Files checked");
+                        transferValue.text=s.Received+" / "+download.Plan.Release.files.Length;
+                    }
                     if(moving)transferLabel.text+="      "+Mathf.Min(99,Mathf.FloorToInt(fraction*100))+"%";
                     break;
                 case DownloadPhase.Paused:
-                    updateTitle.text=L("下载已暂停","Paused");
-                    updateActionText.text=L("继续下载","Resume download");break;
+                    updateTitle.text=L("已暂停","Paused");
+                    updateActionText.text=s.InspectOnly?L("继续验证","Resume verification"):L("继续下载","Resume download");
+                    if(s.InspectOnly){transferLabel.text=L("已检查文件","Files checked");transferValue.text=s.Received+" / "+s.Total;}
+                    break;
                 case DownloadPhase.Ready:
                     // Do not let an in-flight Pause click become a restart.
                     if(restartAt==0)restartAt=Time.realtimeSinceStartup+.5f;
                     updateAction.interactable=Time.realtimeSinceStartup>=restartAt;
-                    updateTitle.text=L("更新已就绪","Ready to install");
+                    updateTitle.text=download.Repair?L("修复文件已就绪","Ready to repair"):L("更新已就绪","Ready to install");
                     transferLabel.text=L("校验通过","Verified");
                     transferValue.text="100%";
                     laterText.text=L("稍后重启","Restart later");
-                    updateActionText.text=L("重启并更新","Restart and update");break;
+                    updateActionText.text=download.Repair?L("重启并修复","Restart and repair"):L("重启并更新","Restart and update");break;
                 case DownloadPhase.NetworkError:
                     updateTitle.text=L("下载中断","Download interrupted");
                     updateDetail.text=L("请检查网络，重试可继续下载。","Check your connection and retry to resume.");break;
@@ -375,12 +431,12 @@ namespace TacOps.UI
         void UpdateNow()
         {
             if(launchingUpdate || LanRoom.Current || pending || !updatePanel || _currentState!=GameState.Title)return;
-            if(checkState==CheckState.Current){CloseUpdates();return;}
-            if(offered==null){StartCoroutine(CheckRelease(false));return;}
+            if(signedOffer==null){StartCoroutine(CheckRelease(false));return;}
             checkState=CheckState.Available;
             if(download!=null)
             {
                 var phase=download.Status.Phase;
+                if(phase==DownloadPhase.Verified){CloseUpdates();return;}
                 if(phase==DownloadPhase.Ready)
                 {
                     if(!Application.isEditor && restartAt!=0 && Time.realtimeSinceStartup>=restartAt)
@@ -418,9 +474,7 @@ namespace TacOps.UI
                 using(download.Plan.Lock())
                 {
                     if(download.Plan.UnfinishedInstall)throw new IOException();
-                    string tool=Transfer.Safe(GameFolder,EncoreRelease.Tool);
-                    string runner=Transfer.Safe(work,"runner.exe");
-                    File.Copy(tool,runner,true);
+                    download.Plan.CreateRunner();
                     request=Transfer.Safe(work,id+".request");
                     accepted=Transfer.Safe(work,id+".accepted");
                     proceed=Transfer.Safe(work,id+".proceed");

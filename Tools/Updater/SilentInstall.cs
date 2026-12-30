@@ -33,7 +33,7 @@ namespace TacOps.Updates
                 using(var game=Process.GetProcessById(pid))
                 {
                     if(!String.Equals(game.MainModule.FileName,app.Game,StringComparison.OrdinalIgnoreCase)
-                        || app.UnfinishedInstall || !app.Release.NewerThan(Installation.VersionAt(app.Game)))
+                        || app.UnfinishedInstall || !app.Release.CanApplyTo(Installation.VersionAt(app.Game)))
                         return 4;
                     // Require a second handshake. A cancelled or timed-out launch
                     // must never install when the user closes the game later.
@@ -53,7 +53,7 @@ namespace TacOps.Updates
                     catch
                     {
                         // Install rolls back before throwing. Relaunch only after
-                        // checking there is a complete, stopped, older game.
+                        // an upgrade. A failed repair might have restored broken files.
                         if(!app.UnfinishedInstall && !Installation.Running(app.Game) &&
                            app.Release.NewerThan(Installation.VersionAt(app.Game)))
                         {

@@ -16,6 +16,7 @@ namespace TacOps.Updates
         public const string PublicKey = "xmJe7w8PLKFsOlap0yWcdVWV7Hx0p9duYzq8un7icKyd35+2TMUWZUWeOrowqChYXR2HnbGTy61PCJHz0nQ3fuTFs1/F99fSCGKxklCaXSeKfhxSP92NcQCDkkrf+JjnxvH/b2h4fmTdjYc0QaTuTOlR2vjqtpkpWKYWE0HPQlYX0ZZCNJ+GZON0iZKFAxY4bbUC18bAfvsxA3G2wCSUA17eRpjnC1isa9f2C0YwhvJXjA/yd4y8SLPHIerpeKr8V3lRyYSirj0aNhNXkXha0RRYtMvmONaJWsWZ8qifK8e1n38Q+rLirQztUA6Gj4zGBSdkFcjILm3vgjTogLW7L3C5GRWR0YyeAxROSXr0OUEqY6YIlNKj0D36wDKn60ft/wLLBRL2li93NOW8SmvJoQ7PHC7ldx9jjKzHJ7nzh2oOveDAmUK6wQ3w4XClkJZ7KRm47EAh31r7zqon3MxgKUKRc64Zo/5wEw11Teb2GWcMpM8+RANKcAzuxCMb6Qs9";
         public const string Tool = "EncoreUpdate.exe";
         public const string Player = "IronKillhouse.exe";
+        public const string Runtime = "IronKillhouse_Data/Managed/TacOps.Runtime.dll";
         public const string Work = ".encore-update";
 
         [Serializable] public sealed class Entry
@@ -77,6 +78,11 @@ namespace TacOps.Updates
         {
             Version current;
             return Version.TryParse(installed, out current) && new Version(version) > current;
+        }
+
+        public bool CanApplyTo(string installed)
+        {
+            return version==installed || NewerThan(installed);
         }
     }
 }

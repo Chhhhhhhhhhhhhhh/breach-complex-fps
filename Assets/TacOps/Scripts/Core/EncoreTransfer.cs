@@ -36,8 +36,25 @@ namespace TacOps.Updates
         }
 
 #if ENCORE_UPDATER
+        // The optional repair build carries one signed release and a few of its
+        // payloads. The installed updater has no resources and follows latest.
+        const string BundledIndex="Encore-Win64.json";
+        static readonly System.Collections.Generic.HashSet<string> bundled=
+            new System.Collections.Generic.HashSet<string>(typeof(Transfer).Assembly.GetManifestResourceNames());
+        internal static bool Pinned {get{return bundled.Contains(BundledIndex);}}
+
         internal static byte[] ReadFeed(CancellationToken cancel)
         {
+            if(Pinned)
+            {
+                cancel.ThrowIfCancellationRequested();
+                using(var stream=typeof(Transfer).Assembly.GetManifestResourceStream(BundledIndex))
+                using(var reader=new BinaryReader(stream))
+                {
+                    if(stream.Length>EncoreRelease.Limit)throw new InvalidDataException();
+                    return reader.ReadBytes((int)stream.Length);
+                }
+            }
             var request=Request(EncoreRelease.Feed);
             using(cancel.Register(request.Abort))
             using(var res=(HttpWebResponse)request.GetResponse())
@@ -58,11 +75,29 @@ namespace TacOps.Updates
         }
 
 #endif
-        internal static string Hash(string path)
+        internal static long NetworkBytes(EncoreRelease.Entry e)
+        {
+#if ENCORE_UPDATER
+            if(Pinned && bundled.Contains("payload."+e.hash))return 0;
+#endif
+            return e.packed;
+        }
+
+        internal static string Hash(string path, CancellationToken token=default(CancellationToken), byte[] buffer=null)
         {
             using(var s=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
             using(var algo=SHA256.Create())
-                return BitConverter.ToString(algo.ComputeHash(s)).Replace("-","").ToLowerInvariant();
+            {
+                if(buffer==null)buffer=new byte[65536];
+                int count;
+                while((count=s.Read(buffer,0,buffer.Length))>0)
+                {
+                    token.ThrowIfCancellationRequested();
+                    algo.TransformBlock(buffer,0,count,buffer,0);
+                }
+                algo.TransformFinalBlock(buffer,0,0);
+                return BitConverter.ToString(algo.Hash).Replace("-","").ToLowerInvariant();
+            }
         }
 
         internal static bool Valid(string file, EncoreRelease.Entry e)
@@ -168,6 +203,15 @@ namespace TacOps.Updates
             cancel.ThrowIfCancellationRequested();
             if(Valid(staged,item))return;
             Remove(staged);
+#if ENCORE_UPDATER
+            if(item.packed>0 && NetworkBytes(item)==0)
+            {
+                using(var packed=typeof(Transfer).Assembly.GetManifestResourceStream("payload."+item.hash))
+                using(var source=new DeflateStream(packed,CompressionMode.Decompress))
+                    Unpack(item,staged,source);
+                return;
+            }
+#endif
             string part=Safe(cache,item.hash+".part");
             string whole=Safe(cache,release.hash+".zip.part");
             bool needWhole=!Full && (File.Exists(whole) || (item.packed>0 &&
@@ -181,32 +225,36 @@ namespace TacOps.Updates
             }
             try
             {
-                using(var output=new FileStream(staged,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                if(item.packed==0)Unpack(item,staged,Stream.Null);
+                else
+                using(var f=File.OpenRead(Full?whole:part))
                 {
-                    if(item.packed>0)
-                    using(var f=File.OpenRead(Full?whole:part))
-                    {
-                        if(Full)f.Position=item.offset;
-                        using(var source=item.method==8?(Stream)new DeflateStream(f,CompressionMode.Decompress):f)
-                        {
-                            byte[] buf=new byte[131072];
-                            long left=item.bytes;
-                            while(left>0)
-                            {
-                                cancel.ThrowIfCancellationRequested();
-                                int n=source.Read(buf,0,(int)Math.Min(left,buf.Length));
-                                if(n==0)throw new InvalidDataException();
-                                output.Write(buf,0,n);
-                                left-=n;
-                            }
-                        }
-                    }
-                    output.Flush(true);
+                    if(Full)f.Position=item.offset;
+                    using(var source=item.method==8?(Stream)new DeflateStream(f,CompressionMode.Decompress):f)
+                        Unpack(item,staged,source);
                 }
-                if(!Valid(staged,item))throw new InvalidDataException();
                 Remove(part);
             }
             catch(InvalidDataException) {Remove(part);Remove(staged);throw;}
+        }
+
+        void Unpack(EncoreRelease.Entry item,string staged,Stream source)
+        {
+            using(var output=new FileStream(staged,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {
+                byte[] buf=new byte[131072];
+                long left=item.bytes;
+                while(left>0)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    int n=source.Read(buf,0,(int)Math.Min(left,buf.Length));
+                    if(n==0)throw new InvalidDataException();
+                    output.Write(buf,0,n);
+                    left-=n;
+                }
+                output.Flush(true);
+            }
+            if(!Valid(staged,item))throw new InvalidDataException();
         }
     }
 }

@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace TacOps.Updates
 {
-    internal enum DownloadPhase { Inspecting, Downloading, Checking, Paused, Ready, NetworkError, FileError, Invalid, Recovery }
+    internal enum DownloadPhase { Inspecting, Verified, RepairAvailable, Downloading, Checking, Paused, Ready, NetworkError, FileError, Invalid, Recovery }
 
     // The Unity thread only reads snapshots. All hashing, transfer and reconstruction
     // happen off the render thread and leave the running game's files untouched.
@@ -17,19 +17,24 @@ namespace TacOps.Updates
         {
             internal DownloadPhase Phase;
             internal long Received, Total;
-            internal bool Full;
+            internal bool Full, InspectOnly;
+            internal int Changed;
         }
 
         readonly object sync=new object();
         Snapshot state;
         CancellationTokenSource stop;
+        bool downloadApproved;
+        internal readonly bool Repair;
         internal Snapshot Status {get {lock(sync)return state;}}
         internal readonly Installation Plan;
 
         internal EncoreDownload(string root, byte[] envelope, string current)
         {
             Plan=new Installation(root,envelope);
-            if(!Plan.Release.NewerThan(current))throw new InvalidDataException();
+            if(!Plan.Release.CanApplyTo(current))throw new InvalidDataException();
+            Repair=Plan.Release.version==current;
+            downloadApproved=!Repair;
         }
 
         internal void Start(string current, CancellationToken exit)
@@ -38,9 +43,10 @@ namespace TacOps.Updates
             lock(sync)
             {
                 if(stop!=null || state.Phase==DownloadPhase.Ready)return;
+                if(state.Phase==DownloadPhase.RepairAvailable)downloadApproved=true;
                 stop=CancellationTokenSource.CreateLinkedTokenSource(exit);
                 token=stop.Token;
-                state=new Snapshot{Phase=DownloadPhase.Inspecting};
+                state=new Snapshot{Phase=DownloadPhase.Inspecting,InspectOnly=!downloadApproved};
             }
             Task.Run(()=>Run(current,token));
         }
@@ -49,7 +55,7 @@ namespace TacOps.Updates
         {
             CancellationTokenSource cancel;
             lock(sync)cancel=stop;
-            try {cancel?.Cancel();}
+            try {if(cancel!=null)cancel.Cancel();}
             catch(ObjectDisposedException){} // Completion won the race.
         }
 
@@ -69,8 +75,16 @@ namespace TacOps.Updates
                 using(Plan.Lock())
                 {
                     if(Plan.UnfinishedInstall){result=DownloadPhase.Recovery;return;}
-                    Plan.Plan(token,current);
+                    Plan.Plan(token,current,(done,count)=>{
+                        lock(sync){state.Received=done;state.Total=count;}
+                    });
                     token.ThrowIfCancellationRequested();
+                    if(Plan.Changed.Count==0){result=DownloadPhase.Verified;return;}
+                    if(!downloadApproved)
+                    {
+                        result=DownloadPhase.RepairAvailable;
+                        return;
+                    }
                     Report(0,Plan.Total,false);
                     Plan.Prepare(token,Report);
                     token.ThrowIfCancellationRequested();
@@ -88,6 +102,12 @@ namespace TacOps.Updates
                 lock(sync)
                 {
                     state.Phase=token.IsCancellationRequested?DownloadPhase.Paused:result;
+                    if(state.Phase==DownloadPhase.RepairAvailable)
+                    {
+                        state.Changed=Plan.Changed.Count;
+                        state.Received=0;
+                        state.Total=Plan.Total;
+                    }
                     stop.Dispose();
                     stop=null;
                 }
